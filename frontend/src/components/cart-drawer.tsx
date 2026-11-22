@@ -66,7 +66,7 @@ export function CartDrawer({
               <div className="text-[11px] tracking-[0.18em] text-[var(--color-muted)]">
                 {product.collection.toUpperCase()}
               </div>
-              <div className="mt-1 text-sm font-semibold text-[var(--color-ink)]">
+              <div className="mt-1 text-sm font-semibold text-[var(--color-green)]">
                 {product.name}
               </div>
               <div className="mt-1 text-xs text-[var(--color-muted)]">
@@ -97,7 +97,7 @@ export function CartDrawer({
                     +
                   </Button>
                 </div>
-                <div className="font-sans text-sm font-semibold">
+                <div className="font-sans text-sm font-semibold text-[var(--color-green)]">
                   {formatInrFromPaise(
                     qty * (product.pricePaise ?? Math.round(product.price * 100))
                   )}

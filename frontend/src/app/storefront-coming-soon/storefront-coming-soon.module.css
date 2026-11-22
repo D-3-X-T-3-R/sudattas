@@ -6,7 +6,7 @@
   place-items: center;
   overflow: hidden;
   padding: clamp(2rem, 6vw, 5rem) 1rem;
-  background: #0F3D2E;
+  background: var(--color-green);
   color: var(--color-on-deep);
 }
 
@@ -15,7 +15,7 @@
   position: absolute;
   inset: clamp(1rem, 3vw, 2.5rem);
   z-index: 3;
-  border: 1px solid rgba(201, 166, 70, 0.35);
+  border: 1px solid rgba(var(--color-gold-rgb), 0.35);
   pointer-events: none;
 }
 
@@ -56,7 +56,7 @@
   height: 1px;
   margin: clamp(1.8rem, 4vw, 2.6rem) 0;
   overflow: hidden;
-  background: rgba(201, 166, 70, 0.28);
+  background: rgba(var(--color-gold-rgb), 0.28);
 }
 
 .shimmer::after {
@@ -64,7 +64,7 @@
   position: absolute;
   inset: 0;
   width: 45%;
-  background: linear-gradient(90deg, transparent, rgba(201, 166, 70, 0.85), transparent);
+  background: linear-gradient(90deg, transparent, rgba(var(--color-gold-rgb), 0.85), transparent);
   animation: goldShimmer 3.8s ease-in-out infinite;
 }
 

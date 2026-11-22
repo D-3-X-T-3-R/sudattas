@@ -177,9 +177,9 @@ function WishlistCard({
 
       <div className="mt-3 flex items-start justify-between gap-3 sm:mt-4">
         <Link href={`/product/${p.id}`} className="min-w-0">
-          <h3 className="line-clamp-2 break-words font-display text-[1.05rem] leading-snug text-[var(--color-ink)] sm:text-xl">{p.name}</h3>
+          <h3 className="line-clamp-2 break-words font-display text-[1.05rem] leading-snug text-[var(--color-green)] sm:text-xl">{p.name}</h3>
         </Link>
-        <p className="whitespace-nowrap pt-0.5 font-sans text-sm font-semibold text-[var(--color-ink)] sm:text-base">{priceLabel}</p>
+        <p className="whitespace-nowrap pt-0.5 font-sans text-sm font-semibold text-[var(--color-green)] sm:text-base">{priceLabel}</p>
       </div>
 
       <div className="mt-3">

@@ -48,7 +48,7 @@ export function DesktopNavDropdown({ kind, navigate }: {
       return data;
     },
   });
-  const itemClass = "relative block py-2 text-left text-sm text-[#D3AF37] transition-colors hover:text-[#E7CF82] after:absolute after:bottom-0 after:left-0 after:h-px after:w-0 after:bg-[#D3AF37] after:transition-all hover:after:w-full focus-visible:after:w-full focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#D3AF37] motion-reduce:transition-none motion-reduce:after:transition-none";
+  const itemClass = "relative block py-2 text-left text-[16px] leading-5 text-[var(--color-gold)] transition-colors hover:text-[var(--color-gold-soft)] after:absolute after:bottom-0 after:left-0 after:h-px after:w-0 after:bg-[var(--color-gold)] after:transition-all hover:after:w-full focus-visible:after:w-full focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--color-gold)] motion-reduce:transition-none motion-reduce:after:transition-none";
   return (
     <div ref={root} className="flex self-stretch items-center"
       onMouseEnter={() => { cancelClose(); setOpen(true); }}
@@ -69,7 +69,7 @@ export function DesktopNavDropdown({ kind, navigate }: {
             requestAnimationFrame(() => root.current?.querySelector<HTMLElement>("[data-dropdown-panel] a, [data-dropdown-panel] button")?.focus());
           }
         }}
-        className="flex items-center gap-1 whitespace-nowrap px-0.5 py-1 text-[17px] font-semibold uppercase tracking-[0.1em] text-[#D3AF37] hover:text-[#E7CF82]"
+        className="flex items-center gap-1 whitespace-nowrap px-0.5 py-1 text-[17px] font-semibold uppercase tracking-[0.1em] text-[var(--color-gold)] hover:text-[var(--color-gold-soft)]"
       >
         {label}<ChevronDown aria-hidden="true" size={14} className={`transition-transform duration-[400ms] ease-in-out motion-reduce:transition-none ${open ? "rotate-180" : "rotate-0"}`} />
       </button>
@@ -77,13 +77,13 @@ export function DesktopNavDropdown({ kind, navigate }: {
         initial={false}
         animate={{ height: open ? "auto" : 0, opacity: open ? 1 : 0 }}
         transition={{ duration: reduceMotion ? 0 : 0.4, ease: [0.22, 1, 0.36, 1] }}
-        className={`absolute inset-x-0 top-full z-50 overflow-hidden bg-[#103E2F] ${open ? "" : "pointer-events-none"}`}
+        className={`absolute inset-x-0 top-full z-50 overflow-hidden bg-[var(--color-green-nav)] ${open ? "" : "pointer-events-none"}`}
       >
         <motion.div animate={{ y: open ? 0 : -12 }} transition={{ duration: reduceMotion ? 0 : 0.4 }} className="px-6 pb-4">
-          <div aria-hidden="true" className="mx-3 h-px bg-[#D3AF37]/60" />
+          <div aria-hidden="true" className="mx-3 h-px bg-[var(--color-gold)]/60" />
           <div className="flex max-h-[60vh] items-start gap-8 overflow-y-auto pt-3">
         <ul aria-label={label} className="flex min-w-0 flex-1 flex-wrap items-center gap-x-7 gap-y-2">
-          {filters.isPending ? <li role="status" className="px-4 py-3 text-sm text-[#D3AF37]">Loading…</li>
+          {filters.isPending ? <li role="status" className="px-4 py-3 text-[16px] leading-5 text-[var(--color-gold)]">Loading…</li>
             : filters.isError ? <li><button type="button" className={itemClass} onClick={() => void filters.refetch()}>Could not load items. Retry</button></li>
             : kind === "categories" ? (filters.data?.categories ?? [])
               .filter((item) => item.name.trim() && !/^(itest|test|e2e|mock|seed)[_-]/i.test(item.name.trim()))

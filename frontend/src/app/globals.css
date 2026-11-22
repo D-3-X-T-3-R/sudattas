@@ -115,11 +115,14 @@ html::-webkit-scrollbar {
   --color-line-strong: #CFC6B4;
   --color-ink: #2D2A26;
   --color-muted: #6B6257;
-  --color-green: #0F3D2E;
+  --color-green: #184A39;
+  --color-green-nav: var(--color-green);
   --color-green-2: #1E5B43;
-  --color-gold: #C9A646;
+  --color-gold: #C6AA62;
+  --color-gold-rgb: 198, 170, 98;
   --color-gold-soft: #E7CF82;
-  --color-focus: rgba(15, 61, 46, 0.32);
+  --color-gold-dark: #A37D34;
+  --color-focus: rgba(24,74,57, 0.32);
 
   --color-ivory: var(--color-bg-ivory);
   --color-warm-white: var(--color-surface);
@@ -132,7 +135,7 @@ html::-webkit-scrollbar {
   /* Tonal layering for alternating section rhythm */
   --color-section-alt: #F1E9D8;
   --color-deep: var(--color-green);
-  --color-deep-2: #143F30;
+  --color-deep-2: var(--color-green-nav);
   --color-on-deep: #F3EFE3;
   --color-on-deep-muted: rgba(243, 239, 227, 0.68);
 
@@ -144,8 +147,8 @@ html::-webkit-scrollbar {
 
   --shadow-soft: 0 8px 24px rgba(45, 42, 38, 0.06);
   --shadow-subtle: 0 2px 10px rgba(45, 42, 38, 0.05);
-  --shadow-action: 0 10px 24px rgba(15, 61, 46, 0.12);
-  --shadow-lift: 0 22px 48px rgba(15, 61, 46, 0.14);
+  --shadow-action: 0 10px 24px rgba(24,74,57, 0.12);
+  --shadow-lift: 0 22px 48px rgba(24,74,57, 0.14);
 
   --container-max: 2560px;
   --gutter-mobile: 16px;
@@ -159,7 +162,7 @@ html::-webkit-scrollbar {
   --admin-sidebar-text-muted: #6B6257;
   --admin-sidebar-hover: #F0E9DD;
   --admin-sidebar-active: #ECE3D4;
-  --admin-sidebar-accent: #0F3D2E;
+  --admin-sidebar-accent: var(--color-green);
   --admin-surface: #F6F1E7;
   --admin-surface-muted: #FBF8F2;
   --admin-border-subtle: rgba(110, 96, 74, 0.22);
@@ -263,7 +266,7 @@ textarea {
   border: 2px solid var(--color-surface);
   border-radius: 999px;
   background: var(--color-green);
-  box-shadow: 0 0 0 1px var(--color-line-strong), 0 3px 8px rgba(15, 61, 46, 0.2);
+  box-shadow: 0 0 0 1px var(--color-line-strong), 0 3px 8px rgba(24,74,57, 0.2);
   cursor: pointer;
 }
 
@@ -279,16 +282,16 @@ textarea {
   border: 2px solid var(--color-surface);
   border-radius: 999px;
   background: var(--color-green);
-  box-shadow: 0 0 0 1px var(--color-line-strong), 0 3px 8px rgba(15, 61, 46, 0.2);
+  box-shadow: 0 0 0 1px var(--color-line-strong), 0 3px 8px rgba(24,74,57, 0.2);
   cursor: pointer;
 }
 
 .storefront-range-input:focus-visible::-webkit-slider-thumb {
-  box-shadow: 0 0 0 4px var(--color-focus), 0 3px 8px rgba(15, 61, 46, 0.2);
+  box-shadow: 0 0 0 4px var(--color-focus), 0 3px 8px rgba(24,74,57, 0.2);
 }
 
 .storefront-range-input:focus-visible::-moz-range-thumb {
-  box-shadow: 0 0 0 4px var(--color-focus), 0 3px 8px rgba(15, 61, 46, 0.2);
+  box-shadow: 0 0 0 4px var(--color-focus), 0 3px 8px rgba(24,74,57, 0.2);
 }
 
 :focus-visible {
@@ -310,7 +313,7 @@ textarea {
 
 /* Solid forest-green background for feature and CTA sections */
 .bg-deep-feature {
-  background: #0F3D2E;
+  background: var(--color-green);
   color: var(--color-on-deep);
 }
 

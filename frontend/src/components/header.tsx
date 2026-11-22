@@ -1,10 +1,11 @@
 "use client";
 
 import { Fragment, useEffect, useState } from "react";
-import Image from "next/image";
+import { BrandLogo } from "@/components/brand-logo";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Search, Heart, ShoppingBag } from "lucide-react";
+
 import { Input } from "@/components/ui/input";
 import { DesktopNavDropdown } from "@/components/desktop-nav-dropdown";
 import { cn } from "@/lib/utils";
@@ -43,30 +44,14 @@ export interface HeaderProps {
   authButtons?: React.ReactNode;
 }
 
-function Logo({ className }: { className?: string }) {
-  return (
-    <Link href="/" aria-label="Sudatta's home" className={className}>
-      <Image
-        src="/logo.svg"
-        alt="Sudatta's Designer Boutique"
-        width={4403}
-        height={1306}
-        priority
-        unoptimized
-        className="h-12 w-auto object-contain lg:h-16"
-      />
-    </Link>
-  );
-}
-
 function WishlistLink({ wishCount, desktop = false }: { wishCount: number; desktop?: boolean }) {
   return (
     <Link
       href="/wishlist"
       className={cn(
-        "relative inline-flex h-10 w-10 items-center justify-center rounded-md text-[#D3AF37] transition-colors hover:text-[#E7CF82]",
+        "relative inline-flex h-10 w-10 items-center justify-center rounded-md text-[var(--color-gold)] transition-colors hover:text-[var(--color-gold-soft)]",
         desktop && "border border-transparent hover:border-[var(--color-line)]",
-        wishCount > 0 && "text-[#D3AF37]"
+        wishCount > 0 && "text-[var(--color-gold)]"
       )}
       aria-label="Wishlist"
     >
@@ -136,7 +121,7 @@ export function Header({
   return (
     <header
       className={cn(
-        "sticky top-0 z-40 w-full border-b border-[#103E2F] bg-[#103E2F]",
+        "sticky top-0 z-40 w-full border-b border-[var(--color-green-nav)] bg-[var(--color-green-nav)]",
         menuPresent && "z-[60]",
         scrolled && "shadow-[0_5px_18px_rgba(45,42,38,0.07)]"
       )}
@@ -152,7 +137,7 @@ export function Header({
             onClick={() => setMenuOpen(!menuOpen)}
             aria-label={menuOpen ? "Close menu" : "Open menu"}
             aria-expanded={menuOpen}
-            className="inline-flex h-11 w-11 items-center justify-center text-[#D3AF37] transition-colors hover:text-[#E7CF82]"
+            className="inline-flex h-11 w-11 items-center justify-center text-[var(--color-gold)] transition-colors hover:text-[var(--color-gold-soft)]"
           >
             <span aria-hidden="true" className="relative h-5 w-5">
               <span className={cn("absolute left-0 top-[3px] h-0.5 w-5 rounded-full bg-current transition-transform duration-200 motion-reduce:transition-none", menuOpen && "translate-y-[6px] rotate-45")} />
@@ -161,7 +146,7 @@ export function Header({
             </span>
           </button>
 
-          <Logo className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2" />
+          <BrandLogo className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2" />
 
           <span className="h-11 w-11" aria-hidden />
         </div>
@@ -178,16 +163,16 @@ export function Header({
               {NAV_LINKS.map((link) => (
                 <Fragment key={link.type === "route" ? link.href : link.id}>
                   {link.type === "section" && link.id === "collections" && (
-                    <Logo className="shrink-0" />
+                    <BrandLogo className="shrink-0" />
                   )}
                 {link.type === "route" ? (
                   <Link
                     key={link.href}
                     href={link.href}
-                    className="group relative whitespace-nowrap px-0.5 py-1 text-[17px] font-semibold uppercase tracking-[0.1em] text-[#D3AF37] transition-colors hover:text-[#E7CF82]"
+                    className="group relative whitespace-nowrap px-0.5 py-1 text-[17px] font-semibold uppercase tracking-[0.1em] text-[var(--color-gold)] transition-colors hover:text-[var(--color-gold-soft)]"
                   >
                     {link.label}
-                    <span className="absolute -bottom-1 left-0 h-px w-0 bg-[#D3AF37] transition-all group-hover:w-full" />
+                    <span className="absolute -bottom-1 left-0 h-px w-0 bg-[var(--color-gold)] transition-all group-hover:w-full" />
                   </Link>
                 ) : link.id === "category-collections" || link.id === "collections" ? (
                   <DesktopNavDropdown kind={link.id === "category-collections" ? "categories" : "moods"} navigate={navigate} />
@@ -196,10 +181,10 @@ export function Header({
                     key={link.id}
                     type="button"
                     onClick={() => navigate(link.id)}
-                    className="group relative whitespace-nowrap px-0.5 py-1 text-[17px] font-semibold uppercase tracking-[0.1em] text-[#D3AF37] transition-colors hover:text-[#E7CF82]"
+                    className="group relative whitespace-nowrap px-0.5 py-1 text-[17px] font-semibold uppercase tracking-[0.1em] text-[var(--color-gold)] transition-colors hover:text-[var(--color-gold-soft)]"
                   >
                     {link.label}
-                    <span className="absolute -bottom-1 left-0 h-px w-0 bg-[#D3AF37] transition-all group-hover:w-full" />
+                    <span className="absolute -bottom-1 left-0 h-px w-0 bg-[var(--color-gold)] transition-all group-hover:w-full" />
                   </button>
                 )}
                 </Fragment>
@@ -214,7 +199,7 @@ export function Header({
                 type="button"
                 onClick={() => setSearchOpen(!searchOpen)}
                 data-site-search
-                className="inline-flex h-10 w-10 items-center justify-center rounded-md border border-transparent text-[#D3AF37] transition-colors hover:border-[var(--color-line)] hover:text-[#E7CF82]"
+                className="inline-flex h-10 w-10 items-center justify-center rounded-md border border-transparent text-[var(--color-gold)] transition-colors hover:border-[var(--color-line)] hover:text-[var(--color-gold-soft)]"
                 aria-label="Search"
               >
                 <Search size={20} />
@@ -223,8 +208,8 @@ export function Header({
               <Link
                 href="/bag"
                 className={cn(
-                  "relative inline-flex h-10 w-10 items-center justify-center rounded-md border border-transparent text-[#D3AF37] transition-colors hover:border-[var(--color-line)] hover:text-[#E7CF82]",
-                  cartCount > 0 && "text-[#D3AF37]"
+                  "relative inline-flex h-10 w-10 items-center justify-center rounded-md border border-transparent text-[var(--color-gold)] transition-colors hover:border-[var(--color-line)] hover:text-[var(--color-gold-soft)]",
+                  cartCount > 0 && "text-[var(--color-gold)]"
                 )}
                 aria-label="Bag"
               >

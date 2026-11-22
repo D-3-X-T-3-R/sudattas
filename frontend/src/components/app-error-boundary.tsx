@@ -73,27 +73,27 @@ export class AppErrorBoundary extends Component<
               <div
                 className="eb-spin absolute inset-0 rounded-full"
                 style={{
-                  border: "1px dashed #a68b5b",
+                  border: "1px dashed var(--color-gold-dark)",
                   opacity: 0.35,
                 }}
               />
               {/* Ripple layers */}
               <div
                 className="eb-ripple-1 absolute rounded-full"
-                style={{ width: 56, height: 56, border: "1.5px solid #a68b5b" }}
+                style={{ width: 56, height: 56, border: "1.5px solid var(--color-gold-dark)" }}
               />
               <div
                 className="eb-ripple-2 absolute rounded-full"
-                style={{ width: 56, height: 56, border: "1.5px solid #a68b5b" }}
+                style={{ width: 56, height: 56, border: "1.5px solid var(--color-gold-dark)" }}
               />
               <div
                 className="eb-ripple-3 absolute rounded-full"
-                style={{ width: 56, height: 56, border: "1.5px solid #a68b5b" }}
+                style={{ width: 56, height: 56, border: "1.5px solid var(--color-gold-dark)" }}
               />
               {/* Centre dot */}
               <div
                 className="relative rounded-full"
-                style={{ width: 28, height: 28, background: "#a68b5b", opacity: 0.9 }}
+                style={{ width: 28, height: 28, background: "var(--color-gold-dark)", opacity: 0.9 }}
               />
             </div>
 
@@ -101,7 +101,7 @@ export class AppErrorBoundary extends Component<
             <div className="mt-10 text-center">
               <p
                 className="eb-fade-up uppercase tracking-[0.22em] text-xs font-semibold"
-                style={{ color: "#a68b5b" }}
+                style={{ color: "var(--color-gold-dark)" }}
               >
                 Sudatta&apos;s
               </p>

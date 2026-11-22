@@ -56,7 +56,7 @@ function StorefrontLoginDialog({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
-        className="max-w-sm max-md:!border-[var(--color-gold)] max-md:!bg-[#0F3D2E]"
+        className="max-w-sm max-md:!border-[var(--color-gold)] max-md:!bg-[var(--color-green)]"
         contentClassName="flex flex-col items-center px-8 py-10 text-center sm:px-10"
         headerClassName="max-md:hidden"
         aria-describedby="login-dialog-desc"

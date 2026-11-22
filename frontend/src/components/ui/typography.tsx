@@ -42,7 +42,7 @@ export function HeroHeading({
 }
 
 const sectionHeadingVariants = cva(
-  "font-display font-medium tracking-[-0.01em] leading-[1.12] text-[var(--color-ink)]",
+  "font-display font-normal tracking-[-0.01em] leading-[1.12] text-[var(--color-green)]",
   {
     variants: {
       size: {

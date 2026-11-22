@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { headers } from "next/headers";
-import { Plus_Jakarta_Sans, Playfair_Display } from "next/font/google";
+import { Montserrat, Playfair_Display } from "next/font/google";
+import localFont from "next/font/local";
 import "./globals.css";
 import { Providers } from "@/components/providers";
 import { StorefrontProvider } from "@/context/storefront-context";
@@ -18,11 +19,19 @@ const playfair = Playfair_Display({
   weight: ["400", "500", "600", "700"],
 });
 
-/** Body / UI: Plus Jakarta Sans */
-const sans = Plus_Jakarta_Sans({
+/** Body / UI: Montserrat */
+const sans = Montserrat({
   variable: "--font-sans",
   subsets: ["latin"],
   weight: ["400", "500", "600", "700"],
+});
+
+const brandHeading = localFont({
+  src: "./fonts/SudattasDesignerBoutique-Regular.ttf",
+  variable: "--font-brand-heading",
+  weight: "400",
+  style: "normal",
+  display: "swap",
 });
 
 export const metadata: Metadata = {
@@ -56,7 +65,7 @@ export default async function RootLayout({
         />
       </head>
       <body
-        className={`${playfair.variable} ${sans.variable} font-sans antialiased bg-[var(--background)] text-[var(--foreground)]`}
+        className={`${playfair.variable} ${sans.variable} ${brandHeading.variable} font-sans antialiased bg-[var(--background)] text-[var(--foreground)]`}
       >
         <div className="storefront-root min-h-screen w-full min-w-0">
           {storefrontGated ? (

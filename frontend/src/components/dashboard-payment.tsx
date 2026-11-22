@@ -18,7 +18,7 @@ const chartTheme = {
 };
 
 // Fixed brand colors for the two payment modes — stable across the donut, the trend line, and the matrix.
-const COD_HEX = "#C9A646";
+const COD_HEX = "#C6AA62";
 const PREPAID_HEX = "#1E5B43";
 const OTHER_HEX = "#c3c2b7";
 

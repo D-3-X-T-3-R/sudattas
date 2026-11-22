@@ -84,9 +84,9 @@ export function ArrowRightIcon(props: IconProps) {
 export function GoldDivider() {
   return (
     <div className="flex items-center gap-3">
-      <div className="h-px flex-1 bg-gradient-to-r from-transparent via-[#C9A646]/65 to-transparent" />
-      <div className="h-1.5 w-1.5 rounded-full bg-[#C9A646]" />
-      <div className="h-px flex-1 bg-gradient-to-r from-transparent via-[#C9A646]/65 to-transparent" />
+      <div className="h-px flex-1 bg-gradient-to-r from-transparent via-[var(--color-gold)]/65 to-transparent" />
+      <div className="h-1.5 w-1.5 rounded-full bg-[var(--color-gold)]" />
+      <div className="h-px flex-1 bg-gradient-to-r from-transparent via-[var(--color-gold)]/65 to-transparent" />
     </div>
   );
 }

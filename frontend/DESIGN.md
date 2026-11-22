@@ -1,158 +1,148 @@
 ---
 name: Heritage Luxe
 colors:
-  surface: '#fbf9f8'
-  surface-dim: '#dbd9d9'
-  surface-bright: '#fbf9f8'
-  surface-container-lowest: '#ffffff'
-  surface-container-low: '#f5f3f3'
-  surface-container: '#efeded'
-  surface-container-high: '#eae8e7'
-  surface-container-highest: '#e4e2e2'
-  on-surface: '#1b1c1c'
-  on-surface-variant: '#414845'
-  inverse-surface: '#303030'
-  inverse-on-surface: '#f2f0f0'
-  outline: '#727975'
-  outline-variant: '#c1c8c3'
-  surface-tint: '#466559'
-  primary: '#001b12'
-  on-primary: '#ffffff'
-  primary-container: '#123026'
-  on-primary-container: '#79998b'
-  inverse-primary: '#adcebf'
-  secondary: '#775a19'
-  on-secondary: '#ffffff'
-  secondary-container: '#fed488'
-  on-secondary-container: '#785a1a'
-  tertiary: '#161714'
-  on-tertiary: '#ffffff'
-  tertiary-container: '#2a2b28'
-  on-tertiary-container: '#93928e'
-  error: '#ba1a1a'
-  on-error: '#ffffff'
-  error-container: '#ffdad6'
-  on-error-container: '#93000a'
-  primary-fixed: '#c9eadb'
-  primary-fixed-dim: '#adcebf'
-  on-primary-fixed: '#022017'
-  on-primary-fixed-variant: '#2f4d41'
-  secondary-fixed: '#ffdea5'
-  secondary-fixed-dim: '#e9c176'
-  on-secondary-fixed: '#261900'
-  on-secondary-fixed-variant: '#5d4201'
-  tertiary-fixed: '#e4e2dd'
-  tertiary-fixed-dim: '#c8c6c2'
-  on-tertiary-fixed: '#1b1c19'
-  on-tertiary-fixed-variant: '#474744'
-  background: '#fbf9f8'
-  on-background: '#1b1c1c'
-  surface-variant: '#e4e2e2'
+  background: '#F6F3EA'
+  parchment: '#F3EEE4'
+  muted-background: '#EFE8DC'
+  surface: '#FBF9F4'
+  surface-soft: '#F8F5EE'
+  section-alt: '#F1E9D8'
+  ink: '#2D2A26'
+  muted-text: '#6B6257'
+  line: '#DED7C8'
+  line-strong: '#CFC6B4'
+  green: '#184A39'
+  green-hover: '#1E5B43'
+  gold: '#C6AA62'
+  gold-soft: '#E7CF82'
+  gold-dark: '#A37D34'
+  on-deep: '#F3EFE3'
+  on-deep-muted: 'rgba(243, 239, 227, 0.68)'
+  accent-brown: '#715A36'
 typography:
-  headline-xl:
+  display:
     fontFamily: Playfair Display
-    fontSize: 48px
-    fontWeight: '600'
-    lineHeight: '1.2'
-    letterSpacing: -0.02em
-  headline-lg:
-    fontFamily: Playfair Display
-    fontSize: 32px
-    fontWeight: '500'
-    lineHeight: '1.3'
-  headline-md:
-    fontFamily: Playfair Display
-    fontSize: 24px
-    fontWeight: '500'
-    lineHeight: '1.4'
-  body-lg:
+    weights: [400, 500, 600, 700]
+    variable: '--font-display'
+  body-ui:
+    fontFamily: Montserrat
+    weights: [400, 500, 600, 700]
+    variable: '--font-sans'
+  custom-loaded:
     fontFamily: Sudattas Designer Boutique
-    fontSize: 18px
-    fontWeight: '400'
-    lineHeight: '1.6'
-  body-md:
-    fontFamily: Sudattas Designer Boutique
-    fontSize: 16px
-    fontWeight: '400'
-    lineHeight: '1.6'
-  label-sm:
-    fontFamily: Sudattas Designer Boutique
-    fontSize: 12px
-    fontWeight: '600'
-    lineHeight: '1.2'
-    letterSpacing: 0.1em
+    weights: [400]
+    variable: '--font-brand-heading'
+    status: loaded but not currently referenced by component styles
 rounded:
-  sm: 0.125rem
-  DEFAULT: 0.25rem
+  xs: 0.125rem
+  sm: 0.25rem
   md: 0.375rem
   lg: 0.5rem
   xl: 0.75rem
-  full: 9999px
 spacing:
-  container-max: 1280px
-  stack-unit: 8px
-  section-padding: 80px
-  gutter: 24px
-  margin-page: 40px
+  container-max: 2560px
+  gutter-mobile: 16px
+  gutter-tablet: 16px
+  section-top-mobile: 40px
+  section-top-desktop: 64px
+  compact-section-top-mobile: 24px
+  compact-section-top-desktop: 40px
 ---
 
-## Brand & Style
+## Scope and source of truth
 
-This design system embodies the essence of high-end Indian couture—blending timeless tradition with a clean, contemporary editorial aesthetic. The brand personality is regal yet accessible, sophisticated, and deeply rooted in craftsmanship. 
+This document describes the current frontend implementation, including intentional exceptions. It does not prescribe changes to backend invoices or email templates. Component-specific classes can override the shared defaults.
 
-The visual style is **Minimalist-Luxury**. It leverages generous whitespace (macro-typography) and a restricted, high-contrast color palette to allow product photography to serve as the primary visual driver. The interface uses subtle cues from classical publishing to create a sense of "boutique" exclusivity, moving away from cluttered e-commerce patterns toward a curated, gallery-like experience.
+Primary sources are [global tokens](src/app/globals.css), [font loading](src/app/layout.tsx), [typography](src/components/ui/typography.tsx), and [theme values for inline styles](src/lib/theme.ts).
 
-## Colors
+## Brand and palette
 
-The palette is anchored by **Deep Forest Green**, evoking stability and heritage, and **Muted Gold**, used sparingly for high-value accents, iconography, and call-to-action highlights. 
+The storefront pairs forest green and muted gold with warm ivory surfaces and product photography. Use shared color tokens rather than adding new hardcoded brand shades.
 
-- **Primary:** Forest Green (#123026) is the core brand identifier, used for major buttons, headings, and immersive backgrounds.
-- **Secondary:** Gold (#C5A059) provides a metallic warmth for decorative elements and hover states.
-- **Surface:** The background utilizes a warm, off-white "Parchment" (#F9F7F2) rather than pure white to soften the digital experience and mimic high-quality stationery.
-- **Typography:** Deep charcoal and grays are used for body text to ensure readability without the harshness of pure black.
+| Token | Value | Current use |
+|---|---|---|
+| `--color-green` | `#184A39` | Main green: header, announcement banner, buttons, product names/prices, and dark sections |
+| `--color-green-2` | `#1E5B43` | Green button and link hover states |
+| `--color-gold` | `#C6AA62` | Navigation text/icons, dividers, outlines, badges, and gold buttons |
+| `--color-gold-soft` | `#E7CF82` | Light gold highlights and hover states |
+| `--color-gold-dark` | `#A37D34` | Gold text and decoration on pale surfaces, including checkout labels and the error screen |
+| `--color-ink` | `#2D2A26` | Default body text and headings without a green override |
+| `--color-muted` | `#6B6257` | Secondary text |
+| `--color-on-deep` | `#F3EFE3` | Light text on green sections |
+
+`--color-green-nav`, `--color-deep`, and `--color-deep-2` resolve to the main green. `--color-accent-green` resolves to hover green, and `--color-accent-gold` resolves to muted gold. The banner and navbar currently share the same green.
+
+The pale mobile profile backgrounds (`#EAF4F1`, `#F7FAF6`), admin chart/status colors, and Google sign-in logo colors are separate from the two-color brand green palette. Admin surfaces also have their own warm neutral tokens in `globals.css`.
 
 ## Typography
 
-This design system employs a high-contrast typographic pairing to balance tradition and modernity. 
+The layout loads three font families. Playfair Display and Montserrat use `next/font/google`; Sudattas Designer Boutique is loaded locally from `src/app/fonts/SudattasDesignerBoutique-Regular.ttf`. The custom font variable is available on the body but currently has no component consumers. Do not assume section headings use it.
 
-**Playfair Display** (Serif) is reserved for headlines and large display quotes. It carries the weight of the brand's elegance and should be set with slightly tighter tracking in large sizes to emphasize its editorial grace.
+| Element | Font and weight | Size and color |
+|---|---|---|
+| Default body/UI | Montserrat; weight set per component | Warm charcoal by default |
+| Shared `HeroHeading` | Playfair Display, 600 | Default: 2.5rem / 3.4rem / 4.5rem / 5.25rem across base/sm/md/lg; charcoal, or light text when inverse |
+| Small `HeroHeading` | Playfair Display, 600 | 2rem / 2.6rem / 3.4rem / 3.9rem across base/sm/md/lg |
+| Shared `SectionHeading` | Playfair Display, 400 | Default: 1.9rem / 2.4rem / 2.65rem across base/md/lg; main green |
+| Large `SectionHeading` | Playfair Display, 400 | 2.2rem / 2.75rem / 3.25rem across base/md/lg |
+| Explore heading | Playfair Display, 400 | 2rem, then 2.5rem at md; main green |
+| Product card name | Playfair Display | 1.05rem, then 1.25rem at sm; main green |
+| Product card price | Montserrat, 600 | 14px, then 16px at sm; main green |
+| Desktop navigation | Montserrat, 600 | 17px, uppercase, 0.1em tracking; muted gold |
+| Desktop submenu | Montserrat; View all uses 600 | 16px with 20px line height; muted gold |
+| Announcement marquee | Montserrat, 600 | 13px with 20.5px line height, uppercase, 0.22em tracking; light text |
+| Kicker labels | Montserrat, 600 | 11px, uppercase, 0.24em tracking; muted, gold, or inverse-muted |
+| Newsletter heading | Montserrat, 600 | `clamp(1rem, 5vw, 3rem)`, no wrapping; light text |
 
-**Sudattas Designer Boutique** (Sans-Serif) handles all functional and body content. Its modern, geometric roots provide a clean counterpoint to the serif, ensuring the interface feels current and highly legible across devices. Small labels and navigation items should utilize uppercase styling with increased letter spacing to create an "airier" boutique feel.
+Shared hero headings use -0.02em tracking and 1.08 line height. Shared section headings use -0.01em tracking and 1.12 line height; their inverse variant uses light text. “Signature Moods & Collections” uses the shared section-heading component. “Get the next drop first.” explicitly overrides the hero font with Montserrat.
 
-## Layout & Spacing
+Product names and prices in cards, collection listings, detail pages, wishlist cards, and bag/cart use main green. Quick view is an exception: its name remains charcoal and its price uses muted gold. Order IDs and shipment tracking codes can use the system monospace stack.
 
-The design system utilizes a **Fixed Grid** philosophy for desktop screens to maintain a focused, centered "magazine" feel, transitioning to a fluid model for mobile. 
+## Logo
 
-A 12-column grid provides the structural foundation, but the rhythm is defined by "intentional emptiness." Spacing between major sections should be expansive (80px+) to prevent the premium products from feeling crowded. Content is often organized into asymmetric compositions or centered layouts to break away from standard "row-after-row" e-commerce tropes.
+[BrandLogo](src/components/brand-logo.tsx) is shared by the navbar and footer. Both use `/logo.svg`, preserving its original geometry and flat gold source (`#D3AF37`). `/logo.png` is used by organization metadata. Other sign-in/admin logo placements still render the source SVG without the shared metallic overlay.
 
-## Elevation & Depth
+The metallic finish is a separate decorative layer masked to the SVG, not an edit to the artwork. Its 175-degree gradient uses these stops:
 
-To maintain a sophisticated and flat "printed matter" aesthetic, this design system avoids heavy drop shadows. Instead, depth is communicated through:
+`#966128 0% → #B88B2C 20% → #D3AF37 34% → #FFF0B5 46% → #EFD27C 52% → #B7832E 64% → #D6AA47 80% → #F3DC8D 100%`
 
-- **Tonal Layering:** Using subtle shifts between the Parchment background and slightly lighter or darker surface containers to define content areas.
-- **Low-Contrast Outlines:** Product cards and input fields use ultra-thin (1px) borders in a muted gold or light gray rather than shadows.
-- **Overlapping Elements:** Large typography occasionally overlaps imagery to create a sense of Z-axis depth without technical effects.
-- **Micro-shadows:** Only used on primary action buttons or floating navigation bars, using a highly diffused, low-opacity (5-10%) tint of the Forest Green color.
+These colors belong to the logo finish, not the general UI gold palette. The gradient background is sized to 160% × 180%. Current animation moves its background position from `20% 20%` to `80% 80%` and back over 18 seconds, repeating with ease-in-out. Reduced motion holds it at `50% 50%`. The logo shape remains stationary.
 
-## Shapes
+Navbar logo height is 48px on mobile and 64px from lg upward, with automatic width. The footer logo is 288px wide, constrained to its container, with proportional height. Both are accessible home links; the decorative overlay is hidden from assistive technology.
 
-The shape language is primarily **Soft** and structured. While the products (ethnic wear) are organic and flowing, the UI containers use subtle 4px (0.25rem) corner radii to provide a sense of architectural precision. 
+## Navigation and dropdowns
 
-Buttons and input fields maintain these soft corners, avoiding fully rounded "pill" shapes which can appear too casual for a high-end luxury brand. Product imagery should remain sharp-edged or use the same subtle radius to feel like matted photographs.
+The header is sticky with a green background. Desktop navigation appears at lg (1024px); mobile uses a centered logo, menu toggle/drawer, and separate bottom utilities.
 
-## Components
+Desktop order is Home, Categories, New Arrivals, logo, Moods, Explore, About Us. The navigation spans the full grid width below 2xl (1536px), with action buttons on a second row at the right. At 2xl, the navigation occupies the middle column between equal flexible side columns and the actions sit on the right in the same row. Desktop wrapper vertical padding is 2px on each side.
 
-### Buttons
-Primary buttons are solid Forest Green with white or gold text, utilizing a rectangular shape with a subtle radius. Secondary buttons should be ghost-style with a thin gold border. All buttons use uppercase label styling for a formal tone.
+Categories and Moods use horizontal, wrapping dropdown lists. Items occupy the left flexible area; View all and its right arrow sit at the far right. The panel attaches directly beneath the navigation, with an inset 1px gold divider and no separate card border or box-style item hover background. Links use animated gold underlines and light-gold hover text.
 
-### Cards
-Product cards are minimal, featuring full-bleed imagery. Product names are set in the body-serif style, while prices are set in the sans-serif for clarity. "New Arrival" or "Limited" tags should be small, high-contrast labels in gold.
+Dropdowns open on hover or click. Arrow Down opens and focuses the first available item; Tab follows normal focus order; Escape closes and returns focus to the trigger. Outside pointer interaction and focus leaving the dropdown close it. Pointer leave schedules a 180ms close, retaining the panel while focus remains inside. Closed panels are inert and hidden from assistive technology.
 
-### Input Fields
-Forms utilize "Floating Label" or minimal underline styles to reduce visual clutter. The focus state is indicated by a Forest Green border and a subtle weight change in the label.
+Panel height, opacity, and a 12px vertical offset animate over 400ms. The chevron rotates through 180 degrees over 400ms. Reduced motion disables these transitions. Lists use the same listed-only filter endpoint/cache key as the mobile menu. Categories link to collection slugs; moods set the pending mood and navigate to the shop section. Loading and retry states are included.
 
-### Chips & Filters
-Filter tags use a tonal background (Parchment-darker) with no borders, appearing as seamless extensions of the interface.
+The announcement marquee scrolls continuously over 40 seconds and pauses on hover. Its 6px vertical padding and 20.5px line height keep the banner compact.
 
-### Navigation
-The main navigation is centered and spacious, using the serif typeface for main categories and sans-serif for utility links (About, Account). A thin gold divider separates the top-bar utility from the primary browsing menu.
+## Layout, surfaces, and shapes
+
+The shared container is fluid up to 2560px with 16px horizontal gutters. The `Section` primitive supplies top padding of 40px on mobile and 64px from md (768px), or 24px/40px in compact mode. Full-width sections omit container constraints; individual sections can override padding. There is no universal 12-column grid or mandatory 80px section spacing.
+
+The main background is ivory (`#F6F3EA`); surface panels use `#FBF9F4`, soft surfaces use `#F8F5EE`, and alternate sections use `#F1E9D8`. Lines use `#DED7C8` or the stronger `#CFC6B4`. Dark sections use green with light text.
+
+Radius tokens range from 2px to 12px. Components also use Tailwind radii, larger custom corners, circular controls, and pill-shaped buttons in newsletter/checkout flows. Product images commonly use a 2:3 aspect ratio and subtle rounded borders.
+
+Soft and subtle shadows use charcoal at 5–6% opacity. Action and lift shadows use main green at 12–14%; focused controls use a green ring at 32%. Individual overlays and checkout panels can use larger shadows.
+
+## Controls and commerce components
+
+- Shared buttons use Montserrat, semibold uppercase text, 0.14em tracking, rounded-md corners, focus rings, and disabled opacity. Default height is 44px; small is 36px, large is 48px, and icon buttons are 40px square.
+- Primary buttons use main green with white text and hover green on interaction. Outline buttons use surface backgrounds and stronger neutral borders, changing to a gold border/green text on hover. Ghost buttons use a transparent background with a soft-surface hover.
+- The shared input is a 44px-high bordered surface field with rounded-md corners. Focus changes its border to green, background to white, and adds a focus ring. Profile fields additionally use floating labels; not all forms use underline-only fields.
+- Product cards emphasize photography, with names and prices below. Detail pages use larger type; quick-view styling retains the color exception documented above.
+- Filters combine bordered sections, checkbox rows, rounded hover surfaces, and green range tracks. They are not universally borderless chips.
+- The footer uses the shared metallic logo, a four-column grid from md, and light/muted text on green. The newsletter section uses the single-line Montserrat heading and a gold subscription action.
+
+## Maintaining this document
+
+Update this document when shared tokens, font assignments, logo effects, breakpoints, or interaction styles change. Verify against the current code rather than earlier design proposals. Keep component exceptions explicit, and keep `src/lib/theme.ts` aligned with CSS tokens when changing shared colors.

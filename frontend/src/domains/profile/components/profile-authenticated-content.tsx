@@ -1,4 +1,4 @@
-﻿/* eslint-disable max-lines, max-lines-per-function */
+/* eslint-disable max-lines, max-lines-per-function */
 "use client";
 
 import Image from "next/image";
@@ -734,7 +734,7 @@ function ProfileSidebarItem({
       aria-current={active ? "page" : undefined}
       className={`profile-mobile-tab flex aspect-square w-14 items-center justify-center justify-self-center rounded-full border p-0 text-center transition duration-300 lg:aspect-auto lg:w-full lg:justify-start lg:gap-3 lg:rounded-md lg:border-y-0 lg:border-r-0 lg:border-l-2 lg:px-4 lg:py-3 lg:text-left ${
         active
-          ? "border-2 border-[#D7B261] bg-[#0F3D2E] text-white shadow-[0_8px_18px_rgba(15,61,46,0.18)] lg:border-[var(--color-gold)] lg:bg-[var(--color-surface-soft)] lg:text-[var(--color-green)] lg:shadow-none"
+          ? "border-2 border-[var(--color-gold)] bg-[var(--color-green)] text-white shadow-[0_8px_18px_rgba(24,74,57,0.18)] lg:border-[var(--color-gold)] lg:bg-[var(--color-surface-soft)] lg:text-[var(--color-green)] lg:shadow-none"
           : "border-transparent bg-transparent text-[var(--color-green)] hover:bg-transparent lg:border-transparent lg:text-[var(--color-ink)] lg:hover:bg-[var(--color-surface-soft)] lg:hover:text-[var(--color-green)]"
       }`}
     >
@@ -1094,7 +1094,7 @@ export function ProfileAuthenticatedContent({
           <div className="flex flex-col items-center justify-center rounded-2xl px-4 pb-2 pt-1 text-center lg:min-h-[196px] lg:items-start lg:rounded-lg lg:bg-[var(--color-green)] lg:p-6 lg:text-left">
             <Kicker tone="inverse" className="hidden lg:block">Sudatta&apos;s</Kicker>
             <div className="flex w-full max-w-sm flex-row items-center justify-center gap-4 lg:mt-6 lg:max-w-none lg:justify-start">
-              <div className="relative flex h-24 w-24 shrink-0 items-center justify-center overflow-hidden rounded-full border-2 border-[var(--color-gold)] bg-[var(--color-surface)] text-[var(--color-green)] shadow-[0_0_0_5px_rgba(201,166,70,0.12)] lg:h-16 lg:w-16 lg:border lg:border-[var(--color-gold)]/30 lg:bg-white/5 lg:text-[var(--color-gold-soft)] lg:shadow-[0_0_0_4px_rgba(201,166,70,0.08)]">
+              <div className="relative flex h-24 w-24 shrink-0 items-center justify-center overflow-hidden rounded-full border-2 border-[var(--color-gold)] bg-[var(--color-surface)] text-[var(--color-green)] shadow-[0_0_0_5px_rgba(var(--color-gold-rgb),0.12)] lg:h-16 lg:w-16 lg:border lg:border-[var(--color-gold)]/30 lg:bg-white/5 lg:text-[var(--color-gold-soft)] lg:shadow-[0_0_0_4px_rgba(var(--color-gold-rgb),0.08)]">
                 {profileImage ? (
                   <Image
                     src={profileImage}

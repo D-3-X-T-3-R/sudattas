@@ -90,7 +90,7 @@ function makeOverlay(imageSrc: string, rect: ProductTransitionOrigin["rect"]): H
   image.style.pointerEvents = "none";
   image.style.objectFit = "cover";
   image.style.borderRadius = "0.375rem";
-  image.style.boxShadow = "0 22px 48px rgba(15, 61, 46, 0.18)";
+  image.style.boxShadow = "0 22px 48px rgba(24,74,57, 0.18)";
   setRect(image, rect);
   document.body.appendChild(image);
   return image;

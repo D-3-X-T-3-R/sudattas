@@ -74,7 +74,7 @@ export function BagLineCard({
           <div className="md:flex md:items-start md:justify-between md:gap-3">
             <div className="min-w-0">
               <Link href={`/product/${product.id}`}>
-                <p className="line-clamp-2 font-display text-[1.08rem] leading-[1.12] text-[var(--color-ink)] md:text-2xl">
+                <p className="line-clamp-2 font-display text-[1.08rem] leading-[1.12] text-[var(--color-green)] md:text-2xl">
                   {product.name}
                 </p>
               </Link>
@@ -84,7 +84,7 @@ export function BagLineCard({
                 </p>
               ) : null}
             </div>
-            <p className="mt-2 font-sans text-base font-semibold leading-tight text-[var(--color-ink)] md:mt-0 md:shrink-0 md:text-xl">
+            <p className="mt-2 font-sans text-base font-semibold leading-tight text-[var(--color-green)] md:mt-0 md:shrink-0 md:text-xl">
               {formatInrFromPaise(qty * (product.pricePaise ?? Math.round(product.price * 100)))}
             </p>
           </div>
