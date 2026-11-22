@@ -54,10 +54,10 @@ function AdminLoginForm() {
     <div className="flex min-h-screen items-center justify-center bg-[var(--color-bg-ivory)] px-4 py-10">
       <section className="w-full max-w-md rounded-2xl border border-[var(--color-line)] bg-[var(--color-surface)] p-9 text-center shadow-[var(--shadow-soft)]">
         <Image
-          src="/logo.png"
+          src="/logo.svg"
           alt="Sudatta's"
-          width={170}
-          height={52}
+          width={4403}
+          height={1306}
           className="mx-auto h-9 w-auto"
         />
         <Kicker className="mt-5">Admin Access</Kicker>

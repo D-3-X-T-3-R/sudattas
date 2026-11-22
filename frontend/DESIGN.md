@@ -66,17 +66,17 @@ typography:
     fontWeight: '500'
     lineHeight: '1.4'
   body-lg:
-    fontFamily: Plus Jakarta Sans
+    fontFamily: Sudattas Designer Boutique
     fontSize: 18px
     fontWeight: '400'
     lineHeight: '1.6'
   body-md:
-    fontFamily: Plus Jakarta Sans
+    fontFamily: Sudattas Designer Boutique
     fontSize: 16px
     fontWeight: '400'
     lineHeight: '1.6'
   label-sm:
-    fontFamily: Plus Jakarta Sans
+    fontFamily: Sudattas Designer Boutique
     fontSize: 12px
     fontWeight: '600'
     lineHeight: '1.2'
@@ -117,7 +117,7 @@ This design system employs a high-contrast typographic pairing to balance tradit
 
 **Playfair Display** (Serif) is reserved for headlines and large display quotes. It carries the weight of the brand's elegance and should be set with slightly tighter tracking in large sizes to emphasize its editorial grace.
 
-**Plus Jakarta Sans** (Sans-Serif) handles all functional and body content. Its modern, geometric roots provide a clean counterpoint to the serif, ensuring the interface feels current and highly legible across devices. Small labels and navigation items should utilize uppercase styling with increased letter spacing to create an "airier" boutique feel.
+**Sudattas Designer Boutique** (Sans-Serif) handles all functional and body content. Its modern, geometric roots provide a clean counterpoint to the serif, ensuring the interface feels current and highly legible across devices. Small labels and navigation items should utilize uppercase styling with increased letter spacing to create an "airier" boutique feel.
 
 ## Layout & Spacing
 

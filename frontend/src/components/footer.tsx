@@ -14,11 +14,11 @@ export function Footer({ goTo }: FooterProps) {
       <div className="mx-auto grid w-full max-w-[var(--container-max)] gap-10 px-[var(--gutter-mobile)] md:grid-cols-4 md:px-[var(--gutter-tablet)]">
         <div>
           <Image
-            src="/hero/sudattas-logo.png"
+            src="/logo.svg"
             alt="Sudatta's"
-            width={1413}
-            height={840}
-            className="h-32 w-auto md:h-40"
+            width={4403}
+            height={1306}
+            className="h-auto w-64 max-w-full"
           />
           <p className="mt-5 max-w-xs text-sm leading-relaxed text-[var(--color-on-deep-muted)]">
             Handcrafted Indian occasionwear that feels timeless, elegant, and

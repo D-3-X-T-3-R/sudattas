@@ -63,13 +63,13 @@ function StorefrontLoginDialog({
       >
         <div className="flex w-full justify-center">
           <Image
-            src="/hero/sudattas-logo.png"
+            src="/logo.svg"
             alt="Sudatta's Designer Boutique"
-            width={220}
-            height={130}
+            width={4403}
+            height={1306}
             priority
             unoptimized
-            className="h-28 w-auto object-contain md:h-12"
+            className="h-auto w-64 max-w-full object-contain md:w-48"
           />
         </div>
 

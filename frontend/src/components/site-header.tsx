@@ -86,7 +86,7 @@ export function SiteHeader() {
           status === "authenticated" ? (
             <Link
               href="/profile"
-              className="inline-flex h-9 items-center gap-2 rounded-md border border-[var(--color-line)] bg-[var(--color-surface)] px-3 text-[11px] font-semibold uppercase tracking-[0.14em] text-[var(--color-ink)] transition-colors hover:border-[var(--color-gold)] hover:text-[var(--color-green)]"
+              className="inline-flex h-9 items-center gap-2 rounded-md border border-[#D3AF37]/40 bg-transparent px-3 text-[11px] font-semibold uppercase tracking-[0.14em] text-[#D3AF37] transition-colors hover:border-[#D3AF37] hover:text-[#E7CF82]"
               aria-label="Open profile"
             >
               <User size={14} />
@@ -96,7 +96,7 @@ export function SiteHeader() {
             <button
               type="button"
               onClick={() => openLogin(pathname || "/")}
-              className="inline-flex h-9 items-center gap-2 rounded-md border border-[var(--color-line)] bg-[var(--color-surface)] px-3 text-[11px] font-semibold uppercase tracking-[0.14em] text-[var(--color-ink)] transition-colors hover:border-[var(--color-gold)] hover:text-[var(--color-green)]"
+              className="inline-flex h-9 items-center gap-2 rounded-md border border-[#D3AF37]/40 bg-transparent px-3 text-[11px] font-semibold uppercase tracking-[0.14em] text-[#D3AF37] transition-colors hover:border-[#D3AF37] hover:text-[#E7CF82]"
               aria-label="Sign in"
             >
               <User size={14} />

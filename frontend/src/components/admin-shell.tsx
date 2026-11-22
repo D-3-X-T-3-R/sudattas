@@ -125,10 +125,10 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
         <div className="flex h-[72px] items-center justify-between border-b border-[var(--admin-border-subtle)] px-5">
           <Link href={ADMIN_BASE} className="flex items-center gap-3">
             <Image
-              src="/logo.png"
+              src="/logo.svg"
               alt="Sudatta's"
-              width={130}
-              height={37}
+              width={4403}
+              height={1306}
               className="h-8 w-auto"
             />
           </Link>
