@@ -1,0 +1,32 @@
+import { gqlAdmin } from "@/lib/graphqlAdmin";
+
+export async function uploadProductImage(file: File, productId: string, displayOrder: number) {
+  const contentType = file.type || "application/octet-stream";
+  const data = await gqlAdmin<{
+    getPresignedUploadUrl?: Array<{ uploadUrl: string; key: string }>;
+  }>(
+    `query GetPresignedUploadUrl($input: GetPresignedUploadUrl!) {
+      getPresignedUploadUrl(input: $input) { uploadUrl key }
+    }`,
+    { input: { productId, filename: file.name, contentType, displayOrder } }
+  );
+  const upload = data.getPresignedUploadUrl?.[0];
+  if (!upload?.uploadUrl || !upload.key) {
+    throw new Error("The server did not provide an image upload URL.");
+  }
+
+  let response: Response;
+  try {
+    response = await fetch(upload.uploadUrl, {
+      method: "PUT",
+      headers: { "Content-Type": contentType },
+      body: file,
+    });
+  } catch {
+    throw new Error("The browser could not reach Cloudflare R2. Check the connection and whether the bucket allows uploads from this admin site.");
+  }
+  if (!response.ok) {
+    throw new Error(`Cloudflare R2 rejected the upload (HTTP ${response.status}).`);
+  }
+  return upload.key;
+}

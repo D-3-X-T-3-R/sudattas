@@ -2,9 +2,12 @@
 
 import Image from "next/image";
 import Link from "next/link";
+import { useId } from "react";
 import { Heart } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { ProductStatusRibbon } from "@/components/product-status-ribbon";
 import { INR } from "@/lib/constants";
+import { productKnownStock } from "@/lib/product-stock";
 import type { Product } from "@/lib/schemas";
 import { cn } from "@/lib/utils";
 
@@ -44,6 +47,8 @@ export function ProductCard({
   featured = false,
   transitionScope = "products",
 }: ProductCardProps) {
+  const soldOut = productKnownStock(product) === 0;
+  const stockLabelId = useId();
   const hasHoverImage = !!product.hoverImage && product.hoverImage !== product.image;
   const transitionKey = `${transitionScope}:${product.id}`;
 
@@ -67,6 +72,7 @@ export function ProductCard({
           }}
           className="relative block w-full text-left aspect-[2/3]"
           aria-label={`View ${product.name}`}
+          aria-describedby={soldOut ? stockLabelId : undefined}
         >
           <Image
             src={product.image || PLACEHOLDER_IMAGE}
@@ -91,9 +97,7 @@ export function ProductCard({
           ) : null}
         </Link>
 
-        <span className="pointer-events-none absolute left-3 top-3 rounded-full border border-[var(--color-line)] bg-[var(--color-surface)]/90 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.2em] text-[var(--color-green)] backdrop-blur-sm">
-          New
-        </span>
+        <ProductStatusRibbon soldOut={soldOut} id={soldOut ? stockLabelId : undefined} />
 
         <Button
           variant="outline"
