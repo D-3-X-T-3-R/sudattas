@@ -3,6 +3,7 @@
 import { createContext, useContext, useMemo, useState } from "react";
 import { signIn } from "next-auth/react";
 import Image from "next/image";
+import { BRAND_LOGO_IMAGE } from "@/lib/brand-logo";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Kicker, SectionHeading } from "@/components/ui/typography";
@@ -63,10 +64,8 @@ function StorefrontLoginDialog({
       >
         <div className="flex w-full justify-center">
           <Image
-            src="/logo.svg"
+            {...BRAND_LOGO_IMAGE}
             alt="Sudatta's Designer Boutique"
-            width={4403}
-            height={1306}
             priority
             unoptimized
             className="h-auto w-64 max-w-full object-contain md:w-48"

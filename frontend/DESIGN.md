@@ -28,11 +28,10 @@ typography:
     fontFamily: Montserrat
     weights: [400, 500, 600, 700]
     variable: '--font-sans'
-  custom-loaded:
-    fontFamily: Sudattas Designer Boutique
+  section-heading:
+    fontFamily: Allura
     weights: [400]
-    variable: '--font-brand-heading'
-    status: loaded but not currently referenced by component styles
+    variable: '--font-allura-heading'
 rounded:
   xs: 0.125rem
   sm: 0.25rem
@@ -76,33 +75,33 @@ The pale mobile profile backgrounds (`#EAF4F1`, `#F7FAF6`), admin chart/status c
 
 ## Typography
 
-The layout loads three font families. Playfair Display and Montserrat use `next/font/google`; Sudattas Designer Boutique is loaded locally from `src/app/fonts/SudattasDesignerBoutique-Regular.ttf`. The custom font variable is available on the body but currently has no component consumers. Do not assume section headings use it.
+The layout loads Playfair Display, Montserrat, and Allura from Google Fonts. The main homepage hero uses Playfair Display Semibold. Section headings use Allura Regular with a 0.3px stroke, and product names use Montserrat.
 
 | Element | Font and weight | Size and color |
 |---|---|---|
 | Default body/UI | Montserrat; weight set per component | Warm charcoal by default |
-| Shared `HeroHeading` | Playfair Display, 600 | Default: 2.5rem / 3.4rem / 4.5rem / 5.25rem across base/sm/md/lg; charcoal, or light text when inverse |
-| Small `HeroHeading` | Playfair Display, 600 | 2rem / 2.6rem / 3.4rem / 3.9rem across base/sm/md/lg |
-| Shared `SectionHeading` | Playfair Display, 400 | Default: 1.9rem / 2.4rem / 2.65rem across base/md/lg; main green |
-| Large `SectionHeading` | Playfair Display, 400 | 2.2rem / 2.75rem / 3.25rem across base/md/lg |
-| Explore heading | Playfair Display, 400 | 2rem, then 2.5rem at md; main green |
-| Product card name | Playfair Display | 1.05rem, then 1.25rem at sm; main green |
+| Shared `HeroHeading` | Allura, 400 by default. The homepage hero uses Playfair Display, 600. | Default: 2.5rem / 3.4rem / 4.5rem / 5.25rem across base/sm/md/lg; charcoal, or light text when inverse |
+| Small `HeroHeading` | Allura, 400 | 2rem / 2.6rem / 3.4rem / 3.9rem across base/sm/md/lg |
+| Shared `SectionHeading` | Allura, 400 | Default: 1.9rem / 2.4rem / 2.65rem across base/md/lg; main green |
+| Large `SectionHeading` | Allura, 400 | 2.2rem / 2.75rem / 3.25rem across base/md/lg |
+| Explore heading | Allura, 400 | 2rem, then 2.5rem at md; main green |
+| Product card name | Montserrat, 400 | 1.05rem, then 1.25rem at sm; main green |
 | Product card price | Montserrat, 600 | 14px, then 16px at sm; main green |
 | Desktop navigation | Montserrat, 600 | 17px, uppercase, 0.1em tracking; muted gold |
 | Desktop submenu | Montserrat; View all uses 600 | 16px with 20px line height; muted gold |
 | Announcement marquee | Montserrat, 600 | 13px with 20.5px line height, uppercase, 0.22em tracking; light text |
 | Kicker labels | Montserrat, 600 | 11px, uppercase, 0.24em tracking; muted, gold, or inverse-muted |
-| Newsletter heading | Montserrat, 600 | `clamp(1rem, 5vw, 3rem)`, no wrapping; light text |
+| Newsletter heading | Allura, 400 | `clamp(1rem, 5vw, 3rem)`, no wrapping; light text |
 
-Shared hero headings use -0.02em tracking and 1.08 line height. Shared section headings use -0.01em tracking and 1.12 line height; their inverse variant uses light text. “Signature Moods & Collections” uses the shared section-heading component. “Get the next drop first.” explicitly overrides the hero font with Montserrat.
+Shared hero headings use -0.02em tracking and 1.08 line height. Shared section headings use -0.01em tracking and 1.12 line height. Their inverse variant uses light text. “Signature Moods & Collections” uses the shared section-heading component.
 
 Product names and prices in cards, collection listings, detail pages, wishlist cards, and bag/cart use main green. Quick view is an exception: its name remains charcoal and its price uses muted gold. Order IDs and shipment tracking codes can use the system monospace stack.
 
 ## Logo
 
-[BrandLogo](src/components/brand-logo.tsx) is shared by the navbar and footer. Both use `/logo.svg`, preserving its original geometry and flat gold source (`#D3AF37`). `/logo.png` is used by organization metadata. Other sign-in/admin logo placements still render the source SVG without the shared metallic overlay.
+[BrandLogo](src/components/brand-logo.tsx) is shared by the navbar and footer. Both use `/Sudattas-Horizontal-Allura.png`, which also supplies the sign-in and admin logo placements and the organization metadata.
 
-The metallic finish is a separate decorative layer masked to the SVG, not an edit to the artwork. Its 175-degree gradient uses these stops:
+The metallic finish is a separate decorative layer masked to the PNG. Its 175-degree gradient uses these stops:
 
 `#966128 0% → #B88B2C 20% → #D3AF37 34% → #FFF0B5 46% → #EFD27C 52% → #B7832E 64% → #D6AA47 80% → #F3DC8D 100%`
 

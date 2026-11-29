@@ -26,7 +26,7 @@ export function HeroSection() {
               <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--color-gold)]" />
             </div>
             <Kicker tone="inverse">Sudatta&apos;s Designer Boutique</Kicker>
-            <HeroHeading inverse className="max-w-md">
+            <HeroHeading inverse typeface="playfair" className="max-w-md">
               Heirloom weaves for the modern wardrobe
             </HeroHeading>
             <div className="flex flex-wrap gap-3">

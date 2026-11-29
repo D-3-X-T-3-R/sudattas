@@ -230,7 +230,7 @@ export function ProductDetailView({
       <div className="md:sticky md:top-24">
         <div className="border-b border-[var(--color-line)] pb-6">
           <Kicker tone="accent">{product.collection}</Kicker>
-          <h1 className="mt-2 font-display text-[2.1rem] font-medium leading-[1.12] tracking-[-0.01em] text-[var(--color-green)] sm:text-[2.5rem]">
+          <h1 className="mt-2 font-sans text-[2.1rem] font-normal leading-[1.12] tracking-[-0.01em] text-[var(--color-green)] sm:text-[2.5rem]">
             {product.name}
           </h1>
           <p className="mt-3 text-sm leading-relaxed text-[var(--color-muted)]">{product.description}</p>

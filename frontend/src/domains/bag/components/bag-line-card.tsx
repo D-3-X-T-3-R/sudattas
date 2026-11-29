@@ -74,7 +74,7 @@ export function BagLineCard({
           <div className="md:flex md:items-start md:justify-between md:gap-3">
             <div className="min-w-0">
               <Link href={`/product/${product.id}`}>
-                <p className="line-clamp-2 font-display text-[1.08rem] leading-[1.12] text-[var(--color-green)] md:text-2xl">
+                <p className="line-clamp-2 font-sans font-normal text-[1.08rem] leading-[1.12] text-[var(--color-green)] md:text-2xl">
                   {product.name}
                 </p>
               </Link>

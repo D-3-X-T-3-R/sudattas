@@ -10,6 +10,7 @@ import type { Product } from "@/lib/schemas";
 import { Section } from "@/components/ui/section";
 import { ScrollReveal } from "@/components/scroll-reveal";
 import { EmptyState } from "@/components/ui/page-shell";
+import { alluraHeadingClass } from "@/components/ui/typography";
 import {
   EXPLORE_SORT_OPTIONS,
   useExploreFilters,
@@ -305,7 +306,7 @@ export function ExploreSection({
         <header className="border-b border-[var(--color-line)] pb-6 md:pb-8">
           <div className="flex flex-col gap-4 md:flex-row md:items-center">
             <div className="hidden flex-1 md:block" />
-            <h2 className="font-display font-normal text-[2rem] leading-tight text-[var(--color-green)] md:text-center md:text-[2.5rem]">
+            <h2 className={cn(alluraHeadingClass, "text-[2rem] leading-tight text-[var(--color-green)] md:text-center md:text-[2.5rem]")}>
               Explore
             </h2>
             <div className="flex items-center justify-between gap-3 md:flex-1 md:items-end md:justify-end">

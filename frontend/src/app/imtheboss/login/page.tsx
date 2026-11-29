@@ -2,6 +2,7 @@
 
 import { Suspense, useEffect } from "react";
 import Image from "next/image";
+import { BRAND_LOGO_IMAGE } from "@/lib/brand-logo";
 import { useSearchParams } from "next/navigation";
 import { signIn } from "next-auth/react";
 import { Button } from "@/components/ui/button";
@@ -54,10 +55,8 @@ function AdminLoginForm() {
     <div className="flex min-h-screen items-center justify-center bg-[var(--color-bg-ivory)] px-4 py-10">
       <section className="w-full max-w-md rounded-2xl border border-[var(--color-line)] bg-[var(--color-surface)] p-9 text-center shadow-[var(--shadow-soft)]">
         <Image
-          src="/logo.svg"
+          {...BRAND_LOGO_IMAGE}
           alt="Sudatta's"
-          width={4403}
-          height={1306}
           className="mx-auto h-9 w-auto"
         />
         <Kicker className="mt-5">Admin Access</Kicker>

@@ -573,7 +573,7 @@ function CollectionProductCard({ product }: { product: CollectionCardProduct }) 
         </span>
       </div>
       <div className="mt-3 flex items-start justify-between gap-3 sm:mt-4">
-        <h2 className="line-clamp-2 break-words font-display text-[1.05rem] leading-snug text-[var(--color-green)] sm:text-xl">
+        <h2 className="line-clamp-2 break-words font-sans font-normal text-[1.05rem] leading-snug text-[var(--color-green)] sm:text-xl">
           {product.name}
         </h2>
         <p className="whitespace-nowrap pt-0.5 font-sans text-sm font-semibold text-[var(--color-green)] sm:text-base">

@@ -1288,7 +1288,7 @@ export function ProfileAuthenticatedContent({
                             ) : null}
                           </div>
                           <div className="min-w-0 flex-1">
-                            <h2 className="font-display text-xl font-semibold text-[var(--color-ink)] sm:text-2xl">{pres.title}</h2>
+                            <h2 className="font-sans text-xl font-normal text-[var(--color-ink)] sm:text-2xl">{pres.title}</h2>
                             <p className="mt-2 text-sm text-[var(--color-muted)]">{pres.orderLabel}</p>
                             <p className="mt-2 text-sm leading-relaxed text-[var(--color-muted)]">{pres.detailLine}</p>
                             <p className="mt-3 font-sans text-xl font-semibold text-[var(--color-green)] md:text-2xl">{pres.price}</p>
@@ -2114,7 +2114,7 @@ export function ProfileAuthenticatedContent({
               return (
                 <>
                   <div>
-                    <p className="font-display text-lg font-semibold text-[var(--color-ink)]">
+                    <p className="font-sans text-lg font-normal text-[var(--color-ink)]">
                       {exchangeDialogContext.productName}
                     </p>
                     {exchangeDialogContext.currentSizeName ? (

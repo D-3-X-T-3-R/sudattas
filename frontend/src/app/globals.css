@@ -198,6 +198,7 @@ html.storefront-mobile-utilities nextjs-portal {
   --color-foreground: var(--foreground);
   --font-sans: var(--font-sans);
   --font-display: var(--font-display);
+  --font-allura: var(--font-allura-heading);
 }
 
 body {

@@ -168,7 +168,7 @@ describe("middleware storefront gate", () => {
     process.env.IS_STOREFRONT_READY = "1";
     const fetchMock = mockBackendHealth(503);
 
-    const response = await middleware(requestFor("/logo.png"));
+    const response = await middleware(requestFor("/Sudattas-Horizontal-Allura.png"));
 
     expect(response.headers.get("x-middleware-rewrite")).toBeNull();
     expect(response.headers.get("location")).toBeNull();

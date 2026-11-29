@@ -7,7 +7,7 @@ import {
 import styles from "./storefront-coming-soon.module.css";
 
 export const metadata: Metadata = {
-  title: "We are on our way | Sudatta's",
+  title: "We are on our way | Sudatta's Designer Boutique",
   description:
     "Sudatta's boutique storefront is being prepared with care and will open soon.",
   robots: {

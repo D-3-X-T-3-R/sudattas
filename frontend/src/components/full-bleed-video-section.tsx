@@ -157,6 +157,7 @@ export function FullBleedVideoSection({
           <HeroHeading
             inverse
             size="sm"
+            typeface="allura"
             className={cn("mx-auto max-w-xl", kicker && "mt-3", isRight ? "md:ml-auto md:mr-0" : "md:mx-0")}
           >
             {heading}

@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 
 import { useMemo, useState } from "react";
 import Image from "next/image";
@@ -82,7 +82,7 @@ function QuickViewActions({
   return (
     <div className="flex flex-col p-4 md:p-6 md:pr-8">
       <div className="text-[11px] font-semibold tracking-[0.24em] text-[var(--color-muted)]">{product.collection.toUpperCase()}</div>
-      <h2 className="mt-2 font-display text-xl font-semibold tracking-tight text-[var(--color-ink)] md:text-2xl">{product.name}</h2>
+      <h2 className="mt-2 font-sans text-xl font-normal tracking-tight text-[var(--color-ink)] md:text-2xl">{product.name}</h2>
       <p className="mt-4 text-sm leading-relaxed text-[var(--color-muted)]">
         {descriptionExpanded || !hasMoreDesc ? product.description : `${descShort}${hasMoreDesc ? "..." : ""}`}
         {hasMoreDesc && <button type="button" onClick={() => setDescriptionExpanded(true)} className="ml-1 font-semibold text-[var(--color-ink)] underline">Read more</button>}
