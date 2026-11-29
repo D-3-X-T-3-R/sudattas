@@ -5,6 +5,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { X } from "lucide-react";
 import { Footer } from "@/components/footer";
+import { ProductStatusRibbon } from "@/components/product-status-ribbon";
 import type {
   CollectionCardProduct,
   StorefrontCollectionPageData,
@@ -15,6 +16,7 @@ import {
   paiseToRupeesInput,
 } from "@/lib/money";
 import { cn } from "@/lib/utils";
+import { productKnownStock } from "@/lib/product-stock";
 import {
   CheckboxGroup,
   PriceRangeSlider,
@@ -106,16 +108,6 @@ function buildBlouseOptions(products: CollectionCardProduct[]): FilterOption[] {
       ? [{ value: "not-included", label: "No blouse piece", count: notIncluded }]
       : []),
   ];
-}
-
-function productKnownStock(product: CollectionCardProduct): number | null {
-  if (product.variantStock.length > 0) {
-    return product.variantStock.reduce((sum, row) => sum + Math.max(0, row.quantity), 0);
-  }
-  const stock = product.stockQuantity?.trim();
-  if (!stock) return null;
-  const parsed = Number.parseInt(stock, 10);
-  return Number.isFinite(parsed) ? Math.max(0, parsed) : null;
 }
 
 function buildAvailabilityOptions(products: CollectionCardProduct[]): FilterOption[] {
@@ -558,41 +550,45 @@ function FilterGroups({
   );
 }
 
+function CollectionProductCard({ product }: { product: CollectionCardProduct }) {
+  const soldOut = productKnownStock(product) === 0;
+  return (
+    <Link
+      href={`/product/${encodeURIComponent(product.id)}`}
+      className="group flex flex-col"
+    >
+      <div className="relative aspect-[2/3] overflow-hidden rounded-[var(--radius-md)] border border-[var(--color-line)] bg-[var(--color-surface-soft)]">
+        <Image
+          src={product.imageUrl || PLACEHOLDER_IMAGE}
+          alt={product.name}
+          fill
+          className="object-cover transition-transform duration-500 ease-out group-hover:scale-[1.04]"
+          sizes="(max-width: 768px) 50vw, 25vw"
+          unoptimized={isExternalProductImage(product.imageUrl)}
+        />
+        <ProductStatusRibbon soldOut={soldOut} />
+        {/* Extension point: once CollectionCardProduct carries hoverImage/description, swap this for the full ProductCard Quick Add overlay. */}
+        <span className="pointer-events-none absolute inset-x-0 bottom-0 translate-y-full bg-[var(--color-green)] py-2.5 text-center text-[11px] font-semibold uppercase tracking-[0.18em] text-white transition-transform duration-300 ease-out group-hover:translate-y-0">
+          View Details
+        </span>
+      </div>
+      <div className="mt-3 flex items-start justify-between gap-3 sm:mt-4">
+        <h2 className="line-clamp-2 break-words font-sans font-normal text-[1.05rem] leading-snug text-[var(--color-green)] sm:text-xl">
+          {product.name}
+        </h2>
+        <p className="whitespace-nowrap pt-0.5 font-sans text-sm font-semibold text-[var(--color-green)] sm:text-base">
+          {product.priceLabel}
+        </p>
+      </div>
+    </Link>
+  );
+}
+
 function ProductGrid({ products }: { products: CollectionCardProduct[] }) {
   return (
     <div className="grid grid-cols-2 gap-4 md:gap-5 lg:grid-cols-3">
       {products.map((product) => (
-        <Link
-          key={product.id}
-          href={`/product/${encodeURIComponent(product.id)}`}
-          className="group flex flex-col"
-        >
-          <div className="relative aspect-[2/3] overflow-hidden rounded-[var(--radius-md)] border border-[var(--color-line)] bg-[var(--color-surface-soft)]">
-            <Image
-              src={product.imageUrl || PLACEHOLDER_IMAGE}
-              alt={product.name}
-              fill
-              className="object-cover transition-transform duration-500 ease-out group-hover:scale-[1.04]"
-              sizes="(max-width: 768px) 50vw, 25vw"
-              unoptimized={isExternalProductImage(product.imageUrl)}
-            />
-            <span className="pointer-events-none absolute left-3 top-3 rounded-full border border-[var(--color-line)] bg-[var(--color-surface)]/90 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.2em] text-[var(--color-green)] backdrop-blur-sm">
-              New
-            </span>
-            {/* Extension point: once CollectionCardProduct carries hoverImage/description, swap this for the full ProductCard Quick Add overlay. */}
-            <span className="pointer-events-none absolute inset-x-0 bottom-0 translate-y-full bg-[var(--color-green)] py-2.5 text-center text-[11px] font-semibold uppercase tracking-[0.18em] text-white transition-transform duration-300 ease-out group-hover:translate-y-0">
-              View Details
-            </span>
-          </div>
-          <div className="mt-3 flex items-start justify-between gap-3 sm:mt-4">
-            <h2 className="line-clamp-2 break-words font-display text-[1.05rem] leading-snug text-[var(--color-ink)] sm:text-xl">
-              {product.name}
-            </h2>
-            <p className="whitespace-nowrap pt-0.5 font-sans text-sm font-semibold text-[var(--color-ink)] sm:text-base">
-              {product.priceLabel}
-            </p>
-          </div>
-        </Link>
+        <CollectionProductCard key={product.id} product={product} />
       ))}
     </div>
   );

@@ -18,6 +18,7 @@ has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is pres
   {
     "AllowedOrigins": [
       "http://localhost:3000",
+      "http://localhost:8000",
       "https://your-production-domain.com"
     ],
     "AllowedMethods": ["PUT"],
@@ -28,7 +29,7 @@ has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is pres
 ]
 ```
 
-- **AllowedOrigins**: Add every origin that will open the admin app (e.g. `http://localhost:3000` for dev and your production URL). No trailing slash; no path.
+- **AllowedOrigins**: Add the exact origin used to open the admin app. Use `http://localhost:8000` for the local Caddy entry point and `http://localhost:3000` when opening Next.js directly. Keep the allowed production or tunnel origins already in the policy. The browser treats each host and port combination as a separate origin. Use no trailing slash or path.
 - **AllowedMethods**: `PUT` is required for presigned uploads.
 - **AllowedHeaders**: Must include `Content-Type` (the frontend sends it with the file). Do not use `"*"` on R2.
 - **ExposeHeaders** / **MaxAgeSeconds**: Optional but recommended.

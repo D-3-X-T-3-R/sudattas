@@ -40,9 +40,9 @@ type CityOption = ReturnType<typeof City.getCitiesOfState>[number];
 function GoldDivider() {
   return (
     <div className="flex items-center gap-3">
-      <div className="h-px flex-1 bg-gradient-to-r from-transparent via-[#C9A646]/65 to-transparent" />
-      <div className="h-1.5 w-1.5 rounded-full bg-[#C9A646]" />
-      <div className="h-px flex-1 bg-gradient-to-r from-transparent via-[#C9A646]/65 to-transparent" />
+      <div className="h-px flex-1 bg-gradient-to-r from-transparent via-[var(--color-gold)]/65 to-transparent" />
+      <div className="h-1.5 w-1.5 rounded-full bg-[var(--color-gold)]" />
+      <div className="h-px flex-1 bg-gradient-to-r from-transparent via-[var(--color-gold)]/65 to-transparent" />
     </div>
   );
 }
@@ -51,7 +51,7 @@ export function CheckoutShell({ children, className = "" }: { children: ReactNod
   return (
     <div className={cn("min-h-screen w-full min-w-0 bg-[linear-gradient(135deg,#EFE9DE_0%,#F7F3EB_45%,#EEE6D8_100%)] text-[var(--foreground)]", className)}>
       <main className="mx-auto w-full max-w-7xl px-4 pb-24 pt-6 sm:px-6 sm:pt-8">
-        <div className="rounded-[36px] border border-white/70 bg-[linear-gradient(180deg,rgba(255,255,255,0.82),rgba(255,255,255,0.72))] p-4 shadow-[0_30px_90px_rgba(15,61,46,0.10)] backdrop-blur-xl sm:p-6 lg:p-8">
+        <div className="rounded-[36px] border border-white/70 bg-[linear-gradient(180deg,rgba(255,255,255,0.82),rgba(255,255,255,0.72))] p-4 shadow-[0_30px_90px_rgba(24,74,57,0.10)] backdrop-blur-xl sm:p-6 lg:p-8">
           {children}
         </div>
       </main>
@@ -62,23 +62,23 @@ export function CheckoutShell({ children, className = "" }: { children: ReactNod
 export function CheckoutUnauthenticatedView({ onSignIn }: { onSignIn: () => void }) {
   return (
     <div className="mx-auto max-w-xl py-4">
-      <Link href="/bag" className="inline-flex items-center gap-2 text-sm font-medium text-[#0F3D2E] transition hover:opacity-80">
+      <Link href="/bag" className="inline-flex items-center gap-2 text-sm font-medium text-[var(--color-green)] transition hover:opacity-80">
         <ArrowLeft className="h-4 w-4" />
         Back to bag
       </Link>
-      <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-b border-[#0F3D2E]/8 pb-6">
-        <p className="inline-flex items-center rounded-full border border-[#C9A646]/30 bg-[#FFF9EF] px-3 py-2 text-[10px] font-semibold uppercase tracking-[0.22em] text-[#A37D34] sm:px-4 sm:text-[11px]">
+      <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-b border-[var(--color-green)]/8 pb-6">
+        <p className="inline-flex items-center rounded-full border border-[var(--color-gold)]/30 bg-[#FFF9EF] px-3 py-2 text-[10px] font-semibold uppercase tracking-[0.22em] text-[var(--color-gold-dark)] sm:px-4 sm:text-[11px]">
           Checkout
         </p>
       </div>
       <div className="my-6">
         <GoldDivider />
       </div>
-      <h1 className="font-display text-3xl leading-tight text-[#0F3D2E] sm:text-4xl">Sign in to continue</h1>
+      <h1 className="font-display text-3xl leading-tight text-[var(--color-green)] sm:text-4xl">Sign in to continue</h1>
       <p className="mt-3 text-sm leading-relaxed text-[#615A50]">
         Sign in with Google or phone OTP, then you&apos;ll choose a delivery address for this order.
       </p>
-      <button type="button" onClick={onSignIn} className="mt-8 inline-flex h-14 w-full max-w-sm items-center justify-center rounded-full bg-[#0F3D2E] px-6 text-[11px] font-semibold uppercase tracking-[0.24em] text-[#F6F3EA] shadow-[0_18px_32px_rgba(15,61,46,0.18)] transition hover:-translate-y-0.5 hover:bg-[#0C3126]">
+      <button type="button" onClick={onSignIn} className="mt-8 inline-flex h-14 w-full max-w-sm items-center justify-center rounded-full bg-[var(--color-green)] px-6 text-[11px] font-semibold uppercase tracking-[0.24em] text-[#F6F3EA] shadow-[0_18px_32px_rgba(24,74,57,0.18)] transition hover:-translate-y-0.5 hover:bg-[var(--color-green-2)]">
         Sign in
       </button>
     </div>
@@ -118,7 +118,7 @@ function AddAddressDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent title="New address" titleClassName="text-[11px] uppercase tracking-[0.22em] text-[#8B816D]" className="max-w-lg rounded-[22px] border border-[#0F3D2E]/10" contentClassName="max-h-[min(85vh,640px)] overflow-y-auto p-4 sm:p-5">
+      <DialogContent title="New address" titleClassName="text-[11px] uppercase tracking-[0.22em] text-[#8B816D]" className="max-w-lg rounded-[22px] border border-[var(--color-green)]/10" contentClassName="max-h-[min(85vh,640px)] overflow-y-auto p-4 sm:p-5">
         <div className="grid gap-3 sm:grid-cols-2">
           <div className="sm:col-span-2">
             <label htmlFor="checkout-address-recipient" className="mb-1 block text-xs font-medium text-[#615A50]">Recipient name</label>
@@ -165,11 +165,11 @@ function AddAddressDialog({
         </div>
         {saveAddressError && <p id="checkout-address-form-error" role="alert" className="mt-3 text-sm text-red-700">{saveAddressError}</p>}
         <div className="mt-5 flex flex-wrap items-center gap-3">
-          <button type="button" disabled={!newAddrValid || savingAddress} onClick={onSave} className="rounded-full bg-[#0F3D2E] px-6 py-2.5 text-xs font-semibold uppercase tracking-[0.16em] text-[#F6F3EA] transition-opacity hover:opacity-90 disabled:opacity-50">
+          <button type="button" disabled={!newAddrValid || savingAddress} onClick={onSave} className="rounded-full bg-[var(--color-green)] px-6 py-2.5 text-xs font-semibold uppercase tracking-[0.16em] text-[#F6F3EA] transition-opacity hover:opacity-90 disabled:opacity-50">
             {savingAddress ? "Saving..." : "Save address"}
           </button>
           <DialogClose asChild>
-            <button type="button" className="text-xs font-semibold uppercase tracking-[0.14em] text-[#615A50] transition hover:text-[#0F3D2E]">Cancel</button>
+            <button type="button" className="text-xs font-semibold uppercase tracking-[0.14em] text-[#615A50] transition hover:text-[var(--color-green)]">Cancel</button>
           </DialogClose>
         </div>
       </DialogContent>
@@ -231,15 +231,15 @@ export function CheckoutAuthenticatedView({
 }) {
   return (
     <div className="mx-auto max-w-3xl">
-      <Link href="/bag" className="inline-flex items-center gap-2 text-sm font-medium text-[#0F3D2E] transition hover:opacity-80">
+      <Link href="/bag" className="inline-flex items-center gap-2 text-sm font-medium text-[var(--color-green)] transition hover:opacity-80">
         <ArrowLeft className="h-4 w-4" />Back to bag
       </Link>
-      <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-b border-[#0F3D2E]/8 pb-6">
-        <p className="inline-flex items-center rounded-full border border-[#C9A646]/30 bg-[#FFF9EF] px-3 py-2 text-[10px] font-semibold uppercase tracking-[0.22em] text-[#A37D34] sm:px-4 sm:text-[11px]">Checkout</p>
+      <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-b border-[var(--color-green)]/8 pb-6">
+        <p className="inline-flex items-center rounded-full border border-[var(--color-gold)]/30 bg-[#FFF9EF] px-3 py-2 text-[10px] font-semibold uppercase tracking-[0.22em] text-[var(--color-gold-dark)] sm:px-4 sm:text-[11px]">Checkout</p>
         <p className="text-[10px] font-semibold uppercase tracking-[0.24em] text-[#8B816D]">Step 1 · Delivery</p>
       </div>
       <div className="my-6"><GoldDivider /></div>
-      <h1 className="font-display text-3xl leading-tight text-[#0F3D2E] sm:text-4xl">Delivery address</h1>
+      <h1 className="font-display text-3xl leading-tight text-[var(--color-green)] sm:text-4xl">Delivery address</h1>
       <p className="mt-2 text-sm text-[#615A50]">Choose where we should ship this order. Manage addresses anytime from your profile.</p>
       {loadingList && <p className="mt-10 text-sm text-[#615A50]">Loading your addresses...</p>}
       {loadFailure && (
@@ -257,15 +257,15 @@ export function CheckoutAuthenticatedView({
       {!loadingList && !loadFailure && (
         <section className="mt-10">
           <h2 className="text-[11px] font-semibold uppercase tracking-[0.24em] text-[#8B816D]">Saved addresses</h2>
-          {addresses.length === 0 ? <p className="mt-4 rounded-[22px] border border-dashed border-[#0F3D2E]/15 bg-[#FFFDF8]/80 px-4 py-8 text-center text-sm text-[#615A50]">You don&apos;t have any saved addresses yet.</p> : (
+          {addresses.length === 0 ? <p className="mt-4 rounded-[22px] border border-dashed border-[var(--color-green)]/15 bg-[#FFFDF8]/80 px-4 py-8 text-center text-sm text-[#615A50]">You don&apos;t have any saved addresses yet.</p> : (
             <ul className="mt-4 space-y-3">
               {addresses.map((a) => {
                 const sel = selectedId === a.shippingAddressId;
                 return (
                   <li key={a.shippingAddressId}>
-                    <button type="button" onClick={() => setSelectedId(a.shippingAddressId)} className={cn("flex w-full items-start gap-4 rounded-[22px] border p-4 text-left transition", sel ? "border-[#0F3D2E] bg-[#0F3D2E]/[0.06] shadow-[0_2px_8px_rgba(15,61,46,0.08)]" : "border-[#0F3D2E]/10 bg-[linear-gradient(180deg,#FFFDF9_0%,#FAF6EF_100%)] hover:border-[#0F3D2E]/20")}>
-                      <span className={cn("mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2", sel ? "border-[#0F3D2E] bg-[#0F3D2E]" : "border-[#0F3D2E]/25 bg-white")}>{sel && <span className="h-2 w-2 rounded-full bg-white" />}</span>
-                      <span className="min-w-0 flex-1"><span className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.2em] text-[#8B816D]"><MapPin className="h-3.5 w-3.5" />Deliver to</span><span className="mt-1 block text-sm leading-relaxed text-[#162019]">{formatAddressLine(a)}</span></span>
+                    <button type="button" onClick={() => setSelectedId(a.shippingAddressId)} className={cn("flex w-full items-start gap-4 rounded-[22px] border p-4 text-left transition", sel ? "border-[var(--color-green)] bg-[var(--color-green)]/[0.06] shadow-[0_2px_8px_rgba(24,74,57,0.08)]" : "border-[var(--color-green)]/10 bg-[linear-gradient(180deg,#FFFDF9_0%,#FAF6EF_100%)] hover:border-[var(--color-green)]/20")}>
+                      <span className={cn("mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2", sel ? "border-[var(--color-green)] bg-[var(--color-green)]" : "border-[var(--color-green)]/25 bg-white")}>{sel && <span className="h-2 w-2 rounded-full bg-white" />}</span>
+                      <span className="min-w-0 flex-1"><span className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.2em] text-[#8B816D]"><MapPin className="h-3.5 w-3.5" />Deliver to</span><span className="mt-1 block text-sm leading-relaxed text-[var(--color-green)]">{formatAddressLine(a)}</span></span>
                     </button>
                   </li>
                 );
@@ -273,7 +273,7 @@ export function CheckoutAuthenticatedView({
             </ul>
           )}
           <div className="mt-6">
-            <button type="button" onClick={() => { setShowAddForm(true); setSaveAddressError(null); }} className="inline-flex w-full items-center justify-center gap-2 rounded-[22px] border border-dashed border-[#0F3D2E]/20 bg-white/60 py-4 text-sm font-semibold text-[#0F3D2E] transition hover:border-[#C9A646]/50 hover:bg-[#FFF9EF]/90 sm:w-auto sm:px-8">
+            <button type="button" onClick={() => { setShowAddForm(true); setSaveAddressError(null); }} className="inline-flex w-full items-center justify-center gap-2 rounded-[22px] border border-dashed border-[var(--color-green)]/20 bg-white/60 py-4 text-sm font-semibold text-[var(--color-green)] transition hover:border-[var(--color-gold)]/50 hover:bg-[#FFF9EF]/90 sm:w-auto sm:px-8">
               <Plus className="h-4 w-4" strokeWidth={2} />Add new address
             </button>
           </div>
@@ -281,8 +281,8 @@ export function CheckoutAuthenticatedView({
         </section>
       )}
       {addresses.length > 0 && (
-        <div className="mt-10 border-t border-[#0F3D2E]/8 pt-8">
-          <button type="button" disabled={!selectedId || paymentLoading} onClick={onPay} className="inline-flex h-14 w-full max-w-md items-center justify-center rounded-full bg-[#C9A646] px-6 text-[11px] font-semibold uppercase tracking-[0.24em] text-white shadow-[0_16px_28px_rgba(201,166,70,0.28)] transition hover:-translate-y-0.5 hover:bg-[#B89435] disabled:opacity-50">
+        <div className="mt-10 border-t border-[var(--color-green)]/8 pt-8">
+          <button type="button" disabled={!selectedId || paymentLoading} onClick={onPay} className="inline-flex h-14 w-full max-w-md items-center justify-center rounded-full bg-[var(--color-gold)] px-6 text-[11px] font-semibold uppercase tracking-[0.24em] text-[var(--color-deep)] shadow-[0_16px_28px_rgba(var(--color-gold-rgb),0.28)] transition hover:-translate-y-0.5 hover:bg-[var(--color-gold-soft)] disabled:opacity-50">
             {paymentLoading ? "Opening payment..." : "Continue to payment"}
           </button>
           {paymentMessage && <p className="mt-4 text-center text-xs text-[#615A50]" role="status" aria-live="polite">{paymentMessage}</p>}

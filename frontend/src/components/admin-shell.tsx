@@ -3,6 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
+import { BRAND_LOGO_IMAGE } from "@/lib/brand-logo";
 import { usePathname } from "next/navigation";
 import { signOut } from "next-auth/react";
 import type { LucideIcon } from "lucide-react";
@@ -125,10 +126,8 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
         <div className="flex h-[72px] items-center justify-between border-b border-[var(--admin-border-subtle)] px-5">
           <Link href={ADMIN_BASE} className="flex items-center gap-3">
             <Image
-              src="/logo.png"
+              {...BRAND_LOGO_IMAGE}
               alt="Sudatta's"
-              width={130}
-              height={37}
               className="h-8 w-auto"
             />
           </Link>

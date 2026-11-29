@@ -133,7 +133,7 @@ export async function generateMetadata({
   const data = await getProductPageData(id);
   if (!data) {
     return {
-      title: "Product Not Found | Sudatta's",
+      title: "Product Not Found | Sudatta's Designer Boutique",
       description: "The product you are looking for does not exist.",
     };
   }

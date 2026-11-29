@@ -575,7 +575,7 @@ export default function BagPage() {
                       });
                   }}
                   className={`w-full rounded-xl border p-3 text-left ${
-                    selectedAddressId === a.shippingAddressId ? "border-[#0F3D2E] bg-[#0F3D2E]/[0.06]" : "border-[#0F3D2E]/10 bg-white"
+                    selectedAddressId === a.shippingAddressId ? "border-[var(--color-green)] bg-[var(--color-green)]/[0.06]" : "border-[var(--color-green)]/10 bg-white"
                   }`}
                 >
                   <AddressBlock address={a} />
@@ -634,7 +634,7 @@ export default function BagPage() {
                   autoComplete="name"
                   aria-invalid={Boolean(addressError) && !newAddress.recipientName.trim()}
                   aria-describedby={addressError ? addressErrorId : undefined}
-                  className="h-10 w-full rounded-lg border border-[#0F3D2E]/20 px-3 text-sm"
+                  className="h-10 w-full rounded-lg border border-[var(--color-green)]/20 px-3 text-sm"
                 />
               </div>
               <div className="sm:col-span-2">
@@ -650,7 +650,7 @@ export default function BagPage() {
                   inputMode="tel"
                   aria-invalid={Boolean(addressError) && !newAddress.phoneNumber.trim()}
                   aria-describedby={addressError ? addressErrorId : undefined}
-                  className="h-10 w-full rounded-lg border border-[#0F3D2E]/20 px-3 text-sm"
+                  className="h-10 w-full rounded-lg border border-[var(--color-green)]/20 px-3 text-sm"
                 />
               </div>
               <div className="sm:col-span-2">
@@ -665,7 +665,7 @@ export default function BagPage() {
                   autoComplete="address-line1"
                   aria-invalid={Boolean(addressError) && !newAddress.road.trim()}
                   aria-describedby={addressError ? addressErrorId : undefined}
-                  className="h-10 w-full rounded-lg border border-[#0F3D2E]/20 px-3 text-sm"
+                  className="h-10 w-full rounded-lg border border-[var(--color-green)]/20 px-3 text-sm"
                 />
               </div>
               <div className="sm:col-span-2">
@@ -678,7 +678,7 @@ export default function BagPage() {
                   onChange={(e) => setNewAddress((p) => ({ ...p, apartmentNoOrName: e.target.value }))}
                   placeholder="Apartment / house (optional)"
                   autoComplete="address-line2"
-                  className="h-10 w-full rounded-lg border border-[#0F3D2E]/20 px-3 text-sm"
+                  className="h-10 w-full rounded-lg border border-[var(--color-green)]/20 px-3 text-sm"
                 />
               </div>
               <div>
@@ -693,7 +693,7 @@ export default function BagPage() {
                   autoComplete="address-level2"
                   aria-invalid={Boolean(addressError) && !newAddress.city.trim()}
                   aria-describedby={addressError ? addressErrorId : undefined}
-                  className="h-10 w-full rounded-lg border border-[#0F3D2E]/20 px-3 text-sm"
+                  className="h-10 w-full rounded-lg border border-[var(--color-green)]/20 px-3 text-sm"
                 />
               </div>
               <div>
@@ -708,7 +708,7 @@ export default function BagPage() {
                   autoComplete="address-level1"
                   aria-invalid={Boolean(addressError) && !newAddress.stateRegion.trim()}
                   aria-describedby={addressError ? addressErrorId : undefined}
-                  className="h-10 w-full rounded-lg border border-[#0F3D2E]/20 px-3 text-sm"
+                  className="h-10 w-full rounded-lg border border-[var(--color-green)]/20 px-3 text-sm"
                 />
               </div>
               <div>
@@ -723,7 +723,7 @@ export default function BagPage() {
                   autoComplete="country-name"
                   aria-invalid={Boolean(addressError) && !newAddress.country.trim()}
                   aria-describedby={addressError ? addressErrorId : undefined}
-                  className="h-10 w-full rounded-lg border border-[#0F3D2E]/20 px-3 text-sm"
+                  className="h-10 w-full rounded-lg border border-[var(--color-green)]/20 px-3 text-sm"
                 />
               </div>
               <div>
@@ -739,7 +739,7 @@ export default function BagPage() {
                   inputMode="numeric"
                   aria-invalid={Boolean(addressError) && newAddress.postalCode.replace(/\D/g, "").slice(0, 6).length !== 6}
                   aria-describedby={addressError ? addressErrorId : undefined}
-                  className="h-10 w-full rounded-lg border border-[#0F3D2E]/20 px-3 text-sm"
+                  className="h-10 w-full rounded-lg border border-[var(--color-green)]/20 px-3 text-sm"
                 />
               </div>
             </div>

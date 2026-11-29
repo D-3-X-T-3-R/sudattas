@@ -90,7 +90,7 @@ function ProductGallery({
         ))}
       </div>
 
-      <div className="order-1 relative aspect-[2/3] overflow-hidden rounded-[var(--radius-md)] border border-[var(--color-line)] bg-[var(--color-surface-soft)] shadow-[var(--shadow-soft)] md:order-2">
+      <div id="pdp-main-image" className="order-1 relative aspect-[2/3] overflow-hidden rounded-[var(--radius-md)] border border-[var(--color-line)] bg-[var(--color-surface-soft)] shadow-[var(--shadow-soft)] md:order-2">
         <Image
           src={mainImage}
           alt={productName}
@@ -230,11 +230,11 @@ export function ProductDetailView({
       <div className="md:sticky md:top-24">
         <div className="border-b border-[var(--color-line)] pb-6">
           <Kicker tone="accent">{product.collection}</Kicker>
-          <h1 className="mt-2 font-display text-[2.1rem] font-medium leading-[1.12] tracking-[-0.01em] text-[var(--color-ink)] sm:text-[2.5rem]">
+          <h1 className="mt-2 font-sans text-[2.1rem] font-normal leading-[1.12] tracking-[-0.01em] text-[var(--color-green)] sm:text-[2.5rem]">
             {product.name}
           </h1>
           <p className="mt-3 text-sm leading-relaxed text-[var(--color-muted)]">{product.description}</p>
-          <p className="mt-4 font-sans text-2xl font-semibold text-[var(--color-ink)] md:text-[1.75rem]">
+          <p className="mt-4 font-sans text-2xl font-semibold text-[var(--color-green)] md:text-[1.75rem]">
             {product.priceFormatted ?? INR.format(product.price)}
           </p>
           {/* Reviews/ratings disabled in the frontend for now — see the import comment above. */}

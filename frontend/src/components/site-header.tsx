@@ -22,9 +22,28 @@ export function SiteHeader() {
   const { openLogin } = useStorefrontLogin();
   const [query, setQuery] = useState("");
   const [menuOpen, setMenuOpen] = useState(false);
+  const [menuPresent, setMenuPresent] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const reduceMotion = !!useReducedMotion();
-  useLockBodyScroll(menuOpen);
+  useLockBodyScroll(menuPresent);
+
+  useEffect(() => {
+    if (!searchOpen) return;
+    const dismissOutsideSearch = (event: MouseEvent) => {
+      if (event.target instanceof Element && !event.target.closest("[data-site-search]")) {
+        setSearchOpen(false);
+      }
+    };
+    const dismissOnEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setSearchOpen(false);
+    };
+    document.addEventListener("click", dismissOutsideSearch);
+    document.addEventListener("keydown", dismissOnEscape);
+    return () => {
+      document.removeEventListener("click", dismissOutsideSearch);
+      document.removeEventListener("keydown", dismissOnEscape);
+    };
+  }, [searchOpen]);
 
   useEffect(() => {
     const className = "storefront-mobile-utilities";
@@ -52,7 +71,12 @@ export function SiteHeader() {
         setQuery={setQuery}
         cartCount={cartCount}
         wishCount={wishCount}
-        setMenuOpen={setMenuOpen}
+        setMenuOpen={(open) => {
+          if (open) setMenuPresent(true);
+          setMenuOpen(open);
+        }}
+        menuOpen={menuOpen}
+        menuPresent={menuPresent}
         goTo={(id, instant) => goTo(id, instant ?? reduceMotion)}
         searchOpen={searchOpen}
         setSearchOpen={setSearchOpen}
@@ -62,7 +86,7 @@ export function SiteHeader() {
           status === "authenticated" ? (
             <Link
               href="/profile"
-              className="inline-flex h-9 items-center gap-2 rounded-md border border-[var(--color-line)] bg-[var(--color-surface)] px-3 text-[11px] font-semibold uppercase tracking-[0.14em] text-[var(--color-ink)] transition-colors hover:border-[var(--color-gold)] hover:text-[var(--color-green)]"
+              className="inline-flex h-9 items-center gap-2 rounded-md border border-[var(--color-gold)]/40 bg-transparent px-3 text-[11px] font-semibold uppercase tracking-[0.14em] text-[var(--color-gold)] transition-colors hover:border-[var(--color-gold)] hover:text-[var(--color-gold-soft)]"
               aria-label="Open profile"
             >
               <User size={14} />
@@ -72,7 +96,7 @@ export function SiteHeader() {
             <button
               type="button"
               onClick={() => openLogin(pathname || "/")}
-              className="inline-flex h-9 items-center gap-2 rounded-md border border-[var(--color-line)] bg-[var(--color-surface)] px-3 text-[11px] font-semibold uppercase tracking-[0.14em] text-[var(--color-ink)] transition-colors hover:border-[var(--color-gold)] hover:text-[var(--color-green)]"
+              className="inline-flex h-9 items-center gap-2 rounded-md border border-[var(--color-gold)]/40 bg-transparent px-3 text-[11px] font-semibold uppercase tracking-[0.14em] text-[var(--color-gold)] transition-colors hover:border-[var(--color-gold)] hover:text-[var(--color-gold-soft)]"
               aria-label="Sign in"
             >
               <User size={14} />
@@ -84,7 +108,7 @@ export function SiteHeader() {
       <MenuDrawer
         open={menuOpen}
         onClose={() => setMenuOpen(false)}
-        setCollection={() => {}}
+        onExitComplete={() => { if (!menuOpen) setMenuPresent(false); }}
         reduceMotion={reduceMotion}
       />
       <MobileBottomBar

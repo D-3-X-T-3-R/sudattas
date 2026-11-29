@@ -5,6 +5,7 @@
 import { useState, useEffect, useRef } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { gqlAdmin } from "@/lib/graphqlAdmin";
+import { uploadProductImage } from "@/domains/admin/products/upload-product-image";
 import { adminProductFormSchema } from "@/lib/schemas";
 import {
   BACKEND_MAX_META_TITLE_LEN,
@@ -573,18 +574,11 @@ export default function AdminProductsPage() {
         }`,
         { product }
       );
-      return data?.createProduct?.[0];
+      const created = data?.createProduct?.[0];
+      if (!created?.productId) throw new Error("The server did not return a product ID.");
+      return created;
     },
     onSuccess: async (created) => {
-      const text =
-        created && created.name
-          ? `Created: ${created.name}${created.formatted ? ` (${created.formatted})` : ""}`
-          : "Product created.";
-      setMessage(text);
-      showToast({
-        title: "Product",
-        description: "Product created.",
-      });
       if (created?.productId) {
         const failures: string[] = [];
 
@@ -600,7 +594,8 @@ export default function AdminProductsPage() {
             });
           } catch (err) {
             console.error("Failed to upload image:", err);
-            failures.push(`image "${imageFiles[index].name}"`);
+            const reason = err instanceof Error ? err.message : "Upload failed.";
+            failures.push(`Image "${imageFiles[index].name}": ${reason}`);
           }
         }
         // Create variants and inventory
@@ -643,12 +638,14 @@ export default function AdminProductsPage() {
         }
         setVariants([]);
         setSelectedMoodIds([]);
+        setImageFiles([]);
+        setOrderedProductImages(null);
 
         if (failures.length > 0) {
-          showToast({
-            title: "Product created, but incomplete",
-            description: `"${created.name}" was created, but failed to save: ${failures.join(", ")}. Edit the product to retry.`,
-          });
+          setError(`"${created.name}" was created, but some changes failed. ${failures.join(" ")} Edit the existing product to retry.`);
+        } else {
+          setMessage(`Created: ${created.name}${created.formatted ? ` (${created.formatted})` : ""}`);
+          showToast({ title: "Product", description: "Product created." });
         }
 
         // The product row above was created before its images/variants existed, so refetch now
@@ -674,7 +671,6 @@ export default function AdminProductsPage() {
         metaTitle: "",
         metaDescription: "",
       }));
-      setError("");
       if (typeof window !== "undefined") {
         window.sessionStorage.removeItem(DRAFT_KEY);
       }
@@ -885,29 +881,7 @@ export default function AdminProductsPage() {
                 if (item.type !== "new") continue;
                 const file = item.file;
                 try {
-                  const presigned = await gqlAdmin<{
-                    getPresignedUploadUrl?: Array<{ uploadUrl: string; key: string }>;
-                  }>(
-                    `query GetPresignedUploadUrl($input: GetPresignedUploadUrl!) {
-                      getPresignedUploadUrl(input: $input) { uploadUrl key }
-                    }`,
-                    {
-                      input: {
-                        productId,
-                        filename: file.name,
-                        contentType: file.type || "application/octet-stream",
-                        displayOrder: i,
-                      },
-                    }
-                  );
-                  const info = presigned.getPresignedUploadUrl?.[0];
-                  if (!info) throw new Error("Did not receive upload URL.");
-                  await fetch(info.uploadUrl, {
-                    method: "PUT",
-                    headers: { "Content-Type": file.type || "application/octet-stream" },
-                    body: file,
-                  });
-                  newKeys.push(info.key);
+                  newKeys.push(await uploadProductImage(file, productId, i));
                 } catch (uploadErr) {
                   const reason =
                     uploadErr instanceof Error ? uploadErr.message : "upload failed";
@@ -928,29 +902,7 @@ export default function AdminProductsPage() {
               for (let i = 0; i < imageFiles.length; i++) {
                 const file = imageFiles[i];
                 try {
-                  const presigned = await gqlAdmin<{
-                    getPresignedUploadUrl?: Array<{ uploadUrl: string; key: string }>;
-                  }>(
-                    `query GetPresignedUploadUrl($input: GetPresignedUploadUrl!) {
-                      getPresignedUploadUrl(input: $input) { uploadUrl key }
-                    }`,
-                    {
-                      input: {
-                        productId,
-                        filename: file.name,
-                        contentType: file.type || "application/octet-stream",
-                        displayOrder: i,
-                      },
-                    }
-                  );
-                  const info = presigned.getPresignedUploadUrl?.[0];
-                  if (!info) throw new Error("Did not receive upload URL.");
-                  await fetch(info.uploadUrl, {
-                    method: "PUT",
-                    headers: { "Content-Type": file.type || "application/octet-stream" },
-                    body: file,
-                  });
-                  newKeys.push(info.key);
+                  newKeys.push(await uploadProductImage(file, productId, i));
                 } catch (uploadErr) {
                   const reason =
                     uploadErr instanceof Error ? uploadErr.message : "upload failed";
@@ -1007,7 +959,8 @@ export default function AdminProductsPage() {
               );
             }
           } catch (err) {
-            setImageError(err instanceof Error ? err.message : "Image update failed.");
+            const reason = err instanceof Error ? err.message : "Image update failed.";
+            setError(`The product details were saved, but the photos could not be updated. ${reason}`);
           }
         }
         await queryClient.refetchQueries({ queryKey: ["admin", "products"] });
@@ -1462,42 +1415,7 @@ export default function AdminProductsPage() {
       productId: string;
       order: number;
     }) => {
-      const presigned = await gqlAdmin<{
-        getPresignedUploadUrl?: Array<{
-          uploadUrl: string;
-          key: string;
-          cdnUrl: string;
-        }>;
-      }>(
-        `query GetPresignedUploadUrl($input: GetPresignedUploadUrl!) {
-          getPresignedUploadUrl(input: $input) {
-            uploadUrl
-            key
-            cdnUrl
-          }
-        }`,
-        {
-          input: {
-            productId,
-            filename: file.name,
-            contentType: file.type || "application/octet-stream",
-            displayOrder: order,
-          },
-        }
-      );
-
-      const info = presigned.getPresignedUploadUrl?.[0];
-      if (!info) {
-        throw new Error("Did not receive upload URL from backend.");
-      }
-
-      await fetch(info.uploadUrl, {
-        method: "PUT",
-        headers: {
-          "Content-Type": file.type || "application/octet-stream",
-        },
-        body: file,
-      });
+      const key = await uploadProductImage(file, productId, order);
 
       const confirmed = await gqlAdmin<{
         confirmImageUpload?: Array<{
@@ -1516,27 +1434,16 @@ export default function AdminProductsPage() {
         {
           input: {
             productId,
-            key: info.key,
+            key,
             altText: null,
             displayOrder: order,
           },
         }
       );
 
-      return confirmed.confirmImageUpload?.[0];
-    },
-    onSuccess: (img) => {
-      setImageFiles([]);
-      setImageError("");
-      setImageMessage(
-        img?.imageId
-          ? "Image uploaded and linked to product."
-          : "Image upload confirmed."
-      );
-    },
-    onError: (err: Error) => {
-      setImageError(err.message || "Failed to upload image.");
-      setImageMessage("");
+      if (!confirmed.confirmImageUpload?.[0]?.imageId) {
+        throw new Error("The file uploaded, but the server did not confirm that it was linked to the product.");
+      }
     },
   });
 

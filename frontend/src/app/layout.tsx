@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { headers } from "next/headers";
-import { Plus_Jakarta_Sans, Playfair_Display } from "next/font/google";
+import { Allura, Montserrat, Playfair_Display } from "next/font/google";
 import "./globals.css";
 import { Providers } from "@/components/providers";
 import { StorefrontProvider } from "@/context/storefront-context";
@@ -10,6 +10,7 @@ import { CookieConsentBanner } from "@/components/cookie-consent-banner";
 import { siteUrl } from "@/lib/site-url";
 import { STOREFRONT_GATE_HEADER } from "@/lib/storefront-readiness";
 import { safeJsonLd } from "@/lib/json-ld";
+import { BRAND_LOGO_IMAGE } from "@/lib/brand-logo";
 
 /** Headings: Playfair Display */
 const playfair = Playfair_Display({
@@ -18,15 +19,22 @@ const playfair = Playfair_Display({
   weight: ["400", "500", "600", "700"],
 });
 
-/** Body / UI: Plus Jakarta Sans */
-const sans = Plus_Jakarta_Sans({
+/** Body / UI: Montserrat */
+const sans = Montserrat({
   variable: "--font-sans",
   subsets: ["latin"],
   weight: ["400", "500", "600", "700"],
 });
 
+const allura = Allura({
+  variable: "--font-allura-heading",
+  subsets: ["latin"],
+  weight: "400",
+  display: "swap",
+});
+
 export const metadata: Metadata = {
-  title: "Sudatta's | Designer Sarees",
+  title: "Sudatta's Designer Boutique",
   description: "Minimal luxury storefront for Sudatta's sarees.",
 };
 
@@ -41,9 +49,9 @@ export default async function RootLayout({
   const organizationJsonLd = {
     "@context": "https://schema.org",
     "@type": "Organization",
-    name: "Sudatta's",
+    name: "Sudatta's Designer Boutique",
     url: base,
-    logo: `${base}/logo.png`,
+    logo: `${base}${BRAND_LOGO_IMAGE.src}`,
     sameAs: [base],
   };
 
@@ -56,7 +64,7 @@ export default async function RootLayout({
         />
       </head>
       <body
-        className={`${playfair.variable} ${sans.variable} font-sans antialiased bg-[var(--background)] text-[var(--foreground)]`}
+        className={`${playfair.variable} ${sans.variable} ${allura.variable} font-sans antialiased bg-[var(--background)] text-[var(--foreground)]`}
       >
         <div className="storefront-root min-h-screen w-full min-w-0">
           {storefrontGated ? (
