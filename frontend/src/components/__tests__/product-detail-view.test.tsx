@@ -86,5 +86,14 @@ describe("ProductDetailView", () => {
 
     expect(screen.queryByText(/does not use standard size variants/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/select size/i)).not.toBeInTheDocument();
+    expect(screen.queryByText("Care Instructions")).not.toBeInTheDocument();
+  });
+
+  it("shows the care instructions provided by the product", async () => {
+    const user = userEvent.setup();
+    render(<ProductDetailView product={{ ...product, careInstructions: "Wipe clean with a dry cloth." }}
+      wished={false} onToggleWish={vi.fn()} onAddToCart={vi.fn()} />);
+    await user.click(screen.getByText("Care Instructions"));
+    expect(screen.getByText("Wipe clean with a dry cloth.")).toBeVisible();
   });
 });

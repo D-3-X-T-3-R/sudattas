@@ -1,15 +1,16 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { Suspense, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { fetchOrdersList, fetchOrderStatuses, type OrderListRow } from "@/lib/admin-queries";
 import { toRouteFailureUi } from "@/lib/route-state";
 import { ListOrdered, Plus } from "lucide-react";
 import { OrdersFiltersCard } from "@/domains/admin/orders/components/orders-filters-card";
 import { OrdersTableCard } from "@/domains/admin/orders/components/orders-table-card";
 import { downloadOrdersCsv, getDateRange } from "@/domains/admin/orders/utils";
-import type { DatePreset } from "@/domains/admin/orders/types";
+import { DATE_PRESETS, type DatePreset } from "@/domains/admin/orders/types";
 import { AdminPageShell } from "@/components/admin/admin-page-shell";
 import { AdminGroupTabs } from "@/components/admin/admin-group-tabs";
 import { ORDERS_GROUP_TABS } from "@/lib/admin-nav-groups";
@@ -18,15 +19,31 @@ import { Button } from "@/components/ui/button";
 const MAX_ORDER_PAGE_SIZE = 100;
 
 export default function AdminOrdersPage() {
-  const userIdFromUrl =
-    typeof window !== "undefined"
-      ? new URLSearchParams(window.location.search).get("userId") ?? undefined
-      : undefined;
+  return <Suspense fallback={<p role="status" className="text-[var(--color-on-deep)]">Loading orders…</p>}><OrdersFromUrl /></Suspense>;
+}
 
-  const [datePreset, setDatePreset] = useState<DatePreset>("30");
-  const [statusId, setStatusId] = useState("");
+function OrdersFromUrl() {
+  const params = useSearchParams();
+  return <OrdersList key={params.toString()}
+    userIdFromUrl={params.get("userId") ?? undefined}
+    initialRange={DATE_PRESETS.find(({ key }) => key === params.get("range"))?.key ?? "30"}
+    initialStatus={params.get("status")} />;
+}
+
+function OrdersList({ userIdFromUrl, initialRange, initialStatus }: {
+  userIdFromUrl?: string;
+  initialRange: DatePreset;
+  initialStatus: string | null;
+}) {
+  const [datePreset, setDatePreset] = useState<DatePreset>(initialRange);
+  const [statusOverride, setStatusId] = useState<string>();
   const [page, setPageRaw] = useState(1);
   const [pageSize, setPageSize] = useState(50);
+  const { data: statuses = [], isPending: statusesPending } = useQuery({
+    queryKey: ["admin", "order-statuses"],
+    queryFn: fetchOrderStatuses,
+  });
+  const statusId = statusOverride ?? statuses.find(({ statusName }) => statusName.trim().toLowerCase() === initialStatus)?.statusId ?? "";
 
   const filters = useMemo(() => {
     const dateRange = getDateRange(datePreset);
@@ -41,11 +58,6 @@ export default function AdminOrdersPage() {
     };
   }, [datePreset, statusId, userIdFromUrl, page, pageSize]);
 
-  const { data: statuses = [] } = useQuery({
-    queryKey: ["admin", "order-statuses"],
-    queryFn: fetchOrderStatuses,
-  });
-
   const {
     data: orders = [],
     isLoading,
@@ -54,6 +66,7 @@ export default function AdminOrdersPage() {
     refetch,
   } = useQuery<OrderListRow[], Error>({
     queryKey: ["admin", "orders", filters],
+    enabled: !initialStatus || !statusesPending || statusOverride !== undefined,
     queryFn: () => fetchOrdersList(filters),
   });
 
@@ -61,11 +74,8 @@ export default function AdminOrdersPage() {
 
   return (
     <AdminPageShell
-      label="Orders"
-      title="Order management"
-      description="Filter by date, status, and customer to manage fulfillment efficiently."
       action={
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center justify-end gap-2">
           <span className="inline-flex items-center gap-2 rounded-full border border-[var(--color-line)] bg-[var(--color-surface-soft)] px-4 py-2 text-sm font-semibold text-[var(--color-ink)]">
             <ListOrdered className="h-4 w-4" />
             {orders.length} orders

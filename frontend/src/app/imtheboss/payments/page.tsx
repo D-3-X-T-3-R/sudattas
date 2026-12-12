@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { useQuery } from "@tanstack/react-query";
 import { CreditCard } from "lucide-react";
 import { AdminPageShell } from "@/components/admin/admin-page-shell";
@@ -39,40 +40,29 @@ export default function AdminPaymentsPage() {
   const [orderId, setOrderId] = useState("");
   const [razorpayPaymentId, setRazorpayPaymentId] = useState("");
   const [status, setStatus] = useState("");
-  const [appliedFilters, setAppliedFilters] = useState<{
-    orderId?: string;
-    razorpayPaymentId?: string;
-    status?: string;
-  }>({});
+  const debouncedOrderId = useDebouncedValue(orderId.trim());
+  const debouncedPaymentId = useDebouncedValue(razorpayPaymentId.trim());
+  const filters = {
+    orderId: debouncedOrderId || undefined,
+    razorpayPaymentId: debouncedPaymentId || undefined,
+    status: status || undefined,
+  };
 
   const paymentsQuery = useQuery({
-    queryKey: ["admin", "payment-intents", appliedFilters],
-    queryFn: () => searchPaymentIntentsAdmin(appliedFilters),
+    queryKey: ["admin", "payment-intents", filters],
+    queryFn: () => searchPaymentIntentsAdmin(filters),
   });
-
-  const handleSearch = () => {
-    setAppliedFilters({
-      orderId: orderId.trim() || undefined,
-      razorpayPaymentId: razorpayPaymentId.trim() || undefined,
-      status: status || undefined,
-    });
-  };
 
   const handleClear = () => {
     setOrderId("");
     setRazorpayPaymentId("");
     setStatus("");
-    setAppliedFilters({});
   };
 
   const payments = paymentsQuery.data ?? [];
 
   return (
-    <AdminPageShell
-      label="Payments"
-      title="Payment intents"
-      description="Every real Razorpay checkout attempt — the gateway-side record, distinct from the manually-maintained Transactions ledger. Search by order, Razorpay payment ID, or status."
-    >
+    <AdminPageShell>
       <AdminGroupTabs tabs={FINANCE_GROUP_TABS} />
       <AdminTableCard
         title="Payment intents"
@@ -120,9 +110,6 @@ export default function AdminPaymentsPage() {
               ))}
             </select>
           </div>
-          <Button type="button" size="sm" onClick={handleSearch}>
-            Search
-          </Button>
           <Button type="button" size="sm" variant="outline" onClick={handleClear}>
             Clear
           </Button>

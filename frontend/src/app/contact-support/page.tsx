@@ -44,12 +44,14 @@ export default function ContactSupportPage() {
       <div className="mt-8 flex flex-col gap-3 border-t border-[var(--color-line)] pt-8 sm:flex-row">
         <Link
           href="/profile"
+          data-button-press
           className="inline-flex h-11 items-center justify-center rounded-[var(--radius-md)] border border-[var(--color-green)] bg-[var(--color-green)] px-6 text-[11px] font-semibold uppercase tracking-[0.16em] text-white transition-colors hover:bg-[var(--color-green-2)]"
         >
           Go To Orders
         </Link>
         <Link
           href="/returns-exchanges"
+          data-button-press
           className="inline-flex h-11 items-center justify-center rounded-[var(--radius-md)] border border-[var(--color-line)] bg-[var(--color-surface)] px-6 text-[11px] font-semibold uppercase tracking-[0.16em] text-[var(--color-ink)] transition-colors hover:border-[var(--color-gold)]"
         >
           Returns &amp; Exchanges

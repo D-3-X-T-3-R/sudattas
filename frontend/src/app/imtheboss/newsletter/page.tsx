@@ -261,9 +261,6 @@ export default function AdminNewsletterPage() {
 
   return (
     <AdminPageShell
-      label="Newsletter"
-      title="Newsletter"
-      description={`${activeCount} of ${subscribers.length} subscriber${subscribers.length === 1 ? "" : "s"} currently subscribed.`}
       action={
         <Button
           type="button"
@@ -294,6 +291,9 @@ export default function AdminNewsletterPage() {
 
           {!subsQuery.isLoading && !subsQuery.isError && subscribers.length > 0 ? (
             <div className="overflow-x-auto">
+              <p className="mb-3 text-sm text-[var(--color-muted)]">
+                {activeCount} of {subscribers.length} subscribed
+              </p>
               <table className="w-full min-w-[560px] border-collapse text-[15px]">
                 <caption className="sr-only">Newsletter subscribers</caption>
                 <thead>

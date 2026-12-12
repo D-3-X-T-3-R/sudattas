@@ -18,7 +18,7 @@ const chartTheme = {
 };
 
 // Fixed brand colors for the two payment modes — stable across the donut, the trend line, and the matrix.
-const COD_HEX = "#C9A646";
+const COD_HEX = "#C6AA62";
 const PREPAID_HEX = "#1E5B43";
 const OTHER_HEX = "#c3c2b7";
 
@@ -236,8 +236,8 @@ export function DashboardPayment() {
   return (
     <div className="mt-10 space-y-4">
       <div>
-        <p className="text-base font-semibold text-[var(--color-ink)]">Payment behavior</p>
-        <p className="mt-1 text-sm text-[var(--color-muted)]">How customers choose to pay, and how that&apos;s trending.</p>
+        <p className="text-base font-semibold text-[var(--color-on-deep)]">Payment behavior</p>
+        <p className="mt-1 text-sm text-[var(--color-on-deep-muted)]">How customers choose to pay, and how that&apos;s trending.</p>
       </div>
 
       {isError ? (
@@ -245,7 +245,7 @@ export function DashboardPayment() {
           Could not load payment data.
         </div>
       ) : isLoading ? (
-        <p className="py-8 text-center text-sm text-[var(--color-muted)]">Loading payment data...</p>
+        <p className="py-8 text-center text-sm text-[var(--color-on-deep)]">Loading payment data...</p>
       ) : (
         <>
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_2fr]">

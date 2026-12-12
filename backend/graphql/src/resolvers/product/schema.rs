@@ -176,6 +176,23 @@ pub struct NewProduct {
     pub product_status_id: Option<String>,
     pub meta_title: Option<String>,
     pub meta_description: Option<String>,
+    pub details: Option<ProductCreationDetailsInput>,
+}
+
+#[derive(GraphQLInputObject, Debug)]
+pub struct ProductCreationDetailsInput {
+    pub image_keys: Vec<String>,
+    pub variants: Vec<ProductCreationVariantInput>,
+    pub mood_ids: Vec<String>,
+}
+
+#[derive(GraphQLInputObject, Debug)]
+pub struct ProductCreationVariantInput {
+    pub size_id: String,
+    pub color_id: Option<String>,
+    pub additional_price_paise: Option<String>,
+    pub quantity_available: String,
+    pub reorder_level: Option<String>,
 }
 
 #[derive(Default, Debug, Clone, GraphQLInputObject)]

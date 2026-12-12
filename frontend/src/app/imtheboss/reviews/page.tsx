@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { MessageSquareText, Star, Trash2 } from "lucide-react";
 import { AdminPageShell } from "@/components/admin/admin-page-shell";
+import { AdminTabButton, AdminTabStrip } from "@/components/admin/admin-tab-strip";
 import { AdminTableCard } from "@/components/admin/admin-cards";
 import { Button } from "@/components/ui/button";
 import { StatusBadge } from "@/components/admin/status-badge";
@@ -61,28 +62,23 @@ export default function AdminReviewsPage() {
   const reviews = reviewsQuery.data ?? [];
 
   return (
-    <AdminPageShell
-      label="Reviews"
-      title="Review moderation"
-      description="Approve or reject customer reviews. The storefront only collects a star rating today (no comment box), so Comment is usually empty, but the field is shown in case one is ever set."
-    >
+    <AdminPageShell>
       <AdminTableCard
         title="Reviews"
         icon={<MessageSquareText className="h-4 w-4 text-[var(--color-green)]" />}
       >
-        <div className="mb-4 flex flex-wrap gap-2">
+        <AdminTabStrip activeId={statusFilter || "all"} role="group" aria-label="Review status" className="mb-4">
           {STATUS_TABS.map((tab) => (
-            <Button
+            <AdminTabButton
               key={tab.value}
-              type="button"
-              size="sm"
-              variant={statusFilter === tab.value ? "default" : "outline"}
+              tabId={tab.value || "all"}
+              active={statusFilter === tab.value}
               onClick={() => setStatusFilter(tab.value)}
             >
               {tab.label}
-            </Button>
+            </AdminTabButton>
           ))}
-        </div>
+        </AdminTabStrip>
 
         {reviewsQuery.isLoading ? (
           <p className="py-8 text-center text-sm text-[var(--color-muted)]">Loading reviews…</p>

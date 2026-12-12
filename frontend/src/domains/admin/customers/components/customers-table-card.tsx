@@ -98,6 +98,7 @@ function CustomerRow({
       <td className="py-4 pr-4 font-medium text-[var(--color-ink)]">
         {customer.fullName ?? customer.username ?? "-"}
         <StatusBadge status={customer.userStatus} />
+        {customer.phone && <span className="mt-0.5 block text-xs text-[var(--color-muted)]">{customer.phone}</span>}
       </td>
       <td className="py-4 pr-4 text-[var(--color-ink)]">{customer.email}</td>
       <td className="py-4 pr-4 text-[var(--color-muted)]">{customer.userId}</td>

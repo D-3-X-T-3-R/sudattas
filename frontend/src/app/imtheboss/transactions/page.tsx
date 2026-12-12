@@ -85,11 +85,7 @@ export default function AdminTransactionsPage() {
   const transactions = txQuery.data ?? [];
 
   return (
-    <AdminPageShell
-      label="Transactions"
-      title="Transaction ledger"
-      description="A manually maintained payment ledger — nothing in checkout, refunds, or shipping writes here automatically yet, so entries only appear once added below."
-    >
+    <AdminPageShell>
       <AdminGroupTabs tabs={FINANCE_GROUP_TABS} />
       <AdminTableCard title="Transactions" icon={<Receipt className="h-4 w-4 text-[var(--color-green)]" />}>
         {txQuery.isLoading ? (
@@ -103,7 +99,7 @@ export default function AdminTransactionsPage() {
         ) : null}
 
         {!txQuery.isLoading && !txQuery.isError && transactions.length > 0 ? (
-          <div className="overflow-x-auto">
+          <div className="relative overflow-x-auto">
             <table className="w-full min-w-[640px] border-collapse text-[15px]">
               <caption className="sr-only">Transaction ledger</caption>
               <thead>
@@ -112,7 +108,9 @@ export default function AdminTransactionsPage() {
                   <th className="pb-2 pr-4 font-medium">User</th>
                   <th className="pb-2 pr-4 font-medium">Amount</th>
                   <th className="pb-2 pr-4 font-medium">Type</th>
-                  <th className="pb-2 font-medium sr-only">Actions</th>
+                  <th className="pb-2 font-medium">
+                    <span className="sr-only">Actions</span>
+                  </th>
                 </tr>
               </thead>
               <tbody>

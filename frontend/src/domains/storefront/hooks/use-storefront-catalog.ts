@@ -11,6 +11,8 @@ import { ensureGuestSession, getGuestSessionId, clearGuestSession } from "@/lib/
 import { toRouteFailureUi } from "@/lib/route-state";
 import { PRODUCTS_SEED } from "@/lib/seed-data";
 import type { Product } from "@/lib/schemas";
+import { productKnownStock } from "@/lib/product-stock";
+import { isPublicCatalogName } from "@/lib/public-catalog";
 import {
   formatInrFromPaise,
   optionalRupeesInputToPaise,
@@ -106,12 +108,6 @@ function looksLikeBadSession(msg: string | null): boolean {
   return !!msg && (msg.includes("Session invalid") || msg.includes("Session not found") || msg.includes("expired") || msg.includes("Unauthorized"));
 }
 
-function isPublicCatalogName(name: string): boolean {
-  const normalized = name.trim().toLowerCase();
-  if (!normalized) return false;
-  return !/^(itest|test|e2e|mock|seed)[_-]/.test(normalized);
-}
-
 function cleanCatalogProducts(products: Product[]): Product[] {
   return products.filter((product) => isPublicCatalogName(product.collection));
 }
@@ -133,16 +129,6 @@ function buildOptions(
 
 function productPricePaise(product: Product): number {
   return product.pricePaise ?? Math.max(0, Math.round(product.price * 100));
-}
-
-function productKnownStock(product: Product): number | null {
-  if (product.variantStock && product.variantStock.length > 0) {
-    return product.variantStock.reduce((sum, row) => sum + Math.max(0, row.quantity), 0);
-  }
-  const stock = product.stockQuantity?.trim();
-  if (!stock) return null;
-  const parsed = Number.parseInt(stock, 10);
-  return Number.isFinite(parsed) ? Math.max(0, parsed) : null;
 }
 
 function buildSizeOptions(products: Product[]): FilterOption[] {
@@ -575,7 +561,7 @@ function useExploreFilterOptions(products: Product[], selectedCategories: string
   };
 }
 
-function useExploreFilters(
+export function useExploreFilters(
   products: Product[],
   shopMoodId: string | null,
   applyShopMoodFilter: (nextMoodId: string | null) => Promise<void>

@@ -56,6 +56,7 @@ async fn create_product_inserts_and_returns_created_model() {
         product_status_id: None,
         meta_title: None,
         meta_description: None,
+        details: None,
     });
     let result = create_product(&txn, req).await;
     assert!(result.is_ok());

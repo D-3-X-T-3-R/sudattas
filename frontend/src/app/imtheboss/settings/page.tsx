@@ -40,11 +40,7 @@ export default function AdminSettingsPage() {
   const rolesQuery = useQuery({ queryKey: ["admin", "roles"], queryFn: fetchUserRoles });
 
   return (
-    <AdminPageShell
-      label="Settings"
-      title="Store configuration"
-      description="Product taxonomy (sizes, colors, fabrics, weaves, occasions), staff roles, shipping methods, background job schedules, and, eventually, payment/tax settings."
-    >
+    <AdminPageShell>
       <div className="grid gap-6 lg:grid-cols-2">
         <TaxonomyManagerCard
           title="Sizes"

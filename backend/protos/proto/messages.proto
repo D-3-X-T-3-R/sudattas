@@ -121,6 +121,21 @@ message CreateProductRequest {
     optional int64 product_status_id = 12;
     optional string meta_title = 13;        // SEO <title>; storefront falls back to name-based default when unset
     optional string meta_description = 14;  // SEO meta description; storefront falls back to description-based default when unset
+    optional ProductCreationDetails details = 15;
+}
+
+message ProductCreationDetails {
+    repeated string image_keys = 1;
+    repeated ProductCreationVariant variants = 2;
+    repeated int64 mood_ids = 3;
+}
+
+message ProductCreationVariant {
+    int64 size_id = 1;
+    optional int64 color_id = 2;
+    optional int64 additional_price_paise = 3;
+    int64 quantity_available = 4;
+    int64 reorder_level = 5;
 }
 
 message SearchProductRequest {

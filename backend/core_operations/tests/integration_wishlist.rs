@@ -73,6 +73,7 @@ async fn wishlist_test_setup(txn: &sea_orm::DatabaseTransaction, now_tag: i64) -
             product_status_id: None,
             meta_title: None,
             meta_description: None,
+            details: None,
         }),
     )
     .await

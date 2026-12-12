@@ -38,4 +38,21 @@ describe("Admin product editor schema", () => {
 
     expect(parsed.success).toBe(false);
   });
+
+  it("requires a SKU and care instructions even if the fields contain spaces", () => {
+    const parsed = adminProductFormSchema.safeParse({
+      name: "Test Product",
+      description: "",
+      priceRupees: "1299",
+      categoryId: "1",
+      sku: "  ",
+      careInstructions: "  ",
+    });
+
+    expect(parsed.success).toBe(false);
+    if (!parsed.success) {
+      expect(parsed.error.flatten().fieldErrors.sku).toContain("SKU is required");
+      expect(parsed.error.flatten().fieldErrors.careInstructions).toContain("Care instructions are required");
+    }
+  });
 });

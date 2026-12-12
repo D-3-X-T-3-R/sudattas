@@ -233,8 +233,8 @@ export function DashboardProductPerformance() {
   return (
     <div className="mt-10 space-y-4">
       <div>
-        <p className="text-base font-semibold text-[var(--color-ink)]">Product performance</p>
-        <p className="mt-1 text-sm text-[var(--color-muted)]">What&apos;s selling, and what needs attention.</p>
+        <p className="text-base font-semibold text-[var(--color-on-deep)]">Product performance</p>
+        <p className="mt-1 text-sm text-[var(--color-on-deep-muted)]">What&apos;s selling, and what needs attention.</p>
       </div>
 
       <AdminFilterCard title="Date range" icon={<Filter className="h-4 w-4 text-[var(--color-green)]" />}>
@@ -257,7 +257,7 @@ export function DashboardProductPerformance() {
           Could not load product performance for this range.
         </div>
       ) : isLoading ? (
-        <p className="py-8 text-center text-sm text-[var(--color-muted)]">Loading product performance...</p>
+        <p className="py-8 text-center text-sm text-[var(--color-on-deep)]">Loading product performance...</p>
       ) : (
         <>
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">

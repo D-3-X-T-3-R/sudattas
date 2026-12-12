@@ -60,10 +60,10 @@ export function ProductPreviewDialog({
 
   return (
     <Dialog open={open} onOpenChange={(next) => !next && onClose()}>
-      <DialogContent className="sm:max-w-2xl">
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+      <DialogContent title="Product preview" className="flex max-h-[calc(100dvh-1rem)] flex-col sm:max-w-2xl" contentClassName="min-h-0 overflow-y-auto">
+        <div className="grid min-w-0 grid-cols-1 items-start gap-4 sm:grid-cols-2">
           <div
-            className="relative aspect-[2/3] overflow-hidden rounded-lg border border-[var(--color-line)] bg-[var(--color-surface)]"
+            className="relative aspect-[2/3] max-h-[55dvh] w-full touch-pan-y overflow-hidden rounded-lg border border-[var(--color-line)] bg-[var(--color-surface)] sm:max-h-[70dvh]"
             onTouchStart={(e) => setTouchStartX(e.changedTouches[0]?.clientX ?? null)}
             onTouchEnd={(e) => {
               if (!hasImages || imageUrls.length <= 1 || touchStartX == null) return;
@@ -86,7 +86,7 @@ export function ProductPreviewDialog({
               <img
                 src={activeImage}
                 alt={product.name}
-                className="h-full w-full object-cover"
+                className="h-full w-full object-contain"
               />
             ) : (
               <div className="flex h-full items-center justify-center text-sm text-[var(--color-muted)]">
@@ -101,7 +101,7 @@ export function ProductPreviewDialog({
               </div>
             )}
           </div>
-          <div className="space-y-3">
+          <div className="min-w-0 space-y-3 break-words">
             <div>
               <h3 className="text-xl font-semibold text-[var(--color-ink)]">
                 {product.name}

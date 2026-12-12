@@ -34,7 +34,7 @@ const PRODUCTS_QUERY = `query SearchProductsList($search: SearchProduct!) {
 const PRODUCT_BY_ID_QUERY = `query ProductById($search: SearchProduct!) {
   searchProduct(search: $search) {
     productId name description amountPaise formatted stockQuantity categoryId
-    fabric occasion metaTitle metaDescription
+    fabric occasion careInstructions metaTitle metaDescription
     images { thumbnailUrl url }
     variantStock { variantId sizeId sizeName quantity }
   }

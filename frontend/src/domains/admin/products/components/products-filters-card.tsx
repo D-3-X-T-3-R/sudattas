@@ -32,7 +32,6 @@ interface ProductsFiltersCardProps {
   weaves: ProductsFilterOption[];
   occasions: ProductsFilterOption[];
   onFiltersChange: (next: ProductsFiltersState) => void;
-  onApply: React.FormEventHandler<HTMLFormElement>;
   onClear: () => void;
   onRefresh: () => void;
 }
@@ -130,7 +129,6 @@ export function ProductsFiltersCard({
   weaves,
   occasions,
   onFiltersChange,
-  onApply,
   onClear,
   onRefresh,
 }: ProductsFiltersCardProps) {
@@ -138,7 +136,7 @@ export function ProductsFiltersCard({
 
   return (
     <AdminFilterCard title="Filters" icon={<Filter className="h-4 w-4 text-[var(--color-green)]" />} className="mt-6">
-      <form onSubmit={onApply} className="space-y-5">
+      <div className="space-y-5">
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <div>
             <label htmlFor="products-name" className="mb-1.5 block text-sm font-medium text-[var(--color-muted)]">
@@ -246,11 +244,10 @@ export function ProductsFiltersCard({
         </div>
 
         <div className="flex flex-wrap gap-2 border-t border-[var(--color-line)] pt-4">
-          <Button type="submit">Apply filters</Button>
           <Button type="button" variant="outline" onClick={onClear}>Clear</Button>
           <Button type="button" variant="outline" onClick={onRefresh}>Refresh</Button>
         </div>
-      </form>
+      </div>
     </AdminFilterCard>
   );
 }

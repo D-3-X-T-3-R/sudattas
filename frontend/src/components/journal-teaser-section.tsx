@@ -4,7 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Section } from "@/components/ui/section";
-import { Kicker } from "@/components/ui/typography";
+import { Kicker, alluraHeadingClass } from "@/components/ui/typography";
 import { ScrollReveal } from "@/components/scroll-reveal";
 
 // Placeholder collage — swap files in /public/journal for the real photography (see README there).
@@ -63,7 +63,7 @@ export function JournalTeaserSection() {
           <ScrollReveal>
             <div className="flex max-w-md flex-col items-center gap-4 rounded-2xl border border-white/25 bg-white/10 px-8 py-10 text-center shadow-[0_8px_40px_rgba(0,0,0,0.3)] backdrop-blur-xl sm:px-12 sm:py-12">
               <Kicker tone="inverse">The Journal</Kicker>
-              <h2 className="font-display text-2xl text-white sm:text-3xl">
+              <h2 className={`${alluraHeadingClass} text-2xl text-white sm:text-3xl`}>
                 The story behind every weave
               </h2>
               <p className="text-sm text-white/80 sm:text-base">

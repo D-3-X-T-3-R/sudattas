@@ -2,6 +2,7 @@
 
 import { usePathname } from "next/navigation";
 import { AdminShell } from "@/components/admin-shell";
+import { AdminTabHistoryProvider } from "@/components/admin/admin-group-tabs";
 import { AppErrorBoundary } from "@/components/app-error-boundary";
 
 const LOGIN_PATH = "/imtheboss/login";
@@ -16,8 +17,10 @@ export default function ImTheBossLayout({
 
   return (
     <AppErrorBoundary>
-      <div className="admin-root min-h-screen">
-        <AdminShell>{children}</AdminShell>
+      <div className="admin-root">
+        <AdminTabHistoryProvider>
+          <AdminShell>{children}</AdminShell>
+        </AdminTabHistoryProvider>
       </div>
     </AppErrorBoundary>
   );
