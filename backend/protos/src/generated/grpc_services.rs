@@ -201,6 +201,32 @@ pub struct CreateProductRequest {
     /// SEO meta description; storefront falls back to description-based default when unset
     #[prost(string, optional, tag = "14")]
     pub meta_description: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(message, optional, tag = "15")]
+    pub details: ::core::option::Option<ProductCreationDetails>,
+}
+#[derive(serde::Serialize, serde::Deserialize)]
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct ProductCreationDetails {
+    #[prost(string, repeated, tag = "1")]
+    pub image_keys: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+    #[prost(message, repeated, tag = "2")]
+    pub variants: ::prost::alloc::vec::Vec<ProductCreationVariant>,
+    #[prost(int64, repeated, tag = "3")]
+    pub mood_ids: ::prost::alloc::vec::Vec<i64>,
+}
+#[derive(serde::Serialize, serde::Deserialize)]
+#[derive(Clone, Copy, PartialEq, ::prost::Message)]
+pub struct ProductCreationVariant {
+    #[prost(int64, tag = "1")]
+    pub size_id: i64,
+    #[prost(int64, optional, tag = "2")]
+    pub color_id: ::core::option::Option<i64>,
+    #[prost(int64, optional, tag = "3")]
+    pub additional_price_paise: ::core::option::Option<i64>,
+    #[prost(int64, tag = "4")]
+    pub quantity_available: i64,
+    #[prost(int64, tag = "5")]
+    pub reorder_level: i64,
 }
 #[derive(serde::Serialize, serde::Deserialize)]
 #[derive(Clone, PartialEq, ::prost::Message)]

@@ -1,5 +1,5 @@
 import { gqlAdmin } from "@/lib/graphqlAdmin";
-import { uploadProductImage } from "../upload-product-image";
+import { uploadNewProductImages, uploadProductImage } from "../upload-product-image";
 
 vi.mock("@/lib/graphqlAdmin", () => ({ gqlAdmin: vi.fn() }));
 
@@ -30,4 +30,30 @@ it("returns the attachment key after a successful upload", async () => {
     headers: { "Content-Type": "image/jpeg" },
     body: file,
   });
+});
+
+it("blocks product creation on a failed photo and reuses successful uploads on retry", async () => {
+  const second = new File(["second"], "second.jpg", { type: "image/jpeg" });
+  const photos = [file, second];
+  const uploaded = new WeakMap<File, string>();
+  const put = vi.fn()
+    .mockResolvedValueOnce(new Response(null, { status: 200 }))
+    .mockResolvedValueOnce(new Response(null, { status: 403 }))
+    .mockResolvedValueOnce(new Response(null, { status: 200 }));
+  vi.stubGlobal("fetch", put);
+  vi.mocked(gqlAdmin)
+    .mockResolvedValueOnce({ getPresignedUploadUrl: [{ uploadUrl, key: "product/new/first.jpg" }] })
+    .mockResolvedValueOnce({ getPresignedUploadUrl: [{ uploadUrl, key: "product/new/failed.jpg" }] })
+    .mockResolvedValueOnce({ getPresignedUploadUrl: [{ uploadUrl, key: "product/new/second.jpg" }] });
+  const createProduct = vi.fn();
+  const save = async () => createProduct(await uploadNewProductImages(photos, uploaded));
+
+  await expect(save()).rejects.toThrow('Photo "second.jpg" could not upload');
+  expect(createProduct).not.toHaveBeenCalled();
+
+  await save();
+  expect(createProduct).toHaveBeenCalledOnce();
+  expect(createProduct).toHaveBeenCalledWith(["product/new/first.jpg", "product/new/second.jpg"]);
+  expect(put).toHaveBeenCalledTimes(3);
+  expect(put.mock.calls.map(([, options]) => options.body)).toEqual([file, second, second]);
 });

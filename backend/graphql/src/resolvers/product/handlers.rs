@@ -1,8 +1,8 @@
 use proto::proto::core::{
     ActivateProductRequest, ArchiveProductRequest, CreateProductRequest, DeleteProductRequest,
     GetProductsByIdRequest, GetRelatedProductsRequest, PermanentlyDeleteProductRequest,
-    SearchInventoryItemRequest, SearchProductRequest, SearchProductVariantRequest,
-    SearchSizeRequest, UpdateProductRequest,
+    ProductCreationDetails, ProductCreationVariant, SearchInventoryItemRequest,
+    SearchProductRequest, SearchProductVariantRequest, SearchSizeRequest, UpdateProductRequest,
 };
 
 use tracing::instrument;
@@ -51,6 +51,55 @@ pub(crate) async fn create_product(product: NewProduct) -> Result<Vec<Product>, 
         .as_ref()
         .and_then(|s| s.parse().ok());
 
+    let details = product
+        .details
+        .map(|details| -> Result<_, GqlError> {
+            let variants = details
+                .variants
+                .into_iter()
+                .map(|variant| {
+                    let additional_price_paise = variant
+                        .additional_price_paise
+                        .as_deref()
+                        .map(|value| parse_i64(value, "additional price"))
+                        .transpose()?;
+                    if let Some(price) = additional_price_paise {
+                        validate_non_negative_amount_paise(price, "additional_price_paise")?;
+                    }
+                    Ok(ProductCreationVariant {
+                        size_id: parse_i64(&variant.size_id, "size id")?,
+                        color_id: variant
+                            .color_id
+                            .as_deref()
+                            .map(|value| parse_i64(value, "color id"))
+                            .transpose()?,
+                        additional_price_paise,
+                        quantity_available: parse_i64(
+                            &variant.quantity_available,
+                            "quantity available",
+                        )?,
+                        reorder_level: variant
+                            .reorder_level
+                            .as_deref()
+                            .map(|value| parse_i64(value, "reorder level"))
+                            .transpose()?
+                            .unwrap_or(0),
+                    })
+                })
+                .collect::<Result<Vec<_>, GqlError>>()?;
+            let mood_ids = details
+                .mood_ids
+                .iter()
+                .map(|id| parse_i64(id, "mood id"))
+                .collect::<Result<Vec<_>, _>>()?;
+            Ok(ProductCreationDetails {
+                image_keys: details.image_keys,
+                variants,
+                mood_ids,
+            })
+        })
+        .transpose()?;
+
     let response = client
         .create_product(CreateProductRequest {
             name,
@@ -67,6 +116,7 @@ pub(crate) async fn create_product(product: NewProduct) -> Result<Vec<Product>, 
             product_status_id,
             meta_title: product.meta_title,
             meta_description: product.meta_description,
+            details,
         })
         .await?;
 

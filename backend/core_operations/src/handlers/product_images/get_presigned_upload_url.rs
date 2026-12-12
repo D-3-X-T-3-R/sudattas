@@ -11,6 +11,8 @@ use uuid::Uuid;
 use super::r2_client::build_r2_client;
 use crate::handlers::db_errors::map_db_error_to_status;
 
+pub(crate) const NEW_PRODUCT_IMAGE_PREFIX: &str = "product/new/";
+
 /// Generate a presigned upload URL for a product image.
 /// The R2 object key follows:
 /// `product/<category_name>/<product_id>_<sku>_<index>_<unique>.<extension>`
@@ -20,6 +22,26 @@ pub async fn get_presigned_upload_url(
     request: Request<GetPresignedUploadUrlRequest>,
 ) -> Result<Response<PresignedUploadUrlResponse>, Status> {
     let req = request.into_inner();
+
+    // New products have no ID yet. Use a random object key so the browser can upload first.
+    if req.product_id == 0 {
+        let extension = Path::new(&req.filename)
+            .extension()
+            .and_then(|value| value.to_str());
+        let suffix = match extension {
+            Some(value)
+                if value.len() <= 12 && value.chars().all(|ch| ch.is_ascii_alphanumeric()) =>
+            {
+                format!(".{value}")
+            }
+            _ => String::new(),
+        };
+        let key = format!(
+            "{NEW_PRODUCT_IMAGE_PREFIX}{}{suffix}",
+            Uuid::new_v4().simple()
+        );
+        return presign_upload(key, &req.content_type).await;
+    }
 
     // Look up product metadata (category_id and sku) for folder/filename structure.
     let product = products::Entity::find_by_id(req.product_id)
@@ -96,6 +118,13 @@ pub async fn get_presigned_upload_url(
         )
     };
 
+    presign_upload(key, &req.content_type).await
+}
+
+async fn presign_upload(
+    key: String,
+    content_type: &str,
+) -> Result<Response<PresignedUploadUrlResponse>, Status> {
     let (client, bucket, public_url) = build_r2_client()
         .ok_or_else(|| Status::failed_precondition("R2 not configured; check R2_* env vars"))?;
 
@@ -108,7 +137,7 @@ pub async fn get_presigned_upload_url(
         .put_object()
         .bucket(&bucket)
         .key(&key)
-        .content_type(&req.content_type)
+        .content_type(content_type)
         .presigned(presigning_config)
         .await
         .map_err(|e| Status::internal(e.to_string()))?;

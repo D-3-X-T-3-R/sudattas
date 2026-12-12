@@ -5,7 +5,7 @@
 import { useState, useEffect, useRef } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { gqlAdmin } from "@/lib/graphqlAdmin";
-import { uploadProductImage } from "@/domains/admin/products/upload-product-image";
+import { uploadNewProductImages, uploadProductImage } from "@/domains/admin/products/upload-product-image";
 import { adminProductFormSchema } from "@/lib/schemas";
 import {
   BACKEND_MAX_META_TITLE_LEN,
@@ -533,6 +533,8 @@ export default function AdminProductsPage() {
     updateCategoryMutation.mutate({ categoryId: editingCategoryId, name });
   };
 
+  const uploadedNewPhotos = useRef(new WeakMap<File, string>());
+
   const createProductMutation = useMutation({
     mutationFn: async (payload: {
       name: string;
@@ -568,6 +570,19 @@ export default function AdminProductsPage() {
       if (payload.productStatusId?.trim()) product.productStatusId = payload.productStatusId.trim();
       if (payload.metaTitle?.trim()) product.metaTitle = payload.metaTitle.trim();
       if (payload.metaDescription?.trim()) product.metaDescription = payload.metaDescription.trim();
+      product.details = {
+        variants: variants.map((variant) => ({
+          sizeId: variant.sizeId.trim(),
+          colorId: variant.colorId?.trim() || undefined,
+          additionalPricePaise: variant.additionalPricePaise?.trim()
+            ? String(rupeesInputToPaise(variant.additionalPricePaise.trim()))
+            : undefined,
+          quantityAvailable: variant.quantityAvailable.trim(),
+          reorderLevel: variant.reorderLevel?.trim() || undefined,
+        })),
+        moodIds: selectedMoodIds.map((id) => id.trim()).filter(Boolean),
+        imageKeys: await uploadNewProductImages(imageFiles, uploadedNewPhotos.current),
+      };
       const data = await gqlAdmin<{ createProduct?: Array<{ productId: string; name: string; formatted?: string }> }>(
         `mutation CreateProduct($product: NewProduct!) {
           createProduct(product: $product) { productId name formatted }
@@ -579,80 +594,13 @@ export default function AdminProductsPage() {
       return created;
     },
     onSuccess: async (created) => {
-      if (created?.productId) {
-        const failures: string[] = [];
-
-        // Upload images — awaited (via mutateAsync, not fire-and-forget mutate) so the grid
-        // refetch below actually happens after they land, and so a failure here is caught
-        // instead of vanishing silently.
-        for (let index = 0; index < imageFiles.length; index += 1) {
-          try {
-            await uploadImageMutation.mutateAsync({
-              file: imageFiles[index],
-              productId: created.productId,
-              order: index,
-            });
-          } catch (err) {
-            console.error("Failed to upload image:", err);
-            const reason = err instanceof Error ? err.message : "Upload failed.";
-            failures.push(`Image "${imageFiles[index].name}": ${reason}`);
-          }
-        }
-        // Create variants and inventory
-        for (const v of variants) {
-          try {
-            const sizeId = v.sizeId?.trim() || undefined;
-            const colorId = v.colorId?.trim() || undefined;
-            // The field holds what the admin typed in rupees; convert to paise only here, at the
-            // GraphQL boundary — never ask the admin to type or read raw paise.
-            const additionalPricePaise = v.additionalPricePaise?.trim()
-              ? String(rupeesInputToPaise(v.additionalPricePaise.trim()))
-              : undefined;
-            const variant = await createProductVariant({
-              productId: created.productId,
-              sizeId: sizeId || undefined,
-              colorId: colorId || undefined,
-              additionalPricePaise,
-            });
-            if (variant?.variantId) {
-              await createInventoryItem({
-                variantId: variant.variantId,
-                quantityAvailable: (v.quantityAvailable?.trim() || "0").replace(/^$/, "0"),
-                reorderLevel: v.reorderLevel?.trim() || undefined,
-              });
-            }
-          } catch (err) {
-            console.error("Failed to create variant/inventory:", err);
-            failures.push("a size/stock variant");
-          }
-        }
-        // Link moods
-        for (const moodId of selectedMoodIds) {
-          if (!moodId?.trim()) continue;
-          try {
-            await createProductMoodMapping(created.productId, moodId.trim());
-          } catch (err) {
-            console.error("Failed to link mood:", err);
-            failures.push("a mood tag");
-          }
-        }
-        setVariants([]);
-        setSelectedMoodIds([]);
-        setImageFiles([]);
-        setOrderedProductImages(null);
-
-        if (failures.length > 0) {
-          setError(`"${created.name}" was created, but some changes failed. ${failures.join(" ")} Edit the existing product to retry.`);
-        } else {
-          setMessage(`Created: ${created.name}${created.formatted ? ` (${created.formatted})` : ""}`);
-          showToast({ title: "Product", description: "Product created." });
-        }
-
-        // The product row above was created before its images/variants existed, so refetch now
-        // that they're in — otherwise the grid keeps showing the bare row (no image, "Stock: -")
-        // until something else happens to trigger a refetch.
-        await queryClient.refetchQueries({ queryKey: ["admin", "products"] });
-      }
+      setMessage(`Created: ${created.name}${created.formatted ? ` (${created.formatted})` : ""}`);
+      showToast({ title: "Product", description: "Product created." });
+      setVariants([]);
+      setSelectedMoodIds([]);
+      setImageFiles([]);
+      setOrderedProductImages(null);
+      uploadedNewPhotos.current = new WeakMap();
       setForm((prev) => ({
         ...prev,
         name: "",
@@ -674,6 +622,7 @@ export default function AdminProductsPage() {
       if (typeof window !== "undefined") {
         window.sessionStorage.removeItem(DRAFT_KEY);
       }
+      await queryClient.invalidateQueries({ queryKey: ["admin", "products"] });
     },
     onError: (err: Error) => {
       setError(err.message || "Failed to create product.");
@@ -1404,48 +1353,6 @@ export default function AdminProductsPage() {
     );
     setMessage(`Editing product: ${product.name}`);
   };
-
-  const uploadImageMutation = useMutation({
-    mutationFn: async ({
-      file,
-      productId,
-      order,
-    }: {
-      file: File;
-      productId: string;
-      order: number;
-    }) => {
-      const key = await uploadProductImage(file, productId, order);
-
-      const confirmed = await gqlAdmin<{
-        confirmImageUpload?: Array<{
-          imageId: string;
-          url?: string | null;
-          thumbnailUrl?: string | null;
-        }>;
-      }>(
-        `mutation ConfirmImageUpload($input: ConfirmImageUpload!) {
-          confirmImageUpload(input: $input) {
-            imageId
-            url
-            thumbnailUrl
-          }
-        }`,
-        {
-          input: {
-            productId,
-            key,
-            altText: null,
-            displayOrder: order,
-          },
-        }
-      );
-
-      if (!confirmed.confirmImageUpload?.[0]?.imageId) {
-        throw new Error("The file uploaded, but the server did not confirm that it was linked to the product.");
-      }
-    },
-  });
 
   const totalPhotos = existingProductImages.length + imageFiles.length;
   const FORM_SECTIONS: { id: FormSection; label: string; fields: (keyof ProductFormState)[]; completion?: string }[] = [

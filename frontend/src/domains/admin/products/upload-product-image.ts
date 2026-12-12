@@ -30,3 +30,20 @@ export async function uploadProductImage(file: File, productId: string, displayO
   }
   return upload.key;
 }
+
+export async function uploadNewProductImages(files: File[], uploaded: WeakMap<File, string>) {
+  if (files.length === 0) throw new Error("At least one product photo is required.");
+  const keys: string[] = [];
+  for (const [index, file] of files.entries()) {
+    try {
+      // Product ID 0 requests a staged upload before a product exists.
+      const key = uploaded.get(file) ?? await uploadProductImage(file, "0", index);
+      uploaded.set(file, key);
+      keys.push(key);
+    } catch (error) {
+      const reason = error instanceof Error ? error.message : "Upload failed.";
+      throw new Error(`Photo "${file.name}" could not upload. ${reason}`);
+    }
+  }
+  return keys;
+}
