@@ -65,7 +65,7 @@ export class AppErrorBoundary extends Component<
 
           <div
             style={{ backgroundColor: "#F5EFE6" }}
-            className="relative flex min-h-screen flex-col items-center justify-center overflow-hidden px-4"
+            className="relative flex min-h-dvh flex-col items-center justify-center overflow-hidden px-4"
           >
             {/* Ripple rings */}
             <div className="relative flex items-center justify-center" style={{ width: 140, height: 140 }}>

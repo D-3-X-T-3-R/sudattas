@@ -50,11 +50,7 @@ export default function AdminShipmentsPage() {
   const shipments = shipmentsQuery.data ?? [];
 
   return (
-    <AdminPageShell
-      label="Shipments"
-      title="Shipments"
-      description={`Tracking across the ${RECENT_ORDERS_LIMIT} most recent orders. Create or edit a shipment from its order page.`}
-    >
+    <AdminPageShell>
       <AdminGroupTabs tabs={ORDERS_GROUP_TABS} />
       <AdminTableCard title="Shipments" icon={<Truck className="h-4 w-4 text-[var(--color-green)]" />}>
         {isLoading ? (

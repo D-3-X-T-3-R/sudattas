@@ -51,11 +51,7 @@ export default function AdminCouponsPage() {
   const coupons = couponsQuery.data ?? [];
 
   return (
-    <AdminPageShell
-      label="Coupons"
-      title="Coupon codes"
-      description="Create, activate/deactivate, and delete checkout coupons. Deleting a coupon with existing redemptions is blocked — deactivate it instead."
-    >
+    <AdminPageShell>
       <AdminTableCard title="Coupons" icon={<Tag className="h-4 w-4 text-[var(--color-green)]" />}>
         {couponsQuery.isLoading ? (
           <p className="py-8 text-center text-sm text-[var(--color-muted)]">Loading coupons…</p>

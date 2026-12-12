@@ -37,6 +37,7 @@ const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
     const Comp = asChild ? Slot : "button";
     return (
       <Comp
+        data-button-press={asChild ? "" : undefined}
         className={cn(buttonVariants({ variant, size, className }))}
         ref={ref}
         {...props}

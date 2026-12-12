@@ -279,7 +279,7 @@ export function ProductImagesSection(props: ProductImagesSectionProps) {
                       ? ` (${existingProductImages.length})`
                       : ` (${imagePreviews.length} selected)`}
               </p>
-              {editingProductId && (existingProductImages.length > 0 || imagePreviews.length > 0) && (
+              {(existingProductImages.length + imagePreviews.length > 1) && (
                 <Button
                   type="button"
                   variant="outline"

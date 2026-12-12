@@ -163,11 +163,7 @@ export default function AdminRefundsPage() {
   const needsReviewCount = attempts.filter((a) => a.status === "needs_review").length;
 
   return (
-    <AdminPageShell
-      label="Refunds"
-      title="Refunds"
-      description="Refund attempts against real gateway payments (automatic), and a manually maintained ledger of refunds settled outside the system."
-    >
+    <AdminPageShell>
       <AdminGroupTabs tabs={FINANCE_GROUP_TABS} />
       <AdminTableCard
         title="Refund attempts"

@@ -1,6 +1,7 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
+import Link from "next/link";
 import {
   ShoppingCart,
   Clock,
@@ -23,12 +24,13 @@ const ORDER_STATS_CONFIG: Array<{
   label: string;
   format: (c: OrderCountsByStatus) => string;
   icon: LucideIcon;
+  href: string;
 }> = [
-  { key: "total", label: "Total orders", format: (c) => String(c.total), icon: ShoppingCart },
-  { key: "pending", label: "Pending", format: (c) => String(c.pending), icon: Clock },
-  { key: "delivered", label: "Delivered", format: (c) => String(c.delivered), icon: CheckCircle2 },
-  { key: "cancelled", label: "Cancelled", format: (c) => String(c.cancelled), icon: XCircle },
-  { key: "inTransit", label: "In transit", format: (c) => String(c.inTransit), icon: Truck },
+  { key: "total", label: "Total orders", format: (c) => String(c.total), icon: ShoppingCart, href: "/imtheboss/orders?range=all" },
+  { key: "pending", label: "Pending", format: (c) => String(c.pending), icon: Clock, href: "/imtheboss/orders?range=all&status=pending" },
+  { key: "delivered", label: "Delivered", format: (c) => String(c.delivered), icon: CheckCircle2, href: "/imtheboss/orders?range=all&status=delivered" },
+  { key: "cancelled", label: "Cancelled", format: (c) => String(c.cancelled), icon: XCircle, href: "/imtheboss/orders?range=all&status=cancelled" },
+  { key: "inTransit", label: "In transit", format: (c) => String(c.inTransit), icon: Truck, href: "/imtheboss/orders?range=all&status=shipped" },
 ];
 
 const EXTRA_STATS_CONFIG: Array<{
@@ -36,23 +38,24 @@ const EXTRA_STATS_CONFIG: Array<{
   label: string;
   format: (e: DashboardExtras) => string;
   icon: LucideIcon;
+  href: string;
 }> = [
-  { key: "revenueMtdFormatted", label: "Revenue (MTD)", format: (e) => e.revenueMtdFormatted, icon: IndianRupee },
-  { key: "revenueTotalFormatted", label: "Revenue (Total)", format: (e) => e.revenueTotalFormatted, icon: IndianRupee },
-  { key: "customersCount", label: "Customers", format: (e) => String(e.customersCount), icon: Users },
+  { key: "revenueMtdFormatted", label: "Revenue (MTD)", format: (e) => e.revenueMtdFormatted, icon: IndianRupee, href: "/imtheboss/orders?range=month" },
+  { key: "revenueTotalFormatted", label: "Revenue (Total)", format: (e) => e.revenueTotalFormatted, icon: IndianRupee, href: "/imtheboss/orders?range=all" },
+  { key: "customersCount", label: "Customers", format: (e) => String(e.customersCount), icon: Users, href: "/imtheboss/customers" },
 ];
 
-function StatCard({ label, value, Icon }: { label: string; value: string; Icon: LucideIcon }) {
+function StatCard({ label, value, Icon, href }: { label: string; value: string; Icon: LucideIcon; href: string }) {
   return (
-    <article className="rounded-2xl border border-[var(--color-line)] bg-[var(--admin-surface-muted)] p-5 shadow-[var(--admin-card-shadow)]">
+    <Link href={href} className="block min-w-0 rounded-2xl border border-[var(--color-line)] bg-[var(--admin-surface-muted)] p-3 shadow-[var(--admin-card-shadow)] transition-colors hover:border-[var(--color-gold)] focus-visible:outline-2 focus-visible:outline-[var(--color-green)] sm:p-5">
       <div className="flex items-center justify-between gap-3">
         <p className="text-sm font-medium text-[var(--color-muted)]">{label}</p>
         <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-[var(--color-line)] bg-white text-[var(--color-green)]">
           <Icon className="h-5 w-5" />
         </span>
       </div>
-      <p className="mt-3 text-3xl font-semibold tracking-tight text-[var(--color-ink)]">{value}</p>
-    </article>
+      <p className="mt-3 break-words text-xl font-semibold tracking-tight text-[var(--color-ink)] sm:text-3xl">{value}</p>
+    </Link>
   );
 }
 
@@ -95,11 +98,11 @@ export function DashboardStats() {
 
   return (
     <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
-      {ORDER_STATS_CONFIG.map(({ key, label, format, icon: Icon }) => (
-        <StatCard key={key} label={label} value={format(counts)} Icon={Icon} />
+      {ORDER_STATS_CONFIG.map(({ key, label, format, icon: Icon, href }) => (
+        <StatCard key={key} label={label} value={format(counts)} Icon={Icon} href={href} />
       ))}
-      {EXTRA_STATS_CONFIG.map(({ key, label, format, icon: Icon }) => (
-        <StatCard key={key} label={label} value={format(extraData)} Icon={Icon} />
+      {EXTRA_STATS_CONFIG.map(({ key, label, format, icon: Icon, href }) => (
+        <StatCard key={key} label={label} value={format(extraData)} Icon={Icon} href={href} />
       ))}
     </div>
   );

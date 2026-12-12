@@ -23,6 +23,7 @@ export const productSchema = z.object({
   hasBlousePiece: z.boolean().nullable().optional(),
   stockQuantity: z.string().nullable().optional(),
   description: z.string(),
+  careInstructions: z.string().optional(),
   /** Admin-set SEO overrides; storefront falls back to a name/description-based default when unset. */
   metaTitle: z.string().optional(),
   metaDescription: z.string().optional(),
@@ -89,12 +90,11 @@ export const adminProductFormSchema = z.object({
   sku: z
     .string()
     .trim()
+    .min(1, "SKU is required")
     .regex(
       new RegExp(`^[A-Za-z0-9_-]{1,${BACKEND_MAX_SKU_SLUG_LEN}}$`),
       "SKU may only contain letters, numbers, hyphen and underscore"
-    )
-    .optional()
-    .or(z.literal("")),
+    ),
   slug: z
     .string()
     .trim()
@@ -108,7 +108,7 @@ export const adminProductFormSchema = z.object({
   weave: z.string().optional(),
   occasion: z.string().optional(),
   hasBlousePiece: z.boolean().optional(),
-  careInstructions: z.string().optional(),
+  careInstructions: z.string().trim().min(1, "Care instructions are required"),
   productStatusId: z.string().optional(),
   metaTitle: z
     .string()

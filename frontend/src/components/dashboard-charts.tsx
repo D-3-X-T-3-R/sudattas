@@ -294,7 +294,7 @@ function DashboardChartsInner() {
 
   return (
     <div className="mt-10 space-y-6">
-      <p className="text-base font-semibold text-[var(--color-ink)]">Charts</p>
+      <p className="text-base font-semibold text-[var(--color-on-deep)]">Charts</p>
 
       <div className="grid gap-6 grid-cols-1">
         <Card className="overflow-hidden rounded-2xl border-[var(--color-line)] bg-white shadow-[var(--admin-card-shadow)]">

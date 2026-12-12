@@ -61,11 +61,7 @@ export default function AdminReturnsPage() {
   const returns = returnsQuery.data ?? [];
 
   return (
-    <AdminPageShell
-      label="Returns"
-      title="Returns approval queue"
-      description="Review, approve, and process customer return requests. Marking an item received starts the refund against the original payment automatically."
-    >
+    <AdminPageShell>
       <AdminGroupTabs tabs={ORDERS_GROUP_TABS} />
       <AdminTableCard title="Return requests" icon={<Undo2 className="h-4 w-4 text-[var(--color-green)]" />}>
         {returnsQuery.isLoading ? (

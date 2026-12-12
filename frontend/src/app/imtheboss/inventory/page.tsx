@@ -63,11 +63,7 @@ export default function AdminInventoryPage() {
   }, [inventoryQuery.data, variantLabels]);
 
   return (
-    <AdminPageShell
-      label="Inventory"
-      title="Inventory"
-      description="Stock levels across every product variant, and a manual change log."
-    >
+    <AdminPageShell>
       <AdminGroupTabs tabs={CATALOG_GROUP_TABS} />
       <div className="space-y-6">
         <InventoryStockCard

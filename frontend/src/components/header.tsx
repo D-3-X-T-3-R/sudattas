@@ -6,7 +6,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Search, Heart, ShoppingBag } from "lucide-react";
 
-import { Input } from "@/components/ui/input";
+import { StorefrontLiveSearch } from "@/components/storefront-live-search";
 import { DesktopNavDropdown } from "@/components/desktop-nav-dropdown";
 import { cn } from "@/lib/utils";
 import { setPendingHomeSection } from "@/hooks/use-scroll-to";
@@ -48,6 +48,7 @@ function WishlistLink({ wishCount, desktop = false }: { wishCount: number; deskt
   return (
     <Link
       href="/wishlist"
+      data-button-press
       className={cn(
         "relative inline-flex h-10 w-10 items-center justify-center rounded-md text-[var(--color-gold)] transition-colors hover:text-[var(--color-gold-soft)]",
         desktop && "border border-transparent hover:border-[var(--color-line)]",
@@ -207,6 +208,7 @@ export function Header({
               <WishlistLink wishCount={wishCount} desktop />
               <Link
                 href="/bag"
+                data-button-press
                 className={cn(
                   "relative inline-flex h-10 w-10 items-center justify-center rounded-md border border-transparent text-[var(--color-gold)] transition-colors hover:border-[var(--color-line)] hover:text-[var(--color-gold-soft)]",
                   cartCount > 0 && "text-[var(--color-gold)]"
@@ -225,13 +227,7 @@ export function Header({
 
           {searchOpen ? (
             <div data-site-search className="absolute left-auto right-[var(--gutter-tablet)] top-full z-50 mt-2 w-[420px] rounded-lg border border-[var(--color-line)] bg-[var(--color-surface)] p-2 shadow-[var(--shadow-soft)]">
-              <Input
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                placeholder="Search collections, fabrics, styles"
-                className="h-9"
-                autoFocus
-              />
+              <StorefrontLiveSearch query={query} setQuery={setQuery} onSelect={() => setSearchOpen(false)} />
             </div>
           ) : null}
         </div>
@@ -239,13 +235,7 @@ export function Header({
 
       {searchOpen ? (
         <div data-site-search className="fixed left-[var(--gutter-mobile)] right-[var(--gutter-mobile)] top-[calc(env(safe-area-inset-top)+4.55rem)] z-50 rounded-lg border border-[var(--color-line)] bg-[var(--color-surface)] p-2 shadow-[var(--shadow-soft)] lg:hidden">
-          <Input
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search collections, fabrics, styles"
-            className="h-9"
-            autoFocus
-          />
+          <StorefrontLiveSearch query={query} setQuery={setQuery} onSelect={() => setSearchOpen(false)} />
         </div>
       ) : null}
     </header>

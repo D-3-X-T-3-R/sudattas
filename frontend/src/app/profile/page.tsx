@@ -611,7 +611,7 @@ export default function ProfilePage() {
   };
 
   return (
-    <div className="min-h-screen w-full min-w-0 bg-[var(--background)] text-[var(--foreground)]">
+    <div className="w-full min-w-0 bg-[var(--background)] text-[var(--foreground)]">
       <PageShell wide className="max-lg:bg-[#EAF4F1]" containerClassName="pt-4 pb-10 max-lg:px-0 max-lg:pt-0 md:pt-6">
         {loadingSession ? (
           <p className="text-sm text-[var(--color-muted)]">Loading profile...</p>

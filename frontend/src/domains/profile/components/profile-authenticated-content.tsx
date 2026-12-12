@@ -20,6 +20,7 @@ import { Check, MapPin, X } from "lucide-react";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { SlidingTabIndicator } from "@/components/ui/sliding-tab-indicator";
 import { Kicker, HeroHeading } from "@/components/ui/typography";
 import { cn } from "@/lib/utils";
 
@@ -717,11 +718,13 @@ function HeadsetIcon(props: SVGProps<SVGSVGElement>) {
 type SidebarIconComponent = ComponentType<SVGProps<SVGSVGElement>>;
 
 function ProfileSidebarItem({
+  id,
   icon: Icon,
   label,
   active,
   onClick,
 }: {
+  id: ProfileNavId;
   icon: SidebarIconComponent;
   label: string;
   active: boolean;
@@ -731,11 +734,12 @@ function ProfileSidebarItem({
     <button
       type="button"
       onClick={onClick}
+      data-tab-id={id}
       aria-current={active ? "page" : undefined}
-      className={`profile-mobile-tab flex aspect-square w-14 items-center justify-center justify-self-center rounded-full border p-0 text-center transition duration-300 lg:aspect-auto lg:w-full lg:justify-start lg:gap-3 lg:rounded-md lg:border-y-0 lg:border-r-0 lg:border-l-2 lg:px-4 lg:py-3 lg:text-left ${
+      className={`profile-mobile-tab relative flex aspect-square w-14 items-center justify-center justify-self-center rounded-full border border-transparent p-0 text-center transition duration-300 lg:aspect-auto lg:w-full lg:justify-start lg:gap-3 lg:rounded-md lg:border-y-0 lg:border-r-0 lg:border-l-2 lg:px-4 lg:py-3 lg:text-left ${
         active
-          ? "border-2 border-[var(--color-gold)] bg-[var(--color-green)] text-white shadow-[0_8px_18px_rgba(24,74,57,0.18)] lg:border-[var(--color-gold)] lg:bg-[var(--color-surface-soft)] lg:text-[var(--color-green)] lg:shadow-none"
-          : "border-transparent bg-transparent text-[var(--color-green)] hover:bg-transparent lg:border-transparent lg:text-[var(--color-ink)] lg:hover:bg-[var(--color-surface-soft)] lg:hover:text-[var(--color-green)]"
+          ? "text-white lg:text-[var(--color-green)]"
+          : "text-[var(--color-green)] lg:text-[var(--color-ink)] lg:hover:bg-[var(--color-surface-soft)] lg:hover:text-[var(--color-green)]"
       }`}
     >
       <span
@@ -1117,10 +1121,15 @@ export function ProfileAuthenticatedContent({
           </div>
 
           <div className="lg:contents">
-            <nav className="account-mobile-tabs mx-auto mt-4 grid max-w-sm grid-cols-5 gap-3 lg:mt-6 lg:flex lg:max-w-none lg:flex-col lg:space-y-1" aria-label="Account sections">
+            <nav className="account-mobile-tabs relative mx-auto mt-4 grid max-w-sm grid-cols-5 gap-3 lg:mt-6 lg:flex lg:max-w-none lg:flex-col lg:gap-4" aria-label="Account sections">
+              <SlidingTabIndicator
+                activeId={activeNav}
+                className="rounded-full border-2 border-[var(--color-gold)] bg-[var(--color-green)] shadow-[0_8px_18px_rgba(24,74,57,0.18)] lg:rounded-md lg:border-y-0 lg:border-r-0 lg:bg-[var(--color-surface-soft)] lg:shadow-none"
+              />
               {navItems.map((item) => (
                 <ProfileSidebarItem
                   key={item.id}
+                  id={item.id}
                   icon={item.Icon}
                   label={item.label}
                   active={activeNav === item.id}

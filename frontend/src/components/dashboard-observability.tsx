@@ -157,8 +157,8 @@ export function DashboardObservability() {
   return (
     <section className="mt-6 space-y-4">
       <div>
-        <h2 className="text-base font-semibold text-[var(--color-ink)]">Store health</h2>
-        <p className="mt-1 text-sm text-[var(--color-muted)]">How things are running behind the scenes.</p>
+        <h2 className="text-base font-semibold text-[var(--color-on-deep)]">Store health</h2>
+        <p className="mt-1 text-sm text-[var(--color-on-deep-muted)]">How things are running behind the scenes.</p>
       </div>
 
       <div

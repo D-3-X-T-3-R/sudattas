@@ -238,8 +238,8 @@ export function DashboardDonuts() {
   return (
     <div className="mt-10 space-y-4">
       <div>
-        <p className="text-base font-semibold text-[var(--color-ink)]">Breakdown</p>
-        <p className="mt-1 text-sm text-[var(--color-muted)]">How orders, customers, and products split up.</p>
+        <p className="text-base font-semibold text-[var(--color-on-deep)]">Breakdown</p>
+        <p className="mt-1 text-sm text-[var(--color-on-deep-muted)]">How orders, customers, and products split up.</p>
       </div>
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
         <DonutCard title="Orders by status" subtitle="Where every order stands right now" slices={ordersByStatus} />

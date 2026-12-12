@@ -49,9 +49,6 @@ export default function AdminCreateOrderPage() {
 
   return (
     <AdminPageShell
-      label="Orders"
-      title="Create order"
-      description="Place an order on a customer's behalf (phone/in-person sale, gift, backfill). This follows the exact same confirmation flow as a real order — stock is checked and reserved, the order is immediately confirmed, the payment is marked captured, an invoice is generated, and the customer gets the usual confirmation notification. There's never a live payment step: pick whichever method matches how the customer actually paid."
       action={
         <Button variant="outline" size="sm" asChild>
           <Link href="/imtheboss/orders" className="gap-1">

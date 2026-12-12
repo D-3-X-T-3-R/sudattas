@@ -157,11 +157,7 @@ export default function AdminExchangesPage() {
   const exchanges = exchangesQuery.data ?? [];
 
   return (
-    <AdminPageShell
-      label="Exchanges"
-      title="Exchange requests"
-      description="Category-scoped exchanges — same product, different size, same price. Schedule a reverse pickup so Shiprocket collects the original item from the customer; syncing its tracking auto-completes the exchange (stock restored, $0 replacement order created) once it's delivered back to the warehouse."
-    >
+    <AdminPageShell>
       <AdminGroupTabs tabs={ORDERS_GROUP_TABS} />
       <AdminTableCard title="Exchange requests" icon={<Repeat className="h-4 w-4 text-[var(--color-green)]" />}>
         <ExchangeEmptyState

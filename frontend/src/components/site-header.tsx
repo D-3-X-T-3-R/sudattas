@@ -86,6 +86,7 @@ export function SiteHeader() {
           status === "authenticated" ? (
             <Link
               href="/profile"
+              data-button-press
               className="inline-flex h-9 items-center gap-2 rounded-md border border-[var(--color-gold)]/40 bg-transparent px-3 text-[11px] font-semibold uppercase tracking-[0.14em] text-[var(--color-gold)] transition-colors hover:border-[var(--color-gold)] hover:text-[var(--color-gold-soft)]"
               aria-label="Open profile"
             >
@@ -115,6 +116,7 @@ export function SiteHeader() {
         wishCount={wishCount}
         cartCount={cartCount}
         authenticated={status === "authenticated"}
+        searchOpen={searchOpen}
         onProfileOpen={() => openLogin(pathname || "/")}
         onSearchOpen={() => setSearchOpen((open) => !open)}
       />

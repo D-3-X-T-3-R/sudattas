@@ -386,8 +386,13 @@ export default function BagPage() {
   };
 
   return (
-    <div className="min-h-screen w-full min-w-0 bg-[var(--background)] text-[var(--foreground)]">
-      <main className="mx-auto w-full max-w-[1600px] px-[var(--gutter-mobile)] pb-[calc(7rem+env(safe-area-inset-bottom))] pt-3 md:px-[var(--gutter-tablet)] md:pt-4 lg:pb-14">
+    <div className="w-full min-w-0 bg-[var(--background)] text-[var(--foreground)] lg:min-h-screen">
+      <main
+        className={cn(
+          "mx-auto w-full max-w-[1600px] px-[var(--gutter-mobile)] pt-3 md:px-[var(--gutter-tablet)] md:pt-4 lg:pb-14",
+          cartLines.length > 0 && "max-lg:pb-[calc(7rem+env(safe-area-inset-bottom))]"
+        )}
+      >
         {cartLines.length === 0 ? (
           <BagEmptyState />
         ) : (

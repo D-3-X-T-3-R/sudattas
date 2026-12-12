@@ -9,11 +9,7 @@ import { DashboardObservability } from "@/components/dashboard-observability";
 
 export default function AdminDashboardPage() {
   return (
-    <AdminPageShell
-      label="Overview"
-      title="Welcome back"
-      description="Track store performance, order health, and operational risk at a glance."
-    >
+    <AdminPageShell>
       <DashboardStats />
       <DashboardMetrics />
       <DashboardCharts />

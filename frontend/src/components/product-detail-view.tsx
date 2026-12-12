@@ -136,14 +136,11 @@ function ProductDetails({ product }: { product: Product }) {
         </p>
       </Accordion>
 
-      <Accordion title="Care Instructions">
-        <ul className="list-disc space-y-1 pl-4">
-          <li>Dry clean or gentle hand wash recommended.</li>
-          <li>Do not bleach or wring aggressively.</li>
-          <li>Dry in shade and iron on reverse side.</li>
-          <li>Store folded in a breathable cotton cover.</li>
-        </ul>
-      </Accordion>
+      {product.careInstructions?.trim() && (
+        <Accordion title="Care Instructions">
+          <p className="whitespace-pre-line leading-relaxed">{product.careInstructions.trim()}</p>
+        </Accordion>
+      )}
 
       <Accordion title="Need Help?">
         <p className="leading-relaxed">

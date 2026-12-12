@@ -30,7 +30,7 @@ interface Metric {
   value: string;
   hint: string;
   Icon: LucideIcon;
-  href?: string;
+  href: string;
 }
 
 function useDashboardMetrics() {
@@ -148,7 +148,6 @@ function MetricTile({ metric }: { metric: Metric }) {
       <p className="mt-1.5 text-sm text-[var(--color-muted)]">{metric.hint}</p>
     </article>
   );
-  if (!metric.href) return body;
   return (
     <Link href={metric.href} className="block h-full">
       {body}
@@ -167,6 +166,7 @@ export function DashboardMetrics() {
       value: m.totalOrders > 0 ? formatInrFromPaise(m.aovPaise) : "—",
       hint: "Per order, all-time",
       Icon: Wallet,
+      href: "/imtheboss/orders?range=all",
     },
     {
       key: "repeat",
@@ -177,6 +177,7 @@ export function DashboardMetrics() {
           ? `${m.repeatCustomers} of ${m.buyingCustomers} customers ordered again`
           : "No orders yet",
       Icon: Repeat,
+      href: "/imtheboss/customers",
     },
     {
       key: "fulfillment",
@@ -184,6 +185,7 @@ export function DashboardMetrics() {
       value: m.totalOrders > 0 ? `${m.fulfillmentRate.toFixed(0)}%` : "—",
       hint: m.totalOrders > 0 ? `${m.delivered} of ${m.totalOrders} orders` : "No orders yet",
       Icon: PackageCheck,
+      href: "/imtheboss/orders?range=all&status=delivered",
     },
     {
       key: "cancelled",
@@ -191,6 +193,7 @@ export function DashboardMetrics() {
       value: m.totalOrders > 0 ? `${m.cancellationRate.toFixed(0)}%` : "—",
       hint: m.totalOrders > 0 ? `${m.cancelled} of ${m.totalOrders} orders` : "No orders yet",
       Icon: XCircle,
+      href: "/imtheboss/orders?range=all&status=cancelled",
     },
     {
       key: "low-stock",
@@ -198,18 +201,18 @@ export function DashboardMetrics() {
       value: String(m.lowStockCount),
       hint: `${LOW_STOCK_THRESHOLD} units or fewer left — tap to review`,
       Icon: Boxes,
-      href: "/imtheboss/products",
+      href: "/imtheboss/inventory",
     },
   ];
 
   return (
     <section className="mt-8">
       <div className="mb-3">
-        <h2 className="text-base font-semibold text-[var(--color-ink)]">Business at a glance</h2>
-        <p className="mt-1 text-sm text-[var(--color-muted)]">The numbers behind the numbers.</p>
+        <h2 className="text-base font-semibold text-[var(--color-on-deep)]">Business at a glance</h2>
+        <p className="mt-1 text-sm text-[var(--color-on-deep-muted)]">The numbers behind the numbers.</p>
       </div>
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        <article className="h-full rounded-2xl border border-[var(--color-line)] bg-[var(--admin-surface-muted)] p-5 shadow-[var(--admin-card-shadow)]">
+        <Link href="/imtheboss/orders?range=month" className="block h-full rounded-2xl border border-[var(--color-line)] bg-[var(--admin-surface-muted)] p-5 shadow-[var(--admin-card-shadow)] transition-colors hover:border-[var(--color-gold)]">
           <div className="flex items-start justify-between gap-3">
             <p className="text-sm font-medium text-[var(--color-muted)]">Revenue growth</p>
             <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-[var(--color-line)] bg-white text-[var(--color-green)]">
@@ -222,7 +225,7 @@ export function DashboardMetrics() {
           <p className="mt-1.5">
             <DeltaBadge pct={m.revenueGrowthPct} />
           </p>
-        </article>
+        </Link>
         {metrics.map((metric) => (
           <MetricTile key={metric.key} metric={metric} />
         ))}

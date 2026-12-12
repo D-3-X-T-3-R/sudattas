@@ -68,6 +68,7 @@ function mapToStorefrontProduct(
     fabric: row.fabric ?? "",
     occasion: row.occasion ?? "",
     description: row.description ?? "",
+    careInstructions: row.careInstructions ?? undefined,
     metaTitle: row.metaTitle ?? undefined,
     metaDescription: row.metaDescription ?? undefined,
     image: imageUrl,

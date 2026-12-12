@@ -101,37 +101,35 @@ export default function WishlistPage() {
   );
 
   return (
-    <div className="min-h-screen w-full min-w-0 bg-[var(--background)] text-[var(--foreground)]">
-      <PageShell containerClassName="pt-3 pb-20 md:pt-4 md:pb-14">
-        <SectionHeader title="Saved Favourites" className="pb-3 md:pb-4" />
+    <PageShell containerClassName="pt-3 md:pt-4 lg:pb-14">
+      <SectionHeader title="Saved Favourites" className="pb-3 md:pb-4" />
 
-        <div className="mt-5">
-          {loading ? (
-            <div className="grid grid-cols-2 gap-4 md:gap-5 lg:grid-cols-4">
-              {Array.from({ length: 4 }).map((_, i) => (
-                <div
-                  key={i}
-                  className="animate-pulse overflow-hidden rounded-lg border border-[var(--color-line)] bg-[var(--color-surface)] shadow-[var(--shadow-subtle)]"
-                >
-                  <div className="aspect-[2/3] bg-[var(--color-line)]/60" />
-                  <div className="space-y-2 p-4">
-                    <div className="h-5 w-3/4 rounded bg-[var(--color-line)]/80" />
-                    <div className="h-4 w-1/2 rounded bg-[var(--color-line)]/60" />
-                    <div className="h-10 rounded bg-[var(--color-line)]/40" />
-                  </div>
+      <div className="mt-5">
+        {loading ? (
+          <div className="grid grid-cols-2 gap-4 md:gap-5 lg:grid-cols-4">
+            {Array.from({ length: 4 }).map((_, i) => (
+              <div
+                key={i}
+                className="animate-pulse overflow-hidden rounded-lg border border-[var(--color-line)] bg-[var(--color-surface)] shadow-[var(--shadow-subtle)]"
+              >
+                <div className="aspect-[2/3] bg-[var(--color-line)]/60" />
+                <div className="space-y-2 p-4">
+                  <div className="h-5 w-3/4 rounded bg-[var(--color-line)]/80" />
+                  <div className="h-4 w-1/2 rounded bg-[var(--color-line)]/60" />
+                  <div className="h-10 rounded bg-[var(--color-line)]/40" />
                 </div>
-              ))}
-            </div>
-          ) : (
-            <WishlistGrid
-              products={wishedProducts}
-              catalogSizes={catalogSizes}
-              onRemove={toggleWish}
-              onAddToBag={(p, sizeName) => void addToCart(p, 1, sizeName)}
-            />
-          )}
-        </div>
-      </PageShell>
-    </div>
+              </div>
+            ))}
+          </div>
+        ) : (
+          <WishlistGrid
+            products={wishedProducts}
+            catalogSizes={catalogSizes}
+            onRemove={toggleWish}
+            onAddToBag={(p, sizeName) => void addToCart(p, 1, sizeName)}
+          />
+        )}
+      </div>
+    </PageShell>
   );
 }

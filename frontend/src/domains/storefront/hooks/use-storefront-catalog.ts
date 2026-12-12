@@ -12,6 +12,7 @@ import { toRouteFailureUi } from "@/lib/route-state";
 import { PRODUCTS_SEED } from "@/lib/seed-data";
 import type { Product } from "@/lib/schemas";
 import { productKnownStock } from "@/lib/product-stock";
+import { isPublicCatalogName } from "@/lib/public-catalog";
 import {
   formatInrFromPaise,
   optionalRupeesInputToPaise,
@@ -105,12 +106,6 @@ async function fetchStorefrontFilters(sessionId: string | null): Promise<Storefr
 
 function looksLikeBadSession(msg: string | null): boolean {
   return !!msg && (msg.includes("Session invalid") || msg.includes("Session not found") || msg.includes("expired") || msg.includes("Unauthorized"));
-}
-
-function isPublicCatalogName(name: string): boolean {
-  const normalized = name.trim().toLowerCase();
-  if (!normalized) return false;
-  return !/^(itest|test|e2e|mock|seed)[_-]/.test(normalized);
 }
 
 function cleanCatalogProducts(products: Product[]): Product[] {

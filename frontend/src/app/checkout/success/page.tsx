@@ -93,7 +93,7 @@ export default async function CheckoutSuccessPage({
   const timeline = timelineForVariant(variant);
 
   return (
-    <main className="min-h-screen bg-[var(--background)] px-4 py-8 text-[var(--foreground)] sm:px-6">
+    <main className="bg-[var(--background)] px-4 py-8 text-[var(--foreground)] sm:px-6 lg:min-h-screen">
       <section className="mx-auto w-full max-w-[1280px] space-y-6">
         <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_380px]">
           <article className="rounded-lg border border-[var(--color-line)] bg-[var(--color-surface)] p-5 shadow-[var(--shadow-subtle)] md:p-6">
@@ -124,18 +124,21 @@ export default async function CheckoutSuccessPage({
             <div className="mt-6 grid gap-2 sm:grid-cols-2">
               <Link
                 href="/profile"
+                data-button-press
                 className="inline-flex h-11 items-center justify-center rounded-md border border-[var(--color-green)] bg-[var(--color-green)] px-5 text-[11px] font-semibold uppercase tracking-[0.16em] text-white"
               >
                 View Orders
               </Link>
               <Link
                 href="/"
+                data-button-press
                 className="inline-flex h-11 items-center justify-center rounded-md border border-[var(--color-line)] bg-white px-5 text-[11px] font-semibold uppercase tracking-[0.16em] text-[var(--color-ink)]"
               >
                 Continue Shopping
               </Link>
               <Link
                 href="/contact-support"
+                data-button-press
                 className="inline-flex h-11 items-center justify-center rounded-md border border-[var(--color-gold)] bg-[var(--color-surface-soft)] px-5 text-[11px] font-semibold uppercase tracking-[0.16em] text-[var(--color-green)]"
               >
                 Contact Support
@@ -143,6 +146,7 @@ export default async function CheckoutSuccessPage({
               {orderId && invoiceAvailable ? (
                 <Link
                   href={`/api/account/orders/${encodeURIComponent(orderId)}/invoice`}
+                  data-button-press
                   className="inline-flex h-11 items-center justify-center rounded-md border border-[var(--color-line)] bg-white px-5 text-[11px] font-semibold uppercase tracking-[0.16em] text-[var(--color-ink)]"
                 >
                   Download Invoice

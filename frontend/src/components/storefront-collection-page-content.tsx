@@ -628,7 +628,7 @@ export function StorefrontCollectionPageContent({
   const controls = useCollectionFilters(data);
 
   return (
-    <div className="min-h-screen bg-[var(--background)] text-[var(--foreground)]">
+    <div className="bg-[var(--background)] text-[var(--foreground)]">
       <PageShell wide containerClassName="py-8 md:py-10">
         <SectionHeader
           label="Collection"

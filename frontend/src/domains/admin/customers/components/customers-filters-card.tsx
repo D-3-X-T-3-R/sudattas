@@ -9,6 +9,8 @@ import { AdminFilterCard } from "@/components/admin/admin-cards";
 type CustomersFiltersCardProps = {
   searchQuery: string;
   setSearchQuery: (value: string) => void;
+  phoneQuery: string;
+  setPhoneQuery: (value: string) => void;
   filterAuth: string;
   setFilterAuth: (value: string) => void;
   pageSize: number;
@@ -22,6 +24,8 @@ type CustomersFiltersCardProps = {
 export function CustomersFiltersCard({
   searchQuery,
   setSearchQuery,
+  phoneQuery,
+  setPhoneQuery,
   filterAuth,
   setFilterAuth,
   pageSize,
@@ -41,14 +45,23 @@ export function CustomersFiltersCard({
           <Input
             id="customers-search"
             type="text"
-            placeholder="Name, email, or ID"
+            placeholder="Name, email, phone, or ID"
             value={searchQuery}
             onChange={(e) => {
               setPage(1);
               setSearchQuery(e.target.value);
             }}
-            className="h-11 w-64 text-[15px]"
+            className="h-11 w-full max-w-72 text-[15px] sm:w-72"
           />
+        </div>
+
+        <div>
+          <label htmlFor="customers-phone-search" className="mb-1.5 block text-sm font-medium text-[var(--color-muted)]">
+            Phone number
+          </label>
+          <Input id="customers-phone-search" type="tel" placeholder="Enter any digits" value={phoneQuery}
+            onChange={(event) => { setPage(1); setPhoneQuery(event.target.value); }}
+            className="h-11 w-full max-w-56 text-[15px] sm:w-56" />
         </div>
 
         <div>

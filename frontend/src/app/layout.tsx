@@ -6,6 +6,9 @@ import { Providers } from "@/components/providers";
 import { StorefrontProvider } from "@/context/storefront-context";
 import { AppErrorBoundary } from "@/components/app-error-boundary";
 import { SiteHeader } from "@/components/site-header";
+import { EdgeSwipeBack } from "@/components/edge-swipe-back";
+import { MobileElasticOverscroll } from "@/components/mobile-elastic-overscroll";
+import { ButtonPressFeedback } from "@/components/button-press-feedback";
 import { CookieConsentBanner } from "@/components/cookie-consent-banner";
 import { siteUrl } from "@/lib/site-url";
 import { STOREFRONT_GATE_HEADER } from "@/lib/storefront-readiness";
@@ -66,15 +69,18 @@ export default async function RootLayout({
       <body
         className={`${playfair.variable} ${sans.variable} ${allura.variable} font-sans antialiased bg-[var(--background)] text-[var(--foreground)]`}
       >
-        <div className="storefront-root min-h-screen w-full min-w-0">
+        <div className="storefront-root min-h-dvh w-full min-w-0">
+          <EdgeSwipeBack />
+          <MobileElasticOverscroll />
+          <ButtonPressFeedback />
           {storefrontGated ? (
-            children
+            <div className="elastic-scroll-content" data-storefront-elastic-content>{children}</div>
           ) : (
             <Providers>
               <AppErrorBoundary>
                 <StorefrontProvider>
                   <SiteHeader />
-                  {children}
+                  <div className="elastic-scroll-content" data-storefront-elastic-content>{children}</div>
                   <CookieConsentBanner />
                 </StorefrontProvider>
               </AppErrorBoundary>

@@ -108,7 +108,7 @@ export function Storefront() {
   const goToWithMotion = (id: string, instant?: boolean) => goTo(id, instant ?? reduceMotion);
 
   return (
-    <div id="top" className="min-h-screen text-[var(--foreground)]">
+    <div id="top" className="text-[var(--foreground)] lg:min-h-screen">
       <HeroSection />
       <Section compact className="pt-5">
         <TrustStrip />

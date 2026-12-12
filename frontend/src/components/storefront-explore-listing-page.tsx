@@ -27,7 +27,7 @@ export function StorefrontExploreListingPage() {
   }, [catalog.loadingProducts]);
 
   return (
-    <div className="min-h-screen bg-[var(--background)] text-[var(--foreground)]">
+    <div className="bg-[var(--background)] text-[var(--foreground)] lg:min-h-screen">
       {catalog.productsError && !catalog.productsBannerDismissed ? (
         <div className="border-b border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
           <div className="mx-auto flex max-w-[var(--container-max)] items-start justify-between gap-3 px-[var(--gutter-mobile)] md:px-[var(--gutter-tablet)]">
