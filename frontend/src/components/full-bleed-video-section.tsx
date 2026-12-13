@@ -1,23 +1,21 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Button } from "@/components/ui/button";
 import { HeroHeading, Kicker } from "@/components/ui/typography";
 import { useHeaderHeight } from "@/hooks/use-header-height";
 import { cn } from "@/lib/utils";
 
-function useIsMobile(breakpointPx = 767): boolean {
-  const [isMobile, setIsMobile] = useState(false);
+const MOBILE_VIDEO_QUERY = "(max-width: 767px)";
 
-  useEffect(() => {
-    const query = window.matchMedia(`(max-width: ${breakpointPx}px)`);
-    const update = () => setIsMobile(query.matches);
-    update();
-    query.addEventListener("change", update);
-    return () => query.removeEventListener("change", update);
-  }, [breakpointPx]);
+function subscribeToMobileViewport(onChange: () => void) {
+  const query = window.matchMedia(MOBILE_VIDEO_QUERY);
+  query.addEventListener("change", onChange);
+  return () => query.removeEventListener("change", onChange);
+}
 
-  return isMobile;
+function isMobileViewport() {
+  return window.matchMedia(MOBILE_VIDEO_QUERY).matches;
 }
 
 const CROSSFADE_SEC = 0.6;
@@ -119,8 +117,11 @@ export function FullBleedVideoSection({
 }: FullBleedVideoSectionProps) {
   const headerHeight = useHeaderHeight();
   const isRight = align === "right";
-  const isMobile = useIsMobile();
-  const usePlaylist = isMobile && !!mobilePlaylist && mobilePlaylist.length > 0;
+  const isMobile = useSyncExternalStore(subscribeToMobileViewport, isMobileViewport, () => null);
+  const hasPlaylist = Boolean(mobilePlaylist?.length);
+  const usePlaylist = isMobile && hasPlaylist;
+  const waitingForViewport = isMobile === null && (Boolean(mobileSrc) || hasPlaylist);
+  const selectedSrc = isMobile ? mobileSrc ?? src : src;
 
   return (
     <div id={id} className="relative isolate h-[160vh] overflow-clip bg-[var(--color-deep)]">
@@ -131,8 +132,10 @@ export function FullBleedVideoSection({
       >
         {usePlaylist ? (
           <PlaylistVideo playlist={mobilePlaylist!} />
-        ) : (
+        ) : !waitingForViewport ? (
           <video
+            key={selectedSrc}
+            src={selectedSrc}
             className="absolute inset-0 h-full w-full object-cover"
             autoPlay
             muted
@@ -140,11 +143,8 @@ export function FullBleedVideoSection({
             playsInline
             preload="metadata"
             aria-hidden="true"
-          >
-            {mobileSrc ? <source media="(max-width: 767px)" src={mobileSrc} type="video/mp4" /> : null}
-            <source src={src} type="video/mp4" />
-          </video>
-        )}
+          />
+        ) : null}
         <div className="absolute inset-0 bg-gradient-to-t from-[var(--color-deep)]/80 via-[var(--color-deep)]/10 to-transparent" />
         <div
           className={cn(

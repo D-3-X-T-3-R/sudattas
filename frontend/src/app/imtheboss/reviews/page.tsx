@@ -1,5 +1,6 @@
 "use client";
 
+import { AdminNumber } from "@/components/admin/admin-number";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { MessageSquareText, Star, Trash2 } from "lucide-react";
@@ -120,7 +121,7 @@ export default function AdminReviewsPage() {
                     <td className="py-3 pr-4">
                       <span className="inline-flex items-center gap-1 text-[var(--color-ink)]">
                         <Star className="h-4 w-4 fill-[var(--color-gold)] text-[var(--color-gold)]" />
-                        {r.rating}
+                        <AdminNumber value={r.rating} format={(value) => value.toFixed(1)} digitScale={10} finalText={String(r.rating)} />
                       </span>
                     </td>
                     <td className="max-w-[16rem] py-3 pr-4 text-[var(--color-muted)]">

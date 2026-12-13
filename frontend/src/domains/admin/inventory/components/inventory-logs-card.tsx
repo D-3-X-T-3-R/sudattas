@@ -1,5 +1,6 @@
 "use client";
 
+import { AdminNumber } from "@/components/admin/admin-number";
 import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { History, Trash2 } from "lucide-react";
@@ -97,7 +98,7 @@ export function InventoryLogsCard({ logs, isLoading, isError, variantLabels }: I
                     <td className="py-3 pr-4 text-[var(--color-ink)]">
                       {label ? `${label.productName} — ${label.sizeName}` : `Variant #${log.variantId}`}
                     </td>
-                    <td className="py-3 pr-4 text-[var(--color-ink)]">{log.changeQuantity}</td>
+                    <td className="py-3 pr-4 text-[var(--color-ink)]"><AdminNumber value={log.changeQuantity} /></td>
                     <td className="py-3 pr-4 text-[var(--color-muted)]">{log.reason}</td>
                     <td className="py-3 text-right">
                       <button

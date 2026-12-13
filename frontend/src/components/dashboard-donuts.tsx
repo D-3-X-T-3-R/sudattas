@@ -1,5 +1,6 @@
 "use client";
 
+import { AdminNumber } from "@/components/admin/admin-number";
 import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { ResponsivePie } from "@nivo/pie";
@@ -132,15 +133,11 @@ function CenteredMetric({
   const total = dataWithArc.reduce((s, d) => s + d.value, 0);
   return (
     <g>
-      <text
-        x={centerX}
-        y={centerY - 6}
-        textAnchor="middle"
-        dominantBaseline="central"
-        style={{ fontSize: 26, fontWeight: 600, fill: "var(--color-ink)" }}
-      >
-        {total}
-      </text>
+      <foreignObject x={centerX - 60} y={centerY - 22} width={120} height={32} pointerEvents="none">
+        <div className="text-center text-[26px] font-semibold leading-8 text-[var(--color-ink)]">
+          <AdminNumber value={total} animateFromZero />
+        </div>
+      </foreignObject>
       <text
         x={centerX}
         y={centerY + 16}
@@ -170,7 +167,7 @@ function DonutLegend({ slices, total }: { slices: Slice[]; total: number }) {
               <span className="truncate text-[var(--color-ink)]">{s.label}</span>
             </span>
             <span className="shrink-0 text-[var(--color-muted)]">
-              {s.value} <span className="text-[var(--color-ink)]">({pct}%)</span>
+              <AdminNumber value={s.value} /> <span className="text-[var(--color-ink)]">(<AdminNumber value={pct} />%)</span>
             </span>
           </li>
         );
@@ -213,7 +210,7 @@ export function DonutCard({ title, subtitle, slices }: { title: string; subtitle
                   return (
                     <div className="rounded-lg border border-[var(--color-line)] bg-white px-3.5 py-2.5 shadow-[0_8px_24px_rgba(45,42,38,0.12)]">
                       <p className="text-base font-semibold text-[var(--color-ink)]">
-                        {datum.value} <span className="font-normal text-[var(--color-muted)]">({pct}%)</span>
+                        <AdminNumber value={datum.value} /> <span className="font-normal text-[var(--color-muted)]">(<AdminNumber value={pct} />%)</span>
                       </p>
                       <p className="text-sm text-[var(--color-muted)]">{String(datum.label)}</p>
                     </div>

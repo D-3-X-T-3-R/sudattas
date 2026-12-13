@@ -1,4 +1,6 @@
 "use client";
+
+import { AdminAmount } from "@/components/admin/admin-number";
 /* eslint-disable @next/next/no-img-element */
 
 import { useState } from "react";
@@ -37,7 +39,7 @@ function PreviewCard({ name, priceRupees, categoryName, statusLabel, imageUrl }:
         </p>
         <p className="text-sm text-[var(--color-muted)]">{categoryName || "No category yet"}</p>
         <div className="flex items-center justify-between pt-1">
-          <p className="text-[15px] font-medium text-[var(--color-ink)]">{formatPreviewPrice(priceRupees)}</p>
+          <p className="text-[15px] font-medium text-[var(--color-ink)]"><AdminAmount formatted={formatPreviewPrice(priceRupees)} /></p>
           <span className="rounded-full bg-[var(--color-surface-soft)] px-2.5 py-0.5 text-xs font-medium text-[var(--color-muted)]">
             {statusLabel === "—" ? "Draft" : statusLabel}
           </span>

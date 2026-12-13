@@ -1,6 +1,7 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { AdminNumber } from "@/components/admin/admin-number";
+import { useMemo, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { ResponsiveBar } from "@nivo/bar";
@@ -73,7 +74,7 @@ export function HorizontalBarChart({
         valueFormat={valueFormat}
         tooltip={({ indexValue, value }) => (
           <div className="rounded-lg border border-[var(--color-line)] bg-white px-3.5 py-2.5 shadow-[0_8px_24px_rgba(45,42,38,0.12)]">
-            <p className="text-base font-semibold text-[var(--color-ink)]">{valueFormat(Number(value))}</p>
+            <p className="text-base font-semibold text-[var(--color-ink)]"><AdminNumber value={Number(value)} format={(n) => valueFormat(Math.round(n))} /></p>
             <p className="text-sm text-[var(--color-muted)]">{String(indexValue)}</p>
           </div>
         )}
@@ -177,7 +178,7 @@ function ListCard({
   title: string;
   icon: React.ReactNode;
   emptyText: string;
-  rows: { key: string; label: string; value: string; href?: string }[];
+  rows: { key: string; label: string; value: ReactNode; href?: string }[];
 }) {
   return (
     <Card className="rounded-2xl border-[var(--color-line)] bg-white shadow-[var(--admin-card-shadow)]">
@@ -294,7 +295,7 @@ export function DashboardProductPerformance() {
               rows={needsRestocking.map((p) => ({
                 key: p.productId,
                 label: p.name,
-                value: `${p.stockQuantity ?? 0} left`,
+                value: <><AdminNumber value={p.stockQuantity ?? 0} /> left</>,
                 href: "/imtheboss/products",
               }))}
             />
@@ -305,7 +306,7 @@ export function DashboardProductPerformance() {
               rows={fastMovers.map((p, i) => ({
                 key: `${p.label}-${i}`,
                 label: p.label,
-                value: `${p.value} sold`,
+                value: <><AdminNumber value={p.value} /> sold</>,
               }))}
             />
           </div>

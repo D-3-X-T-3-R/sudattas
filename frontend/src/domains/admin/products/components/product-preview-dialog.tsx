@@ -1,5 +1,6 @@
 "use client";
 
+import { AdminAmount, AdminNumber } from "@/components/admin/admin-number";
 import { useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
@@ -96,7 +97,7 @@ export function ProductPreviewDialog({
             {imageUrls.length > 1 && (
               <div className="pointer-events-none absolute inset-x-0 bottom-2 flex justify-center">
                 <div className="rounded-full bg-black/40 px-2 py-0.5 text-[10px] text-white">
-                  {selectedImageIndex + 1} / {imageUrls.length}
+                  <AdminNumber value={selectedImageIndex + 1} /> / <AdminNumber value={imageUrls.length} />
                 </div>
               </div>
             )}
@@ -106,7 +107,7 @@ export function ProductPreviewDialog({
               <h3 className="text-xl font-semibold text-[var(--color-ink)]">
                 {product.name}
               </h3>
-              <p className="mt-1 text-lg font-medium text-[var(--color-ink)]">{product.formatted}</p>
+              <p className="mt-1 text-lg font-medium text-[var(--color-ink)]"><AdminAmount formatted={product.formatted} /></p>
             </div>
             {product.description ? (
               <p className="text-[15px] text-[var(--color-muted)]">{product.description}</p>
@@ -118,7 +119,7 @@ export function ProductPreviewDialog({
               </div>
               <div>
                 <p className="text-sm text-[var(--color-muted)]">Stock</p>
-                <p className="text-[var(--color-ink)]">{product.stockQuantity ?? "—"}</p>
+                <p className="text-[var(--color-ink)]"><AdminNumber value={product.stockQuantity} /></p>
               </div>
               <div>
                 <p className="text-sm text-[var(--color-muted)]">Status</p>

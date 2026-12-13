@@ -55,6 +55,7 @@ export function ProductCard({
   return (
     <article className={cn("group flex flex-col", featured && "h-full")}>
       <div className="relative overflow-hidden rounded-[var(--radius-md)] border border-[var(--color-line)] bg-[var(--color-surface-soft)]">
+        <ProductStatusRibbon soldOut={soldOut} id={soldOut ? stockLabelId : undefined} />
         <Link
           href={`/product/${product.id}`}
           data-product-transition-key={transitionKey}
@@ -96,8 +97,6 @@ export function ProductCard({
             />
           ) : null}
         </Link>
-
-        <ProductStatusRibbon soldOut={soldOut} id={soldOut ? stockLabelId : undefined} />
 
         <Button
           variant="outline"

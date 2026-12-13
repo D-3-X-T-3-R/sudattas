@@ -1,5 +1,6 @@
 "use client";
 
+import { AdminAmount, AdminNumber } from "@/components/admin/admin-number";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useSession } from "next-auth/react";
@@ -17,7 +18,7 @@ import {
   fetchRefundsAdmin,
   resolveRefundAttemptNeedsReview,
 } from "@/lib/admin-refunds";
-import { formatInrFromPaise, rupeesInputToPaise } from "@/lib/money";
+import { rupeesInputToPaise } from "@/lib/money";
 
 function formatDate(raw: string): string {
   if (!raw) return "—";
@@ -171,7 +172,7 @@ export default function AdminRefundsPage() {
       >
         <p className="mb-3 text-sm text-[var(--color-muted)]">
           {needsReviewCount > 0
-            ? `${needsReviewCount} attempt${needsReviewCount === 1 ? "" : "s"} need${needsReviewCount === 1 ? "s" : ""} review.`
+            ? <><AdminNumber value={needsReviewCount} /> attempt{needsReviewCount === 1 ? " needs" : "s need"} review.</>
             : "Automatic refund attempts against Razorpay payments — most resolve on their own; only ones stuck in needs_review require action."}
         </p>
         {attemptsQuery.isLoading ? (
@@ -205,7 +206,7 @@ export default function AdminRefundsPage() {
                     <td className="py-3 pr-4 text-[var(--color-ink)]">#{a.attemptId}</td>
                     <td className="py-3 pr-4 text-[var(--color-muted)]">#{a.orderId}</td>
                     <td className="py-3 pr-4 text-[var(--color-ink)]">
-                      {formatInrFromPaise(a.amountSentToGatewayPaise)}
+                      <AdminAmount paise={a.amountSentToGatewayPaise} />
                     </td>
                     <td className="py-3 pr-4">
                       <StatusBadge label={a.status} />
@@ -292,7 +293,7 @@ export default function AdminRefundsPage() {
                   <tr key={r.refundId} className="border-b border-[var(--color-line)] last:border-0">
                     <td className="py-3 pr-4 text-[var(--color-ink)]">#{r.orderId}</td>
                     <td className="py-3 pr-4 text-[var(--color-muted)]">{r.gatewayRefundId}</td>
-                    <td className="py-3 pr-4 text-[var(--color-ink)]">{formatInrFromPaise(r.amountPaise)}</td>
+                    <td className="py-3 pr-4 text-[var(--color-ink)]"><AdminAmount paise={r.amountPaise} /></td>
                     <td className="py-3 pr-4">
                       <StatusBadge label={r.status} />
                     </td>

@@ -1,5 +1,6 @@
 "use client";
 
+import { AdminNumber } from "@/components/admin/admin-number";
 import { Suspense, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
@@ -78,7 +79,7 @@ function OrdersList({ userIdFromUrl, initialRange, initialStatus }: {
         <div className="flex flex-wrap items-center justify-end gap-2">
           <span className="inline-flex items-center gap-2 rounded-full border border-[var(--color-line)] bg-[var(--color-surface-soft)] px-4 py-2 text-sm font-semibold text-[var(--color-ink)]">
             <ListOrdered className="h-4 w-4" />
-            {orders.length} orders
+            <AdminNumber value={orders.length} pending={isLoading} /> orders
           </span>
           <Button variant="outline" size="sm" asChild>
             <Link href="/imtheboss/orders/new" className="gap-1">

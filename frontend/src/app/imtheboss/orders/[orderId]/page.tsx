@@ -1,5 +1,6 @@
 "use client";
 
+import { AdminAmount, AdminNumber } from "@/components/admin/admin-number";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import Link from "next/link";
@@ -165,7 +166,7 @@ export default function AdminOrderDetailPage() {
                 <div className="flex flex-wrap items-baseline gap-x-8 gap-y-1 border-b border-[var(--color-line)] pb-4">
                   <div>
                     <p className="text-sm text-[var(--color-muted)]">Total</p>
-                    <p className="text-2xl font-semibold text-[var(--color-ink)]">{order.totalAmountFormatted}</p>
+                    <p className="text-2xl font-semibold text-[var(--color-ink)]"><AdminAmount paise={order.totalAmountPaise} formatted={order.totalAmountFormatted} animateFromZero /></p>
                   </div>
                   <div>
                     <p className="text-sm text-[var(--color-muted)]">Placed</p>
@@ -245,8 +246,8 @@ export default function AdminOrderDetailPage() {
                               </div>
                             </td>
                             <td className="py-3.5 pr-4 text-xs text-[var(--color-muted)]">{line.variantId}</td>
-                            <td className="py-3.5 pr-4 text-[var(--color-ink)]">{line.quantity}</td>
-                            <td className="py-3.5 text-[var(--color-ink)]">{line.priceFormatted}</td>
+                            <td className="py-3.5 pr-4 text-[var(--color-ink)]"><AdminNumber value={line.quantity} /></td>
+                            <td className="py-3.5 text-[var(--color-ink)]"><AdminAmount formatted={line.priceFormatted} /></td>
                           </tr>
                         ))}
                       </tbody>

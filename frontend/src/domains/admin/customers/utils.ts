@@ -1,4 +1,4 @@
-import { formatInrFromPaise, paiseToRupeesInput } from "@/lib/money";
+import { paiseToRupeesInput } from "@/lib/money";
 import type { CustomerListRow, OrderListRow } from "@/lib/admin-queries";
 
 export function formatCreateDate(createDate: string): string {
@@ -13,10 +13,6 @@ export function formatCreateDate(createDate: string): string {
   } catch {
     return createDate;
   }
-}
-
-export function formatCurrency(paise: number): string {
-  return formatInrFromPaise(paise);
 }
 
 export function aggregateOrderStats(

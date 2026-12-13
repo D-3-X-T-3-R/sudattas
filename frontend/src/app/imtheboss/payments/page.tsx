@@ -1,5 +1,6 @@
 "use client";
 
+import { AdminAmount } from "@/components/admin/admin-number";
 import { useState } from "react";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { useQuery } from "@tanstack/react-query";
@@ -12,7 +13,6 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { StatusBadge } from "@/components/admin/status-badge";
 import { searchPaymentIntentsAdmin } from "@/lib/admin-payment-intents";
-import { formatInrFromPaise } from "@/lib/money";
 
 const STATUS_OPTIONS = [
   { value: "", label: "All statuses" },
@@ -148,10 +148,10 @@ export default function AdminPaymentsPage() {
                     <td className="max-w-[14rem] truncate py-3 pr-4 text-xs text-[var(--color-muted)]" title={p.razorpayPaymentId ?? undefined}>
                       {p.razorpayPaymentId ?? "—"}
                     </td>
-                    <td className="py-3 pr-4 text-[var(--color-ink)]">{formatInrFromPaise(p.amountPaise)}</td>
+                    <td className="py-3 pr-4 text-[var(--color-ink)]"><AdminAmount paise={p.amountPaise} /></td>
                     <td className="py-3 pr-4 text-xs text-[var(--color-muted)]">
                       {p.gatewayFeePaise || p.gatewayTaxPaise
-                        ? `${formatInrFromPaise(p.gatewayFeePaise ?? "0")} / ${formatInrFromPaise(p.gatewayTaxPaise ?? "0")}`
+                        ? <><AdminAmount paise={p.gatewayFeePaise ?? 0} /> / <AdminAmount paise={p.gatewayTaxPaise ?? 0} /></>
                         : "—"}
                     </td>
                     <td className="py-3 pr-4">

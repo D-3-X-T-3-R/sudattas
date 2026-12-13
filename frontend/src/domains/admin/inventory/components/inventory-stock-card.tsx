@@ -1,5 +1,6 @@
 "use client";
 
+import { AdminNumber } from "@/components/admin/admin-number";
 import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Boxes, Trash2 } from "lucide-react";
@@ -47,8 +48,8 @@ export function InventoryStockCard({
     >
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <p className="text-sm text-[var(--color-muted)]">
-          {rows.length} inventory row{rows.length === 1 ? "" : "s"}
-          {lowStockCount > 0 ? ` · ${lowStockCount} at or below reorder level` : ""}
+          <AdminNumber value={rows.length} /> inventory row{rows.length === 1 ? "" : "s"}
+          {lowStockCount > 0 ? <> · <AdminNumber value={lowStockCount} /> at or below reorder level</> : null}
         </p>
         <label className="flex items-center gap-2 text-sm text-[var(--color-ink)]">
           <input
@@ -100,10 +101,10 @@ export function InventoryStockCard({
                           : "text-[var(--color-ink)]"
                       }
                     >
-                      {row.quantityAvailable}
+                      <AdminNumber value={row.quantityAvailable} />
                     </span>
                   </td>
-                  <td className="py-3 pr-4 text-[var(--color-muted)]">{row.reorderLevel}</td>
+                  <td className="py-3 pr-4 text-[var(--color-muted)]"><AdminNumber value={row.reorderLevel} /></td>
                   <td className="py-3 text-right">
                     <button
                       type="button"

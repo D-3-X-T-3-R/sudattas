@@ -1,5 +1,6 @@
 "use client";
 
+import { AdminNumber } from "@/components/admin/admin-number";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Repeat } from "lucide-react";
@@ -132,7 +133,7 @@ function ExchangeItemDetails({ ex }: { ex: ExchangeRequestRow }) {
         <tbody>
           <tr>
             <td className="py-1.5 pr-4 text-[var(--color-ink)]">#{ex.orderDetailId}</td>
-            <td className="py-1.5 pr-4 text-[var(--color-muted)]">{ex.quantity}</td>
+            <td className="py-1.5 pr-4 text-[var(--color-muted)]"><AdminNumber value={ex.quantity} /></td>
             <td className="py-1.5 pr-4 text-[var(--color-ink)]">#{ex.desiredVariantId}</td>
             <td className="py-1.5 text-[var(--color-muted)]">
               {ex.replacementOrderId ? `#${ex.replacementOrderId}` : "—"}

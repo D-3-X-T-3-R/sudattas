@@ -10,6 +10,7 @@ import {
   lastNYearsRange,
 } from "@/lib/admin-queries";
 import { formatInrFromPaise } from "@/lib/money";
+import { AdminNumber } from "@/components/admin/admin-number";
 import { cn } from "@/lib/utils";
 
 type Granularity = "day" | "week" | "month" | "year";
@@ -174,7 +175,7 @@ function DeltaPill({ current, previous }: { current: number; previous: number })
         up ? "bg-emerald-50 text-emerald-600" : "bg-rose-50 text-rose-600"
       )}
     >
-      {up ? "▲" : "▼"} {Math.abs(pct).toFixed(0)}% vs previous
+      {up ? "▲" : "▼"} <AdminNumber value={Math.abs(pct)} />% vs previous
     </span>
   );
 }
@@ -230,7 +231,7 @@ function BarChart({
           valueFormat={valueFormat}
           tooltip={({ label, value }) => (
             <div className="rounded-lg border border-[var(--color-line)] bg-white px-3.5 py-2.5 shadow-[0_8px_24px_rgba(45,42,38,0.12)]">
-              <p className="text-base font-semibold text-[var(--color-ink)]">{valueFormat(Number(value))}</p>
+              <p className="text-base font-semibold text-[var(--color-ink)]"><AdminNumber value={Number(value)} format={(n) => valueFormat(Math.round(n))} /></p>
               <p className="text-sm text-[var(--color-muted)]">{label}</p>
             </div>
           )}
@@ -238,7 +239,7 @@ function BarChart({
       </div>
       <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
         <p className="text-sm text-[var(--color-muted)]">
-          Highest: {valueFormat(maxVal)} · Total: {valueFormat(total)}
+          Highest: <AdminNumber value={maxVal} format={(n) => valueFormat(Math.round(n))} /> · Total: <AdminNumber value={total} format={(n) => valueFormat(Math.round(n))} />
         </p>
         <DeltaPill current={current} previous={previous} />
       </div>

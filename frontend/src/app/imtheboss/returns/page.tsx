@@ -1,5 +1,6 @@
 "use client";
 
+import { AdminAmount, AdminNumber } from "@/components/admin/admin-number";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Undo2 } from "lucide-react";
@@ -15,7 +16,6 @@ import {
   fetchReturnRequestsAdmin,
   type ReturnRequestRow,
 } from "@/lib/admin-returns";
-import { formatInrFromPaise } from "@/lib/money";
 
 const OPEN_STATUSES = ["requested", "approved", "in_transit"];
 
@@ -111,9 +111,9 @@ export default function AdminReturnsPage() {
                         {r.items.map((item) => (
                           <tr key={item.orderDetailId} className="border-b border-[var(--color-line)] last:border-0">
                             <td className="py-1.5 pr-4 text-[var(--color-ink)]">#{item.orderDetailId}</td>
-                            <td className="py-1.5 pr-4 text-[var(--color-muted)]">{item.quantity}</td>
+                            <td className="py-1.5 pr-4 text-[var(--color-muted)]"><AdminNumber value={item.quantity} /></td>
                             <td className="py-1.5 pr-4 text-[var(--color-ink)]">
-                              {formatInrFromPaise(item.refundAmountMinor)}
+                              <AdminAmount paise={item.refundAmountMinor} />
                             </td>
                             <td className="py-1.5 text-[var(--color-muted)]">{item.status}</td>
                           </tr>

@@ -1,5 +1,6 @@
 "use client";
 
+import { AdminAmount } from "@/components/admin/admin-number";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Pencil, Trash2, Truck } from "lucide-react";
@@ -15,7 +16,7 @@ import {
   deleteShippingMethod,
   type ShippingMethodRow,
 } from "@/lib/admin-shipping-methods";
-import { formatInrFromPaise, paiseToRupeesInput, rupeesInputToPaise } from "@/lib/money";
+import { paiseToRupeesInput, rupeesInputToPaise } from "@/lib/money";
 
 const QUERY_KEY = ["admin", "shipping-methods"];
 
@@ -119,7 +120,7 @@ function ShippingMethodRowView({
       <div className="grid min-w-0 flex-1 grid-cols-1 gap-1 sm:grid-cols-3 sm:gap-2">
         <span className="truncate text-[15px] text-[var(--color-ink)]">{method.methodName}</span>
         <span className="text-[15px] text-[var(--color-muted)]">
-          {formatInrFromPaise(method.costPaise)}
+          <AdminAmount paise={method.costPaise} />
         </span>
         <span className="truncate text-[15px] text-[var(--color-muted)]">
           {method.estimatedDeliveryTime}

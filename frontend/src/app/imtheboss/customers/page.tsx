@@ -1,5 +1,6 @@
 "use client";
 
+import { AdminNumber } from "@/components/admin/admin-number";
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
@@ -120,7 +121,7 @@ export default function AdminCustomersPage() {
       action={
         <span className="inline-flex items-center gap-2 rounded-full border border-[var(--color-line)] bg-[var(--color-surface-soft)] px-4 py-2 text-sm font-semibold text-[var(--color-ink)]">
           <Users className="h-4 w-4" />
-          {filteredAndSorted.length} customers
+          <AdminNumber value={filteredAndSorted.length} /> customers
         </span>
       }
     >

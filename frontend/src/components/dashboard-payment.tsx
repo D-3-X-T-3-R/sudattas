@@ -6,7 +6,7 @@ import { ResponsiveLine } from "@nivo/line";
 import { Card, CardContent } from "@/components/ui/card";
 import { DonutCard, type Slice } from "@/components/dashboard-donuts";
 import { fetchAllOrdersList, fetchOrderStatuses } from "@/lib/admin-queries";
-import { formatInrFromPaise } from "@/lib/money";
+import { AdminAmount, AdminNumber } from "@/components/admin/admin-number";
 import { Banknote, CreditCard } from "lucide-react";
 
 // Chart chrome tokens — shared with dashboard-charts.tsx's mark specs (hairline grid, muted axis).
@@ -163,7 +163,7 @@ export function PaymentTrendChart({ trend }: { trend: { month: string; cod: numb
             {slice.points.map((p) => (
               <p key={p.seriesId} className="mt-1 flex items-center gap-1.5 text-base font-semibold text-[var(--color-ink)]">
                 <span className="inline-block h-2.5 w-2.5 rounded-full" style={{ backgroundColor: String(p.seriesColor) }} />
-                {p.seriesId}: {String(p.data.y)}
+                {p.seriesId}: <AdminNumber value={p.data.y} />
               </p>
             ))}
           </div>
@@ -210,19 +210,19 @@ export function PaymentModeCard({
       <dl className="mt-4 grid grid-cols-2 gap-4">
         <div>
           <dt className="text-sm text-[var(--color-muted)]">Orders</dt>
-          <dd className="mt-0.5 text-xl font-semibold text-[var(--color-ink)]">{stats.count}</dd>
+          <dd className="mt-0.5 text-xl font-semibold text-[var(--color-ink)]"><AdminNumber value={stats.count} animateFromZero /></dd>
         </div>
         <div>
           <dt className="text-sm text-[var(--color-muted)]">Revenue</dt>
-          <dd className="mt-0.5 text-xl font-semibold text-[var(--color-ink)]">{formatInrFromPaise(stats.revenuePaise)}</dd>
+          <dd className="mt-0.5 text-xl font-semibold text-[var(--color-ink)]"><AdminAmount paise={stats.revenuePaise} animateFromZero /></dd>
         </div>
         <div>
           <dt className="text-sm text-[var(--color-muted)]">Avg order value</dt>
-          <dd className="mt-0.5 text-xl font-semibold text-[var(--color-ink)]">{formatInrFromPaise(stats.aovPaise)}</dd>
+          <dd className="mt-0.5 text-xl font-semibold text-[var(--color-ink)]"><AdminAmount paise={stats.aovPaise} animateFromZero /></dd>
         </div>
         <div>
           <dt className="text-sm text-[var(--color-muted)]">Cancelled</dt>
-          <dd className="mt-0.5 text-xl font-semibold text-[var(--color-ink)]">{stats.cancellationRate.toFixed(0)}%</dd>
+          <dd className="mt-0.5 text-xl font-semibold text-[var(--color-ink)]"><AdminNumber value={stats.cancellationRate} animateFromZero />%</dd>
         </div>
       </dl>
     </Card>

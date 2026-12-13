@@ -351,6 +351,13 @@ textarea {
   transform: scale(1.03);
 }
 
+@media (min-width: 48rem) {
+  .product-status-ribbon {
+    width: 93px;
+    height: 93px;
+  }
+}
+
 /* Solid forest-green background for feature and CTA sections */
 .bg-deep-feature {
   background: var(--color-green);

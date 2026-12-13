@@ -558,6 +558,7 @@ function CollectionProductCard({ product }: { product: CollectionCardProduct }) 
       className="group flex flex-col"
     >
       <div className="relative aspect-[2/3] overflow-hidden rounded-[var(--radius-md)] border border-[var(--color-line)] bg-[var(--color-surface-soft)]">
+        <ProductStatusRibbon soldOut={soldOut} />
         <Image
           src={product.imageUrl || PLACEHOLDER_IMAGE}
           alt={product.name}
@@ -566,7 +567,6 @@ function CollectionProductCard({ product }: { product: CollectionCardProduct }) 
           sizes="(max-width: 768px) 50vw, 25vw"
           unoptimized={isExternalProductImage(product.imageUrl)}
         />
-        <ProductStatusRibbon soldOut={soldOut} />
         {/* Extension point: once CollectionCardProduct carries hoverImage/description, swap this for the full ProductCard Quick Add overlay. */}
         <span className="pointer-events-none absolute inset-x-0 bottom-0 translate-y-full bg-[var(--color-green)] py-2.5 text-center text-[11px] font-semibold uppercase tracking-[0.18em] text-white transition-transform duration-300 ease-out group-hover:translate-y-0">
           View Details

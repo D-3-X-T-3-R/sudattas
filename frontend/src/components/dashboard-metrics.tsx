@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo } from "react";
+import { useMemo, type ReactNode } from "react";
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
 import {
@@ -15,10 +15,12 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { fetchAllOrdersList, fetchOrderStatuses, fetchAllProductsSummary } from "@/lib/admin-queries";
-import { formatInrFromPaise } from "@/lib/money";
+import { AdminAmount, AdminNumber } from "@/components/admin/admin-number";
 import { cn } from "@/lib/utils";
 
 const LOW_STOCK_THRESHOLD = 5;
+const formatPercent = (value: number) => `${value.toFixed(0)}%`;
+const formatSignedPercent = (value: number) => `${value > 0 ? "+" : ""}${formatPercent(value)}`;
 
 function monthKey(d: Date): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
@@ -27,8 +29,8 @@ function monthKey(d: Date): string {
 interface Metric {
   key: string;
   label: string;
-  value: string;
-  hint: string;
+  value: ReactNode;
+  hint: ReactNode;
   Icon: LucideIcon;
   href: string;
 }
@@ -130,7 +132,7 @@ function DeltaBadge({ pct }: { pct: number | null }) {
       )}
     >
       {up ? <TrendingUp className="h-3.5 w-3.5" /> : <TrendingDown className="h-3.5 w-3.5" />}
-      {Math.abs(pct).toFixed(0)}% vs last month
+      <AdminNumber value={Math.abs(pct)} format={formatPercent} animateFromZero /> vs last month
     </span>
   );
 }
@@ -163,7 +165,7 @@ export function DashboardMetrics() {
     {
       key: "aov",
       label: "Average order value",
-      value: m.totalOrders > 0 ? formatInrFromPaise(m.aovPaise) : "—",
+      value: m.totalOrders > 0 ? <AdminAmount paise={m.aovPaise} animateFromZero /> : "—",
       hint: "Per order, all-time",
       Icon: Wallet,
       href: "/imtheboss/orders?range=all",
@@ -171,10 +173,10 @@ export function DashboardMetrics() {
     {
       key: "repeat",
       label: "Repeat customers",
-      value: m.buyingCustomers > 0 ? `${m.repeatRate.toFixed(0)}%` : "—",
+      value: m.buyingCustomers > 0 ? <AdminNumber value={m.repeatRate} format={formatPercent} animateFromZero /> : "—",
       hint:
         m.buyingCustomers > 0
-          ? `${m.repeatCustomers} of ${m.buyingCustomers} customers ordered again`
+          ? <><AdminNumber value={m.repeatCustomers} /> of <AdminNumber value={m.buyingCustomers} /> customers ordered again</>
           : "No orders yet",
       Icon: Repeat,
       href: "/imtheboss/customers",
@@ -182,23 +184,23 @@ export function DashboardMetrics() {
     {
       key: "fulfillment",
       label: "Orders delivered",
-      value: m.totalOrders > 0 ? `${m.fulfillmentRate.toFixed(0)}%` : "—",
-      hint: m.totalOrders > 0 ? `${m.delivered} of ${m.totalOrders} orders` : "No orders yet",
+      value: m.totalOrders > 0 ? <AdminNumber value={m.fulfillmentRate} format={formatPercent} animateFromZero /> : "—",
+      hint: m.totalOrders > 0 ? <><AdminNumber value={m.delivered} /> of <AdminNumber value={m.totalOrders} /> orders</> : "No orders yet",
       Icon: PackageCheck,
       href: "/imtheboss/orders?range=all&status=delivered",
     },
     {
       key: "cancelled",
       label: "Cancelled orders",
-      value: m.totalOrders > 0 ? `${m.cancellationRate.toFixed(0)}%` : "—",
-      hint: m.totalOrders > 0 ? `${m.cancelled} of ${m.totalOrders} orders` : "No orders yet",
+      value: m.totalOrders > 0 ? <AdminNumber value={m.cancellationRate} format={formatPercent} animateFromZero /> : "—",
+      hint: m.totalOrders > 0 ? <><AdminNumber value={m.cancelled} /> of <AdminNumber value={m.totalOrders} /> orders</> : "No orders yet",
       Icon: XCircle,
       href: "/imtheboss/orders?range=all&status=cancelled",
     },
     {
       key: "low-stock",
       label: "Running low on stock",
-      value: String(m.lowStockCount),
+      value: <AdminNumber value={m.lowStockCount} animateFromZero />,
       hint: `${LOW_STOCK_THRESHOLD} units or fewer left — tap to review`,
       Icon: Boxes,
       href: "/imtheboss/inventory",
@@ -220,7 +222,7 @@ export function DashboardMetrics() {
             </span>
           </div>
           <p className="mt-3 text-3xl font-semibold tracking-tight text-[var(--color-ink)]">
-            {m.revenueGrowthPct == null ? "—" : `${m.revenueGrowthPct > 0 ? "+" : ""}${m.revenueGrowthPct.toFixed(0)}%`}
+            {m.revenueGrowthPct == null ? "—" : <AdminNumber value={m.revenueGrowthPct} format={formatSignedPercent} animateFromZero />}
           </p>
           <p className="mt-1.5">
             <DeltaBadge pct={m.revenueGrowthPct} />

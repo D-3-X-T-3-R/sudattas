@@ -1,11 +1,12 @@
 "use client";
 
+import { AdminAmount, AdminNumber } from "@/components/admin/admin-number";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import type { CustomerListRow } from "@/lib/admin-queries";
 import { ExternalLink, Mail, Phone, Chrome, Users } from "lucide-react";
-import { formatCreateDate, formatCurrency } from "@/domains/admin/customers/utils";
+import { formatCreateDate } from "@/domains/admin/customers/utils";
 import { AdminTableCard } from "@/components/admin/admin-cards";
 
 function AuthBadge({ provider }: { provider: string }) {
@@ -103,8 +104,8 @@ function CustomerRow({
       <td className="py-4 pr-4 text-[var(--color-ink)]">{customer.email}</td>
       <td className="py-4 pr-4 text-[var(--color-muted)]">{customer.userId}</td>
       <td className="py-4 pr-4"><AuthBadge provider={customer.authProvider} /></td>
-      <td className="py-4 pr-4 text-[var(--color-ink)]">{stats?.count ?? 0}</td>
-      <td className="py-4 pr-4 text-[var(--color-ink)]">{stats ? formatCurrency(stats.totalPaise) : "-"}</td>
+      <td className="py-4 pr-4 text-[var(--color-ink)]"><AdminNumber value={stats?.count ?? 0} /></td>
+      <td className="py-4 pr-4 text-[var(--color-ink)]">{stats ? <AdminAmount paise={stats.totalPaise} /> : "-"}</td>
       <td className="py-4 pr-4 text-[var(--color-muted)]">{formatCreateDate(customer.createDate)}</td>
       <td className="py-4">
         <div className="flex items-center gap-3">
@@ -218,7 +219,7 @@ export function CustomersTableCard({
 
           <div className="flex items-center justify-between gap-3">
             <p className="text-sm text-[var(--color-muted)]">
-              Page {page} - showing up to {pageSize} rows
+              Page <AdminNumber value={page} /> - showing up to <AdminNumber value={pageSize} /> rows
             </p>
             <div className="flex gap-2">
               <Button type="button" variant="outline" disabled={page <= 1 || isLoading} onClick={() => setPage((p) => Math.max(1, p - 1))}>

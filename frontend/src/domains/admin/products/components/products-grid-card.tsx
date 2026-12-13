@@ -1,5 +1,6 @@
 "use client";
 
+import { AdminAmount, AdminNumber } from "@/components/admin/admin-number";
 import { Pencil, Trash2, RotateCcw, Package, Ban } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/loading";
@@ -102,8 +103,8 @@ export function ProductsGridCard({
                   <p className="text-sm text-[var(--color-muted)]">
                     {categoryNameById[p.categoryId ?? ""] ?? p.categoryId ?? "-"}
                   </p>
-                  <p className="text-[15px] font-medium text-[var(--color-ink)]">{p.formatted}</p>
-                  <p className="text-sm text-[var(--color-muted)]">Stock: {p.stockQuantity ?? "-"}</p>
+                  <p className="text-[15px] font-medium text-[var(--color-ink)]"><AdminAmount formatted={p.formatted} /></p>
+                  <p className="text-sm text-[var(--color-muted)]">Stock: {p.stockQuantity == null ? "-" : <AdminNumber value={p.stockQuantity} />}</p>
 
                   <div className="flex flex-col gap-2 pt-2">
                     <Button

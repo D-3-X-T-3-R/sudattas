@@ -2,6 +2,7 @@
 /* eslint-disable max-lines */
 /* eslint-disable max-lines-per-function */
 
+import { AdminNumber } from "@/components/admin/admin-number";
 import { useState, useEffect, useMemo, useRef } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { gqlAdmin } from "@/lib/graphqlAdmin";
@@ -1364,12 +1365,12 @@ export default function AdminProductsPage() {
   };
 
   const totalPhotos = existingProductImages.length + imageFiles.length;
-  const FORM_SECTIONS: { id: FormSection; label: string; fields: (keyof ProductFormState)[]; completion?: string }[] = [
+  const FORM_SECTIONS: { id: FormSection; label: string; fields: (keyof ProductFormState)[]; completion?: number }[] = [
     { id: "basics", label: "Basics", fields: ["name", "description", "priceRupees", "categoryId"] },
     { id: "details", label: "Details", fields: ["sku", "slug", "fabric", "weave", "occasion", "careInstructions", "productStatusId", "metaTitle", "metaDescription"] },
-    { id: "stock", label: "Sizes & stock", fields: [], completion: variants.length > 0 ? `(${variants.length})` : undefined },
-    { id: "moods", label: "Moods", fields: [], completion: selectedMoodIds.length > 0 ? `(${selectedMoodIds.length})` : undefined },
-    { id: "photos", label: "Photos", fields: [], completion: totalPhotos > 0 ? `(${totalPhotos})` : undefined },
+    { id: "stock", label: "Sizes & stock", fields: [], completion: variants.length || undefined },
+    { id: "moods", label: "Moods", fields: [], completion: selectedMoodIds.length || undefined },
+    { id: "photos", label: "Photos", fields: [], completion: totalPhotos || undefined },
   ];
 
   return (
@@ -1378,7 +1379,7 @@ export default function AdminProductsPage() {
         activeTab === "view" ? (
           <span className="inline-flex items-center gap-2 rounded-full border border-[var(--color-line)] bg-[var(--color-surface-soft)] px-4 py-2 text-sm font-semibold text-[var(--color-ink)]">
             <Package className="h-4 w-4" />
-            {products.length} products
+            <AdminNumber value={products.length} pending={productsLoading} /> products
           </span>
         ) : null
       }
@@ -1650,7 +1651,7 @@ export default function AdminProductsPage() {
                           className={cn("flex items-center gap-1.5", hasError && !isActive && "text-rose-600")}
                         >
                           {s.label}
-                          {s.completion ? <span className="text-xs opacity-80">{s.completion}</span> : null}
+                          {s.completion ? <span className="text-xs opacity-80">(<AdminNumber value={s.completion} />)</span> : null}
                           {hasError ? <span className="h-1.5 w-1.5 rounded-full bg-rose-500" aria-hidden="true" /> : null}
                         </AdminTabButton>
                       );
@@ -2036,7 +2037,7 @@ export default function AdminProductsPage() {
                   <p className="mt-1.5 text-sm text-rose-600" role="alert">{fieldErrors.metaTitle}</p>
                 ) : (
                   <p className="mt-1.5 text-sm text-[var(--color-muted)]">
-                    {form.metaTitle.length}/{BACKEND_MAX_META_TITLE_LEN} — shown as the page title in search results. Auto-filled from the product name; edit freely, or clear to use the default.
+                    <AdminNumber value={form.metaTitle.length} />/{BACKEND_MAX_META_TITLE_LEN} — shown as the page title in search results. Auto-filled from the product name; edit freely, or clear to use the default.
                   </p>
                 )}
               </div>
@@ -2060,7 +2061,7 @@ export default function AdminProductsPage() {
                   <p className="mt-1.5 text-sm text-rose-600" role="alert">{fieldErrors.metaDescription}</p>
                 ) : (
                   <p className="mt-1.5 text-sm text-[var(--color-muted)]">
-                    {form.metaDescription.length}/{BACKEND_MAX_META_DESCRIPTION_LEN} — auto-filled from the description; edit freely, or clear to use the default.
+                    <AdminNumber value={form.metaDescription.length} />/{BACKEND_MAX_META_DESCRIPTION_LEN} — auto-filled from the description; edit freely, or clear to use the default.
                   </p>
                 )}
               </div>
