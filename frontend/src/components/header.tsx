@@ -121,6 +121,7 @@ export function Header({
 
   return (
     <header
+      data-storefront-header
       className={cn(
         "sticky top-0 z-40 w-full border-b border-[var(--color-green-nav)] bg-[var(--color-green-nav)]",
         menuPresent && "z-[60]",

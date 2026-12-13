@@ -1,11 +1,15 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
 
-const MOBILE_MOTION = "(max-width: 1023px) and (prefers-reduced-motion: no-preference)";
+const MOBILE_LAYOUT = "(max-width: 1023px)";
+const MOBILE_MOTION = `${MOBILE_LAYOUT} and (prefers-reduced-motion: no-preference)`;
+const REFRESH_THRESHOLD = 115;
+const REFRESH_FEEDBACK_MS = 300;
 const OFFSET = "--elastic-offset";
 type Edge = "top" | "bottom";
+type RefreshNotice = { top: number; rotation: number; refreshing: boolean };
 
 type Gesture = {
   id: number;
@@ -14,6 +18,7 @@ type Gesture = {
   previousY: number;
   sampleTime: number;
   velocity: number;
+  refreshTop?: number;
   edge?: Edge;
   anchor?: number;
 };
@@ -35,15 +40,25 @@ function outwardEdge(delta: number): Edge | undefined {
   if (delta < 0 && scrollRange - scroll.scrollTop <= 2) return "bottom";
 }
 
+function applyPull(target: HTMLElement, distance: number) {
+  target.setAttribute("data-elastic-pulling", "");
+  const offset = Math.sign(distance) * 72 * (1 - Math.exp(-Math.abs(distance) / 105));
+  target.style.setProperty(OFFSET, `${offset.toFixed(2)}px`);
+}
+
 export function MobileElasticOverscroll() {
   const pathname = usePathname();
+  const [refreshNotice, setRefreshNotice] = useState<RefreshNotice | null>(null);
 
   useEffect(() => {
     const media = matchMedia(MOBILE_MOTION);
+    const mobile = matchMedia(MOBILE_LAYOUT);
+    const storefront = !pathname?.startsWith("/imtheboss");
     let gesture: Gesture | undefined;
     let content: HTMLElement | null = null;
     let wheelDistance = 0;
     let wheelTimer: ReturnType<typeof setTimeout> | undefined;
+    let reloadTimer: ReturnType<typeof setTimeout> | undefined;
     let flingFrame = 0;
     let flingAnimation: Animation | undefined;
 
@@ -51,6 +66,7 @@ export function MobileElasticOverscroll() {
       gesture = undefined;
       clearTimeout(wheelTimer);
       wheelTimer = undefined;
+      setRefreshNotice(null);
       wheelDistance = 0;
       content?.removeAttribute("data-elastic-pulling");
       content?.style.removeProperty(OFFSET);
@@ -64,37 +80,42 @@ export function MobileElasticOverscroll() {
     };
 
     const reset = () => {
+      if (reloadTimer !== undefined) return;
       finish();
       cancelFling();
     };
 
     const getContent = (target: EventTarget | null) => {
-      if (!media.matches || !(target instanceof Element)) return null;
+      if (!(target instanceof Element)) return null;
       if (document.querySelector('[role="dialog"][data-state="open"], [role="dialog"][aria-modal="true"]') ||
           getComputedStyle(document.body).overflowY === "hidden" || ownsVerticalScroll(target)) return null;
       return document.querySelector<HTMLElement>("[data-admin-elastic-content]") ??
         document.querySelector<HTMLElement>("[data-storefront-elastic-content]");
     };
 
-    const applyPull = (target: HTMLElement, distance: number) => {
-      target.setAttribute("data-elastic-pulling", "");
-      const offset = Math.sign(distance) * 72 * (1 - Math.exp(-Math.abs(distance) / 105));
-      target.style.setProperty(OFFSET, `${offset.toFixed(2)}px`);
-    };
-
     const start = (event: TouchEvent) => {
+      if (reloadTimer !== undefined) return;
       reset();
-      if (event.touches.length !== 1) return;
+      if ((!media.matches && !(storefront && mobile.matches)) || event.touches.length !== 1) return;
       content = getContent(event.target);
       if (!content) return;
       const touch = event.touches[0];
+      const target = event.target;
+      const canRefresh = storefront && mobile.matches && window.scrollY <= 2 &&
+        content.hasAttribute("data-storefront-elastic-content") && target instanceof Element &&
+        (content.contains(target) || Boolean(target.closest("[data-storefront-header]")));
       gesture = {
         id: touch.identifier, x: touch.clientX, y: touch.clientY, previousY: touch.clientY,
         sampleTime: event.timeStamp, velocity: 0,
+        refreshTop: canRefresh ? Math.max(0, content.getBoundingClientRect().top) + 8 : undefined,
       };
     };
 
     const move = (event: TouchEvent) => {
+      if (reloadTimer !== undefined) {
+        if (event.cancelable) event.preventDefault();
+        return;
+      }
       if (!gesture || !content) return;
       if (event.touches.length !== 1) { finish(); return; }
       const touch = event.touches[0];
@@ -107,30 +128,50 @@ export function MobileElasticOverscroll() {
       gesture.sampleTime = event.timeStamp;
       gesture.velocity = dy / elapsed;
 
+      const pull = y - gesture.y;
       if (!gesture.edge) {
-        const vertical = Math.abs(y - gesture.y);
+        const vertical = Math.abs(pull);
         const horizontal = Math.abs(x - gesture.x);
         if (horizontal > 8 && horizontal > vertical) { finish(); return; }
-        if (vertical < 6) return;
-        const edge = outwardEdge(dy);
+        const pullingFromTop = gesture.refreshTop !== undefined && pull > horizontal;
+        if (vertical < 6) {
+          const onControl = event.target instanceof Element && event.target.closest("a, button");
+          if (pullingFromTop && !onControl && event.cancelable) event.preventDefault();
+          return;
+        }
+        if (pull < 0) gesture.refreshTop = undefined;
+        const edge = pullingFromTop ? "top" : media.matches ? outwardEdge(dy) : undefined;
         if (!edge) return;
         gesture.edge = edge;
-        gesture.anchor = previousY;
+        gesture.anchor = pullingFromTop ? gesture.y : previousY;
       }
 
       const raw = y - (gesture.anchor ?? y);
       const distance = gesture.edge === "top" ? Math.max(raw, 0) : Math.min(raw, 0);
       if (distance === 0) { finish(); return; }
       if (event.cancelable) event.preventDefault();
-      applyPull(content, distance);
+      if (media.matches) applyPull(content, distance);
+      if (gesture.edge === "top" && gesture.refreshTop !== undefined && pull > 0) {
+        const refreshing = pull >= REFRESH_THRESHOLD;
+        setRefreshNotice({
+          top: gesture.refreshTop,
+          rotation: Math.min(pull / REFRESH_THRESHOLD, 1) * 360,
+          refreshing,
+        });
+        if (refreshing) {
+          reloadTimer = setTimeout(() => window.location.reload(), REFRESH_FEEDBACK_MS);
+        }
+      }
     };
 
     const end = (event: TouchEvent) => {
+      if (reloadTimer !== undefined) return;
       const released = gesture;
       const target = content;
       const offsetAtRelease = parseFloat(target?.style.getPropertyValue(OFFSET) ?? "");
       finish();
       if (!released || !target || event.touches.length !== 0) return;
+      if (!media.matches) return;
       if (released.edge && Number.isFinite(offsetAtRelease)) {
         // Start the return from the actual pull distance even if release arrived
         // before the browser painted the final touchmove.
@@ -163,7 +204,7 @@ export function MobileElasticOverscroll() {
 
     // Keep the mobile layout usable with a wheel or trackpad, including in responsive previews.
     const wheel = (event: WheelEvent) => {
-      if (gesture || event.ctrlKey || Math.abs(event.deltaX) >= Math.abs(event.deltaY)) return;
+      if (!media.matches || reloadTimer !== undefined || gesture || event.ctrlKey || Math.abs(event.deltaX) >= Math.abs(event.deltaY)) return;
       const target = getContent(event.target);
       if (!target || !outwardEdge(-event.deltaY)) {
         if (wheelTimer !== undefined) finish();
@@ -180,22 +221,55 @@ export function MobileElasticOverscroll() {
       wheelTimer = setTimeout(finish, 120);
     };
 
-    document.addEventListener("touchstart", start, { passive: true });
-    document.addEventListener("touchmove", move, { passive: false });
+    document.addEventListener("touchstart", start, { capture: true, passive: true });
+    document.addEventListener("touchmove", move, { capture: true, passive: false });
     document.addEventListener("touchend", end, { passive: true });
     document.addEventListener("touchcancel", reset, { passive: true });
     document.addEventListener("wheel", wheel, { passive: false });
     media.addEventListener("change", reset);
+    mobile.addEventListener("change", reset);
     return () => {
+      clearTimeout(reloadTimer);
+      reloadTimer = undefined;
       reset();
-      document.removeEventListener("touchstart", start);
-      document.removeEventListener("touchmove", move);
+      document.removeEventListener("touchstart", start, true);
+      document.removeEventListener("touchmove", move, true);
       document.removeEventListener("touchend", end);
       document.removeEventListener("touchcancel", reset);
       document.removeEventListener("wheel", wheel);
       media.removeEventListener("change", reset);
+      mobile.removeEventListener("change", reset);
     };
   }, [pathname]);
 
-  return null;
+  return refreshNotice ? <RefreshStatus {...refreshNotice} /> : null;
+}
+
+function RefreshStatus({ top, rotation, refreshing }: RefreshNotice) {
+  return (
+    <div
+      role="status"
+      aria-label={refreshing ? "Refreshing page" : "Pull to refresh"}
+      className="pointer-events-none fixed left-1/2 z-30 -translate-x-1/2 rounded-full border border-[var(--color-line)] bg-[var(--color-surface)] p-2 text-[var(--color-green)] shadow-[var(--shadow-subtle)]"
+      style={{ top }}
+    >
+      <svg
+        aria-hidden="true"
+        width="20"
+        height="20"
+        viewBox="0 0 24 24"
+        className="motion-safe:animate-spin"
+        style={{ display: "block", color: "var(--color-green, #184A39)" }}
+      >
+        <path
+          d="M12 3a9 9 0 1 1-9 9"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2.5"
+          strokeLinecap="round"
+          transform={`rotate(${rotation} 12 12)`}
+        />
+      </svg>
+    </div>
+  );
 }
