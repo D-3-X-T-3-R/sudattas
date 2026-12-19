@@ -1,5 +1,7 @@
 "use client";
 
+import { StatsSkeleton } from "@/components/ui/skeleton";
+
 import { AdminNumber } from "@/components/admin/admin-number";
 import { useQuery } from "@tanstack/react-query";
 import {
@@ -46,7 +48,7 @@ export function DashboardObservability() {
   if (isLoading) {
     return (
       <div className="mt-6 rounded-2xl border border-[var(--color-line)] bg-white p-5 shadow-[var(--admin-card-shadow)]">
-        <p className="text-sm text-[var(--color-muted)]">Checking store health...</p>
+        <StatsSkeleton label="Checking store health" />
       </div>
     );
   }

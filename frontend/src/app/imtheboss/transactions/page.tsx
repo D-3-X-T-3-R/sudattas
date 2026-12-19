@@ -1,5 +1,7 @@
 "use client";
 
+import { RowsSkeleton } from "@/components/ui/skeleton";
+
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Receipt } from "lucide-react";
@@ -89,7 +91,7 @@ export default function AdminTransactionsPage() {
       <AdminGroupTabs tabs={FINANCE_GROUP_TABS} />
       <AdminTableCard title="Transactions" icon={<Receipt className="h-4 w-4 text-[var(--color-green)]" />}>
         {txQuery.isLoading ? (
-          <p className="py-8 text-center text-sm text-[var(--color-muted)]">Loading transactions…</p>
+          <RowsSkeleton label="Loading transactions" />
         ) : null}
         {txQuery.isError ? (
           <p className="py-8 text-center text-sm text-rose-700">Could not load transactions.</p>

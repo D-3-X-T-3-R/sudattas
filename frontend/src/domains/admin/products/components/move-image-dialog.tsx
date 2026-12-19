@@ -1,5 +1,7 @@
 "use client";
 
+import { RowsSkeleton } from "@/components/ui/skeleton";
+
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
@@ -70,7 +72,7 @@ export function MoveImageDialog({
 
         <div className="mt-2 max-h-56 overflow-y-auto rounded-lg border border-[var(--color-line)]">
           {searchQuery.isLoading ? (
-            <p className="p-3 text-sm text-[var(--color-muted)]">Searching…</p>
+            <RowsSkeleton label="Searching" rows={3} />
           ) : results.length === 0 ? (
             <p className="p-3 text-sm text-[var(--color-muted)]">
               {search.trim() ? "No matching products." : "Type to search for a product."}

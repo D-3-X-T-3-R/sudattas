@@ -1,5 +1,7 @@
 "use client";
 
+import { RowsSkeleton } from "@/components/ui/skeleton";
+
 import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { User } from "lucide-react";
@@ -115,7 +117,7 @@ export function OrderCreateCustomerCard({
           {customerSearch.trim() && (
             <div className="mt-2 max-h-48 overflow-y-auto rounded-lg border border-[var(--color-line)]">
               {customersQuery.isLoading ? (
-                <p className="p-2.5 text-sm text-[var(--color-muted)]">Loading customers…</p>
+                <RowsSkeleton label="Loading customers" rows={3} />
               ) : matchingCustomers.length === 0 ? (
                 <p className="p-2.5 text-sm text-[var(--color-muted)]">No matching customers.</p>
               ) : (
@@ -145,7 +147,7 @@ export function OrderCreateCustomerCard({
         <div className="mt-4 border-t border-[var(--color-line)] pt-4">
           <p className="mb-2 text-sm font-medium text-[var(--color-muted)]">Shipping address</p>
           {addressesQuery.isLoading ? (
-            <p className="text-sm text-[var(--color-muted)]">Loading addresses…</p>
+            <RowsSkeleton label="Loading addresses" rows={3} />
           ) : (
             <div className="space-y-2">
               {customerAddresses.map((a) => (

@@ -1,5 +1,7 @@
 "use client";
 
+import { StatsSkeleton } from "@/components/ui/skeleton";
+
 import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { AdminAmount, AdminNumber } from "@/components/admin/admin-number";
@@ -78,11 +80,7 @@ export function DashboardStats() {
 
   if (isLoading) {
     return (
-      <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
-        {[...ORDER_STATS_CONFIG, ...EXTRA_STATS_CONFIG].map(({ label }) => (
-          <div key={label} className="min-h-[104px] animate-pulse rounded-2xl border border-[var(--color-line)] bg-[var(--admin-surface-muted)]" />
-        ))}
-      </div>
+      <StatsSkeleton count={ORDER_STATS_CONFIG.length + EXTRA_STATS_CONFIG.length} className="md:grid-cols-4" />
     );
   }
 

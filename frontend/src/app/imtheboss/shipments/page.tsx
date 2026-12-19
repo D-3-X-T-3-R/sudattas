@@ -1,5 +1,7 @@
 "use client";
 
+import { RowsSkeleton } from "@/components/ui/skeleton";
+
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
 import { Truck } from "lucide-react";
@@ -54,7 +56,7 @@ export default function AdminShipmentsPage() {
       <AdminGroupTabs tabs={ORDERS_GROUP_TABS} />
       <AdminTableCard title="Shipments" icon={<Truck className="h-4 w-4 text-[var(--color-green)]" />}>
         {isLoading ? (
-          <p className="py-8 text-center text-sm text-[var(--color-muted)]">Loading shipments…</p>
+          <RowsSkeleton label="Loading shipments" />
         ) : null}
         {isError ? (
           <p className="py-8 text-center text-sm text-rose-700">Could not load shipments.</p>

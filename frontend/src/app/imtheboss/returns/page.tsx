@@ -1,5 +1,7 @@
 "use client";
 
+import { RowsSkeleton } from "@/components/ui/skeleton";
+
 import { AdminAmount, AdminNumber } from "@/components/admin/admin-number";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -65,7 +67,7 @@ export default function AdminReturnsPage() {
       <AdminGroupTabs tabs={ORDERS_GROUP_TABS} />
       <AdminTableCard title="Return requests" icon={<Undo2 className="h-4 w-4 text-[var(--color-green)]" />}>
         {returnsQuery.isLoading ? (
-          <p className="py-8 text-center text-sm text-[var(--color-muted)]">Loading returns…</p>
+          <RowsSkeleton label="Loading returns" />
         ) : null}
         {returnsQuery.isError ? (
           <p className="py-8 text-center text-sm text-rose-700">Could not load return requests.</p>

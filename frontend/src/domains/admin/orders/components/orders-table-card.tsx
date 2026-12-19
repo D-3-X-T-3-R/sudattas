@@ -1,5 +1,7 @@
 "use client";
 
+import { RowsSkeleton } from "@/components/ui/skeleton";
+
 import { AdminAmount, AdminNumber } from "@/components/admin/admin-number";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
@@ -37,7 +39,7 @@ export function OrdersTableCard({
   return (
     <AdminTableCard title="Orders" icon={<ListOrdered className="h-4 w-4 text-[var(--color-green)]" />} className="mt-6">
       {isLoading ? (
-        <p className="py-8 text-center text-sm text-[var(--color-muted)]">Loading orders...</p>
+        <RowsSkeleton label="Loading orders" />
       ) : null}
 
       {isError ? (

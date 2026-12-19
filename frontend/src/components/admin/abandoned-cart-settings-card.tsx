@@ -1,5 +1,7 @@
 "use client";
 
+import { FormSkeleton } from "@/components/ui/skeleton";
+
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { MailWarning } from "lucide-react";
@@ -144,7 +146,7 @@ export function AbandonedCartSettingsCard() {
       icon={<MailWarning className="h-4 w-4 text-[var(--color-green)]" />}
     >
       {settingsQuery.isLoading ? (
-        <p className="py-4 text-center text-sm text-[var(--color-muted)]">Loading…</p>
+        <FormSkeleton label="Loading" />
       ) : null}
       {settingsQuery.isError ? (
         <p className="py-4 text-center text-sm text-rose-700">Could not load settings.</p>

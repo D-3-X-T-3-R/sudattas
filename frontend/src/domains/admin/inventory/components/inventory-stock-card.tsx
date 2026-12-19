@@ -1,5 +1,7 @@
 "use client";
 
+import { RowsSkeleton } from "@/components/ui/skeleton";
+
 import { AdminNumber } from "@/components/admin/admin-number";
 import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
@@ -63,7 +65,7 @@ export function InventoryStockCard({
       </div>
 
       {isLoading ? (
-        <p className="py-8 text-center text-sm text-[var(--color-muted)]">Loading inventory…</p>
+        <RowsSkeleton label="Loading inventory" />
       ) : null}
       {isError ? (
         <p className="py-8 text-center text-sm text-rose-700">Could not load inventory.</p>

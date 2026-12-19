@@ -1,5 +1,7 @@
 "use client";
 
+import { RowsSkeleton } from "@/components/ui/skeleton";
+
 import { AdminAmount } from "@/components/admin/admin-number";
 import { useState } from "react";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
@@ -116,7 +118,7 @@ export default function AdminPaymentsPage() {
         </div>
 
         {paymentsQuery.isLoading ? (
-          <p className="py-8 text-center text-sm text-[var(--color-muted)]">Loading payment intents…</p>
+          <RowsSkeleton label="Loading payment intents" />
         ) : null}
         {paymentsQuery.isError ? (
           <p className="py-8 text-center text-sm text-rose-700">Could not load payment intents.</p>

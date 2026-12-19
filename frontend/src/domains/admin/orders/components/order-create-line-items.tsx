@@ -1,5 +1,7 @@
 "use client";
 
+import { RowsSkeleton } from "@/components/ui/skeleton";
+
 import { AdminAmount, AdminNumber } from "@/components/admin/admin-number";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -66,7 +68,7 @@ export function OrderCreateLineItems({ lines, onAdd, onRemove }: OrderCreateLine
         {search.trim() && (
           <div className="max-h-40 overflow-y-auto rounded-lg border border-[var(--color-line)]">
             {searchQuery.isLoading ? (
-              <p className="p-2.5 text-sm text-[var(--color-muted)]">Searching…</p>
+              <RowsSkeleton label="Searching" rows={3} />
             ) : (searchQuery.data ?? []).length === 0 ? (
               <p className="p-2.5 text-sm text-[var(--color-muted)]">No matching products.</p>
             ) : (

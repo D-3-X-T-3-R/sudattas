@@ -1,5 +1,7 @@
 "use client";
 
+import { RowsSkeleton } from "@/components/ui/skeleton";
+
 import { formatInrFromPaise } from "@/lib/money";
 import type { ActiveCouponRow } from "@/lib/active-coupons";
 
@@ -24,7 +26,7 @@ interface AvailableOffersListProps {
  * already know a code. Applying still runs the same real eligibility checks as typing a code by
  * hand; this list is just a discovery convenience. */
 export function AvailableOffersList({ offers, isLoading, appliedCouponCode, onSelect }: AvailableOffersListProps) {
-  if (isLoading) return null;
+  if (isLoading) return <RowsSkeleton label="Loading available offers" rows={2} />;
   if (offers.length === 0) return null;
 
   return (

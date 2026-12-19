@@ -1,5 +1,7 @@
 "use client";
 
+import { RowsSkeleton } from "@/components/ui/skeleton";
+
 import { AdminNumber } from "@/components/admin/admin-number";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -181,7 +183,7 @@ function CampaignHistoryCard() {
   return (
     <AdminTableCard title="Campaign history">
       {campaignsQuery.isLoading ? (
-        <p className="py-8 text-center text-sm text-[var(--color-muted)]">Loading campaigns…</p>
+        <RowsSkeleton label="Loading campaigns" />
       ) : null}
       {campaignsQuery.isError ? (
         <p className="py-8 text-center text-sm text-rose-700">Could not load campaign history.</p>
@@ -281,7 +283,7 @@ export default function AdminNewsletterPage() {
 
         <AdminTableCard title="Subscribers" icon={<Mail className="h-4 w-4 text-[var(--color-green)]" />}>
           {subsQuery.isLoading ? (
-            <p className="py-8 text-center text-sm text-[var(--color-muted)]">Loading subscribers…</p>
+            <RowsSkeleton label="Loading subscribers" />
           ) : null}
           {subsQuery.isError ? (
             <p className="py-8 text-center text-sm text-rose-700">Could not load subscribers.</p>

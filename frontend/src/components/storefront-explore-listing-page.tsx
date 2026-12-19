@@ -7,8 +7,7 @@ import { useStorefrontCatalog } from "@/domains/storefront/hooks/use-storefront-
 import { ensureGuestSession } from "@/lib/session";
 import { ExploreSection } from "@/components/explore-section";
 import { Footer } from "@/components/footer";
-import { Section } from "@/components/ui/section";
-import { Spinner } from "@/components/ui/loading";
+import { CatalogSectionSkeleton } from "@/components/page-skeletons";
 import { useToast } from "@/components/ui/toast";
 import { finishProductReturnTransition, navigateToProductWithTransition } from "@/lib/product-page-transition";
 
@@ -48,11 +47,7 @@ export function StorefrontExploreListingPage() {
       ) : null}
 
       {catalog.loadingProducts ? (
-        <Section id="explore">
-          <div className="flex justify-center py-16">
-            <Spinner />
-          </div>
-        </Section>
+        <CatalogSectionSkeleton id="explore" />
       ) : (
         <ExploreSection
           catalog={catalog}

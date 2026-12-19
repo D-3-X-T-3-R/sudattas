@@ -6,6 +6,7 @@ import { Input } from "@/components/ui/input";
 import { INR } from "@/lib/constants";
 import { isPublicCatalogName } from "@/lib/public-catalog";
 import type { Product } from "@/lib/schemas";
+import { RowsSkeleton } from "@/components/ui/skeleton";
 
 async function loadSearchCatalog(signal: AbortSignal): Promise<Product[]> {
   const response = await fetch("/api/products", { signal });
@@ -40,10 +41,10 @@ export function StorefrontLiveSearch({ query, setQuery, onSelect }: {
         placeholder="Search collections, fabrics, styles" className="h-9" autoFocus />
       {terms.length > 0 && (
         <>
-          <p role="status" className="px-2 pt-2 text-xs text-[var(--color-muted)]">
-            {catalog.isPending ? "Searching…" : catalog.isError ? "Could not load products." :
+          {catalog.isPending ? <RowsSkeleton label="Searching products" rows={3} /> : <p role="status" className="px-2 pt-2 text-xs text-[var(--color-muted)]">
+            {catalog.isError ? "Could not load products." :
               matches.length ? `${matches.length} matching ${matches.length === 1 ? "product" : "products"}` : "No matching products."}
-          </p>
+          </p>}
           <ul className="mt-1 max-h-[45dvh] overflow-y-auto overscroll-contain">
             {matches.map((product) => (
               <li key={product.id}>

@@ -1,5 +1,7 @@
 "use client";
 
+import { ChartSkeleton } from "@/components/ui/skeleton";
+
 import { useState, useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { ResponsiveBar } from "@nivo/bar";
@@ -261,13 +263,13 @@ function DashboardChartsInner() {
 
   const years5 = lastNYearsRange(5);
 
-  const { data: orders = [] } = useQuery({
+  const { data: orders = [], isLoading: ordersLoading } = useQuery({
     queryKey: ["admin", "dashboard-orders-charts", years5],
     queryFn: () => fetchAllOrdersByDateRange(years5),
     staleTime: 2 * 60 * 1000,
   });
 
-  const { data: customers = [] } = useQuery({
+  const { data: customers = [], isLoading: customersLoading } = useQuery({
     queryKey: ["admin", "customers"],
     queryFn: () => fetchAllCustomersList(),
     staleTime: 2 * 60 * 1000,
@@ -318,11 +320,11 @@ function DashboardChartsInner() {
             </select>
           </div>
           <CardContent className="mt-0 pt-3">
-            <BarChart
+            {ordersLoading ? <ChartSkeleton /> : (<BarChart
               data={ordersData}
               valueFormat={(v) => String(v)}
               barColor="var(--color-green-2)"
-            />
+            />)}
           </CardContent>
         </Card>
 
@@ -346,11 +348,11 @@ function DashboardChartsInner() {
             </select>
           </div>
           <CardContent className="mt-0 pt-3">
-            <BarChart
+            {ordersLoading ? <ChartSkeleton /> : (<BarChart
               data={revenueData}
               valueFormat={formatCurrency}
               barColor="var(--color-accent-gold)"
-            />
+            />)}
           </CardContent>
         </Card>
         <Card className="overflow-hidden rounded-2xl border-[var(--color-line)] bg-white shadow-[var(--admin-card-shadow)]">
@@ -373,11 +375,11 @@ function DashboardChartsInner() {
             </select>
           </div>
           <CardContent className="mt-0 pt-3">
-            <BarChart
+            {customersLoading ? <ChartSkeleton /> : (<BarChart
               data={customersData}
               valueFormat={(v) => String(v)}
               barColor="#2a78d6"
-            />
+            />)}
           </CardContent>
         </Card>
       </div>

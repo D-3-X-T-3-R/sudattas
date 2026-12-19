@@ -1,5 +1,7 @@
 "use client";
 
+import { RowsSkeleton } from "@/components/ui/skeleton";
+
 import Link from "next/link";
 import { useId, useState, type ReactNode } from "react";
 import { motion } from "framer-motion";
@@ -121,7 +123,7 @@ export function MenuDrawer({
                       View all {x.label.toLowerCase()}
                     </button>
                   </li>
-                  {filters.isPending ? <li role="status" className="py-2 text-[var(--color-muted)]">Loading…</li>
+                  {filters.isPending ? <li><RowsSkeleton label="Loading navigation" rows={3} /></li>
                     : filters.isError ? <li><button type="button" className="min-h-11 py-2 text-left" onClick={() => void filters.refetch()}>Could not load items. Retry</button></li>
                     : x.goToId === "category-collections" ? (
                       (filters.data?.categories ?? []).filter((item) => item.name.trim() && !/^(itest|test|e2e|mock|seed)[_-]/i.test(item.name.trim())).map((item) => (

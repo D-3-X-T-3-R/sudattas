@@ -19,6 +19,8 @@ import { OrderSummaryPanel } from "@/domains/bag/components/order-summary-panel"
 import { useRazorpayCheckout } from "@/hooks/use-razorpay-checkout";
 import { useCouponFlow } from "@/domains/bag/hooks/use-coupon-flow";
 import { useShippingEstimate } from "@/domains/bag/hooks/use-shipping-estimate";
+import { BagSkeleton } from "@/components/page-skeletons";
+import { RowsSkeleton } from "@/components/ui/skeleton";
 
 type CatalogSize = { sizeId: string; sizeName: string };
 
@@ -85,7 +87,7 @@ export default function BagPage() {
   const router = useRouter();
   const { status } = useSession();
   const { openLogin } = useStorefrontLogin();
-  const { cartLines, decCart, incCart, removeCart, toggleWish, wishlist, addToCart } = useStorefront();
+  const { cartLines, cartLoading, decCart, incCart, removeCart, toggleWish, wishlist, addToCart } = useStorefront();
   const { paymentMessage, paymentLoading, runCheckout } = useRazorpayCheckout();
   const reduceMotion = !!useReducedMotion();
 
@@ -94,6 +96,7 @@ export default function BagPage() {
   const [catalogSizes, setCatalogSizes] = useState<CatalogSize[]>([]);
 
   const [addresses, setAddresses] = useState<ShippingAddressRow[]>([]);
+  const [addressesLoading, setAddressesLoading] = useState(false);
   const [selectedAddressId, setSelectedAddressId] = useState<string | null>(null);
   const [addressPickerOpen, setAddressPickerOpen] = useState(false);
   const [addAddressOpen, setAddAddressOpen] = useState(false);
@@ -198,6 +201,7 @@ export default function BagPage() {
 
   const loadAddresses = useCallback(async () => {
     if (status !== "authenticated") return;
+    setAddressesLoading(true);
     try {
       const list = await fetchApiEnvelope<ShippingAddressRow[]>("/api/account/addresses", { cache: "no-store" });
       setAddresses(list);
@@ -208,6 +212,8 @@ export default function BagPage() {
     } catch {
       setAddresses([]);
       setSelectedAddressId(null);
+    } finally {
+      setAddressesLoading(false);
     }
   }, [status]);
 
@@ -393,7 +399,7 @@ export default function BagPage() {
           cartLines.length > 0 && "max-lg:pb-[calc(7rem+env(safe-area-inset-bottom))]"
         )}
       >
-        {cartLines.length === 0 ? (
+        {cartLoading && cartLines.length === 0 ? <BagSkeleton /> : cartLines.length === 0 ? (
           <BagEmptyState />
         ) : (
           <>
@@ -407,7 +413,8 @@ export default function BagPage() {
                   </p>
 
                   <div className="mt-3 flex flex-col gap-3 border-b border-[var(--color-line)] pb-4 sm:flex-row sm:items-start sm:justify-between">
-                    <div className="min-w-0">
+                    <div className="min-w-0 flex-1">
+                      {status === "loading" || (addressesLoading && addresses.length === 0) ? <RowsSkeleton label="Loading delivery address" rows={1} /> : <>
                       <p className="text-sm leading-relaxed text-[var(--color-ink)] lg:hidden">
                         {status === "authenticated"
                           ? formatCompactDeliveryAddress(selectedAddress)
@@ -420,6 +427,7 @@ export default function BagPage() {
                           <p className="text-sm text-[var(--color-ink)]">Sign in to choose a delivery address</p>
                         )}
                       </div>
+                      </>}
                     </div>
                     <div className="flex shrink-0 items-center gap-3 text-[11px] font-semibold uppercase tracking-[0.14em]">
                       {status === "authenticated" ? (
@@ -563,7 +571,7 @@ export default function BagPage() {
       <Dialog open={addressPickerOpen} onOpenChange={setAddressPickerOpen}>
         <DialogContent title="Choose address" className="max-w-xl">
           <div className="space-y-2">
-            {addresses.length === 0 ? (
+            {addressesLoading ? <RowsSkeleton label="Loading addresses" rows={3} /> : addresses.length === 0 ? (
               <p className="text-sm text-[#615A50]">No saved addresses yet.</p>
             ) : (
               addresses.map((a) => (

@@ -1,5 +1,7 @@
 "use client";
 
+import { RowsSkeleton } from "@/components/ui/skeleton";
+
 import { AdminNumber } from "@/components/admin/admin-number";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -106,7 +108,7 @@ function ExchangeEmptyState({
   return (
     <>
       {isLoading ? (
-        <p className="py-8 text-center text-sm text-[var(--color-muted)]">Loading exchanges…</p>
+        <RowsSkeleton label="Loading exchanges" />
       ) : null}
       {isError ? (
         <p className="py-8 text-center text-sm text-rose-700">Could not load exchange requests.</p>

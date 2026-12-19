@@ -1,5 +1,7 @@
 "use client";
 
+import { StatsSkeleton } from "@/components/ui/skeleton";
+
 import { useMemo, type ReactNode } from "react";
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
@@ -36,24 +38,24 @@ interface Metric {
 }
 
 function useDashboardMetrics() {
-  const { data: allOrders = [] } = useQuery({
+  const { data: allOrders = [], isLoading: ordersLoading } = useQuery({
     queryKey: ["admin", "orders", "all-for-stats"],
     queryFn: () => fetchAllOrdersList(),
     staleTime: 2 * 60 * 1000,
   });
 
-  const { data: statuses = [] } = useQuery({
+  const { data: statuses = [], isLoading: statusesLoading } = useQuery({
     queryKey: ["admin", "order-statuses"],
     queryFn: fetchOrderStatuses,
   });
 
-  const { data: productsSummary = [] } = useQuery({
+  const { data: productsSummary = [], isLoading: productsLoading } = useQuery({
     queryKey: ["admin", "products-summary"],
     queryFn: fetchAllProductsSummary,
     staleTime: 2 * 60 * 1000,
   });
 
-  return useMemo(() => {
+  const metrics = useMemo(() => {
     const idToName = new Map(statuses.map((s) => [s.statusId, s.statusName.trim().toLowerCase()]));
     const totalOrders = allOrders.length;
     const totalRevenuePaise = allOrders.reduce((sum, o) => sum + (parseInt(o.totalAmountPaise, 10) || 0), 0);
@@ -110,6 +112,7 @@ function useDashboardMetrics() {
       lowStockCount,
     };
   }, [allOrders, statuses, productsSummary]);
+  return { ...metrics, isLoading: ordersLoading || statusesLoading || productsLoading };
 }
 
 function DeltaBadge({ pct }: { pct: number | null }) {
@@ -160,6 +163,7 @@ function MetricTile({ metric }: { metric: Metric }) {
 /** Row of derived business metrics — the "so what" numbers behind the raw counts in DashboardStats. */
 export function DashboardMetrics() {
   const m = useDashboardMetrics();
+  if (m.isLoading) return <StatsSkeleton count={6} label="Loading business metrics" className="lg:grid-cols-3" />;
 
   const metrics: Metric[] = [
     {

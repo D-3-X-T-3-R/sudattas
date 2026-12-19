@@ -1,5 +1,7 @@
 "use client";
 
+import { RowsSkeleton } from "@/components/ui/skeleton";
+
 import { AdminAmount, AdminNumber } from "@/components/admin/admin-number";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -176,7 +178,7 @@ export default function AdminRefundsPage() {
             : "Automatic refund attempts against Razorpay payments. Most resolve on their own; only ones stuck in needs_review require action."}
         </p>
         {attemptsQuery.isLoading ? (
-          <p className="py-8 text-center text-sm text-[var(--color-muted)]">Loading refund attempts…</p>
+          <RowsSkeleton label="Loading refund attempts" />
         ) : null}
         {attemptsQuery.isError ? (
           <p className="py-8 text-center text-sm text-rose-700">Could not load refund attempts.</p>
@@ -266,7 +268,7 @@ export default function AdminRefundsPage() {
           refunds processed outside this system; use it to log those for accounting.
         </p>
         {refundsQuery.isLoading ? (
-          <p className="py-8 text-center text-sm text-[var(--color-muted)]">Loading refunds…</p>
+          <RowsSkeleton label="Loading refunds" />
         ) : null}
         {refundsQuery.isError ? (
           <p className="py-8 text-center text-sm text-rose-700">Could not load refunds.</p>

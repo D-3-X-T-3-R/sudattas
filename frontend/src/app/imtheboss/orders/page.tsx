@@ -1,5 +1,7 @@
 "use client";
 
+import { RowsSkeleton } from "@/components/ui/skeleton";
+
 import { AdminNumber } from "@/components/admin/admin-number";
 import { Suspense, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -20,7 +22,7 @@ import { Button } from "@/components/ui/button";
 const MAX_ORDER_PAGE_SIZE = 100;
 
 export default function AdminOrdersPage() {
-  return <Suspense fallback={<p role="status" className="text-[var(--color-on-deep)]">Loading orders…</p>}><OrdersFromUrl /></Suspense>;
+  return <Suspense fallback={<RowsSkeleton label="Loading orders" />}><OrdersFromUrl /></Suspense>;
 }
 
 function OrdersFromUrl() {

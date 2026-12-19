@@ -1,5 +1,7 @@
 "use client";
 
+import { RowsSkeleton } from "@/components/ui/skeleton";
+
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Activity, ScrollText, Trash2 } from "lucide-react";
 import { AdminPageShell } from "@/components/admin/admin-page-shell";
@@ -139,7 +141,7 @@ export default function AdminActivityLogPage() {
       <div className="space-y-6">
         <AdminTableCard title="User activity" icon={<Activity className="h-4 w-4 text-[var(--color-green)]" />}>
           {activitiesQuery.isLoading ? (
-            <p className="py-6 text-center text-sm text-[var(--color-muted)]">Loading…</p>
+            <RowsSkeleton label="Loading" />
           ) : null}
           {activitiesQuery.isError ? (
             <p className="py-6 text-center text-sm text-rose-700">Could not load user activity.</p>
@@ -155,7 +157,7 @@ export default function AdminActivityLogPage() {
 
         <AdminTableCard title="System events" icon={<ScrollText className="h-4 w-4 text-[var(--color-green)]" />}>
           {eventLogsQuery.isLoading ? (
-            <p className="py-6 text-center text-sm text-[var(--color-muted)]">Loading…</p>
+            <RowsSkeleton label="Loading" />
           ) : null}
           {eventLogsQuery.isError ? (
             <p className="py-6 text-center text-sm text-rose-700">Could not load event log.</p>

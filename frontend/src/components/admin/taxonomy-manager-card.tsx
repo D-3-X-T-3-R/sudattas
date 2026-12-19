@@ -1,5 +1,7 @@
 "use client";
 
+import { RowsSkeleton } from "@/components/ui/skeleton";
+
 import { useState, type ReactNode } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Pencil, Trash2 } from "lucide-react";
@@ -175,7 +177,7 @@ export function TaxonomyManagerCard({
   return (
     <AdminTableCard title={title} icon={icon}>
       {isLoading ? (
-        <p className="py-4 text-center text-sm text-[var(--color-muted)]">Loading…</p>
+        <RowsSkeleton label="Loading" />
       ) : null}
       {isError ? (
         <p className="py-4 text-center text-sm text-rose-700">Could not load {title.toLowerCase()}.</p>

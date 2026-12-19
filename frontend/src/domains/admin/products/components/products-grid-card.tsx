@@ -3,7 +3,7 @@
 import { AdminAmount, AdminNumber } from "@/components/admin/admin-number";
 import { Pencil, Trash2, RotateCcw, Package, Ban } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Spinner } from "@/components/ui/loading";
+import { CardsSkeleton } from "@/components/ui/skeleton";
 import type { ProductListRow } from "@/lib/admin-queries";
 import { AdminTableCard } from "@/components/admin/admin-cards";
 import { StatusBadge } from "@/components/admin/status-badge";
@@ -59,9 +59,7 @@ export function ProductsGridCard({
       ) : null}
 
       {productsLoading && !productsError ? (
-        <div className="flex justify-center py-8">
-          <Spinner />
-        </div>
+        <CardsSkeleton className="sm:grid-cols-3 lg:grid-cols-4" count={8} actions />
       ) : null}
 
       {!productsLoading && !productsError && products.length === 0 ? (

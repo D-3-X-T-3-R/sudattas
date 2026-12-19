@@ -1,5 +1,7 @@
 "use client";
 
+import { RowsSkeleton } from "@/components/ui/skeleton";
+
 import { useEffect, useId, useRef, useState } from "react";
 import Link from "next/link";
 import { ArrowRight, ChevronDown } from "lucide-react";
@@ -83,7 +85,7 @@ export function DesktopNavDropdown({ kind, navigate }: {
           <div aria-hidden="true" className="mx-3 h-px bg-[var(--color-gold)]/60" />
           <div className="flex max-h-[60vh] items-start gap-8 overflow-y-auto pt-3">
         <ul aria-label={label} className="flex min-w-0 flex-1 flex-wrap items-center gap-x-7 gap-y-2">
-          {filters.isPending ? <li role="status" className="px-4 py-3 text-[16px] leading-5 text-[var(--color-gold)]">Loading…</li>
+          {filters.isPending ? <li className="w-full max-w-lg"><RowsSkeleton label="Loading navigation" rows={2} className="[&_span[aria-hidden]]:bg-[var(--color-gold)]/25" /></li>
             : filters.isError ? <li><button type="button" className={itemClass} onClick={() => void filters.refetch()}>Could not load items. Retry</button></li>
             : kind === "categories" ? (filters.data?.categories ?? [])
               .filter((item) => item.name.trim() && !/^(itest|test|e2e|mock|seed)[_-]/i.test(item.name.trim()))

@@ -1,5 +1,7 @@
 "use client";
 
+import { ChartSkeleton } from "@/components/ui/skeleton";
+
 import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { ResponsiveLine } from "@nivo/line";
@@ -245,7 +247,7 @@ export function DashboardPayment() {
           Could not load payment data.
         </div>
       ) : isLoading ? (
-        <p className="py-8 text-center text-sm text-[var(--color-on-deep)]">Loading payment data...</p>
+        <ChartSkeleton label="Loading payment data" />
       ) : (
         <>
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_2fr]">

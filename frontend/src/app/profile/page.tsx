@@ -1,5 +1,7 @@
 "use client";
 
+import { FormSkeleton } from "@/components/ui/skeleton";
+
 import { useCallback, useEffect, useMemo, useRef, useState, type Dispatch, type SetStateAction } from "react";
 import { signOut, useSession } from "next-auth/react";
 import { RouteFailureBanner } from "@/components/route-failure-banner";
@@ -614,7 +616,7 @@ export default function ProfilePage() {
     <div className="w-full min-w-0 bg-[var(--background)] text-[var(--foreground)]">
       <PageShell wide className="max-lg:bg-[#EAF4F1]" containerClassName="pt-4 pb-10 max-lg:px-0 max-lg:pt-0 md:pt-6">
         {loadingSession ? (
-          <p className="text-sm text-[var(--color-muted)]">Loading profile...</p>
+          <FormSkeleton label="Loading profile" />
         ) : !authenticated ? (
           <UnauthenticatedProfile openLogin={openLogin} />
         ) : (

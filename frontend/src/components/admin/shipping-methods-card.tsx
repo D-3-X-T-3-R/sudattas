@@ -1,5 +1,7 @@
 "use client";
 
+import { RowsSkeleton } from "@/components/ui/skeleton";
+
 import { AdminAmount } from "@/components/admin/admin-number";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -232,7 +234,7 @@ export function ShippingMethodsCard() {
   return (
     <AdminTableCard title="Shipping methods" icon={<Truck className="h-4 w-4 text-[var(--color-green)]" />}>
       {methodsQuery.isLoading ? (
-        <p className="py-4 text-center text-sm text-[var(--color-muted)]">Loading…</p>
+        <RowsSkeleton label="Loading" />
       ) : null}
       {methodsQuery.isError ? (
         <p className="py-4 text-center text-sm text-rose-700">Could not load shipping methods.</p>

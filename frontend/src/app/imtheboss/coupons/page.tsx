@@ -1,5 +1,7 @@
 "use client";
 
+import { RowsSkeleton } from "@/components/ui/skeleton";
+
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Tag } from "lucide-react";
@@ -54,7 +56,7 @@ export default function AdminCouponsPage() {
     <AdminPageShell>
       <AdminTableCard title="Coupons" icon={<Tag className="h-4 w-4 text-[var(--color-green)]" />}>
         {couponsQuery.isLoading ? (
-          <p className="py-8 text-center text-sm text-[var(--color-muted)]">Loading coupons…</p>
+          <RowsSkeleton label="Loading coupons" />
         ) : null}
         {couponsQuery.isError ? (
           <p className="py-8 text-center text-sm text-rose-700">Could not load coupons.</p>

@@ -137,7 +137,7 @@ jobs:
       env:
         PLAYWRIGHT_MOCK_BACKEND: "1"
         PW_DESKTOP: "1"
-      run: npx playwright test tests/e2e/stabilization.spec.ts
+      run: npx playwright test tests/e2e/stabilization.spec.ts tests/e2e/skeleton-loading.spec.ts
 
     - name: Preserve browser failure evidence
       if: failure()

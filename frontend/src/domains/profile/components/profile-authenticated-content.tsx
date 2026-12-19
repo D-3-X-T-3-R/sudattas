@@ -1,6 +1,7 @@
 /* eslint-disable max-lines, max-lines-per-function */
 "use client";
 
+import { RowsSkeleton } from "@/components/ui/skeleton";
 import Image from "next/image";
 import Link from "next/link";
 import {
@@ -1154,7 +1155,7 @@ export function ProfileAuthenticatedContent({
               </section>
               <div role="region" aria-label="Order list">
                 {loadingData ? (
-                  <p className="text-sm text-[var(--color-muted)]">Loading orders...</p>
+                  <RowsSkeleton label="Loading orders" />
                 ) : orders.length === 0 ? (
                   <p className="text-sm text-[var(--color-muted)]">No orders yet.</p>
                 ) : (
@@ -1606,7 +1607,7 @@ export function ProfileAuthenticatedContent({
             )}
 
             {loadingData ? (
-              <p className="text-sm text-[var(--color-muted)]">Loading addresses...</p>
+              <RowsSkeleton label="Loading addresses" rows={3} />
             ) : addresses.length === 0 ? (
               <p className="text-sm text-[var(--color-muted)]">No addresses saved yet.</p>
             ) : (

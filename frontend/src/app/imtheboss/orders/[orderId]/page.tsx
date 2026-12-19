@@ -1,5 +1,7 @@
 "use client";
 
+import { FormSkeleton } from "@/components/ui/skeleton";
+
 import { AdminAmount, AdminNumber } from "@/components/admin/admin-number";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
@@ -126,7 +128,7 @@ export default function AdminOrderDetailPage() {
       {!orderId ? <p className="text-sm text-[var(--color-on-deep)]">Invalid order link.</p> : null}
 
       {isLoading && orderId ? (
-        <p className="py-12 text-center text-sm text-[var(--color-on-deep)]">Loading order...</p>
+        <FormSkeleton label="Loading order" />
       ) : null}
 
       {isError && errorUi ? (

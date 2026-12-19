@@ -1,5 +1,7 @@
 "use client";
 
+import { FormSkeleton } from "@/components/ui/skeleton";
+
 import { Suspense, useEffect } from "react";
 import Image from "next/image";
 import { BRAND_LOGO_IMAGE } from "@/lib/brand-logo";
@@ -84,7 +86,7 @@ export default function AdminLoginPage() {
     <Suspense
       fallback={
         <div className="flex min-h-dvh items-center justify-center bg-[var(--admin-surface)]">
-          <p className="text-sm text-[var(--color-on-deep)]">Loading...</p>
+          <FormSkeleton label="Loading sign in" className="max-w-md px-6" />
         </div>
       }
     >

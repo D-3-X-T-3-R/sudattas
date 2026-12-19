@@ -1,5 +1,7 @@
 "use client";
 
+import { RowsSkeleton } from "@/components/ui/skeleton";
+
 import { AdminNumber } from "@/components/admin/admin-number";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -82,7 +84,7 @@ export default function AdminReviewsPage() {
         </AdminTabStrip>
 
         {reviewsQuery.isLoading ? (
-          <p className="py-8 text-center text-sm text-[var(--color-muted)]">Loading reviews…</p>
+          <RowsSkeleton label="Loading reviews" />
         ) : null}
         {reviewsQuery.isError ? (
           <p className="py-8 text-center text-sm text-rose-700">Could not load reviews.</p>

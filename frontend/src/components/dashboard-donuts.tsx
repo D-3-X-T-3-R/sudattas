@@ -1,5 +1,7 @@
 "use client";
 
+import { DonutSkeleton } from "@/components/ui/skeleton";
+
 import { AdminNumber } from "@/components/admin/admin-number";
 import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -46,17 +48,17 @@ function toSlices(counts: Map<string, number>, cap = 6): Slice[] {
 }
 
 function useOrdersByStatus() {
-  const { data: allOrders = [] } = useQuery({
+  const { data: allOrders = [], isLoading: allOrdersLoading } = useQuery({
     queryKey: ["admin", "orders", "all-for-stats"],
     queryFn: () => fetchAllOrdersList(),
     staleTime: 2 * 60 * 1000,
   });
-  const { data: statuses = [] } = useQuery({
+  const { data: statuses = [], isLoading: statusesLoading } = useQuery({
     queryKey: ["admin", "order-statuses"],
     queryFn: fetchOrderStatuses,
   });
 
-  return useMemo(() => {
+  const slices = useMemo(() => {
     const idToName = new Map(statuses.map((s) => [s.statusId, s.statusName.trim().toLowerCase()]));
     const buckets = new Map<string, number>([
       ["Pending", 0],
@@ -76,16 +78,17 @@ function useOrdersByStatus() {
     }
     return toSlices(buckets, 6);
   }, [allOrders, statuses]);
+  return { slices, isLoading: allOrdersLoading || statusesLoading };
 }
 
 function useCustomersByAuth() {
-  const { data: customers = [] } = useQuery({
+  const { data: customers = [], isLoading: customersLoading } = useQuery({
     queryKey: ["admin", "customers"],
     queryFn: () => fetchAllCustomersList(),
     staleTime: 2 * 60 * 1000,
   });
 
-  return useMemo(() => {
+  const slices = useMemo(() => {
     const counts = new Map<string, number>();
     for (const c of customers) {
       const key = (c.authProvider || "other").trim();
@@ -94,21 +97,22 @@ function useCustomersByAuth() {
     }
     return toSlices(counts, 6);
   }, [customers]);
+  return { slices, isLoading: customersLoading };
 }
 
 function useProductsByCategory() {
-  const { data: productsSummary = [] } = useQuery({
+  const { data: productsSummary = [], isLoading: productsSummaryLoading } = useQuery({
     queryKey: ["admin", "products-summary"],
     queryFn: fetchAllProductsSummary,
     staleTime: 2 * 60 * 1000,
   });
-  const { data: categories = [] } = useQuery({
+  const { data: categories = [], isLoading: categoriesLoading } = useQuery({
     queryKey: ["admin", "categories"],
     queryFn: fetchCategories,
     staleTime: 5 * 60 * 1000,
   });
 
-  return useMemo(() => {
+  const slices = useMemo(() => {
     const idToName = new Map(categories.map((c) => [c.categoryId, c.name]));
     const counts = new Map<string, number>();
     for (const p of productsSummary) {
@@ -119,6 +123,7 @@ function useProductsByCategory() {
     }
     return toSlices(counts, 5);
   }, [productsSummary, categories]);
+  return { slices, isLoading: productsSummaryLoading || categoriesLoading };
 }
 
 function CenteredMetric({
@@ -176,7 +181,7 @@ function DonutLegend({ slices, total }: { slices: Slice[]; total: number }) {
   );
 }
 
-export function DonutCard({ title, subtitle, slices }: { title: string; subtitle: string; slices: Slice[] }) {
+export function DonutCard({ title, subtitle, slices, isLoading = false }: { title: string; subtitle: string; slices: Slice[]; isLoading?: boolean }) {
   const total = useMemo(() => slices.reduce((s, d) => s + d.value, 0), [slices]);
 
   return (
@@ -186,7 +191,7 @@ export function DonutCard({ title, subtitle, slices }: { title: string; subtitle
         <p className="mt-0.5 text-sm text-[var(--color-muted)]">{subtitle}</p>
       </div>
       <CardContent className="mt-2 pt-2">
-        {total === 0 ? (
+        {isLoading ? <DonutSkeleton /> : total === 0 ? (
           <p className="py-10 text-center text-sm text-[var(--color-muted)]">Not enough data yet.</p>
         ) : (
           <>
@@ -239,9 +244,9 @@ export function DashboardDonuts() {
         <p className="mt-1 text-sm text-[var(--color-on-deep-muted)]">How orders, customers, and products split up.</p>
       </div>
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
-        <DonutCard title="Orders by status" subtitle="Where every order stands right now" slices={ordersByStatus} />
-        <DonutCard title="How customers sign in" subtitle="Sign-in method across all customers" slices={customersByAuth} />
-        <DonutCard title="Products by category" subtitle="Active catalogue, grouped by category" slices={productsByCategory} />
+        <DonutCard title="Orders by status" subtitle="Where every order stands right now" slices={ordersByStatus.slices} isLoading={ordersByStatus.isLoading} />
+        <DonutCard title="How customers sign in" subtitle="Sign-in method across all customers" slices={customersByAuth.slices} isLoading={customersByAuth.isLoading} />
+        <DonutCard title="Products by category" subtitle="Active catalogue, grouped by category" slices={productsByCategory.slices} isLoading={productsByCategory.isLoading} />
       </div>
     </div>
   );

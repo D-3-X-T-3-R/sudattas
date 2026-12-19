@@ -1,5 +1,7 @@
 "use client";
 
+import { ChartSkeleton } from "@/components/ui/skeleton";
+
 import { AdminNumber } from "@/components/admin/admin-number";
 import { useMemo, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -258,7 +260,7 @@ export function DashboardProductPerformance() {
           Could not load product performance for this range.
         </div>
       ) : isLoading ? (
-        <p className="py-8 text-center text-sm text-[var(--color-on-deep)]">Loading product performance...</p>
+        <ChartSkeleton label="Loading product performance" />
       ) : (
         <>
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">

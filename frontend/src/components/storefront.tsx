@@ -19,15 +19,14 @@ import { FullBleedVideoSection } from "@/components/full-bleed-video-section";
 import { Section } from "@/components/ui/section";
 import { TrustStrip } from "@/components/trust-strip";
 import { useToast } from "@/components/ui/toast";
-import { Spinner } from "@/components/ui/loading";
+import { CatalogSectionSkeleton } from "@/components/page-skeletons";
+import { FormSkeleton, Skeleton, SkeletonRegion } from "@/components/ui/skeleton";
 import { finishProductReturnTransition, navigateToProductWithTransition } from "@/lib/product-page-transition";
 
 const StorySection = dynamic(() => import("@/components/story-section").then((m) => m.StorySection), {
   loading: () => (
     <Section id="story">
-      <div className="flex justify-center py-12">
-        <Spinner />
-      </div>
+      <FormSkeleton label="Loading newsletter" />
     </Section>
   ),
 });
@@ -36,7 +35,9 @@ const Footer = dynamic(() => import("@/components/footer").then((m) => m.Footer)
   loading: () => (
     <footer className="bg-deep-feature py-14 md:py-20">
       <div className="mx-auto max-w-[var(--container-max)] px-[var(--gutter-mobile)] md:px-[var(--gutter-tablet)]">
-        <div className="h-16 animate-pulse rounded bg-white/10" />
+        <SkeletonRegion label="Loading footer"><div className="grid grid-cols-2 gap-6 md:grid-cols-4">
+          {[0, 1, 2, 3].map(i => <div key={i} className="space-y-4"><Skeleton className="h-5 w-3/4 bg-white/20" /><Skeleton className="h-24 w-full bg-white/10" /></div>)}
+        </div></SkeletonRegion>
       </div>
     </footer>
   ),
@@ -132,20 +133,20 @@ export function Storefront() {
         </div>
       )}
 
-      <CategoriesSection
+      {loadingProducts && categories.length === 0 ? <CatalogSectionSkeleton id="category-collections" label="Loading categories" categories /> : <CategoriesSection
         categories={categories.filter((category) => collectionOptions.includes(category.name))}
         onPickCategory={(name) => setCollection(name)}
         reduceMotion={reduceMotion}
-      />
+      />}
 
-      <CollectionsSection
+      {loadingProducts && moods.length === 0 ? <CatalogSectionSkeleton id="collections" label="Loading moods and collections" categories /> : <CollectionsSection
         setCollection={setCollection}
         moods={moods}
         onPickMood={(mood) => {
           void applyShopMoodFilter(mood.moodId);
         }}
         reduceMotion={reduceMotion}
-      />
+      />}
 
       <FullBleedVideoSection
         id="block-print-story"
@@ -158,11 +159,7 @@ export function Storefront() {
       />
 
       {loadingProducts ? (
-        <Section id="shop" className="relative z-0 bg-[var(--background)]">
-          <div className="flex justify-center py-16">
-            <Spinner />
-          </div>
-        </Section>
+        <CatalogSectionSkeleton id="shop" label="Loading featured products" featured />
       ) : (
         <ShopSection
           products={products}
@@ -185,11 +182,7 @@ export function Storefront() {
       />
 
       {loadingProducts ? (
-        <Section id="explore">
-          <div className="flex justify-center py-16">
-            <Spinner />
-          </div>
-        </Section>
+        <CatalogSectionSkeleton id="explore" />
       ) : (
         <ExploreSection
           catalog={catalog}

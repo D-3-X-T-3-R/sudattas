@@ -1,5 +1,7 @@
 "use client";
 
+import { CardsSkeleton } from "@/components/ui/skeleton";
+
 import { useEffect, useMemo, useState } from "react";
 import type { CatalogSize } from "@/components/wishlist-grid";
 import { WishlistGrid } from "@/components/wishlist-grid";
@@ -106,21 +108,7 @@ export default function WishlistPage() {
 
       <div className="mt-5">
         {loading ? (
-          <div className="grid grid-cols-2 gap-4 md:gap-5 lg:grid-cols-4">
-            {Array.from({ length: 4 }).map((_, i) => (
-              <div
-                key={i}
-                className="animate-pulse overflow-hidden rounded-lg border border-[var(--color-line)] bg-[var(--color-surface)] shadow-[var(--shadow-subtle)]"
-              >
-                <div className="aspect-[2/3] bg-[var(--color-line)]/60" />
-                <div className="space-y-2 p-4">
-                  <div className="h-5 w-3/4 rounded bg-[var(--color-line)]/80" />
-                  <div className="h-4 w-1/2 rounded bg-[var(--color-line)]/60" />
-                  <div className="h-10 rounded bg-[var(--color-line)]/40" />
-                </div>
-              </div>
-            ))}
-          </div>
+          <CardsSkeleton count={4} className="lg:grid-cols-4" label="Loading saved favourites" />
         ) : (
           <WishlistGrid
             products={wishedProducts}

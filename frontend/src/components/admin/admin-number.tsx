@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { formatInrFromPaise } from "@/lib/money";
+import { Skeleton } from "@/components/ui/skeleton";
 
 const motionPreference = "(prefers-reduced-motion: reduce)";
 const duration = 1000;
@@ -105,6 +106,8 @@ export function AdminNumber({
   const settled = pending ? displayed : target;
   const final = finalText ?? (Number.isFinite(settled) ? format(settled) : "N/A");
   const rolling = !Object.is(displayed, settled) && Number.isFinite(displayed);
+
+  if (pending) return <span role="status" aria-label="Loading value"><Skeleton className="inline-block h-[1em] w-[3ch] align-middle" /></span>;
 
   return (
     <span className="relative tabular-nums">
