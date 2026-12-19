@@ -2,8 +2,9 @@
 
 import { useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
+import { BELOW_LG } from "@/lib/breakpoints";
 
-const MOBILE_LAYOUT = "(max-width: 1023px)";
+const MOBILE_LAYOUT = BELOW_LG;
 const MOBILE_MOTION = `${MOBILE_LAYOUT} and (prefers-reduced-motion: no-preference)`;
 const REFRESH_THRESHOLD = 115;
 const REFRESH_FEEDBACK_MS = 300;
@@ -63,6 +64,7 @@ export function MobileElasticOverscroll() {
     let flingAnimation: Animation | undefined;
 
     const finish = () => {
+      document.removeEventListener("touchmove", move, true);
       gesture = undefined;
       clearTimeout(wheelTimer);
       wheelTimer = undefined;
@@ -80,7 +82,8 @@ export function MobileElasticOverscroll() {
     };
 
     const reset = () => {
-      if (reloadTimer !== undefined) return;
+      clearTimeout(reloadTimer);
+      reloadTimer = undefined;
       finish();
       cancelFling();
     };
@@ -97,6 +100,7 @@ export function MobileElasticOverscroll() {
       if (reloadTimer !== undefined) return;
       reset();
       if ((!media.matches && !(storefront && mobile.matches)) || event.touches.length !== 1) return;
+      if (!outwardEdge(1) && !outwardEdge(-1)) return;
       content = getContent(event.target);
       if (!content) return;
       const touch = event.touches[0];
@@ -109,6 +113,7 @@ export function MobileElasticOverscroll() {
         sampleTime: event.timeStamp, velocity: 0,
         refreshTop: canRefresh ? Math.max(0, content.getBoundingClientRect().top) + 8 : undefined,
       };
+      document.addEventListener("touchmove", move, { capture: true, passive: false });
     };
 
     const move = (event: TouchEvent) => {
@@ -152,15 +157,11 @@ export function MobileElasticOverscroll() {
       if (event.cancelable) event.preventDefault();
       if (media.matches) applyPull(content, distance);
       if (gesture.edge === "top" && gesture.refreshTop !== undefined && pull > 0) {
-        const refreshing = pull >= REFRESH_THRESHOLD;
         setRefreshNotice({
           top: gesture.refreshTop,
           rotation: Math.min(pull / REFRESH_THRESHOLD, 1) * 360,
-          refreshing,
+          refreshing: false,
         });
-        if (refreshing) {
-          reloadTimer = setTimeout(() => window.location.reload(), REFRESH_FEEDBACK_MS);
-        }
       }
     };
 
@@ -171,6 +172,14 @@ export function MobileElasticOverscroll() {
       const offsetAtRelease = parseFloat(target?.style.getPropertyValue(OFFSET) ?? "");
       finish();
       if (!released || !target || event.touches.length !== 0) return;
+      const touch = Array.from(event.changedTouches).find((item) => item.identifier === released.id);
+      if (released.refreshTop !== undefined && released.edge === "top" && touch &&
+          touch.clientY - released.y >= REFRESH_THRESHOLD &&
+          !/^\/(bag|checkout|profile)(\/|$)/.test(pathname ?? "")) {
+        setRefreshNotice({ top: released.refreshTop, rotation: 360, refreshing: true });
+        reloadTimer = setTimeout(() => window.location.reload(), REFRESH_FEEDBACK_MS);
+        return;
+      }
       if (!media.matches) return;
       if (released.edge && Number.isFinite(offsetAtRelease)) {
         // Start the return from the actual pull distance even if release arrived
@@ -204,7 +213,7 @@ export function MobileElasticOverscroll() {
 
     // Keep the mobile layout usable with a wheel or trackpad, including in responsive previews.
     const wheel = (event: WheelEvent) => {
-      if (!media.matches || reloadTimer !== undefined || gesture || event.ctrlKey || Math.abs(event.deltaX) >= Math.abs(event.deltaY)) return;
+      if (!coarse.matches || !media.matches || reloadTimer !== undefined || gesture || event.ctrlKey || Math.abs(event.deltaX) >= Math.abs(event.deltaY)) return;
       const target = getContent(event.target);
       if (!target || !outwardEdge(-event.deltaY)) {
         if (wheelTimer !== undefined) finish();
@@ -222,10 +231,16 @@ export function MobileElasticOverscroll() {
     };
 
     document.addEventListener("touchstart", start, { capture: true, passive: true });
-    document.addEventListener("touchmove", move, { capture: true, passive: false });
     document.addEventListener("touchend", end, { passive: true });
     document.addEventListener("touchcancel", reset, { passive: true });
-    document.addEventListener("wheel", wheel, { passive: false });
+    const coarse = matchMedia("(pointer: coarse)");
+    const syncWheel = () => {
+      document.removeEventListener("wheel", wheel);
+      if (media.matches && coarse.matches) document.addEventListener("wheel", wheel, { passive: false });
+    };
+    syncWheel();
+    coarse.addEventListener("change", syncWheel);
+    media.addEventListener("change", syncWheel);
     media.addEventListener("change", reset);
     mobile.addEventListener("change", reset);
     return () => {
@@ -237,6 +252,8 @@ export function MobileElasticOverscroll() {
       document.removeEventListener("touchend", end);
       document.removeEventListener("touchcancel", reset);
       document.removeEventListener("wheel", wheel);
+      coarse.removeEventListener("change", syncWheel);
+      media.removeEventListener("change", syncWheel);
       media.removeEventListener("change", reset);
       mobile.removeEventListener("change", reset);
     };

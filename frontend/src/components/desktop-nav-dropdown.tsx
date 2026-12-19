@@ -51,8 +51,8 @@ export function DesktopNavDropdown({ kind, navigate }: {
   const itemClass = "relative block py-2 text-left text-[16px] leading-5 text-[var(--color-gold)] transition-colors hover:text-[var(--color-gold-soft)] after:absolute after:bottom-0 after:left-0 after:h-px after:w-0 after:bg-[var(--color-gold)] after:transition-all hover:after:w-full focus-visible:after:w-full focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--color-gold)] motion-reduce:transition-none motion-reduce:after:transition-none";
   return (
     <div ref={root} className="flex self-stretch items-center"
-      onMouseEnter={() => { cancelClose(); setOpen(true); }}
-      onMouseLeave={() => { cancelClose(); timer.current = setTimeout(() => {
+      onPointerEnter={(event) => { if (event.pointerType === "mouse") { cancelClose(); setOpen(true); } }}
+      onPointerLeave={(event) => { if (event.pointerType !== "mouse") return; cancelClose(); timer.current = setTimeout(() => {
         if (!root.current?.contains(document.activeElement)) setOpen(false);
       }, 180); }}
       onFocus={cancelClose}

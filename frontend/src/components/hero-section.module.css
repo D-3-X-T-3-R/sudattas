@@ -1,0 +1,67 @@
+@media (min-width: 64rem) {
+  .canvas {
+    container-type: inline-size;
+  }
+
+  /* The desktop composition uses the 1505 × 639 reference frame. */
+  .card {
+    aspect-ratio: 1505 / 639;
+    grid-template-columns: minmax(0, 3fr) minmax(0, 7fr);
+    grid-template-rows: minmax(0, 1fr);
+  }
+
+  .copy {
+    justify-content: flex-start;
+    gap: 1.05cqw;
+    padding: 2.57cqw 2cqw 1.1cqw;
+  }
+
+  .rule {
+    width: 6cqw;
+    gap: .75cqw;
+  }
+
+  .dot {
+    width: .33cqw;
+    height: .33cqw;
+  }
+
+  .kicker {
+    font-size: .6cqw;
+    white-space: nowrap;
+  }
+
+  .heading {
+    max-width: none;
+    font-size: 4.45cqw;
+    line-height: 1.6;
+  }
+
+  .heading span {
+    display: block;
+    white-space: nowrap;
+  }
+
+  .actions {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: .64cqw;
+  }
+
+  .actions button {
+    min-height: 2.54cqw;
+    padding: 0 1.32cqw;
+    gap: .4cqw;
+    font-size: .74cqw;
+    white-space: nowrap;
+  }
+
+  .actions svg {
+    width: .85cqw;
+    height: .85cqw;
+  }
+
+  .photo {
+    object-position: center bottom;
+  }
+}

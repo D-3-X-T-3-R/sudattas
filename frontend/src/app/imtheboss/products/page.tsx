@@ -189,7 +189,7 @@ function getProductThumbnailWithCacheBuster(p: ProductListRow): string | null {
 }
 
 function getProductStatusLabel(statusId?: string | null): string {
-  if (!statusId) return "—";
+  if (!statusId) return "N/A";
   if (statusId === "1") return "Draft";
   if (statusId === "2") return "Active";
   if (statusId === "3") return "Archived";
@@ -862,7 +862,7 @@ export default function AdminProductsPage() {
                   const reason =
                     uploadErr instanceof Error ? uploadErr.message : "upload failed";
                   throw new Error(
-                    `Image "${file.name}" (${newKeys.length + 1} of the new images) failed to upload: ${reason}. Product images were not changed — remove or replace this file and try again.`
+                    `Image "${file.name}" (${newKeys.length + 1} of the new images) failed to upload: ${reason}. Product images were not changed. Remove or replace this file and try again.`
                   );
                 }
               }
@@ -883,7 +883,7 @@ export default function AdminProductsPage() {
                   const reason =
                     uploadErr instanceof Error ? uploadErr.message : "upload failed";
                   throw new Error(
-                    `Image "${file.name}" (${newKeys.length + 1} of ${imageFiles.length} new images) failed to upload: ${reason}. Product images were not changed — remove or replace this file and try again.`
+                    `Image "${file.name}" (${newKeys.length + 1} of ${imageFiles.length} new images) failed to upload: ${reason}. Product images were not changed. Remove or replace this file and try again.`
                   );
                 }
               }
@@ -1266,10 +1266,10 @@ export default function AdminProductsPage() {
       setPermanentDeleteError("");
       const imageNote =
         result.imagesPurgeFailed !== "0"
-          ? ` (${result.imagesPurgeFailed} image(s) could not be purged from storage — safe to ignore, just leftover storage cost)`
+          ? ` (${result.imagesPurgeFailed} image(s) could not be purged from storage. This only affects storage costs)`
           : "";
       setMessage(
-        `${result.name} permanently deleted — ${result.variantsDeleted} variant(s) and ${result.imagesDeleted} image(s) removed${imageNote}.`
+        `${result.name} permanently deleted. ${result.variantsDeleted} variant(s) and ${result.imagesDeleted} image(s) removed${imageNote}.`
       );
       showToast({ title: "Product permanently deleted", description: result.name });
     },
@@ -2014,7 +2014,7 @@ export default function AdminProductsPage() {
                     "w-full max-w-xs rounded-lg border border-[var(--color-line)] bg-white/60 px-4 py-3 text-[15px] outline-none focus:bg-white focus:ring-2 focus:ring-[var(--color-ink)]/20"
                   )}
                 >
-                  <option value="">— Not set —</option>
+                  <option value="">Not set</option>
                   <option value="1">Draft</option>
                   <option value="2">Active</option>
                   <option value="3">Archived</option>
@@ -2028,7 +2028,7 @@ export default function AdminProductsPage() {
                   name="metaTitle"
                   value={form.metaTitle}
                   onChange={handleChange}
-                  placeholder="Optional — overrides the default page title"
+                  placeholder="Optional: overrides the default page title"
                   maxLength={BACKEND_MAX_META_TITLE_LEN}
                   className={cn("rounded-lg text-[15px]", fieldErrors.metaTitle && "border-rose-400 focus:ring-rose-200")}
                   aria-invalid={Boolean(fieldErrors.metaTitle)}
@@ -2037,7 +2037,7 @@ export default function AdminProductsPage() {
                   <p className="mt-1.5 text-sm text-rose-600" role="alert">{fieldErrors.metaTitle}</p>
                 ) : (
                   <p className="mt-1.5 text-sm text-[var(--color-muted)]">
-                    <AdminNumber value={form.metaTitle.length} />/{BACKEND_MAX_META_TITLE_LEN} — shown as the page title in search results. Auto-filled from the product name; edit freely, or clear to use the default.
+                    <AdminNumber value={form.metaTitle.length} />/{BACKEND_MAX_META_TITLE_LEN}. Shown as the page title in search results. Auto-filled from the product name; edit freely, or clear to use the default.
                   </p>
                 )}
               </div>
@@ -2048,7 +2048,7 @@ export default function AdminProductsPage() {
                   name="metaDescription"
                   value={form.metaDescription}
                   onChange={handleChange}
-                  placeholder="Optional — overrides the default meta description shown in search results"
+                  placeholder="Optional: overrides the default meta description shown in search results"
                   maxLength={BACKEND_MAX_META_DESCRIPTION_LEN}
                   rows={2}
                   className={cn(
@@ -2061,7 +2061,7 @@ export default function AdminProductsPage() {
                   <p className="mt-1.5 text-sm text-rose-600" role="alert">{fieldErrors.metaDescription}</p>
                 ) : (
                   <p className="mt-1.5 text-sm text-[var(--color-muted)]">
-                    <AdminNumber value={form.metaDescription.length} />/{BACKEND_MAX_META_DESCRIPTION_LEN} — auto-filled from the description; edit freely, or clear to use the default.
+                    <AdminNumber value={form.metaDescription.length} />/{BACKEND_MAX_META_DESCRIPTION_LEN}. Auto-filled from the description; edit freely, or clear to use the default.
                   </p>
                 )}
               </div>

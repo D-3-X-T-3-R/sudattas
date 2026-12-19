@@ -23,15 +23,14 @@ const graphqlOrigin = (() => {
 // host beyond the two already known) after deploying, since a too-strict CSP fails silently in
 // the browser console rather than at build time.
 //
-// 'unsafe-eval' is deliberately NOT included: Next.js production builds don't need it, and
-// combined with 'unsafe-inline' it would neutralize most of CSP's XSS-mitigation value.
+// Next.js needs eval for development debugging. Keep it out of production.
 // object-src/base-uri close the classic <object>/<base> injection vectors CSP doesn't block by
 // default. frame-ancestors 'self' (CSP, honored by modern browsers) and X-Frame-Options:
 // SAMEORIGIN (fallback for older browsers) are kept in agreement rather than contradicting
 // each other (frame-ancestors 'self' + X-Frame-Options: DENY previously disagreed).
 const contentSecurityPolicy = [
   "default-src 'self'",
-  "script-src 'self' 'unsafe-inline' https://accounts.google.com https://checkout.razorpay.com https://*.razorpay.com",
+  `script-src 'self' 'unsafe-inline'${process.env.NODE_ENV === "development" ? " 'unsafe-eval'" : ""} https://accounts.google.com https://checkout.razorpay.com https://*.razorpay.com`,
   "style-src 'self' 'unsafe-inline'",
   // blob: is for locally-selected-but-not-yet-uploaded product photos: the admin "Add/Edit
   // product" photo picker previews them via URL.createObjectURL() before the actual R2 upload
@@ -54,7 +53,11 @@ const contentSecurityPolicy = [
 const nextConfig: NextConfig = {
   // `next dev` blocks /_next/* dev assets requested from non-localhost origins. Allow quick
   // Cloudflare tunnels (cloudflared -> Caddy -> here, see docs/WEBHOOK_SETUP.md). Dev-only.
-  allowedDevOrigins: ["*.trycloudflare.com"],
+  allowedDevOrigins: [
+    "127.0.0.1",
+    "*.trycloudflare.com",
+    ...(process.env.NEXT_DEV_ALLOWED_HOSTS ?? "").split(",").map((host) => host.trim()).filter(Boolean),
+  ],
   async headers() {
     return [
       {

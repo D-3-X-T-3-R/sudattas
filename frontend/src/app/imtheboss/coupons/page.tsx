@@ -109,7 +109,7 @@ export default function AdminCouponsPage() {
         label="coupon"
         isPending={deleteMutation.isPending}
         error={deleteError}
-        warning="This cannot be undone. Coupons with existing redemptions can't be deleted — deactivate instead."
+        warning="This cannot be undone. Coupons with existing redemptions can't be deleted. Deactivate instead."
         onClose={() => {
           setDeleteConfirm(null);
           setDeleteError("");

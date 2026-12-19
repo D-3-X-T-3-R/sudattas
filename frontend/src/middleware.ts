@@ -78,6 +78,8 @@ async function isAccountDeactivatedLive(customerUserId: string): Promise<boolean
     return false;
   }
 
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 1500);
   try {
     const res = await fetch(graphqlBaseUrlForMiddleware(), {
       method: "POST",
@@ -90,6 +92,7 @@ async function isAccountDeactivatedLive(customerUserId: string): Promise<boolean
         query: "query MiddlewareAccountStatus { authInfo { accountDeactivated } }",
       }),
       cache: "no-store",
+      signal: controller.signal,
     });
     const json = (await res.json().catch(() => ({}))) as {
       data?: { authInfo?: { accountDeactivated?: boolean } };
@@ -106,6 +109,8 @@ async function isAccountDeactivatedLive(customerUserId: string): Promise<boolean
     return deactivated;
   } catch {
     return false;
+  } finally {
+    clearTimeout(timeout);
   }
 }
 

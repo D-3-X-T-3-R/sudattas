@@ -22,7 +22,7 @@ import {
 const OPEN_STATUSES = ["requested", "approved", "in_transit"];
 
 function formatDate(raw: string): string {
-  if (!raw) return "—";
+  if (!raw) return "N/A";
   const d = new Date(raw);
   if (Number.isNaN(d.getTime())) return raw;
   return d.toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" });
@@ -136,7 +136,7 @@ function ExchangeItemDetails({ ex }: { ex: ExchangeRequestRow }) {
             <td className="py-1.5 pr-4 text-[var(--color-muted)]"><AdminNumber value={ex.quantity} /></td>
             <td className="py-1.5 pr-4 text-[var(--color-ink)]">#{ex.desiredVariantId}</td>
             <td className="py-1.5 text-[var(--color-muted)]">
-              {ex.replacementOrderId ? `#${ex.replacementOrderId}` : "—"}
+              {ex.replacementOrderId ? `#${ex.replacementOrderId}` : "N/A"}
             </td>
           </tr>
         </tbody>
@@ -300,7 +300,7 @@ export default function AdminExchangesPage() {
                   {needsReceivedRetry ? (
                     <p className="mt-2 text-sm text-amber-700">
                       Item received but the replacement order hasn&apos;t been created yet (likely the
-                      desired size is out of stock) — click &ldquo;Mark received&rdquo; again to retry
+                      desired size is out of stock). Click &ldquo;Mark received&rdquo; again to retry
                       once stock is available.
                     </p>
                     ) : null}

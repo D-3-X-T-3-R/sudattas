@@ -63,6 +63,7 @@ describe("useRazorpayCheckout launch blocker protections", () => {
   });
 
   it("double-click checkout triggers only one place-order request", async () => {
+    mockRazorpayAutoSuccess();
     const placeOrder = deferred<{
       order: { orderId: string };
       paymentIntent: null;
@@ -96,6 +97,7 @@ describe("useRazorpayCheckout launch blocker protections", () => {
   });
 
   it("mobile double-tap checkout triggers only one place-order request", async () => {
+    mockRazorpayAutoSuccess();
     const placeOrder = deferred<{
       order: { orderId: string };
       paymentIntent: null;
@@ -128,7 +130,8 @@ describe("useRazorpayCheckout launch blocker protections", () => {
     });
   });
 
-  it("failed attempt can be retried with a new clean idempotency key", async () => {
+  it("an uncertain outcome keeps the same idempotency key on retry", async () => {
+    mockRazorpayAutoSuccess();
     mocks.fetchApiEnvelope
       .mockRejectedValueOnce(new Error("Temporary gateway error"))
       .mockRejectedValueOnce(new Error("Temporary gateway error again"));
@@ -158,7 +161,7 @@ describe("useRazorpayCheckout launch blocker protections", () => {
 
     expect(firstCallBody.idempotencyKey).toMatch(/^checkout-place-/);
     expect(secondCallBody.idempotencyKey).toMatch(/^checkout-place-/);
-    expect(secondCallBody.idempotencyKey).not.toBe(firstCallBody.idempotencyKey);
+    expect(secondCallBody.idempotencyKey).toBe(firstCallBody.idempotencyKey);
   });
 
   it("COD path cannot double-submit", async () => {

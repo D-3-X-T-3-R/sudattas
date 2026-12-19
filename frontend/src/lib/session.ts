@@ -7,6 +7,7 @@ import { fetchWithResilience, normalizeNetworkError } from "@/lib/network-resili
 import { publicGraphqlUrl } from "@/lib/env/public";
 
 const STORAGE_KEY = "sudattas_guest_session";
+let volatileSession: string | null | undefined;
 let ensureGuestSessionInFlight: Promise<string | null> | null = null;
 
 function getBaseUrl(): string {
@@ -15,18 +16,29 @@ function getBaseUrl(): string {
 
 export function getGuestSessionId(): string | null {
   if (typeof window === "undefined") return null;
-  return window.localStorage.getItem(STORAGE_KEY);
+  if (volatileSession !== undefined) return volatileSession;
+  try { return window.localStorage.getItem(STORAGE_KEY); } catch { return null; }
 }
 
 export function setGuestSessionId(sessionId: string): void {
   if (typeof window !== "undefined" && sessionId) {
-    window.localStorage.setItem(STORAGE_KEY, sessionId);
+    try {
+      window.localStorage.setItem(STORAGE_KEY, sessionId);
+      volatileSession = undefined;
+    } catch {
+      volatileSession = sessionId;
+    }
   }
 }
 
 export function clearGuestSession(): void {
   if (typeof window !== "undefined") {
-    window.localStorage.removeItem(STORAGE_KEY);
+    try {
+      window.localStorage.removeItem(STORAGE_KEY);
+      volatileSession = undefined;
+    } catch {
+      volatileSession = null;
+    }
   }
 }
 

@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import Image from "next/image";
+import { bypassProductImageOptimization } from "@/lib/product-image-policy";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ShieldCheck, Truck, Undo2 } from "lucide-react";
@@ -40,15 +41,6 @@ function getStockForSize(variantStock: VariantStockRow[], sizeName: string): num
   );
 }
 
-function isExternalImage(src: string | undefined): boolean {
-  if (!src || src.startsWith("/") || src.startsWith("data:")) return false;
-  try {
-    return new URL(src).hostname !== "images.unsplash.com";
-  } catch {
-    return false;
-  }
-}
-
 function ProductGallery({
   images,
   mainImage,
@@ -63,7 +55,7 @@ function ProductGallery({
   setSelectedImageIndex: (value: number) => void;
 }) {
   return (
-    <div className="grid grid-cols-1 gap-3 md:sticky md:top-24 md:grid-cols-[88px_minmax(0,1fr)] md:gap-4">
+    <div className="grid grid-cols-1 gap-3 md:sticky md:top-[calc(var(--site-header-h)+1rem)] md:grid-cols-[88px_minmax(0,1fr)] md:gap-4">
       <div className="order-2 flex gap-2.5 overflow-x-auto pb-1 md:order-1 md:flex-col md:overflow-visible">
         {images.map((src, i) => (
           <button
@@ -84,7 +76,7 @@ function ProductGallery({
               fill
               className="object-cover"
               sizes="88px"
-              unoptimized={isExternalImage(src)}
+              unoptimized={bypassProductImageOptimization(src)}
             />
           </button>
         ))}
@@ -98,7 +90,7 @@ function ProductGallery({
           priority
           className="object-cover"
           sizes="(max-width: 768px) 100vw, 50vw"
-          unoptimized={isExternalImage(mainImage)}
+          unoptimized={bypassProductImageOptimization(mainImage)}
         />
       </div>
     </div>
@@ -224,7 +216,7 @@ export function ProductDetailView({
         setSelectedImageIndex={setSelectedImageIndex}
       />
 
-      <div className="md:sticky md:top-24">
+      <div className="md:sticky md:top-[calc(var(--site-header-h)+1rem)]">
         <div className="border-b border-[var(--color-line)] pb-6">
           <Kicker tone="accent">{product.collection}</Kicker>
           <h1 className="mt-2 font-sans text-[2.1rem] font-normal leading-[1.12] tracking-[-0.01em] text-[var(--color-green)] sm:text-[2.5rem]">

@@ -149,11 +149,11 @@ export function Storefront() {
 
       <FullBleedVideoSection
         id="block-print-story"
-        src="/videos/block_print_story_new.mp4"
-        mobileSrc="/videos/block_print_story_original.MP4"
+        src="/videos/web/block-print-desktop.mp4"
+        mobileSrc="/videos/web/block-print-mobile.mp4"
         kicker="The Block Print Story"
         heading="Print, stitch, rhythm, and patience."
-        body="Every print begins with touch, pressure, rhythm, and care — chosen for textile character, quiet irregularities, and boutique finish."
+        body="Every print begins with touch, pressure, rhythm, and care. We choose each piece for its textile character, quiet irregularities, and boutique finish."
         align="right"
       />
 
@@ -177,11 +177,11 @@ export function Storefront() {
       )}
 
       <FullBleedVideoSection
-        src="/videos/Woman_posing_in_saree_202606140847.mp4"
-        mobilePlaylist={["/videos/IMG_6700.MP4", "/videos/IMG_6701.MP4", "/videos/IMG_6704.MP4"]}
+        src="/videos/web/atelier-desktop.mp4"
+        mobilePlaylist={["/videos/web/atelier-1.mp4", "/videos/web/atelier-2.mp4", "/videos/web/atelier-3.mp4"]}
         kicker="Sudatta's Atelier"
         heading="Made to be worn, kept, and passed on."
-        body="From loom to wardrobe — every piece is finished by hand, in small batches, with time-honoured techniques."
+        body="From loom to wardrobe, every piece is finished by hand, in small batches, with time-honoured techniques."
       />
 
       {loadingProducts ? (

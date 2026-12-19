@@ -159,7 +159,7 @@ html::-webkit-scrollbar {
 
   --admin-surface: var(--color-green);
   --admin-surface-muted: #FBF8F2;
-  --admin-border-subtle: rgb(var(--color-gold-rgb) / 0.32);
+  --admin-border-subtle: rgba(var(--color-gold-rgb), 0.32);
   --admin-card-shadow: 0 10px 26px rgba(45, 42, 38, 0.08);
 }
 
@@ -168,18 +168,14 @@ html::-webkit-scrollbar {
   --foreground: var(--color-ink);
 }
 
-html.storefront-mobile-utilities nextjs-portal {
-  display: none !important;
-}
-
 @media (max-width: 1023px) {
   html.storefront-mobile-utilities {
     overscroll-behavior-y: none;
-    scroll-padding-top: calc(3.5rem + env(safe-area-inset-top));
+    scroll-padding-top: var(--site-header-h);
   }
 
   html.storefront-mobile-utilities .storefront-root {
-    padding-bottom: calc(5rem + env(safe-area-inset-bottom));
+    padding-bottom: var(--mobile-dock-offset);
   }
 }
 
@@ -273,14 +269,15 @@ body::before {
   }
 }
 
-button,
-a,
-input,
-select,
-textarea {
-  transition-property: color, background-color, border-color, box-shadow, opacity, transform;
-  transition-duration: 180ms;
-  transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+@layer base {
+  :is(button, a, input, select, textarea) {
+    transition-property: color, background-color, border-color, box-shadow, opacity, transform, translate, scale, rotate;
+    transition-duration: 180ms;
+    transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    :is(button, a, input, select, textarea) { transition-duration: 0s; }
+  }
 }
 
 .storefront-range-input {
@@ -348,9 +345,9 @@ textarea {
   transition: transform 460ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-.img-zoom-wrap:hover img {
+@media (hover: hover) and (prefers-reduced-motion: no-preference) { .img-zoom-wrap:hover img {
   transform: scale(1.03);
-}
+} }
 
 @media (min-width: 48rem) {
   .product-status-ribbon {
@@ -522,6 +519,36 @@ textarea {
   will-change: transform;
 }
 
-.announcement-marquee:hover {
+@media (hover: hover) { .announcement-marquee:hover {
   animation-play-state: paused;
+} }
+
+@media (pointer: coarse) {
+  html.storefront-mobile-utilities :is(
+    input:not([type]),
+    input:is([type="text"], [type="search"], [type="email"], [type="tel"], [type="number"], [type="url"], [type="password"]),
+    select,
+    textarea
+  ) { font-size: max(1rem, 16px); }
+}
+:root {
+  --site-header-h: calc(5.625rem + env(safe-area-inset-top));
+  --mobile-dock-offset: calc(5rem + env(safe-area-inset-bottom));
+  --checkout-bar-height: 0px;
+}
+html.storefront-mobile-utilities { scroll-padding-top: var(--site-header-h); }
+@media (min-width: 64rem) {
+  :root { --mobile-dock-offset: 0px; }
+}
+.announcement-marquee[data-paused="true"] { animation-play-state: paused; }
+@media (prefers-reduced-motion: reduce) {
+  .announcement-marquee { animation: none; }
+}
+.brand-logo-shimmer { background-position: 50% 50%; }
+@media (prefers-reduced-motion: no-preference) {
+  .brand-logo-shimmer { animation: brand-logo-shimmer 18s ease-in-out infinite; }
+}
+@keyframes brand-logo-shimmer {
+  0%, 100% { background-position: 20% 20%; }
+  50% { background-position: 80% 80%; }
 }

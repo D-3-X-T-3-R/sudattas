@@ -115,7 +115,7 @@ export function ProductPreviewDialog({
             <div className="grid grid-cols-2 gap-x-4 gap-y-2.5 rounded-lg border border-[var(--color-line)] p-4 text-[15px]">
               <div>
                 <p className="text-sm text-[var(--color-muted)]">Category</p>
-                <p className="text-[var(--color-ink)]">{categoryNameById[product.categoryId ?? ""] ?? product.categoryId ?? "—"}</p>
+                <p className="text-[var(--color-ink)]">{categoryNameById[product.categoryId ?? ""] ?? product.categoryId ?? "N/A"}</p>
               </div>
               <div>
                 <p className="text-sm text-[var(--color-muted)]">Stock</p>
@@ -127,25 +127,25 @@ export function ProductPreviewDialog({
               </div>
               <div>
                 <p className="text-sm text-[var(--color-muted)]">Fabric</p>
-                <p className="text-[var(--color-ink)]">{product.fabric ?? "—"}</p>
+                <p className="text-[var(--color-ink)]">{product.fabric ?? "N/A"}</p>
               </div>
               <div>
                 <p className="text-sm text-[var(--color-muted)]">Weave</p>
-                <p className="text-[var(--color-ink)]">{product.weave ?? "—"}</p>
+                <p className="text-[var(--color-ink)]">{product.weave ?? "N/A"}</p>
               </div>
               <div>
                 <p className="text-sm text-[var(--color-muted)]">Occasion</p>
-                <p className="text-[var(--color-ink)]">{product.occasion ?? "—"}</p>
+                <p className="text-[var(--color-ink)]">{product.occasion ?? "N/A"}</p>
               </div>
               <div>
                 <p className="text-sm text-[var(--color-muted)]">Blouse piece</p>
                 <p className="text-[var(--color-ink)]">
-                  {product.hasBlousePiece == null ? "—" : product.hasBlousePiece ? "Yes" : "No"}
+                  {product.hasBlousePiece == null ? "N/A" : product.hasBlousePiece ? "Yes" : "No"}
                 </p>
               </div>
               <div>
                 <p className="text-sm text-[var(--color-muted)]">SKU</p>
-                <p className="text-[var(--color-ink)]">{product.sku ?? "—"}</p>
+                <p className="text-[var(--color-ink)]">{product.sku ?? "N/A"}</p>
               </div>
               {product.careInstructions ? (
                 <div className="col-span-2">
@@ -154,7 +154,7 @@ export function ProductPreviewDialog({
                 </div>
               ) : null}
               <div className="col-span-2 border-t border-[var(--color-line)] pt-2.5 text-sm text-[var(--color-muted)]">
-                Product #{product.productId} &middot; Slug: {product.slug ?? "—"}
+                Product #{product.productId} &middot; Slug: {product.slug ?? "N/A"}
               </div>
             </div>
             {imageUrls.length > 1 && (

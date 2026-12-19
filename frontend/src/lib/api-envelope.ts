@@ -1,4 +1,6 @@
 import { classifyStatusError, trackClientTelemetry } from "@/lib/client-telemetry";
+import { getGuestSessionId } from "@/lib/session";
+import { withRequestDeadline } from "@/lib/network-resilience";
 
 export type ApiEnvelope<T> = {
   ok: boolean;
@@ -10,7 +12,6 @@ export type ApiEnvelope<T> = {
 };
 
 let sessionRefreshInFlight: Promise<void> | null = null;
-const GUEST_SESSION_STORAGE_KEY = "sudattas_guest_session";
 
 function randomRequestId(): string {
   if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
@@ -73,7 +74,7 @@ function shouldTrackSuccess(route: string): boolean {
 function guestSessionIdForHeader(): string | null {
   if (typeof window === "undefined") return null;
   try {
-    const id = window.localStorage.getItem(GUEST_SESSION_STORAGE_KEY)?.trim() ?? "";
+    const id = getGuestSessionId()?.trim() ?? "";
     return id || null;
   } catch {
     return null;
@@ -101,11 +102,12 @@ async function tryRefreshBrowserSession(): Promise<void> {
   if (sessionRefreshInFlight) return sessionRefreshInFlight;
   sessionRefreshInFlight = (async () => {
     try {
-      await fetch("/api/auth/session", {
+      await withRequestDeadline((signal) => fetch("/api/auth/session", {
         method: "GET",
         cache: "no-store",
         credentials: "same-origin",
-      });
+        signal,
+      }), undefined, 8_000);
     } catch {
       // Swallow refresh errors; caller will surface original auth failure if retry still fails.
     }
@@ -148,12 +150,14 @@ export async function fetchApiEnvelope<T>(
   const requestId = requestIdFromInit(requestInit);
   const mode =
     route.startsWith("/api/admin") ? "admin" : route.startsWith("/api/account") || route.startsWith("/api/checkout") ? "account" : "public";
-  const response = await fetch(input, requestInit);
+  const { response, text } = await withRequestDeadline(async (signal) => {
+    const response = await fetch(input, { ...requestInit, signal });
+    return { response, text: await response.text() };
+  }, requestInit.signal);
   if (response.status === 401 && !attemptedRefresh) {
     await tryRefreshBrowserSession();
     return fetchApiEnvelope<T>(input, init, true);
   }
-  const text = await response.text();
 
   let parsed: ApiEnvelope<T> | null = null;
   try {

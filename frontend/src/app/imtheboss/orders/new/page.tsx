@@ -75,10 +75,10 @@ export default function AdminCreateOrderPage() {
               className="mt-1 block h-11 min-w-[16rem] rounded-lg border border-[var(--color-line)] bg-white px-3 text-[15px] text-[var(--color-ink)] focus:outline-none focus:ring-2 focus:ring-[var(--color-focus)]"
             >
               <option value="cod">Cash on delivery</option>
-              <option value="prepaid">Prepaid — already paid outside the site</option>
+              <option value="prepaid">Prepaid (already paid outside the site)</option>
             </select>
             <span className="mt-1 block max-w-md text-xs leading-relaxed text-[var(--color-muted)]">
-              Neither option collects payment here — there is no live payment step for an
+              Neither option collects payment here. There is no live payment step for an
               admin-placed order. Both are recorded as already settled the moment you click
               &ldquo;Create order&rdquo;, exactly like a real cash-on-delivery order; this field
               only records how the customer actually paid, for accounting.

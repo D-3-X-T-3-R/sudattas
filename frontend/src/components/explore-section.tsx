@@ -301,7 +301,7 @@ export function ExploreSection({
   };
   return (
     <Dialog open={filtersOpen} onOpenChange={changeFiltersOpen}>
-    <Section id="explore">
+    <Section id="explore" className="pb-10 md:pb-16">
       <ScrollReveal>
         <header className="border-b border-[var(--color-line)] pb-6 md:pb-8">
           <div className="flex flex-col gap-4 md:flex-row md:items-center">

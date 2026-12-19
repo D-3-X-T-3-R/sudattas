@@ -638,9 +638,9 @@ function exchangeStatusLabel(rawStatus: string, replacementOrderId?: string | nu
   const s = rawStatus.trim().toLowerCase();
   if (s === "requested") return "Exchange requested";
   if (s === "approved" || s === "in_transit") return "Exchange in progress";
-  if (s === "received") return "Received at store — preparing replacement";
+  if (s === "received") return "Received at store. Preparing replacement";
   if (s === "completed") {
-    return replacementOrderId ? `Exchange complete — replacement order #${replacementOrderId}` : "Exchange complete";
+    return replacementOrderId ? `Exchange complete: replacement order #${replacementOrderId}` : "Exchange complete";
   }
   if (s === "rejected") return "Exchange rejected";
   if (s === "cancelled") return "Exchange cancelled";
@@ -1094,7 +1094,7 @@ export function ProfileAuthenticatedContent({
   const mainShell = (
     <div className="mx-auto w-full max-w-[1440px] px-[var(--gutter-mobile)] pb-16 pt-4 md:px-[var(--gutter-tablet)] lg:pt-6">
       <div className="grid gap-4 lg:grid-cols-[260px_minmax(0,1fr)] lg:items-start lg:gap-8">
-        <aside className="lg:sticky lg:top-24">
+        <aside className="lg:sticky lg:top-[calc(var(--site-header-h)+1rem)]">
           <div className="flex flex-col items-center justify-center rounded-2xl px-4 pb-2 pt-1 text-center lg:min-h-[196px] lg:items-start lg:rounded-lg lg:bg-[var(--color-green)] lg:p-6 lg:text-left">
             <Kicker tone="inverse" className="hidden lg:block">Sudatta&apos;s</Kicker>
             <div className="flex w-full max-w-sm flex-row items-center justify-center gap-4 lg:mt-6 lg:max-w-none lg:justify-start">
@@ -1848,8 +1848,8 @@ export function ProfileAuthenticatedContent({
             <AccountCard>
               <Kicker>Your data</Kicker>
               <p className="mt-3 text-sm leading-relaxed text-[var(--color-muted)]">
-                Download a copy of the personal information we hold for your account &mdash; name,
-                email, phone, address, and date of birth &mdash; as a JSON file.
+                Download a copy of the personal information we hold for your account (name,
+                email, phone, address, and date of birth) as a JSON file.
               </p>
               <Button
                 type="button"
@@ -2072,7 +2072,7 @@ export function ProfileAuthenticatedContent({
           <p className="text-center text-sm leading-[1.7] text-[var(--color-muted)] sm:text-[0.9375rem]">
             {cancelDialogItem
               ? "Only this item will be cancelled. Shipping will not be refunded unless all items in this order are cancelled."
-              : `Each piece at Sudatta's is carefully prepared to ensure it reaches you in perfect condition. If there's a specific reason for your cancellation\u2014like a change in size or a delivery timing concern\u2014please let us know. We'd love the chance to make it right before we halt the process.`}
+              : `Each piece at Sudatta's is carefully prepared to ensure it reaches you in perfect condition. If there's a specific reason for your cancellation, such as a change in size or a delivery timing concern, please let us know. We'd love the chance to make it right before we halt the process.`}
           </p>
           <div className="flex flex-col gap-3 sm:flex-row sm:gap-4">
             <Button

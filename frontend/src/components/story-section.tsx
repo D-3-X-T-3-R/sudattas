@@ -41,7 +41,7 @@ export function StorySection() {
           </p>
           {status === "done" ? (
             <p className="mx-auto mt-8 max-w-md text-sm font-medium text-[var(--color-gold)]">
-              You&rsquo;re in — thanks for subscribing.
+              You&rsquo;re in. Thanks for subscribing.
             </p>
           ) : (
             <form

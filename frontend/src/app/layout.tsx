@@ -67,7 +67,7 @@ export default async function RootLayout({
         />
       </head>
       <body
-        className={`${playfair.variable} ${sans.variable} ${allura.variable} font-sans antialiased bg-[var(--background)] text-[var(--foreground)]`}
+        className={`${playfair.variable} ${sans.variable} ${allura.variable} font-sans antialiased bg-[var(--background)] text-[var(--foreground)] [--storefront-max-width:1920px] min-[1920px]:has-[[data-storefront-header]]:[--storefront-gutter:calc((100%-var(--storefront-max-width))/2)]`}
       >
         <div className="storefront-root min-h-dvh w-full min-w-0">
           <EdgeSwipeBack />
@@ -80,7 +80,12 @@ export default async function RootLayout({
               <AppErrorBoundary>
                 <StorefrontProvider>
                   <SiteHeader />
-                  <div className="elastic-scroll-content" data-storefront-elastic-content>{children}</div>
+                  <div
+                    className="elastic-scroll-content mx-auto [body:has([data-storefront-header])_&]:max-w-[var(--storefront-max-width)]"
+                    data-storefront-elastic-content
+                  >
+                    {children}
+                  </div>
                   <CookieConsentBanner />
                 </StorefrontProvider>
               </AppErrorBoundary>

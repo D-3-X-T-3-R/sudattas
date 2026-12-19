@@ -115,7 +115,7 @@ export class AppErrorBoundary extends Component<
                 className="eb-fade-up-3 mt-2 text-sm"
                 style={{ color: "#6b6560" }}
               >
-                Try reloading — your bag is still safe.
+                Try reloading. Your bag is still safe.
               </p>
               <div className="eb-fade-up-3 mt-6">
                 <button

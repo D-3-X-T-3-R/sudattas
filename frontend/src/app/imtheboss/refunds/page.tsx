@@ -21,7 +21,7 @@ import {
 import { rupeesInputToPaise } from "@/lib/money";
 
 function formatDate(raw: string): string {
-  if (!raw) return "—";
+  if (!raw) return "N/A";
   const d = new Date(raw);
   if (Number.isNaN(d.getTime())) return raw;
   return d.toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" });
@@ -173,7 +173,7 @@ export default function AdminRefundsPage() {
         <p className="mb-3 text-sm text-[var(--color-muted)]">
           {needsReviewCount > 0
             ? <><AdminNumber value={needsReviewCount} /> attempt{needsReviewCount === 1 ? " needs" : "s need"} review.</>
-            : "Automatic refund attempts against Razorpay payments — most resolve on their own; only ones stuck in needs_review require action."}
+            : "Automatic refund attempts against Razorpay payments. Most resolve on their own; only ones stuck in needs_review require action."}
         </p>
         {attemptsQuery.isLoading ? (
           <p className="py-8 text-center text-sm text-[var(--color-muted)]">Loading refund attempts…</p>
@@ -212,7 +212,7 @@ export default function AdminRefundsPage() {
                       <StatusBadge label={a.status} />
                     </td>
                     <td className="max-w-[14rem] py-3 pr-4 text-xs text-rose-700">
-                      {a.providerError ?? "—"}
+                      {a.providerError ?? "N/A"}
                     </td>
                     <td className="py-3 pr-4 text-[var(--color-muted)]">{formatDate(a.updatedAt)}</td>
                     <td className="py-3">
@@ -249,7 +249,7 @@ export default function AdminRefundsPage() {
                           )}
                         </div>
                       ) : (
-                        <span className="text-sm text-[var(--color-muted)]">—</span>
+                        <span className="text-sm text-[var(--color-muted)]">N/A</span>
                       )}
                     </td>
                   </tr>
@@ -262,7 +262,7 @@ export default function AdminRefundsPage() {
 
       <AdminTableCard title="Refunds" icon={<Banknote className="h-4 w-4 text-[var(--color-green)]" />}>
         <p className="mb-3 text-sm text-[var(--color-muted)]">
-          A manually maintained record of settled refunds — nothing writes here automatically for
+          A manually maintained record of settled refunds. Nothing writes here automatically for
           refunds processed outside this system; use it to log those for accounting.
         </p>
         {refundsQuery.isLoading ? (

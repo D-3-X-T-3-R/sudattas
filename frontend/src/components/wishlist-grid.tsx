@@ -1,6 +1,7 @@
 "use client";
 
 import Image from "next/image";
+import { bypassProductImageOptimization } from "@/lib/product-image-policy";
 import Link from "next/link";
 import { useState } from "react";
 import { X } from "lucide-react";
@@ -15,15 +16,6 @@ const PLACEHOLDER_IMAGE =
   "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='400' height='500' viewBox='0 0 400 500'%3E%3Crect fill='%23f0ede8' width='400' height='500'/%3E%3Ctext fill='%23999' font-family='sans-serif' font-size='14' x='50%25' y='50%25' dominant-baseline='middle' text-anchor='middle'%3ENo image%3C/text%3E%3C/svg%3E";
 
 export type CatalogSize = { sizeId: string; sizeName: string };
-
-function isExternalProductImage(src: string | undefined): boolean {
-  if (!src || src.startsWith("/") || src.startsWith("data:")) return false;
-  try {
-    return new URL(src).hostname !== "images.unsplash.com";
-  } catch {
-    return false;
-  }
-}
 
 function isProductOutOfStock(p: Product): boolean {
   const vs = p.variantStock ?? [];
@@ -161,8 +153,8 @@ function WishlistCard({
             alt={p.imageAlt || p.name}
             fill
             className="object-cover transition-transform duration-500 ease-out group-hover:scale-[1.04]"
-            sizes="(max-width: 768px) 50vw, 25vw"
-            unoptimized={isExternalProductImage(p.image)}
+            sizes="(max-width: 1023px) 50vw, (max-width: 1449px) 33vw, 480px"
+            unoptimized={bypassProductImageOptimization(p.image)}
           />
         </Link>
         <button

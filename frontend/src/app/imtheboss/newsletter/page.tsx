@@ -85,8 +85,8 @@ function ComposeCampaignCard({ activeCount }: { activeCount: number }) {
   return (
     <AdminTableCard title="Compose campaign" icon={<Send className="h-4 w-4 text-[var(--color-green)]" />}>
       <p className="mb-4 text-sm text-[var(--color-muted)]">
-        Sends immediately to all <AdminNumber value={activeCount} /> currently-subscribed email{activeCount === 1 ? "" : "s"} —
-        there&apos;s no draft or scheduled state. Recipients get it wrapped in the site&apos;s branded
+        Sends immediately to all <AdminNumber value={activeCount} /> currently-subscribed email{activeCount === 1 ? "" : "s"}.
+        There&apos;s no draft or scheduled state. Recipients get it wrapped in the site&apos;s branded
         template automatically, with a working unsubscribe link.
       </p>
       <div className="space-y-4">
@@ -154,7 +154,7 @@ function ComposeCampaignCard({ activeCount }: { activeCount: number }) {
         <DialogContent className="sm:max-w-md">
           <p className="text-[15px] leading-relaxed text-[var(--color-ink)]">
             Send <strong>&ldquo;{subject}&rdquo;</strong> to all <AdminNumber value={activeCount} /> subscribed email
-            {activeCount === 1 ? "" : "s"} now? This sends for real — there&apos;s no preview or undo
+            {activeCount === 1 ? "" : "s"} now? This sends for real. There&apos;s no preview or undo
             once it starts.
           </p>
           <div className="mt-5 flex justify-end gap-2">
@@ -188,7 +188,7 @@ function CampaignHistoryCard() {
       ) : null}
       {!campaignsQuery.isLoading && !campaignsQuery.isError && campaigns.length === 0 ? (
         <p className="py-8 text-center text-sm text-[var(--color-muted)]">
-          Nothing sent yet — compose one above.
+          Nothing sent yet. Compose one above.
         </p>
       ) : null}
       {!campaignsQuery.isLoading && !campaignsQuery.isError && campaigns.length > 0 ? (

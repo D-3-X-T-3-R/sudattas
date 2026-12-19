@@ -17,7 +17,7 @@ export default function TermsAndConditionsPage() {
         {
           heading: "Cancellations and returns",
           body: [
-            "You can cancel your order within the cancellation window shown on your order page. After that, cancellation may not be possible — see our Cancellation Policy and Returns & Exchanges pages for full details.",
+            "You can cancel your order within the cancellation window shown on your order page. After that, cancellation may not be possible. See our Cancellation Policy and Returns & Exchanges pages for full details.",
             "In rare cases, a cancellation may take a little time to confirm with our courier partner. We'll keep your order updated throughout.",
           ],
         },
@@ -30,7 +30,7 @@ export default function TermsAndConditionsPage() {
         {
           heading: "Intellectual property",
           body: [
-            "Everything on this site — our name, logo, product photography, and descriptions — belongs to Sudatta's (or our licensors) and may not be copied or reused without our permission.",
+            "Everything on this site, including our name, logo, product photography, and descriptions, belongs to Sudatta's (or our licensors) and may not be copied or reused without our permission.",
           ],
         },
         {

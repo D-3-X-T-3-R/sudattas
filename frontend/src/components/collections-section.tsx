@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { MobileCardRow } from "@/components/ui/mobile-card-row";
+import { ResponsiveCardRow } from "@/components/ui/responsive-card-row";
 import Image from "next/image";
 import { AnimatePresence, motion } from "framer-motion";
 import { COLLECTIONS } from "@/lib/constants";
@@ -145,7 +145,7 @@ export function CollectionsSection({
               <button
                 type="button"
                 onClick={() => setShowAll((v) => !v)}
-                className="hidden text-[11px] font-semibold uppercase tracking-[0.16em] text-[var(--color-green)] hover:text-[var(--color-gold)] md:inline-flex"
+                className="hidden text-[11px] font-semibold uppercase tracking-[0.16em] text-[var(--color-green)] hover:text-[var(--color-gold)] md:max-lg:inline-flex"
               >
                 {showAll ? "Show Less" : "View All"}
               </button>
@@ -154,7 +154,7 @@ export function CollectionsSection({
         />
       </ScrollReveal>
 
-      <MobileCardRow itemCount={displayCollections.length} label="Moods" reduceMotion={reduceMotion} className="mx-auto mt-4 flex max-w-[1300px] snap-x snap-mandatory gap-3 overflow-x-auto overscroll-x-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden pb-3 md:grid md:snap-none md:grid-cols-2 md:gap-5 md:overflow-visible md:pb-0 lg:grid-cols-3">
+      <ResponsiveCardRow itemCount={displayCollections.length} label="Moods" reduceMotion={reduceMotion} className="max-w-[1300px]">
         <AnimatePresence initial={false}>
           {displayCollections.map((item, idx) => (
             <motion.div
@@ -163,7 +163,7 @@ export function CollectionsSection({
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: 10 }}
               transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
-              className={`h-full min-w-0 shrink-0 basis-[calc((100%-0.75rem)/2)] snap-start md:basis-auto ${idx >= 6 && (!showAll || moods.length === 0) ? "md:hidden" : ""}`}
+              className={`h-full min-w-0 shrink-0 basis-[calc((100%-0.75rem)/2)] snap-start md:basis-auto ${idx >= 6 && (!showAll || moods.length === 0) ? "md:max-lg:hidden" : ""}`}
             >
               <CollectionCard
                 c={item}
@@ -176,7 +176,7 @@ export function CollectionsSection({
             </motion.div>
           ))}
         </AnimatePresence>
-      </MobileCardRow>
+      </ResponsiveCardRow>
     </Section>
   );
 }

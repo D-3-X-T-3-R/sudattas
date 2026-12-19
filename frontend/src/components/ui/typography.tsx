@@ -6,7 +6,7 @@ import { cn } from "@/lib/utils";
 export const alluraHeadingClass = "font-allura font-normal [-webkit-text-stroke:0.3px_currentColor]";
 
 const heroHeadingVariants = cva(
-  "tracking-[-0.02em] leading-[1.08]",
+  "tracking-[-0.02em]",
   {
     variants: {
       typeface: {
@@ -43,14 +43,14 @@ export function HeroHeading({
 }: HeroHeadingProps) {
   return (
     <h1
-      className={cn(heroHeadingVariants({ size, inverse, typeface }), className)}
+      className={cn(heroHeadingVariants({ size, inverse, typeface }), "leading-[1.08]", className)}
       {...props}
     />
   );
 }
 
 const sectionHeadingVariants = cva(
-  `${alluraHeadingClass} tracking-[-0.01em] leading-[1.12] text-[var(--color-green)]`,
+  `${alluraHeadingClass} tracking-[-0.01em] text-[var(--color-green)]`,
   {
     variants: {
       size: {
@@ -81,7 +81,7 @@ export function SectionHeading({
 }: SectionHeadingProps) {
   return (
     <h2
-      className={cn(sectionHeadingVariants({ size, inverse }), className)}
+      className={cn(sectionHeadingVariants({ size, inverse }), "leading-[1.12]", className)}
       {...props}
     />
   );

@@ -7,6 +7,7 @@ const OVERLAY_ID = "product-route-transition-image";
 const BACKDROP_ID = "product-route-transition-backdrop";
 const ORIGIN_KEY = "productRouteTransitionOrigin";
 const EASE = "cubic-bezier(0.22, 1, 0.36, 1)";
+let inMemoryOrigin: StoredOrigin | null = null;
 
 type Router = { push: (href: string) => void; back: () => void };
 type StoredOrigin = ProductTransitionOrigin & {
@@ -21,6 +22,7 @@ function desktopViewport(): boolean {
 }
 
 function clearTransitionState(): void {
+  inMemoryOrigin = null;
   document.getElementById(OVERLAY_ID)?.remove();
   document.getElementById(BACKDROP_ID)?.remove();
   try { sessionStorage.removeItem(ORIGIN_KEY); } catch { /* ignore unavailable storage */ }
@@ -31,6 +33,7 @@ function reducedMotion(): boolean {
 }
 
 function readOrigin(productId: string): StoredOrigin | null {
+  if (inMemoryOrigin) return inMemoryOrigin.productId === productId ? inMemoryOrigin : null;
   try {
     const value = JSON.parse(sessionStorage.getItem(ORIGIN_KEY) ?? "null") as StoredOrigin | null;
     return value?.productId === productId ? value : null;
@@ -40,6 +43,7 @@ function readOrigin(productId: string): StoredOrigin | null {
 }
 
 function readStoredOrigin(): StoredOrigin | null {
+  if (inMemoryOrigin) return inMemoryOrigin;
   try {
     return JSON.parse(sessionStorage.getItem(ORIGIN_KEY) ?? "null") as StoredOrigin | null;
   } catch {
@@ -48,6 +52,7 @@ function readStoredOrigin(): StoredOrigin | null {
 }
 
 function writeOrigin(origin: StoredOrigin): void {
+  inMemoryOrigin = origin;
   try {
     sessionStorage.setItem(ORIGIN_KEY, JSON.stringify(origin));
   } catch { /* transitions still work without persisted state */ }
@@ -107,6 +112,12 @@ function makeBackdrop(): HTMLDivElement {
   backdrop.style.background = "#F6F3EA";
   backdrop.style.opacity = "0";
   document.body.appendChild(backdrop);
+  // Capture these nodes so an old deadline cannot remove a newer transition.
+  const image = document.getElementById(OVERLAY_ID);
+  window.setTimeout(() => {
+    backdrop.remove();
+    image?.remove();
+  }, 2500);
   return backdrop;
 }
 
@@ -165,9 +176,12 @@ export async function finishProductPageTransition(productId: string): Promise<vo
   const image = document.getElementById(OVERLAY_ID) as HTMLImageElement | null;
   const gallery = document.getElementById("pdp-main-image");
   const origin = readOrigin(productId);
-  if (!origin) return;
+  if (!origin || !gallery) {
+    clearTransitionState();
+    return;
+  }
   writeOrigin({ ...origin, phase: "on-pdp" });
-  if (!image || !gallery) return;
+  if (!image) return;
   const rect = gallery.getBoundingClientRect();
   const target = { top: rect.top, left: rect.left, width: rect.width, height: rect.height };
   const currentRect = image.getBoundingClientRect();
@@ -247,7 +261,7 @@ export function finishProductReturnTransition(): void {
           image.remove();
         }
         await backdropFade;
-        try { sessionStorage.removeItem(ORIGIN_KEY); } catch { /* ignore unavailable storage */ }
+        if (readStoredOrigin() === origin) clearTransitionState();
       })();
     });
   });

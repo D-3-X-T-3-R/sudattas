@@ -189,7 +189,7 @@ export function DashboardObservability() {
 
       <CollapsibleSection
         title="Technical details"
-        description={`For your developer — raw system metrics from the last ${data.windowHours}h.`}
+        description={`For your developer: raw system metrics from the last ${data.windowHours}h.`}
       >
         <div className="grid grid-cols-1 gap-3 pt-1 md:grid-cols-2 xl:grid-cols-3">
           {cards.map(({ key, label, value, hint, Icon }) => (

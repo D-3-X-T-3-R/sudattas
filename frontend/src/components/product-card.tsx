@@ -1,6 +1,7 @@
 "use client";
 
 import Image from "next/image";
+import { bypassProductImageOptimization } from "@/lib/product-image-policy";
 import Link from "next/link";
 import { useId } from "react";
 import { Heart } from "lucide-react";
@@ -13,16 +14,6 @@ import { cn } from "@/lib/utils";
 
 const PLACEHOLDER_IMAGE =
   "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='400' height='500' viewBox='0 0 400 500'%3E%3Crect fill='%23f0ede8' width='400' height='500'/%3E%3Ctext fill='%23999' font-family='sans-serif' font-size='14' x='50%25' y='50%25' dominant-baseline='middle' text-anchor='middle'%3ENo image%3C/text%3E%3C/svg%3E";
-
-function isExternalProductImage(src: string | undefined): boolean {
-  if (!src || src.startsWith("/") || src.startsWith("data:")) return false;
-  try {
-    const host = new URL(src).hostname;
-    return host !== "images.unsplash.com";
-  } catch {
-    return false;
-  }
-}
 
 export interface ProductCardProps {
   product: Product;
@@ -62,12 +53,13 @@ export function ProductCard({
           onClick={(event) => {
             // Desktop uses the Link's normal route navigation. The shared-image
             // transition is intentionally limited to the mobile layout.
-            if (window.innerWidth >= 768) return;
+            if (window.innerWidth >= 768 || event.defaultPrevented || event.button !== 0 ||
+                event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
             event.preventDefault();
             const rect = event.currentTarget.getBoundingClientRect();
             onQuickView(product, {
               rect: { top: rect.top, left: rect.left, width: rect.width, height: rect.height },
-              imageSrc: product.image || PLACEHOLDER_IMAGE,
+              imageSrc: event.currentTarget.querySelector("img")?.currentSrc || product.image || PLACEHOLDER_IMAGE,
               transitionKey,
             });
           }}
@@ -83,8 +75,8 @@ export function ProductCard({
               "object-cover transition-[transform,opacity] duration-500 ease-out",
               hasHoverImage ? "group-hover:opacity-0" : "group-hover:scale-[1.04]"
             )}
-            sizes="(max-width: 768px) 50vw, 25vw"
-            unoptimized={isExternalProductImage(product.image)}
+            sizes="(max-width: 1023px) 50vw, (max-width: 1449px) 33vw, 480px"
+            unoptimized={bypassProductImageOptimization(product.image)}
           />
           {hasHoverImage ? (
             <Image
@@ -92,8 +84,8 @@ export function ProductCard({
               alt={product.imageAlt || product.name}
               fill
               className="object-cover opacity-0 transition-opacity duration-500 ease-out group-hover:opacity-100"
-              sizes="(max-width: 768px) 50vw, 25vw"
-              unoptimized={isExternalProductImage(product.hoverImage)}
+              sizes="(max-width: 1023px) 50vw, (max-width: 1449px) 33vw, 480px"
+              unoptimized={bypassProductImageOptimization(product.hoverImage)}
             />
           ) : null}
         </Link>

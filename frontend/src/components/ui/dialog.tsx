@@ -46,13 +46,13 @@ const DialogContent = React.forwardRef<
       ref={ref}
       aria-describedby={undefined}
       className={cn(
-        "fixed left-1/2 top-1/2 z-50 w-[92vw] max-w-4xl -translate-x-1/2 -translate-y-1/2 overflow-hidden rounded-lg border border-[var(--color-line)] bg-[var(--color-surface)] shadow-[var(--shadow-soft)] focus:outline-none",
+        "fixed left-1/2 top-1/2 z-50 flex max-h-[calc(100dvh-2rem)] w-[92vw] max-w-4xl -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-lg border border-[var(--color-line)] bg-[var(--color-surface)] shadow-[var(--shadow-soft)] focus:outline-none",
         className
       )}
       {...props}
     >
       {(title || showClose) ? (
-        <div className={cn("flex items-center justify-between border-b border-[var(--color-line)] px-4 py-3", headerClassName)}>
+        <div className={cn("flex shrink-0 items-center justify-between border-b border-[var(--color-line)] px-4 py-3", headerClassName)}>
           {title ? (
             <DialogPrimitive.Title
               className={cn(
@@ -76,7 +76,7 @@ const DialogContent = React.forwardRef<
       ) : (
         <DialogPrimitive.Title className="sr-only">Dialog</DialogPrimitive.Title>
       )}
-      <div className={cn("p-4 sm:p-5", contentClassName)}>{children}</div>
+      <div className={cn("min-h-0 overflow-y-auto overscroll-contain p-4 sm:p-5", contentClassName)}>{children}</div>
     </DialogPrimitive.Content>
   </DialogPortal>
 ));

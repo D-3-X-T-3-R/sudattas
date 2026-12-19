@@ -24,11 +24,11 @@ export function OrderShipmentRow({ shipment: s, onEdit }: OrderShipmentRowProps)
       <dl className="mt-2 grid gap-1.5 text-sm sm:grid-cols-2">
         <div>
           <dt className="text-[var(--color-muted)]">AWB code</dt>
-          <dd className="text-[var(--color-ink)]">{s.awbCode || "—"}</dd>
+          <dd className="text-[var(--color-ink)]">{s.awbCode || "N/A"}</dd>
         </div>
         <div>
           <dt className="text-[var(--color-muted)]">Carrier</dt>
-          <dd className="text-[var(--color-ink)]">{s.carrier || "—"}</dd>
+          <dd className="text-[var(--color-ink)]">{s.carrier || "N/A"}</dd>
         </div>
         <div>
           <dt className="text-[var(--color-muted)]">Created</dt>
@@ -37,7 +37,7 @@ export function OrderShipmentRow({ shipment: s, onEdit }: OrderShipmentRowProps)
         <div>
           <dt className="text-[var(--color-muted)]">Delivered</dt>
           <dd className="text-[var(--color-ink)]">
-            {s.deliveredAt ? formatOrderDate(s.deliveredAt) : "—"}
+            {s.deliveredAt ? formatOrderDate(s.deliveredAt) : "N/A"}
           </dd>
         </div>
       </dl>
@@ -46,7 +46,7 @@ export function OrderShipmentRow({ shipment: s, onEdit }: OrderShipmentRowProps)
           {events.map((e, i) => (
             <li key={i} className="text-[var(--color-ink)]">
               <span className="font-medium">{e.label || "Update"}</span>
-              {e.at ? <span className="text-[var(--color-muted)]"> — {formatOrderDate(e.at)}</span> : null}
+              {e.at ? <span className="text-[var(--color-muted)]"> ({formatOrderDate(e.at)})</span> : null}
               {e.location ? <span className="text-[var(--color-muted)]"> ({e.location})</span> : null}
             </li>
           ))}

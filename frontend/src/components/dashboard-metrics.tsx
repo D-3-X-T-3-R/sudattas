@@ -165,7 +165,7 @@ export function DashboardMetrics() {
     {
       key: "aov",
       label: "Average order value",
-      value: m.totalOrders > 0 ? <AdminAmount paise={m.aovPaise} animateFromZero /> : "—",
+      value: m.totalOrders > 0 ? <AdminAmount paise={m.aovPaise} animateFromZero /> : "N/A",
       hint: "Per order, all-time",
       Icon: Wallet,
       href: "/imtheboss/orders?range=all",
@@ -173,7 +173,7 @@ export function DashboardMetrics() {
     {
       key: "repeat",
       label: "Repeat customers",
-      value: m.buyingCustomers > 0 ? <AdminNumber value={m.repeatRate} format={formatPercent} animateFromZero /> : "—",
+      value: m.buyingCustomers > 0 ? <AdminNumber value={m.repeatRate} format={formatPercent} animateFromZero /> : "N/A",
       hint:
         m.buyingCustomers > 0
           ? <><AdminNumber value={m.repeatCustomers} /> of <AdminNumber value={m.buyingCustomers} /> customers ordered again</>
@@ -184,7 +184,7 @@ export function DashboardMetrics() {
     {
       key: "fulfillment",
       label: "Orders delivered",
-      value: m.totalOrders > 0 ? <AdminNumber value={m.fulfillmentRate} format={formatPercent} animateFromZero /> : "—",
+      value: m.totalOrders > 0 ? <AdminNumber value={m.fulfillmentRate} format={formatPercent} animateFromZero /> : "N/A",
       hint: m.totalOrders > 0 ? <><AdminNumber value={m.delivered} /> of <AdminNumber value={m.totalOrders} /> orders</> : "No orders yet",
       Icon: PackageCheck,
       href: "/imtheboss/orders?range=all&status=delivered",
@@ -192,7 +192,7 @@ export function DashboardMetrics() {
     {
       key: "cancelled",
       label: "Cancelled orders",
-      value: m.totalOrders > 0 ? <AdminNumber value={m.cancellationRate} format={formatPercent} animateFromZero /> : "—",
+      value: m.totalOrders > 0 ? <AdminNumber value={m.cancellationRate} format={formatPercent} animateFromZero /> : "N/A",
       hint: m.totalOrders > 0 ? <><AdminNumber value={m.cancelled} /> of <AdminNumber value={m.totalOrders} /> orders</> : "No orders yet",
       Icon: XCircle,
       href: "/imtheboss/orders?range=all&status=cancelled",
@@ -201,7 +201,7 @@ export function DashboardMetrics() {
       key: "low-stock",
       label: "Running low on stock",
       value: <AdminNumber value={m.lowStockCount} animateFromZero />,
-      hint: `${LOW_STOCK_THRESHOLD} units or fewer left — tap to review`,
+      hint: `${LOW_STOCK_THRESHOLD} units or fewer left. Tap to review`,
       Icon: Boxes,
       href: "/imtheboss/inventory",
     },
@@ -222,7 +222,7 @@ export function DashboardMetrics() {
             </span>
           </div>
           <p className="mt-3 text-3xl font-semibold tracking-tight text-[var(--color-ink)]">
-            {m.revenueGrowthPct == null ? "—" : <AdminNumber value={m.revenueGrowthPct} format={formatSignedPercent} animateFromZero />}
+            {m.revenueGrowthPct == null ? "N/A" : <AdminNumber value={m.revenueGrowthPct} format={formatSignedPercent} animateFromZero />}
           </p>
           <p className="mt-1.5">
             <DeltaBadge pct={m.revenueGrowthPct} />

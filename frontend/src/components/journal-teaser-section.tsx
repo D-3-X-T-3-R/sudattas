@@ -67,7 +67,7 @@ export function JournalTeaserSection() {
                 The story behind every weave
               </h2>
               <p className="text-sm text-white/80 sm:text-base">
-                From loom to wardrobe — follow the people, places, and process behind Sudatta&apos;s.
+                From loom to wardrobe, follow the people, places, and process behind Sudatta&apos;s.
               </p>
               <Button
                 asChild

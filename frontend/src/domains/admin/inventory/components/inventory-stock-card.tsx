@@ -112,7 +112,7 @@ export function InventoryStockCard({
                         setDeleteError("");
                         setDeleteConfirm(row);
                       }}
-                      aria-label={`Delete inventory row for ${row.productName} — ${row.sizeName}`}
+                      aria-label={`Delete inventory row for ${row.productName} (${row.sizeName})`}
                       className="rounded-md p-1.5 text-[var(--color-muted)] hover:bg-red-50 hover:text-red-600"
                     >
                       <Trash2 className="h-4 w-4" />
@@ -127,12 +127,12 @@ export function InventoryStockCard({
 
       <DeleteEntityDialog
         entity={
-          deleteConfirm ? { name: `${deleteConfirm.productName} — ${deleteConfirm.sizeName}` } : null
+          deleteConfirm ? { name: `${deleteConfirm.productName} (${deleteConfirm.sizeName})` } : null
         }
         label="inventory row"
         isPending={deleteMutation.isPending}
         error={deleteError}
-        warning="This removes stock tracking for this size — the variant itself is not deleted. Only do this for a variant that's been discontinued."
+        warning="This removes stock tracking for this size. The variant itself is not deleted. Only do this for a variant that's been discontinued."
         onClose={() => {
           setDeleteConfirm(null);
           setDeleteError("");

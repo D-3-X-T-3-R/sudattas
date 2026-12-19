@@ -185,7 +185,7 @@ export function OrderCreateLineItems({ lines, onAdd, onRemove }: OrderCreateLine
                     <button
                       type="button"
                       onClick={() => onRemove(l.key)}
-                      aria-label={`Remove ${l.productName} — ${l.sizeName}`}
+                      aria-label={`Remove ${l.productName} (${l.sizeName})`}
                       className="rounded-md p-1.5 text-[var(--color-muted)] hover:bg-red-50 hover:text-red-600"
                     >
                       <Trash2 className="h-4 w-4" />

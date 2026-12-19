@@ -20,6 +20,11 @@ function SheetHarness({ externalToggle = false }: { externalToggle?: boolean }) 
 }
 
 describe("Sheet focus behavior", () => {
+  beforeEach(() => {
+    // jsdom does not lay out even visible controls.
+    vi.spyOn(HTMLElement.prototype, "getClientRects").mockReturnValue({ length: 1 } as DOMRectList);
+  });
+  afterEach(() => vi.restoreAllMocks());
   it("keeps an external menu toggle in the focus cycle when the header is hidden", async () => {
     const user = userEvent.setup();
     render(<SheetHarness externalToggle />);

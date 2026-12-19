@@ -24,7 +24,7 @@ const STATUS_OPTIONS = [
 ];
 
 function formatDate(raw: string): string {
-  if (!raw) return "—";
+  if (!raw) return "N/A";
   const d = new Date(raw);
   if (Number.isNaN(d.getTime())) return raw;
   return d.toLocaleString("en-IN", {
@@ -144,15 +144,15 @@ export default function AdminPaymentsPage() {
                 {payments.map((p) => (
                   <tr key={p.intentId} className="border-b border-[var(--color-line)] last:border-0 align-top">
                     <td className="py-3 pr-4 text-[var(--color-ink)]">#{p.intentId}</td>
-                    <td className="py-3 pr-4 text-[var(--color-muted)]">{p.orderId ? `#${p.orderId}` : "—"}</td>
+                    <td className="py-3 pr-4 text-[var(--color-muted)]">{p.orderId ? `#${p.orderId}` : "N/A"}</td>
                     <td className="max-w-[14rem] truncate py-3 pr-4 text-xs text-[var(--color-muted)]" title={p.razorpayPaymentId ?? undefined}>
-                      {p.razorpayPaymentId ?? "—"}
+                      {p.razorpayPaymentId ?? "N/A"}
                     </td>
                     <td className="py-3 pr-4 text-[var(--color-ink)]"><AdminAmount paise={p.amountPaise} /></td>
                     <td className="py-3 pr-4 text-xs text-[var(--color-muted)]">
                       {p.gatewayFeePaise || p.gatewayTaxPaise
                         ? <><AdminAmount paise={p.gatewayFeePaise ?? 0} /> / <AdminAmount paise={p.gatewayTaxPaise ?? 0} /></>
-                        : "—"}
+                        : "N/A"}
                     </td>
                     <td className="py-3 pr-4">
                       <StatusBadge label={p.status} />

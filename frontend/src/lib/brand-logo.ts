@@ -1,5 +1,5 @@
 export const BRAND_LOGO_IMAGE = {
-  src: "/Sudattas-Horizontal-Allura.png",
-  width: 3333,
-  height: 1345,
+  src: "/brand-logo.webp",
+  width: 864,
+  height: 347,
 } as const;

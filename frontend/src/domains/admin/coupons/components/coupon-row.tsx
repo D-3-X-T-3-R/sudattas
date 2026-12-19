@@ -7,7 +7,7 @@ import { AdminAmount, AdminNumber } from "@/components/admin/admin-number";
 import type { AdminCouponRow } from "@/lib/admin-coupons";
 
 function formatCouponDate(raw: string | null): string {
-  if (!raw) return "—";
+  if (!raw) return "N/A";
   const d = new Date(raw);
   if (Number.isNaN(d.getTime())) return raw;
   return d.toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" });
@@ -30,7 +30,7 @@ export function CouponRow({ coupon, isToggling, onToggleStatus, onRequestDelete 
           : <><AdminAmount paise={coupon.discountValue} /> off</>}
       </td>
       <td className="py-3 pr-4 text-[var(--color-muted)]">
-        {coupon.minOrderValuePaise ? <AdminAmount paise={coupon.minOrderValuePaise} /> : "—"}
+        {coupon.minOrderValuePaise ? <AdminAmount paise={coupon.minOrderValuePaise} /> : "N/A"}
       </td>
       <td className="py-3 pr-4 text-[var(--color-muted)]">
         <AdminNumber value={coupon.usageCount ?? 0} />

@@ -9,7 +9,7 @@ export function ButtonPressFeedback() {
     const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
     const animations = new WeakMap<HTMLElement, Animation>();
 
-    function onClick(event: MouseEvent) {
+    function animatePress(event: MouseEvent) {
       if (reducedMotion.matches || !(event.target instanceof Element)) return;
       const button = event.target.closest<HTMLElement>(PRESS_TARGETS);
       if (!button?.animate || button.closest(':disabled, [aria-disabled="true"]')) return;
@@ -29,9 +29,18 @@ export function ButtonPressFeedback() {
       };
     }
 
-    // Capture clicks from native controls and portalled dialogs, including keyboard activation.
+    function onPointerDown(event: PointerEvent) {
+      if (event.isPrimary && event.button === 0) animatePress(event);
+    }
+    function onClick(event: MouseEvent) {
+      if (event.detail === 0) animatePress(event);
+    }
+    document.addEventListener("pointerdown", onPointerDown, { capture: true, passive: true });
     document.addEventListener("click", onClick, true);
-    return () => document.removeEventListener("click", onClick, true);
+    return () => {
+      document.removeEventListener("pointerdown", onPointerDown, true);
+      document.removeEventListener("click", onClick, true);
+    };
   }, []);
 
   return null;

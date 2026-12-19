@@ -103,7 +103,7 @@ export function AdminNumber({
   const target = value == null || String(value).trim() === "" ? NaN : Number(value);
   const displayed = useAnimatedAdminValue(target, animateFromZero, pending);
   const settled = pending ? displayed : target;
-  const final = finalText ?? (Number.isFinite(settled) ? format(settled) : "—");
+  const final = finalText ?? (Number.isFinite(settled) ? format(settled) : "N/A");
   const rolling = !Object.is(displayed, settled) && Number.isFinite(displayed);
 
   return (

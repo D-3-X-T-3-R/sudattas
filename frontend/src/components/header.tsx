@@ -67,13 +67,15 @@ function WishlistLink({ wishCount, desktop = false }: { wishCount: number; deskt
 }
 
 function AnnouncementBanner() {
+  const [paused, setPaused] = useState(false);
   const segment = Array(6).fill(`${BANNER_TEXT}${BANNER_SEPARATOR}`).join("");
 
   return (
     <div
-      className="overflow-hidden bg-[var(--color-green)] py-1.5"
+      className="relative overflow-hidden bg-[var(--color-green)] py-1.5"
     >
-      <div className="announcement-marquee flex whitespace-nowrap">
+      <span className="sr-only">{BANNER_TEXT}</span>
+      <div className="announcement-marquee flex whitespace-nowrap" aria-hidden="true" data-paused={paused}>
         <span className="shrink-0 text-[13px] leading-[20.5px] font-semibold uppercase tracking-[0.22em] text-[var(--color-on-deep)]">
           {segment}
         </span>
@@ -81,6 +83,11 @@ function AnnouncementBanner() {
           {segment}
         </span>
       </div>
+      <button type="button" onClick={() => setPaused((value) => !value)}
+        className="absolute inset-y-0 right-0 bg-[var(--color-green)] px-2 text-sm text-white motion-reduce:hidden"
+        aria-label={paused ? "Resume announcements" : "Pause announcements"}>
+        {paused ? "▶" : "Ⅱ"}
+      </button>
     </div>
   );
 }
@@ -235,7 +242,7 @@ export function Header({
       </div>
 
       {searchOpen ? (
-        <div data-site-search className="fixed left-[var(--gutter-mobile)] right-[var(--gutter-mobile)] top-[calc(env(safe-area-inset-top)+4.55rem)] z-50 rounded-lg border border-[var(--color-line)] bg-[var(--color-surface)] p-2 shadow-[var(--shadow-soft)] lg:hidden">
+        <div data-site-search className="fixed left-[var(--gutter-mobile)] right-[var(--gutter-mobile)] top-[var(--site-header-h)] z-50 rounded-lg border border-[var(--color-line)] bg-[var(--color-surface)] p-2 shadow-[var(--shadow-soft)] lg:hidden">
           <StorefrontLiveSearch query={query} setQuery={setQuery} onSelect={() => setSearchOpen(false)} />
         </div>
       ) : null}

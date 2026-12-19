@@ -2,6 +2,7 @@
 
 import { useEffect, useRef } from "react";
 import { usePathname, useRouter } from "next/navigation";
+import { BELOW_LG } from "@/lib/breakpoints";
 
 type BrowserNavigation = {
   currentEntry?: { index: number };
@@ -42,11 +43,14 @@ export function EdgeSwipeBack() {
   }, [pathname]);
 
   useEffect(() => {
+    if (pathname?.startsWith("/imtheboss")) return;
+    const mobileTouch = matchMedia(`${BELOW_LG} and (pointer: coarse)`);
     let start: { id: number; x: number; y: number; time: number } | undefined;
     const reset = () => { start = undefined; };
     const onPopState = reset;
     const onStart = (event: TouchEvent) => {
       reset();
+      if (!mobileTouch.matches) return;
       if (event.touches.length !== 1 || !hasSiteHistory()) return;
       if (document.querySelector('[role="dialog"][aria-modal="true"], [role="dialog"][data-state="open"]')) return;
       const touch = event.touches[0];
@@ -74,7 +78,7 @@ export function EdgeSwipeBack() {
       document.removeEventListener("touchcancel", reset);
       window.removeEventListener("popstate", onPopState);
     };
-  }, [router]);
+  }, [router, pathname]);
 
   return null;
 }

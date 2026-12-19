@@ -189,7 +189,7 @@ export function OrderDetailStatusEditor({
             Cancel order
           </Button>
           <p className="mt-2 text-xs leading-relaxed text-[var(--color-muted)]">
-            Only works within the cancellation window and before a shipment is booked — restores
+            Only works within the cancellation window and before a shipment is booked. This restores
             inventory and settles any refund owed. Once that window closes, use returns / refuse
             delivery instead.
           </p>
@@ -201,7 +201,7 @@ export function OrderDetailStatusEditor({
         label="order"
         isPending={cancelMutation.isPending}
         error={cancelMutation.isError ? formatStatusMutationError(cancelMutation.error) : ""}
-        warning="Restores inventory for the cancelled lines and settles any refund owed — either queued with the payment gateway, or, if this order has no online payment on file (e.g. a manually created order), recorded as already refunded by you outside the system. If that's the case, make sure you've actually returned the money before confirming. Cannot be undone from here."
+        warning="Restores inventory for the cancelled lines and settles any refund owed. The refund is either queued with the payment gateway, or, if this order has no online payment on file (e.g. a manually created order), recorded as already refunded by you outside the system. If that's the case, make sure you've actually returned the money before confirming. Cannot be undone from here."
         onClose={() => {
           setCancelConfirmOpen(false);
           cancelMutation.reset();

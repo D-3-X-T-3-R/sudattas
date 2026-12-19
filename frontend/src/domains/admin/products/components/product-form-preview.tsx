@@ -9,7 +9,7 @@ import { cn } from "@/lib/utils";
 
 function formatPreviewPrice(priceRupees: string): string {
   const n = Number.parseFloat(priceRupees);
-  if (!Number.isFinite(n) || n <= 0) return "—";
+  if (!Number.isFinite(n) || n <= 0) return "N/A";
   return `₹${n.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 }
 
@@ -41,7 +41,7 @@ function PreviewCard({ name, priceRupees, categoryName, statusLabel, imageUrl }:
         <div className="flex items-center justify-between pt-1">
           <p className="text-[15px] font-medium text-[var(--color-ink)]"><AdminAmount formatted={formatPreviewPrice(priceRupees)} /></p>
           <span className="rounded-full bg-[var(--color-surface-soft)] px-2.5 py-0.5 text-xs font-medium text-[var(--color-muted)]">
-            {statusLabel === "—" ? "Draft" : statusLabel}
+            {statusLabel === "N/A" ? "Draft" : statusLabel}
           </span>
         </div>
       </div>

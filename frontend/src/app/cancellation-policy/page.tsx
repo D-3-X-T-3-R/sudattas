@@ -10,7 +10,7 @@ export default function CancellationPolicyPage() {
         {
           heading: "Cancelling within 12 hours",
           body: [
-            "You can cancel your order yourself, free of charge, within 12 hours of placing it — just use the cancel option on your order page.",
+            "You can cancel your order yourself, free of charge, within 12 hours of placing it. Just use the cancel option on your order page.",
             "Once you cancel, we stop the order before it ships and start your refund right away.",
           ],
         },
@@ -18,7 +18,7 @@ export default function CancellationPolicyPage() {
           heading: "After the 12-hour window",
           body: [
             "Once the window closes and your order is on its way, you can no longer cancel it yourself.",
-            "If you still don't want the order, you can refuse it at delivery, or contact support once it arrives — see our Returns & Exchanges page for what happens next.",
+            "If you still don't want the order, you can refuse it at delivery, or contact support once it arrives. See our Returns & Exchanges page for what happens next.",
           ],
         },
         {

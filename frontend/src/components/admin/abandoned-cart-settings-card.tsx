@@ -72,7 +72,7 @@ function AbandonedCartSettingsForm({ initial }: { initial: AbandonedCartSettings
     <div className="space-y-4">
       <p className="text-sm text-[var(--color-muted)]">
         A background worker periodically emails customers who left items in their cart. Changes
-        here take effect on its next check — no restart needed.
+        here take effect on its next check. No restart is needed.
       </p>
       <label className="flex items-center gap-2 text-sm text-[var(--color-ink)]">
         <input

@@ -91,8 +91,8 @@ export default function AdminShipmentsPage() {
                       </Link>
                     </td>
                     <td className="py-3 pr-4 text-[var(--color-muted)]">{s.customerUserId}</td>
-                    <td className="py-3 pr-4 text-[var(--color-ink)]">{s.awbCode || "—"}</td>
-                    <td className="py-3 pr-4 text-[var(--color-ink)]">{s.carrier || "—"}</td>
+                    <td className="py-3 pr-4 text-[var(--color-ink)]">{s.awbCode || "N/A"}</td>
+                    <td className="py-3 pr-4 text-[var(--color-ink)]">{s.carrier || "N/A"}</td>
                     <td className="py-3 pr-4">
                       <StatusBadge label={s.customerTrackingStatus || s.status} />
                     </td>

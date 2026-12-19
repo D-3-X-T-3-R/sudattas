@@ -2,10 +2,12 @@
 
 import { ProductCard, type ProductTransitionOrigin } from "@/components/product-card";
 import type { Product } from "@/lib/schemas";
+import { productKnownStock } from "@/lib/product-stock";
 import { Button } from "@/components/ui/button";
 import { Section } from "@/components/ui/section";
 import { ScrollReveal } from "@/components/scroll-reveal";
 import { SectionHeader } from "@/components/ui/page-shell";
+import { ResponsiveCardRow } from "@/components/ui/responsive-card-row";
 
 export interface ShopSectionProps {
   products: Product[];
@@ -22,7 +24,7 @@ export function ShopSection({
   onQuickView,
   onViewAll,
 }: ShopSectionProps) {
-  const preview = products.slice(0, 6);
+  const preview = products.filter((product) => (productKnownStock(product) ?? 0) > 0).slice(0, 6);
   if (preview.length === 0) return null;
 
   return (
@@ -44,9 +46,9 @@ export function ShopSection({
         />
       </ScrollReveal>
 
-      <div className="mx-auto mt-4 grid max-w-[1450px] grid-cols-2 gap-4 lg:grid-cols-3 md:gap-5">
+      <ResponsiveCardRow itemCount={preview.length} label="Featured products" className="max-w-[1450px]" mobileGrid>
         {preview.map((p, i) => (
-          <ScrollReveal key={p.id} delay={i * 0.05}>
+          <ScrollReveal key={p.id} delay={i * 0.05} className="min-w-0 snap-start">
             <ProductCard
               product={p}
               wished={!!wishlist[p.id]}
@@ -56,7 +58,7 @@ export function ShopSection({
             />
           </ScrollReveal>
         ))}
-      </div>
+      </ResponsiveCardRow>
 
       <div className="mt-8 flex justify-center">
         <Button variant="outline" className="rounded-full px-8" onClick={onViewAll}>

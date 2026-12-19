@@ -18,7 +18,7 @@ function UnsubscribeContent() {
   useEffect(() => {
     if (!subscriberId || !token) {
       setStatus("error");
-      setError("This unsubscribe link is missing information — please use the link from the email.");
+      setError("This unsubscribe link is missing information. Please use the link from the email.");
       return;
     }
     let cancelled = false;

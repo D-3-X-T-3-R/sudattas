@@ -120,22 +120,33 @@ jobs:
 
     - name: Install Playwright browser
       working-directory: ./frontend
-      run: npx playwright install --with-deps chromium
+      run: npx playwright install --with-deps chromium webkit firefox
 
     - name: Run critical browser commerce journey
       working-directory: ./frontend
       env:
-        PW_DISABLE_ARTIFACTS: "1"
-        IS_STOREFRONT_READY: "1"
-        # This job intentionally runs frontend-only with no real backend, mocking every API
-        # call at the browser level (page.route). The storefront middleware also does its own
-        # server-side backend /ready health check, which those browser-level mocks can't reach.
-        SKIP_STOREFRONT_BACKEND_HEALTH_CHECK: "1"
+        PLAYWRIGHT_MOCK_BACKEND: "1"
         NEXTAUTH_SECRET: ci-test-nextauth-secret-at-least-32-chars
         AUTH_SECRET: ci-test-nextauth-secret-at-least-32-chars
         NEXTAUTH_URL: http://127.0.0.1:3000
         RUN_LIVE_PROVIDER_JOURNEYS: "0"
       run: npm run test:e2e:critical
+
+    - name: Run browser stabilization regressions
+      working-directory: ./frontend
+      env:
+        PLAYWRIGHT_MOCK_BACKEND: "1"
+        PW_DESKTOP: "1"
+      run: npx playwright test tests/e2e/stabilization.spec.ts
+
+    - name: Preserve browser failure evidence
+      if: failure()
+      uses: actions/upload-artifact@v4
+      with:
+        name: critical-browser-evidence
+        path: |
+          frontend/test-results
+          frontend/blob-report
 
   journey-e2e:
     name: Journey E2E (Shard ${{ matrix.shard_index }}/${{ matrix.shard_total }})

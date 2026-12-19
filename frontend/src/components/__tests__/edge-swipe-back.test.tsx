@@ -3,11 +3,15 @@ import { EdgeSwipeBack } from "@/components/edge-swipe-back";
 
 const { back } = vi.hoisted(() => ({ back: vi.fn() }));
 vi.mock("next/navigation", () => ({
-  usePathname: () => "/imtheboss/products",
+  usePathname: () => "/",
   useRouter: () => ({ back }),
 }));
 
 it("only navigates back for a leftward swipe from the right edge outside controls", () => {
+  const originalMatch = window.matchMedia;
+  const viewport = vi.spyOn(window, "matchMedia").mockImplementation((query) => ({
+    ...originalMatch(query), matches: query.includes("pointer: coarse"),
+  }));
   const previousHistoryState = history.state;
   history.replaceState({ sudattasSameSiteBack: true }, "");
   try {
@@ -25,6 +29,7 @@ it("only navigates back for a leftward swipe from the right edge outside control
     swipe(page, edge - 10, edge - 120);
     expect(back).toHaveBeenCalledOnce();
   } finally {
+    viewport.mockRestore();
     history.replaceState(previousHistoryState, "");
   }
 });

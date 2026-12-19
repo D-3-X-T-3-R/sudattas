@@ -158,7 +158,7 @@ export function ProductVariantsSection({
             </Button>
             {isDuplicate && (
               <p className="w-full text-sm text-red-600" role="alert">
-                Duplicate size/color — this combination is already used by another row above. Remove one or change its size/color.
+                Duplicate size/color. This combination is already used by another row above. Remove one or change its size/color.
               </p>
             )}
           </div>

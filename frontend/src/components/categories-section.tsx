@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { MobileCardRow } from "@/components/ui/mobile-card-row";
+import { ResponsiveCardRow } from "@/components/ui/responsive-card-row";
 import Image from "next/image";
 import { AnimatePresence, motion } from "framer-motion";
 import { ScrollReveal } from "@/components/scroll-reveal";
@@ -109,7 +109,7 @@ export function CategoriesSection({
                 <button
                   type="button"
                   onClick={() => setShowAll((v) => !v)}
-                  className="hidden text-[11px] font-semibold uppercase tracking-[0.16em] text-[var(--color-green)] hover:text-[var(--color-gold)] md:inline-flex"
+                  className="hidden text-[11px] font-semibold uppercase tracking-[0.16em] text-[var(--color-green)] hover:text-[var(--color-gold)] md:max-lg:inline-flex"
                 >
                   {showAll ? "Show Less" : "View All"}
                 </button>
@@ -118,12 +118,12 @@ export function CategoriesSection({
           />
         </ScrollReveal>
 
-        <MobileCardRow itemCount={items.length} label="Categories" reduceMotion={reduceMotion} className="mx-auto mt-4 flex max-w-[1450px] snap-x snap-mandatory gap-3 overflow-x-auto overscroll-x-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden pb-3 md:grid md:snap-none md:grid-cols-2 md:gap-5 md:overflow-visible md:pb-0 lg:grid-cols-3">
+        <ResponsiveCardRow itemCount={items.length} label="Categories" reduceMotion={reduceMotion} className="max-w-[1450px]">
           <AnimatePresence initial={false}>
             {items.map((item, idx) => (
               <motion.div
                 key={item.key}
-                className={`min-w-0 shrink-0 basis-[calc((100%-0.75rem)/2)] snap-start md:basis-auto ${!showAll && idx >= 6 ? "md:hidden" : ""}`}
+                className={`min-w-0 shrink-0 basis-[calc((100%-0.75rem)/2)] snap-start md:basis-auto ${!showAll && idx >= 6 ? "md:max-lg:hidden" : ""}`}
                 initial={{ opacity: 0, y: 14 }}
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: 10 }}
@@ -138,7 +138,7 @@ export function CategoriesSection({
               </motion.div>
             ))}
           </AnimatePresence>
-        </MobileCardRow>
+        </ResponsiveCardRow>
       </div>
     </section>
   );

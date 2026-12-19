@@ -149,7 +149,7 @@ function CustomerStatusConfirmation({
             <>
               Deactivate <strong>{customer.fullName ?? customer.username ?? customer.email}</strong>?
               They won&rsquo;t be able to log in, check out, or take any account action until
-              reactivated — existing orders are unaffected. Changes may take up to a few
+              reactivated. Existing orders are unaffected. Changes may take up to a few
               minutes to take effect everywhere.
             </>
           )}

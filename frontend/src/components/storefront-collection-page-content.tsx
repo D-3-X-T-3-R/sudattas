@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import Image from "next/image";
+import { bypassProductImageOptimization } from "@/lib/product-image-policy";
 import Link from "next/link";
 import { X } from "lucide-react";
 import { Footer } from "@/components/footer";
@@ -66,15 +67,6 @@ const SIZE_ORDER = ["XS", "S", "M", "L", "XL", "XXL", "3XL"] as const;
 function normalizeSizeName(name: string): string {
   const normalized = name.trim().toUpperCase().replace(/\s+/g, "");
   return normalized === "XXXL" ? "3XL" : normalized;
-}
-
-function isExternalProductImage(src: string | undefined): boolean {
-  if (!src || src.startsWith("/") || src.startsWith("data:")) return false;
-  try {
-    return new URL(src).hostname !== "images.unsplash.com";
-  } catch {
-    return false;
-  }
 }
 
 function buildOptions(
@@ -565,7 +557,7 @@ function CollectionProductCard({ product }: { product: CollectionCardProduct }) 
           fill
           className="object-cover transition-transform duration-500 ease-out group-hover:scale-[1.04]"
           sizes="(max-width: 768px) 50vw, 25vw"
-          unoptimized={isExternalProductImage(product.imageUrl)}
+          unoptimized={bypassProductImageOptimization(product.imageUrl)}
         />
         {/* Extension point: once CollectionCardProduct carries hoverImage/description, swap this for the full ProductCard Quick Add overlay. */}
         <span className="pointer-events-none absolute inset-x-0 bottom-0 translate-y-full bg-[var(--color-green)] py-2.5 text-center text-[11px] font-semibold uppercase tracking-[0.18em] text-white transition-transform duration-300 ease-out group-hover:translate-y-0">
