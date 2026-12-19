@@ -7,7 +7,7 @@ import { useId } from "react";
 import { Heart } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ProductStatusRibbon } from "@/components/product-status-ribbon";
-import { INR } from "@/lib/constants";
+import { formatProductPrice } from "@/lib/money";
 import { productKnownStock } from "@/lib/product-stock";
 import type { Product } from "@/lib/schemas";
 import { cn } from "@/lib/utils";
@@ -116,7 +116,7 @@ export function ProductCard({
           {product.name}
         </h3>
         <p className="whitespace-nowrap pt-0.5 font-sans text-sm font-semibold text-[var(--color-green)] sm:text-base">
-          {product.priceFormatted ?? INR.format(product.price)}
+          {formatProductPrice(product)}
         </p>
       </div>
     </article>

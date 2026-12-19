@@ -1,6 +1,8 @@
 "use client";
 
-import { createContext, useCallback, useContext, useMemo, useState } from "react";
+import { createContext, useCallback, useContext, useMemo, useRef, useState } from "react";
+import { usePathname } from "next/navigation";
+import { CheckCircle2, AlertCircle, Info } from "lucide-react";
 
 type ToastVariant = "default" | "success" | "error";
 
@@ -23,7 +25,10 @@ type ToastContextValue = {
 const ToastContext = createContext<ToastContextValue | null>(null);
 
 export function ToastProvider({ children }: { children: React.ReactNode }) {
+  const pathname = usePathname();
+  const isAdmin = pathname?.startsWith("/imtheboss") ?? false;
   const [toasts, setToasts] = useState<Toast[]>([]);
+  const nextId = useRef(0);
 
   const dismissToast = useCallback((id: number) => {
     setToasts((prev) => prev.filter((t) => t.id !== id));
@@ -31,16 +36,16 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
 
   const showToast = useCallback(
     (toast: ToastInput) => {
-      const id = Date.now();
+      const id = ++nextId.current;
       setToasts((prev) => {
         const next = toast.group
           ? prev.filter((t) => t.group !== toast.group)
           : prev;
         return [...next, { id, ...toast }];
       });
-      window.setTimeout(() => dismissToast(id), 3000);
+      window.setTimeout(() => dismissToast(id), isAdmin ? 8000 : 3000);
     },
-    [dismissToast]
+    [dismissToast, isAdmin]
   );
 
   const value = useMemo(
@@ -58,14 +63,15 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
       <div
         aria-live="polite"
         aria-atomic="true"
-        className="pointer-events-none fixed inset-x-0 top-24 z-20 flex justify-end px-4 sm:px-6"
+        className={`pointer-events-none fixed inset-x-0 flex justify-end px-4 sm:px-6 ${isAdmin ? "top-4 z-[100] sm:top-24" : "top-24 z-20"}`}
       >
         <div className="flex w-full max-w-sm flex-col gap-3">
           {toasts.map((toast) => (
-            <div key={toast.id} className="toast-item pointer-events-auto">
+            <div key={toast.id} role={toast.variant === "error" ? "alert" : "status"}
+              className={`toast-item pointer-events-auto ${isAdmin ? "admin-toast" : ""}`} data-variant={toast.variant ?? "default"}>
               <div className="toast-body">
                 <div className="toast-icon" aria-hidden>
-                  {toast.variant === "error" ? "!" : "?"}
+                  {toast.variant === "error" ? <AlertCircle size={20} /> : toast.variant === "success" ? <CheckCircle2 size={20} /> : <Info size={20} />}
                 </div>
                 <div className="toast-content">
                   {toast.title && <div className="toast-title">{toast.title}</div>}

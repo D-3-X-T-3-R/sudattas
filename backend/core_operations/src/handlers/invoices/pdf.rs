@@ -300,23 +300,7 @@ fn format_invoice_datetime(raw: &str) -> String {
 }
 
 fn format_inr(minor: i64) -> String {
-    let sign = if minor < 0 { "-" } else { "" };
-    let abs_minor = minor.unsigned_abs();
-    let major = abs_minor / 100;
-    let fraction = abs_minor % 100;
-    format!("{sign}{}.{fraction:02}", format_inr_major(major))
-}
-
-fn format_inr_major(value: u64) -> String {
-    let digits = value.to_string();
-    let mut out = String::with_capacity(digits.len() + digits.len() / 3 + 4);
-    for (idx, ch) in digits.chars().enumerate() {
-        if idx > 0 && (digits.len() - idx).is_multiple_of(3) {
-            out.push(',');
-        }
-        out.push(ch);
-    }
-    format!("\u{20B9}{out}")
+    crate::money::format_inr_paise(minor)
 }
 
 fn payment_mode_label(raw: &str) -> &'static str {

@@ -1,9 +1,10 @@
 "use client";
 
 import Link from "next/link";
+import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { Download, Filter } from "lucide-react";
+import { Download } from "lucide-react";
 import { DATE_PRESETS, type DatePreset } from "@/domains/admin/orders/types";
 import { formatOrderStatusName } from "@/domains/admin/orders/utils";
 import { AdminFilterCard } from "@/components/admin/admin-cards";
@@ -24,12 +25,12 @@ type OrdersFiltersCardProps = {
 };
 
 export function OrdersFiltersCard({
-  datePreset,
-  setDatePreset,
-  statusId,
-  setStatusId,
-  pageSize,
-  setPageSize,
+  datePreset: appliedDatePreset,
+  setDatePreset: applyDatePreset,
+  statusId: appliedStatusId,
+  setStatusId: applyStatusId,
+  pageSize: appliedPageSize,
+  setPageSize: applyPageSize,
   setPage,
   statuses,
   userIdFromUrl,
@@ -37,8 +38,17 @@ export function OrdersFiltersCard({
   onExportCsv,
   exportDisabled,
 }: OrdersFiltersCardProps) {
+  const [datePreset, setDatePreset] = useState(appliedDatePreset);
+  const [statusId, setStatusId] = useState(appliedStatusId);
+  const [pageSize, setPageSize] = useState(appliedPageSize);
   return (
-    <AdminFilterCard title="Filters" icon={<Filter className="h-4 w-4 text-[var(--color-green)]" />}>
+    <AdminFilterCard onOpen={() => { setDatePreset(appliedDatePreset); setStatusId(appliedStatusId); setPageSize(appliedPageSize); }}
+      onApply={() => { setPage(1); applyDatePreset(datePreset); applyStatusId(statusId); applyPageSize(pageSize); }}
+      onReset={() => { setDatePreset("30"); setStatusId(""); setPageSize(50); }}
+      actions={<>
+        <Button type="button" variant="outline" onClick={onRefresh}>Refresh</Button>
+        <Button type="button" variant="outline" onClick={onExportCsv} disabled={exportDisabled}><Download className="h-4 w-4" />Export CSV</Button>
+      </>}>
       <div className="flex flex-wrap items-end gap-5">
         <div>
           <p className="mb-1.5 text-sm font-medium text-[var(--color-muted)]">Date range</p>
@@ -49,7 +59,6 @@ export function OrdersFiltersCard({
                 type="button"
                 variant={datePreset === key ? "default" : "outline"}
                 onClick={() => {
-                  setPage(1);
                   setDatePreset(key);
                 }}
               >
@@ -81,7 +90,6 @@ export function OrdersFiltersCard({
             )}
             value={statusId}
             onChange={(e) => {
-              setPage(1);
               setStatusId(e.target.value);
             }}
           >
@@ -106,7 +114,6 @@ export function OrdersFiltersCard({
             )}
             value={String(pageSize)}
             onChange={(e) => {
-              setPage(1);
               setPageSize(Number(e.target.value));
             }}
           >
@@ -116,14 +123,6 @@ export function OrdersFiltersCard({
           </select>
         </div>
 
-        <Button type="button" variant="outline" onClick={onRefresh}>
-          Refresh
-        </Button>
-
-        <Button type="button" variant="outline" onClick={onExportCsv} disabled={exportDisabled}>
-          <Download className="mr-1.5 h-4 w-4" />
-          Export CSV
-        </Button>
       </div>
     </AdminFilterCard>
   );

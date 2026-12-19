@@ -7,8 +7,6 @@ import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Repeat } from "lucide-react";
 import { AdminPageShell } from "@/components/admin/admin-page-shell";
-import { AdminGroupTabs } from "@/components/admin/admin-group-tabs";
-import { ORDERS_GROUP_TABS } from "@/lib/admin-nav-groups";
 import { AdminTableCard } from "@/components/admin/admin-cards";
 import { Button } from "@/components/ui/button";
 import { StatusBadge } from "@/components/admin/status-badge";
@@ -161,7 +159,6 @@ export default function AdminExchangesPage() {
 
   return (
     <AdminPageShell>
-      <AdminGroupTabs tabs={ORDERS_GROUP_TABS} />
       <AdminTableCard title="Exchange requests" icon={<Repeat className="h-4 w-4 text-[var(--color-green)]" />}>
         <ExchangeEmptyState
           isLoading={exchangesQuery.isLoading}

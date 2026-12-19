@@ -21,12 +21,12 @@ it("keeps product results unchanged until APPLY and discards dismissed changes",
   await user.click(trigger);
   let popup = screen.getByRole("dialog", { name: "Filters" });
   expect(within(popup).getByRole("button", { name: "RESET" })).toBeDisabled();
-  expect(within(popup).queryByRole("button", { name: "Close" })).not.toBeInTheDocument();
+  expect(within(popup).getByRole("button", { name: "Close" })).toBeVisible();
   expect(within(popup).queryByText("Filter By")).not.toBeInTheDocument();
   await user.click(within(popup).getByRole("checkbox", { name: "S" }));
   expect(within(popup).getByRole("button", { name: "RESET" })).toBeEnabled();
   expect(screen.getByText("Medium product")).toBeInTheDocument();
-  await user.keyboard("{Escape}");
+  await user.click(within(popup).getByRole("button", { name: "Close" }));
   await user.click(trigger);
   popup = screen.getByRole("dialog", { name: "Filters" });
   expect(within(popup).getByRole("checkbox", { name: "S" })).not.toBeChecked();

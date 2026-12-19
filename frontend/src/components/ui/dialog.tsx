@@ -38,8 +38,9 @@ const DialogContent = React.forwardRef<
     closeButtonClassName?: string;
     overlayClassName?: string;
     closeIcon?: React.ReactNode;
+    footer?: React.ReactNode;
   }
->(({ className, children, title, titleClassName, showClose = true, contentClassName, headerClassName, closeButtonClassName, overlayClassName, closeIcon, ...props }, ref) => (
+>(({ className, children, title, titleClassName, showClose = true, contentClassName, headerClassName, closeButtonClassName, overlayClassName, closeIcon, footer, ...props }, ref) => (
   <DialogPortal>
     <DialogOverlay className={overlayClassName} />
     <DialogPrimitive.Content
@@ -77,6 +78,7 @@ const DialogContent = React.forwardRef<
         <DialogPrimitive.Title className="sr-only">Dialog</DialogPrimitive.Title>
       )}
       <div className={cn("min-h-0 overflow-y-auto overscroll-contain p-4 sm:p-5", contentClassName)}>{children}</div>
+      {footer && <div className="shrink-0 border-t border-[var(--color-line)] bg-[var(--color-surface)] p-4 pb-[max(1rem,env(safe-area-inset-bottom))]">{footer}</div>}
     </DialogPrimitive.Content>
   </DialogPortal>
 ));

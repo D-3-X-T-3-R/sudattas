@@ -37,6 +37,8 @@ export const productSchema = z.object({
     .array(
       z.object({
         variantId: z.string().optional(),
+        colorId: z.string().nullable().optional(),
+        additionalPricePaise: z.string().nullable().optional(),
         sizeId: z.string(),
         sizeName: z.string(),
         quantity: z.number(),
@@ -108,7 +110,8 @@ export const adminProductFormSchema = z.object({
   weave: z.string().optional(),
   occasion: z.string().optional(),
   hasBlousePiece: z.boolean().optional(),
-  careInstructions: z.string().trim().min(1, "Care instructions are required"),
+  careInstructions: z.string().trim().min(1, "Care instructions are required")
+    .refine((value) => !value || value === "Dry Wash Only" || value === "Hand Wash", "Choose Dry Wash Only or Hand Wash"),
   productStatusId: z.string().optional(),
   metaTitle: z
     .string()

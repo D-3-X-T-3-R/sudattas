@@ -1,8 +1,9 @@
 use proto::proto::core::{
     ActivateProductRequest, ArchiveProductRequest, CreateProductRequest, DeleteProductRequest,
     GetProductsByIdRequest, GetRelatedProductsRequest, PermanentlyDeleteProductRequest,
-    ProductCreationDetails, ProductCreationVariant, SearchInventoryItemRequest,
-    SearchProductRequest, SearchProductVariantRequest, SearchSizeRequest, UpdateProductRequest,
+    ProductCreationDetails, ProductCreationVariant, ProductVariantResponse, SearchColorRequest,
+    SearchInventoryItemRequest, SearchProductRequest, SearchProductVariantRequest,
+    SearchSizeRequest, UpdateProductRequest,
 };
 
 use tracing::instrument;
@@ -415,10 +416,24 @@ pub(crate) async fn get_stock_for_product(product_id: &str) -> Result<Option<Str
     }
 }
 
-/// Per-size stock for storefront. Variants with size_id appear per size; variants with no size_id become one "Free Size" entry.
+fn select_stock_variants(
+    variants: Vec<ProductVariantResponse>,
+    include_all: bool,
+) -> Vec<ProductVariantResponse> {
+    let (mut sized, free): (Vec<_>, Vec<_>) =
+        variants.into_iter().partition(|v| v.size_id.is_some());
+    sized.extend(
+        free.into_iter()
+            .take(if include_all { usize::MAX } else { 1 }),
+    );
+    sized
+}
+
+/// The admin preview requests every variant, including separate free-size colors.
 #[instrument]
 pub(crate) async fn get_variant_stock_for_product(
     product_id: &str,
+    include_all: bool,
 ) -> Result<Vec<ProductVariantStock>, GqlError> {
     let mut client = connect_grpc_client().await?;
     let product_id_i64 = parse_i64(product_id, "product id")?;
@@ -429,16 +444,7 @@ pub(crate) async fn get_variant_stock_for_product(
             product_id: Some(product_id_i64),
         })
         .await?;
-    let all_variants: Vec<_> = variants_resp.into_inner().items;
-    let variants_with_size: Vec<_> = all_variants
-        .iter()
-        .filter(|v| v.size_id.is_some())
-        .cloned()
-        .collect();
-    let free_size_variants: Vec<_> = all_variants
-        .into_iter()
-        .filter(|v| v.size_id.is_none())
-        .collect();
+    let variants = select_stock_variants(variants_resp.into_inner().items, include_all);
 
     // Build size_id -> size_name map (fetch all sizes once)
     let sizes_resp = client.search_size(SearchSizeRequest { size_id: 0 }).await?;
@@ -450,13 +456,29 @@ pub(crate) async fn get_variant_stock_for_product(
         .collect();
 
     let mut out = Vec::new();
+    let color_names: std::collections::HashMap<i64, String> = if include_all {
+        client
+            .search_color(SearchColorRequest { color_id: 0 })
+            .await?
+            .into_inner()
+            .items
+            .into_iter()
+            .map(|c| (c.color_id, c.color_name))
+            .collect()
+    } else {
+        std::collections::HashMap::new()
+    };
 
-    for v in variants_with_size {
-        let size_id = v.size_id.expect("filtered to Some");
-        let size_name = size_names
-            .get(&size_id)
-            .cloned()
-            .unwrap_or_else(|| size_id.to_string());
+    for v in variants {
+        let size_name = v
+            .size_id
+            .map(|id| {
+                size_names
+                    .get(&id)
+                    .cloned()
+                    .unwrap_or_else(|| id.to_string())
+            })
+            .unwrap_or_else(|| "Free Size".to_string());
 
         let inv_resp = client
             .search_inventory_item(SearchInventoryItemRequest {
@@ -464,44 +486,78 @@ pub(crate) async fn get_variant_stock_for_product(
                 variant_id: Some(v.variant_id),
             })
             .await?;
-        let quantity: i32 = inv_resp
-            .into_inner()
-            .items
-            .into_iter()
+        let inventory = inv_resp.into_inner().items;
+        let quantity: i32 = inventory
+            .iter()
             .map(|i| i.quantity_available)
+            .sum::<i64>()
+            .clamp(0, i64::from(i32::MAX)) as i32;
+        let reorder_level = inventory
+            .iter()
+            .map(|i| i.reorder_level)
             .sum::<i64>()
             .clamp(0, i64::from(i32::MAX)) as i32;
 
         out.push(ProductVariantStock {
             variant_id: v.variant_id.to_string(),
-            size_id: size_id.to_string(),
+            color_id: v.color_id.map(|id| id.to_string()),
+            color_name: v.color_id.and_then(|id| color_names.get(&id).cloned()),
+            additional_price_paise: v.additional_price_paise.unwrap_or(0).to_string(),
+            size_id: v.size_id.unwrap_or(0).to_string(),
             size_name,
             quantity,
-        });
-    }
-
-    // Free size: single entry using first variant with no size_id
-    if let Some(first) = free_size_variants.first() {
-        let inv_resp = client
-            .search_inventory_item(SearchInventoryItemRequest {
-                inventory_id: None,
-                variant_id: Some(first.variant_id),
-            })
-            .await?;
-        let quantity: i32 = inv_resp
-            .into_inner()
-            .items
-            .into_iter()
-            .map(|i| i.quantity_available)
-            .sum::<i64>()
-            .clamp(0, i64::from(i32::MAX)) as i32;
-        out.push(ProductVariantStock {
-            variant_id: first.variant_id.to_string(),
-            size_id: "0".to_string(),
-            size_name: "Free Size".to_string(),
-            quantity,
+            reorder_level,
         });
     }
 
     Ok(out)
+}
+
+#[cfg(test)]
+mod variant_stock_tests {
+    use super::*;
+
+    fn variants() -> Vec<ProductVariantResponse> {
+        vec![
+            ProductVariantResponse {
+                variant_id: 1,
+                size_id: None,
+                color_id: Some(1),
+                ..Default::default()
+            },
+            ProductVariantResponse {
+                variant_id: 2,
+                size_id: Some(32),
+                ..Default::default()
+            },
+            ProductVariantResponse {
+                variant_id: 3,
+                size_id: None,
+                color_id: Some(2),
+                ..Default::default()
+            },
+        ]
+    }
+
+    #[test]
+    fn admin_preview_includes_every_free_size_color() {
+        assert_eq!(
+            select_stock_variants(variants(), true)
+                .iter()
+                .map(|v| v.variant_id)
+                .collect::<Vec<_>>(),
+            vec![2, 1, 3]
+        );
+    }
+
+    #[test]
+    fn default_stock_keeps_the_existing_free_size_behavior() {
+        assert_eq!(
+            select_stock_variants(variants(), false)
+                .iter()
+                .map(|v| v.variant_id)
+                .collect::<Vec<_>>(),
+            vec![2, 1]
+        );
+    }
 }

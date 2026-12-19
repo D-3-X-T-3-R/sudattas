@@ -6,8 +6,6 @@ import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
 import { Truck } from "lucide-react";
 import { AdminPageShell } from "@/components/admin/admin-page-shell";
-import { AdminGroupTabs } from "@/components/admin/admin-group-tabs";
-import { ORDERS_GROUP_TABS } from "@/lib/admin-nav-groups";
 import { AdminTableCard } from "@/components/admin/admin-cards";
 import { StatusBadge } from "@/components/admin/status-badge";
 import { fetchOrdersList } from "@/lib/admin-queries";
@@ -53,7 +51,6 @@ export default function AdminShipmentsPage() {
 
   return (
     <AdminPageShell>
-      <AdminGroupTabs tabs={ORDERS_GROUP_TABS} />
       <AdminTableCard title="Shipments" icon={<Truck className="h-4 w-4 text-[var(--color-green)]" />}>
         {isLoading ? (
           <RowsSkeleton label="Loading shipments" />

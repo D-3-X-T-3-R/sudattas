@@ -2,6 +2,9 @@
 
 import { AdminAmount, AdminNumber } from "@/components/admin/admin-number";
 import { useMemo, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { fetchAdminProductPreview } from "@/lib/admin-product-preview";
+import { ProductVariantDetails } from "./product-variant-details";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import type { ProductListRow, ProductImageListItem } from "@/lib/admin-queries";
@@ -26,13 +29,25 @@ interface ProductPreviewDialogProps {
   getProductStatusLabel: (statusId?: string | null) => string;
 }
 
+function useProductPreview(product: ProductListRow | null, open: boolean) {
+  return useQuery({
+    queryKey: ["admin", "product-preview", product?.productId],
+    queryFn: () => fetchAdminProductPreview(product!.productId),
+    enabled: open && !!product,
+    staleTime: 0,
+    retry: false,
+  });
+}
+
 export function ProductPreviewDialog({
-  product,
+  product: initialProduct,
   open,
   onClose,
   categoryNameById,
   getProductStatusLabel,
 }: ProductPreviewDialogProps) {
+  const preview = useProductPreview(initialProduct, open);
+  const product = preview.data ?? initialProduct;
   const [selectedImageIndex, setSelectedImageIndex] = useState(0);
   const [touchStartX, setTouchStartX] = useState<number | null>(null);
 
@@ -107,7 +122,8 @@ export function ProductPreviewDialog({
               <h3 className="text-xl font-semibold text-[var(--color-ink)]">
                 {product.name}
               </h3>
-              <p className="mt-1 text-lg font-medium text-[var(--color-ink)]"><AdminAmount formatted={product.formatted} /></p>
+              <p className="mt-1 text-sm text-[var(--color-muted)]">Base price</p>
+              <p className="text-lg font-medium text-[var(--color-ink)]"><AdminAmount paise={product.amountPaise} formatted={product.formatted} /></p>
             </div>
             {product.description ? (
               <p className="text-[15px] text-[var(--color-muted)]">{product.description}</p>
@@ -119,7 +135,9 @@ export function ProductPreviewDialog({
               </div>
               <div>
                 <p className="text-sm text-[var(--color-muted)]">Stock</p>
-                <p className="text-[var(--color-ink)]"><AdminNumber value={product.stockQuantity} /></p>
+                <p aria-label="Total stock" className="text-[var(--color-ink)]"><AdminNumber pending={preview.isPending} value={preview.data
+                  ? (preview.data.variantStock ?? []).reduce((total, row) => total + row.quantity, 0)
+                  : product.stockQuantity} /></p>
               </div>
               <div>
                 <p className="text-sm text-[var(--color-muted)]">Status</p>
@@ -189,6 +207,9 @@ export function ProductPreviewDialog({
             )}
           </div>
         </div>
+        {preview.isFetching && !preview.isPending && <p role="status" className="mt-4 text-sm text-[var(--color-muted)]">Refreshing variant details…</p>}
+        <ProductVariantDetails product={preview.data} loading={preview.isPending} error={preview.isError}
+          onRetry={() => { void preview.refetch(); }} />
       </DialogContent>
     </Dialog>
   );

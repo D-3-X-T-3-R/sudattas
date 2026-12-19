@@ -45,6 +45,16 @@ const product: Product = {
 };
 
 describe("ProductDetailView", () => {
+  it("shows the selected blouse size price and only product-specific sizes", async () => {
+    const user = userEvent.setup();
+    render(<ProductDetailView product={{ ...product, variantStock: [
+      { variantId: "v32", sizeId: "32", sizeName: "32", quantity: 2, additionalPricePaise: "0" },
+      { variantId: "v34", sizeId: "34", sizeName: "34", quantity: 2, additionalPricePaise: "10000" },
+    ] }} sizes={[{ sizeId: "s", sizeName: "S" }]} wished={false} onToggleWish={vi.fn()} onAddToCart={vi.fn()} />);
+    expect(screen.queryByRole("button", { name: "S", exact: true })).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "34", exact: true }));
+    expect(screen.getByText(/1,399/)).toBeInTheDocument();
+  });
   it("lets user adjust quantity and add selected size to bag", async () => {
     const user = userEvent.setup();
     const onAddToCart = vi.fn();

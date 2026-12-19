@@ -1,7 +1,7 @@
 import "server-only";
 
 import { forwardedIpHeadersFromCurrentRequest } from "@/lib/forwarded-ip";
-import { parsePaise, paiseToRupeesNumber } from "@/lib/money";
+import { parsePaise, formatInrFromPaise, formatInrDisplay } from "@/lib/money";
 import type { ProductVariantStockRow } from "@/lib/graphql-types";
 import {
   fetchCategoriesWithSession,
@@ -67,15 +67,8 @@ function firstImageUrl(
 
 function mapPriceLabel(amountPaise: string | undefined, formatted: string | undefined): string {
   const cleanFormatted = formatted?.trim();
-  if (cleanFormatted) return cleanFormatted;
-  const valuePaise = parsePaise(amountPaise);
-  const inr = paiseToRupeesNumber(valuePaise);
-  return new Intl.NumberFormat("en-IN", {
-    style: "currency",
-    currency: "INR",
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  }).format(inr);
+  if (amountPaise != null && amountPaise.trim() !== "") return formatInrFromPaise(amountPaise);
+  return cleanFormatted ? formatInrDisplay(cleanFormatted) : formatInrFromPaise(0);
 }
 
 async function loadCollectionByCategoryId(categoryId: string): Promise<StorefrontCollectionPageData | null> {

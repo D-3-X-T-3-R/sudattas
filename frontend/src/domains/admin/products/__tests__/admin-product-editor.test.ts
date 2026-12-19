@@ -13,7 +13,7 @@ describe("Admin product editor schema", () => {
       weave: "Handloom",
       occasion: "Festive",
       hasBlousePiece: true,
-      careInstructions: "Dry clean",
+      careInstructions: "Dry Wash Only",
       productStatusId: "2",
     });
 
@@ -32,7 +32,7 @@ describe("Admin product editor schema", () => {
       weave: "Handloom",
       occasion: "Festive",
       hasBlousePiece: true,
-      careInstructions: "Dry clean",
+      careInstructions: "Hand Wash",
       productStatusId: "2",
     });
 

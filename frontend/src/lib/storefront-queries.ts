@@ -27,7 +27,7 @@ const PRODUCTS_QUERY = `query SearchProductsList($search: SearchProduct!) {
     productId name description amountPaise formatted stockQuantity categoryId
     fabric weave occasion hasBlousePiece
     images { thumbnailUrl url }
-    variantStock { variantId sizeId sizeName quantity }
+    variantStock { variantId sizeId sizeName colorId additionalPricePaise quantity }
   }
 }`;
 
@@ -36,7 +36,7 @@ const PRODUCT_BY_ID_QUERY = `query ProductById($search: SearchProduct!) {
     productId name description amountPaise formatted stockQuantity categoryId
     fabric occasion careInstructions metaTitle metaDescription
     images { thumbnailUrl url }
-    variantStock { variantId sizeId sizeName quantity }
+    variantStock { variantId sizeId sizeName colorId additionalPricePaise quantity }
   }
 }`;
 

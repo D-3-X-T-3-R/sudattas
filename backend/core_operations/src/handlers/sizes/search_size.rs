@@ -22,6 +22,7 @@ pub async fn search_size(
                 .map(|m| SizeResponse {
                     size_id: m.size_id,
                     size_name: m.size_name,
+                    category_id: m.category_id,
                 })
                 .collect();
             Ok(Response::new(SizesResponse { items }))

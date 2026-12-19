@@ -575,9 +575,9 @@ mod tests {
     #[test]
     fn placed_subject_shows_total_and_payment_method() {
         let (subject, _, _) = build_admin_email(&snapshot("cod"), &AdminAlert::Placed);
-        assert_eq!(subject, "New order #42 — ₹2499.00 (COD)");
+        assert_eq!(subject, "New order #42 — ₹2,499.00 (COD)");
         let (subject, _, _) = build_admin_email(&snapshot("prepaid"), &AdminAlert::Placed);
-        assert_eq!(subject, "New order #42 — ₹2499.00 (Online)");
+        assert_eq!(subject, "New order #42 — ₹2,499.00 (Online)");
     }
 
     #[test]
@@ -621,7 +621,7 @@ mod tests {
         }
         assert_eq!(
             render(&snapshot("cod"), &AdminAlert::Placed).push_title,
-            "New order #42 - Rs.2499.00 (COD)"
+            "New order #42 - Rs.2,499.00 (COD)"
         );
     }
 

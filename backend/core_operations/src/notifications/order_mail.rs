@@ -69,13 +69,7 @@ fn customer_visible_order_number(s: &OrderMailSnapshot) -> String {
     s.order_id.to_string()
 }
 
-pub fn format_inr_paise(paise: i64) -> String {
-    let sign = if paise < 0 { "-" } else { "" };
-    let abs = paise.unsigned_abs();
-    let rupees = abs / 100;
-    let sub = abs % 100;
-    format!("{}₹{}.{:02}", sign, rupees, sub)
-}
+pub use crate::money::format_inr_paise;
 
 /// Load order snapshot for email. Returns `Ok(None)` if order row is missing (stale outbox / tests).
 pub async fn load_order_mail_snapshot(

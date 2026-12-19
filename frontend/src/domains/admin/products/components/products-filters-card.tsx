@@ -1,6 +1,6 @@
 "use client";
 
-import { Filter } from "lucide-react";
+import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
@@ -122,36 +122,39 @@ function PriceRangeFilter({
 }
 
 export function ProductsFiltersCard({
-  filters,
+  filters: appliedFilters,
   categories,
   moods,
   fabrics,
   weaves,
   occasions,
   onFiltersChange,
-  onClear,
   onRefresh,
 }: ProductsFiltersCardProps) {
-  const set = (patch: Partial<ProductsFiltersState>) => onFiltersChange({ ...filters, ...patch });
+  const [filters, setDraft] = useState(appliedFilters);
+  const set = (patch: Partial<ProductsFiltersState>) => setDraft((prev) => ({ ...prev, ...patch }));
 
   return (
-    <AdminFilterCard title="Filters" icon={<Filter className="h-4 w-4 text-[var(--color-green)]" />} className="mt-6">
-      <div className="space-y-5">
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          <div>
+    <AdminFilterCard className="mt-6" onOpen={() => setDraft(appliedFilters)}
+      onApply={() => onFiltersChange({ ...filters, searchName: appliedFilters.searchName })}
+      onReset={() => setDraft({ searchName: appliedFilters.searchName, searchCategoryId: "", searchProductStatusId: "", searchMoodId: "", searchPriceMinRupees: "", searchPriceMaxRupees: "", searchLimit: "20", searchFabric: "", searchWeave: "", searchOccasion: "" })}
+      actions={<Button type="button" variant="outline" onClick={onRefresh}>Refresh</Button>}
+      preview={
+          <div className="min-w-0 flex-1">
             <label htmlFor="products-name" className="mb-1.5 block text-sm font-medium text-[var(--color-muted)]">
               Name
             </label>
             <Input
               id="products-name"
               type="text"
-              value={filters.searchName}
-              onChange={(e) => set({ searchName: e.target.value })}
+              value={appliedFilters.searchName}
+              onChange={(e) => onFiltersChange({ ...appliedFilters, searchName: e.target.value })}
               placeholder="e.g. silk"
               className="h-11"
             />
           </div>
-
+      }>
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <FilterSelect
             id="products-category"
             label="Category"
@@ -243,11 +246,6 @@ export function ProductsFiltersCard({
           </div>
         </div>
 
-        <div className="flex flex-wrap gap-2 border-t border-[var(--color-line)] pt-4">
-          <Button type="button" variant="outline" onClick={onClear}>Clear</Button>
-          <Button type="button" variant="outline" onClick={onRefresh}>Refresh</Button>
-        </div>
-      </div>
     </AdminFilterCard>
   );
 }

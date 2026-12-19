@@ -18,7 +18,7 @@ import {
   lastNDaysRange,
 } from "@/lib/admin-queries";
 import { formatInrFromPaise } from "@/lib/money";
-import { Filter, Flame, Boxes } from "lucide-react";
+import { Flame, Boxes } from "lucide-react";
 
 // Chart chrome tokens — shared with dashboard-charts.tsx's mark specs (hairline grid, muted axis).
 const GRID_LINE = "#e1e0d9";
@@ -225,6 +225,7 @@ function ListCard({
 /** Top sellers, top revenue, best categories, and stock-health call-outs for the selected date range. */
 export function DashboardProductPerformance() {
   const [rangeKey, setRangeKey] = useState<RangeKey>("30");
+  const [draftRangeKey, setDraftRangeKey] = useState<RangeKey>("30");
   const range = useMemo(() => {
     const opt = RANGE_OPTIONS.find((o) => o.key === rangeKey) ?? RANGE_OPTIONS[1];
     return lastNDaysRange(opt.days);
@@ -240,14 +241,15 @@ export function DashboardProductPerformance() {
         <p className="mt-1 text-sm text-[var(--color-on-deep-muted)]">What&apos;s selling, and what needs attention.</p>
       </div>
 
-      <AdminFilterCard title="Date range" icon={<Filter className="h-4 w-4 text-[var(--color-green)]" />}>
+      <AdminFilterCard title="Date range" onOpen={() => setDraftRangeKey(rangeKey)}
+        onApply={() => setRangeKey(draftRangeKey)} onReset={() => setDraftRangeKey("30")}>
         <div className="flex flex-wrap gap-2">
           {RANGE_OPTIONS.map((opt) => (
             <Button
               key={opt.key}
               type="button"
-              variant={rangeKey === opt.key ? "default" : "outline"}
-              onClick={() => setRangeKey(opt.key)}
+              variant={draftRangeKey === opt.key ? "default" : "outline"}
+              onClick={() => setDraftRangeKey(opt.key)}
             >
               {opt.label}
             </Button>

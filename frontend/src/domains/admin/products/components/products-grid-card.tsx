@@ -77,7 +77,7 @@ export function ProductsGridCard({
                 key={p.productId}
                 className="overflow-hidden rounded-xl border border-[var(--color-line)] bg-white"
               >
-                <button type="button" onClick={() => onOpenProduct(p)} className="block w-full text-left">
+                <button type="button" aria-label={`View ${p.name} details`} onClick={() => onOpenProduct(p)} className="block w-full text-left">
                   <div className="aspect-[2/3] w-full bg-[var(--color-surface-soft)]">
                     {thumb ? (
                       // eslint-disable-next-line @next/next/no-img-element
@@ -92,7 +92,7 @@ export function ProductsGridCard({
 
                 <div className="space-y-1.5 border-t border-[var(--color-line)] p-3.5">
                   <div className="flex items-start justify-between gap-2">
-                    <p className="line-clamp-1 text-[15px] font-semibold text-[var(--color-ink)]">{p.name}</p>
+                    <button type="button" onClick={() => onOpenProduct(p)} className="line-clamp-1 text-left text-[15px] font-semibold text-[var(--color-ink)] hover:underline focus-visible:outline-2 focus-visible:outline-offset-2">{p.name}</button>
                     <StatusBadge
                       label={getProductStatusLabel(p.productStatusId)}
                       className="shrink-0 px-2 py-0.5 text-xs"

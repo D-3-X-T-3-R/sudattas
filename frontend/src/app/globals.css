@@ -1,5 +1,30 @@
 @import "tailwindcss";
 
+@media (max-width: 767px) {
+  .product-purchase-actions {
+    position: fixed;
+    inset-inline: 0;
+    bottom: 0;
+    z-index: 30;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.75rem;
+    margin: 0;
+    padding: 0.75rem 1rem max(0.75rem, env(safe-area-inset-bottom));
+    border-top: 1px solid var(--color-line);
+    background: var(--color-surface);
+    box-shadow: 0 -4px 18px rgb(0 0 0 / 8%);
+  }
+  .product-purchase-actions > button {
+    height: auto;
+    min-height: 2.75rem;
+    padding: 0.65rem 0.5rem;
+    font-size: 0.75rem;
+    letter-spacing: 0.04em;
+    white-space: normal;
+  }
+}
+
 .animate-pdp-page-enter {
   animation: pdp-page-enter 360ms ease-out;
 }
@@ -494,6 +519,27 @@ body::before {
 
 .toast-close:hover {
   color: var(--color-ink);
+}
+
+.admin-toast .toast-body {
+  padding: 1rem;
+  border: 2px solid var(--color-green);
+  background: #f0fdf4;
+  box-shadow: 0 12px 36px rgb(0 0 0 / 22%);
+}
+
+.admin-toast[data-variant="error"] .toast-body {
+  border-color: #b91c1c;
+  background: #fef2f2;
+}
+
+.admin-toast[data-variant="error"] .toast-icon { background: #b91c1c; }
+.admin-toast .toast-title { font-size: 0.8rem; font-weight: 700; }
+.admin-toast .toast-description {
+  font-size: 0.95rem;
+  line-height: 1.5;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 @media (prefers-reduced-motion: reduce) {

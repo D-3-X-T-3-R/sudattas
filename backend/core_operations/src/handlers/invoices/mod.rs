@@ -63,7 +63,10 @@ fn format_minor_amount(minor: i64) -> String {
     let abs = minor.unsigned_abs();
     let major = abs / 100;
     let fraction = abs % 100;
-    format!("{sign}INR {major}.{fraction:02}")
+    format!(
+        "{sign}INR {}.{fraction:02}",
+        crate::money::format_inr_major(major)
+    )
 }
 
 fn normalize_payment_mode(raw: Option<&str>) -> String {

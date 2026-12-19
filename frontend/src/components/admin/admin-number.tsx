@@ -135,5 +135,5 @@ export function AdminAmount({
   const value = paise != null && String(paise).trim() !== ""
     ? paise
     : rupees && /^-?\d+(\.\d+)?$/.test(rupees) ? Math.round(Number(rupees) * 100) : null;
-  return <AdminNumber value={value} format={formatInrFromPaise} finalText={formatted} animateFromZero={animateFromZero} />;
+  return <AdminNumber value={value} format={formatInrFromPaise} finalText={value == null ? formatted : undefined} animateFromZero={animateFromZero} />;
 }

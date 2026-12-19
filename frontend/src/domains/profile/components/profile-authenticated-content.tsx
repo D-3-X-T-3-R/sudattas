@@ -16,7 +16,7 @@ import {
   type SVGProps,
 } from "react";
 import type { AddressFormState, ProfileFormState } from "@/domains/profile/types";
-import { formatInrFromPaise } from "@/lib/money";
+import { formatInrFromPaise, formatInrDisplay } from "@/lib/money";
 import { Check, MapPin, X } from "lucide-react";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
@@ -477,10 +477,10 @@ function singleOrderLineItemPresentation(
 ) {
   const dateStr = formatOrderDateShort(order.orderDate);
   const name = line.productDetails?.[0]?.name?.trim() || "Item";
-  const formatted = line.productDetails?.[0]?.formatted?.trim();
+  const formatted = formatInrDisplay(line.productDetails?.[0]?.formatted?.trim() ?? "");
   const qty = Number(line.quantity) || 1;
   const bits = [formatted, `Qty ${qty}`, `Ordered on ${dateStr}`].filter(Boolean);
-  const price = line.priceFormatted || formatInrFromPaise(line.pricePaise);
+  const price = formatInrFromPaise(line.pricePaise);
   return {
     title: name,
     orderLabel: orderLabelForLineItem(order.orderId, lineIndex, lineTotal),
@@ -491,7 +491,7 @@ function singleOrderLineItemPresentation(
 
 /** Aggregate row while order lines are not loaded yet (or empty). */
 function orderLinePresentation(order: AccountOrderRow, detail: AccountOrderDetailPayload | undefined) {
-  const totalStr = order.totalAmountFormatted || formatInrFromPaise(order.totalAmountPaise);
+  const totalStr = formatInrFromPaise(order.totalAmountPaise);
   const dateStr = formatOrderDateShort(order.orderDate);
   const lines = detail?.order?.orderDetails;
   if (!lines?.length) {
@@ -506,9 +506,9 @@ function orderLinePresentation(order: AccountOrderRow, detail: AccountOrderDetai
   const name = first.productDetails?.[0]?.name?.trim() || "Item";
   const title = lines.length > 1 ? `${name} + ${lines.length - 1} more` : name;
   const qtyTotal = lines.reduce((sum, row) => sum + (Number(row.quantity) || 0), 0) || Number(first.quantity) || 1;
-  const formatted = first.productDetails?.[0]?.formatted?.trim();
+  const formatted = formatInrDisplay(first.productDetails?.[0]?.formatted?.trim() ?? "");
   const bits = [formatted, `Qty ${qtyTotal}`, `Ordered on ${dateStr}`].filter(Boolean);
-  const price = lines.length === 1 ? first.priceFormatted || formatInrFromPaise(first.pricePaise) : totalStr;
+  const price = lines.length === 1 ? formatInrFromPaise(first.pricePaise) : totalStr;
   return {
     title,
     orderLabel: `Order #${order.orderId}`,
@@ -1435,10 +1435,10 @@ export function ProfileAuthenticatedContent({
                                   ? "Refunded"
                                   : refundTrackingState === "failed"
                                     ? "Refund issue (expected)"
-                                    : "Estimated refund"}: {detail.refundSummary.totalRefundFormatted}
+                                    : "Estimated refund"}: {formatInrDisplay(detail.refundSummary.totalRefundFormatted)}
                                 {detail.refundSummary.shippingRefundMinor > 0
-                                  ? ` (items ${detail.refundSummary.itemRefundFormatted} + shipping ${detail.refundSummary.shippingRefundFormatted})`
-                                  : ` (items ${detail.refundSummary.itemRefundFormatted})`}
+                                  ? ` (items ${formatInrDisplay(detail.refundSummary.itemRefundFormatted)} + shipping ${formatInrDisplay(detail.refundSummary.shippingRefundFormatted)})`
+                                  : ` (items ${formatInrDisplay(detail.refundSummary.itemRefundFormatted)})`}
                               </p>
                             ) : null}
                           </div>

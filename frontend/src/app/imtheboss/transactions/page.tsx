@@ -6,8 +6,6 @@ import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Receipt } from "lucide-react";
 import { AdminPageShell } from "@/components/admin/admin-page-shell";
-import { AdminGroupTabs } from "@/components/admin/admin-group-tabs";
-import { FINANCE_GROUP_TABS } from "@/lib/admin-nav-groups";
 import { AdminTableCard } from "@/components/admin/admin-cards";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -88,7 +86,6 @@ export default function AdminTransactionsPage() {
 
   return (
     <AdminPageShell>
-      <AdminGroupTabs tabs={FINANCE_GROUP_TABS} />
       <AdminTableCard title="Transactions" icon={<Receipt className="h-4 w-4 text-[var(--color-green)]" />}>
         {txQuery.isLoading ? (
           <RowsSkeleton label="Loading transactions" />

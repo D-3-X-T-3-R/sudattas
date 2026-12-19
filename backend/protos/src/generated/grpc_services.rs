@@ -1998,6 +1998,8 @@ pub struct UnsubscribeNewsletterByTokenRequest {
 pub struct CreateSizeRequest {
     #[prost(string, tag = "1")]
     pub size_name: ::prost::alloc::string::String,
+    #[prost(int64, optional, tag = "2")]
+    pub category_id: ::core::option::Option<i64>,
 }
 #[derive(serde::Serialize, serde::Deserialize)]
 #[derive(Clone, Copy, PartialEq, ::prost::Message)]
@@ -2012,6 +2014,9 @@ pub struct UpdateSizeRequest {
     pub size_id: i64,
     #[prost(string, tag = "2")]
     pub size_name: ::prost::alloc::string::String,
+    /// Omit to preserve assignment; 0 clears it and makes the size shared.
+    #[prost(int64, optional, tag = "3")]
+    pub category_id: ::core::option::Option<i64>,
 }
 #[derive(serde::Serialize, serde::Deserialize)]
 #[derive(Clone, Copy, PartialEq, ::prost::Message)]
@@ -2026,6 +2031,8 @@ pub struct SizeResponse {
     pub size_id: i64,
     #[prost(string, tag = "2")]
     pub size_name: ::prost::alloc::string::String,
+    #[prost(int64, optional, tag = "3")]
+    pub category_id: ::core::option::Option<i64>,
 }
 #[derive(serde::Serialize, serde::Deserialize)]
 #[derive(Clone, PartialEq, ::prost::Message)]

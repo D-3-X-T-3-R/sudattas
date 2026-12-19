@@ -5,7 +5,7 @@ import { bypassProductImageOptimization } from "@/lib/product-image-policy";
 import Link from "next/link";
 import { useState } from "react";
 import { X } from "lucide-react";
-import { INR } from "@/lib/constants";
+import { formatProductPrice } from "@/lib/money";
 import type { Product } from "@/lib/schemas";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -142,7 +142,7 @@ function WishlistCard({
   onMoveToBag: (p: Product) => void;
 }) {
   const out = isProductOutOfStock(p);
-  const priceLabel = p.priceFormatted ?? INR.format(p.price);
+  const priceLabel = formatProductPrice(p);
 
   return (
     <article className="group flex flex-col">

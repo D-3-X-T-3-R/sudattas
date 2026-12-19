@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
 import { Input } from "@/components/ui/input";
-import { INR } from "@/lib/constants";
+import { formatProductPrice } from "@/lib/money";
 import { isPublicCatalogName } from "@/lib/public-catalog";
 import type { Product } from "@/lib/schemas";
 import { RowsSkeleton } from "@/components/ui/skeleton";
@@ -53,7 +53,7 @@ export function StorefrontLiveSearch({ query, setQuery, onSelect }: {
                   <span className="min-w-0 break-words">{product.name}
                     <span className="block text-xs text-[var(--color-muted)]">{product.collection}</span>
                   </span>
-                  <span className="shrink-0 text-[var(--color-green)]">{product.priceFormatted ?? INR.format(product.price)}</span>
+                  <span className="shrink-0 text-[var(--color-green)]">{formatProductPrice(product)}</span>
                 </Link>
               </li>
             ))}

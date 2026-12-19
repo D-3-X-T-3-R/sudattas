@@ -1,7 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { Dialog, DialogContent, DialogTrigger } from "@/components/ui/dialog";
+import { Dialog, DialogTrigger } from "@/components/ui/dialog";
+import { FilterDialog } from "@/components/ui/filter-dialog";
 import { SlidersHorizontal, X } from "lucide-react";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { ProductCard } from "@/components/product-card";
@@ -335,9 +336,7 @@ export function ExploreSection({
         </header>
       </ScrollReveal>
 
-      <DialogContent title="Filters" titleClassName="sr-only" showClose={false} headerClassName="sr-only" overlayClassName="filter-popup-overlay" className="filter-popup max-h-[90dvh] max-w-md rounded-2xl" contentClassName="max-h-[90dvh] overflow-y-auto overscroll-contain p-4">
-        <FiltersPanel catalog={draft} idPrefix="explore-mobile" flat />
-        <div className="mt-5 grid grid-cols-2 gap-3">
+      <FilterDialog footer={<div className="grid grid-cols-2 gap-3">
           <button
             type="button"
             onClick={draft.resetFilters}
@@ -349,8 +348,9 @@ export function ExploreSection({
           <button type="button" onClick={applyFilters} className="min-h-11 rounded-md bg-[var(--color-green)] px-4 text-sm font-semibold text-[var(--color-on-deep)]">
             APPLY
           </button>
-        </div>
-      </DialogContent>
+        </div>}>
+        <FiltersPanel catalog={draft} idPrefix="explore-mobile" flat />
+      </FilterDialog>
 
       <div className="mt-8 grid items-start gap-6 md:grid-cols-[260px_minmax(0,1fr)]">
         <aside className="hidden md:block">

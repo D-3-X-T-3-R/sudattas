@@ -14,9 +14,10 @@ import { ProductCard } from "@/components/product-card";
 // Reviews/ratings are disabled in the frontend for now (backend + component kept intact —
 // see product-rating-widget.tsx — re-enable by uncommenting this import and its usage below).
 // import { ProductRatingWidget } from "@/components/product-rating-widget";
-import { INR } from "@/lib/constants";
+import { formatProductPrice } from "@/lib/money";
 import type { Product } from "@/lib/schemas";
 import { cn } from "@/lib/utils";
+import { selectedVariantProduct } from "@/lib/variant-price";
 
 const FALLBACK_SIZE_NAMES = ["Free Size", "XS", "S", "M", "L", "XL", "XXL", "3XL"];
 
@@ -170,8 +171,9 @@ export function ProductDetailView({
   const [selectedImageIndex, setSelectedImageIndex] = useState(0);
   const variantStock = product.variantStock ?? [];
 
-  const allSizeNames =
-    sizesFromApi.length > 0
+  const allSizeNames = variantStock.length > 0
+    ? [...new Set(variantStock.map((row) => row.sizeName))]
+    : sizesFromApi.length > 0
       ? sizesFromApi.map((s) => s.sizeName)
       : FALLBACK_SIZE_NAMES;
 
@@ -186,6 +188,7 @@ export function ProductDetailView({
 
   const [selectedSize, setSelectedSize] = useState<string | null>(defaultSize);
   const [quantity, setQuantity] = useState(1);
+  const pricedProduct = selectedVariantProduct(product, selectedSize);
 
   const maxQuantity =
     selectedSize != null
@@ -224,7 +227,7 @@ export function ProductDetailView({
           </h1>
           <p className="mt-3 text-sm leading-relaxed text-[var(--color-muted)]">{product.description}</p>
           <p className="mt-4 font-sans text-2xl font-semibold text-[var(--color-green)] md:text-[1.75rem]">
-            {product.priceFormatted ?? INR.format(product.price)}
+            {formatProductPrice(pricedProduct)}
           </p>
           {/* Reviews/ratings disabled in the frontend for now — see the import comment above. */}
           {/* <div className="mt-4">
@@ -296,7 +299,7 @@ export function ProductDetailView({
           </div>
         </div>
 
-        <div className="grid gap-2.5 pt-6">
+        <div className="product-purchase-actions grid gap-2.5 pt-6">
           <Button
             onClick={() => onAddToCart(product, safeQuantity, selectedSize)}
             disabled={maxQuantity < 1}
@@ -343,6 +346,7 @@ export function ProductDetailView({
         </ScrollCarousel>
       </div>
     ) : null}
+    <div aria-hidden="true" className="h-24 md:hidden" />
     </>
   );
 }

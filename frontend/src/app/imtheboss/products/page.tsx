@@ -19,6 +19,7 @@ import {
   fetchProductById,
   fetchSizes,
   fetchColors,
+  createColor,
   fetchFabrics,
   createFabric,
   createWeave,
@@ -78,8 +79,6 @@ import { ProductImagesSection } from "@/domains/admin/products/components/produc
 import { ProductTaxonomySelect } from "@/domains/admin/products/components/product-taxonomy-select";
 import { ProductFormPreview } from "@/domains/admin/products/components/product-form-preview";
 import { AdminPageShell } from "@/components/admin/admin-page-shell";
-import { AdminGroupTabs } from "@/components/admin/admin-group-tabs";
-import { CATALOG_GROUP_TABS } from "@/lib/admin-nav-groups";
 import { cn } from "@/lib/utils";
 import { useToast } from "@/components/ui/toast";
 import { Spinner } from "@/components/ui/loading";
@@ -87,6 +86,7 @@ import { AdminTabButton, AdminTabStrip } from "@/components/admin/admin-tab-stri
 import { Pencil, Package, Plus, Trash2 } from "lucide-react";
 import {
   MAX_MONEY_PAISE,
+  formatInrDisplay,
   optionalRupeesInputToPaise,
   paiseToRupeesInput,
   rupeesInputToPaise,
@@ -621,8 +621,7 @@ export default function AdminProductsPage() {
       return created;
     },
     onSuccess: async (created) => {
-      setMessage(`Created: ${created.name}${created.formatted ? ` (${created.formatted})` : ""}`);
-      showToast({ title: "Product", description: "Product created." });
+      setMessage(`Created: ${created.name}${created.formatted ? ` (${formatInrDisplay(created.formatted)})` : ""}`);
       setVariants([]);
       setSelectedMoodIds([]);
       setImageFiles([]);
@@ -829,14 +828,14 @@ export default function AdminProductsPage() {
     onSuccess: async (updated) => {
       try {
         const successText = updated
-          ? `Updated: ${updated.name}${updated.formatted ? ` (${updated.formatted})` : ""}`
+          ? `Updated: ${updated.name}${updated.formatted ? ` (${formatInrDisplay(updated.formatted)})` : ""}`
           : "Product updated.";
         setMessage(successText);
-        showToast({ title: "Product updated", description: successText });
         const syncFailures = updated?.failures ?? [];
         if (syncFailures.length > 0) {
           showToast({
             title: "Product updated, but incomplete",
+            variant: "error",
             description: `Some changes did not save: ${syncFailures.join("; ")}. Reopen the product to check its current sizes/stock and try again.`,
           });
         }
@@ -1105,6 +1104,14 @@ export default function AdminProductsPage() {
       setError("Remove or change duplicate size/color combinations before saving.");
       return;
     }
+    if (variants.some((v) => v.additionalPricePaise.trim() && (
+      optionalRupeesInputToPaise(v.additionalPricePaise) === null ||
+      rupeesInputToPaise(v.additionalPricePaise) > MAX_MONEY_PAISE
+    ))) {
+      setActiveSection("stock");
+      setError("Enter a valid extra price in rupees, with up to two decimal places.");
+      return;
+    }
     if (editingProductId) {
       updateProductMutation.mutate({
         productId: editingProductId,
@@ -1149,12 +1156,17 @@ export default function AdminProductsPage() {
     }
   };
 
-  // Auto-clear success message after a short delay
+  useEffect(() => {
+    if (error) showToast({ group: "admin-product", title: "Product needs attention", description: error, variant: "error" });
+  }, [error, showToast]);
+
+  // Keep feedback visible when the form is scrolled to its action bar.
   useEffect(() => {
     if (!message) return;
-    const t = setTimeout(() => setMessage(""), 4000);
+    showToast({ group: "admin-product", title: "Products", description: message, variant: "success" });
+    const t = setTimeout(() => setMessage(""), 8000);
     return () => clearTimeout(t);
-  }, [message]);
+  }, [message, showToast]);
 
   useEffect(() => {
     if (!imageMessage) return;
@@ -1235,7 +1247,6 @@ export default function AdminProductsPage() {
       await queryClient.refetchQueries({ queryKey: ["admin", "products"] });
       const name = archiveConfirm?.name ?? "Product";
       setMessage(`${name} archived.`);
-      showToast({ title: "Product archived", description: name });
       setArchiveConfirm(null);
     },
     onError: (err: Error) => setError(err.message || "Failed to archive product."),
@@ -1253,7 +1264,6 @@ export default function AdminProductsPage() {
     onSuccess: async (_data, product) => {
       await queryClient.refetchQueries({ queryKey: ["admin", "products"] });
       setMessage(`${product.name} activated.`);
-      showToast({ title: "Product activated", description: product.name });
     },
     onError: (err: Error) => setError(err.message || "Failed to activate product."),
   });
@@ -1271,7 +1281,6 @@ export default function AdminProductsPage() {
       setMessage(
         `${result.name} permanently deleted. ${result.variantsDeleted} variant(s) and ${result.imagesDeleted} image(s) removed${imageNote}.`
       );
-      showToast({ title: "Product permanently deleted", description: result.name });
     },
     onError: (err: Error) =>
       setPermanentDeleteError(err.message || "Failed to permanently delete product."),
@@ -1333,8 +1342,8 @@ export default function AdminProductsPage() {
       variantRows.map((v) => ({
         variantId: v.variantId,
         sizeId: v.sizeId ?? "",
-        colorId: undefined,
-        additionalPricePaise: "0",
+        colorId: v.colorId ?? "",
+        additionalPricePaise: paiseToRupeesInput(v.additionalPricePaise ?? "0"),
         quantityAvailable: String(v.quantity ?? 0),
         reorderLevel: undefined,
       }))
@@ -1384,7 +1393,6 @@ export default function AdminProductsPage() {
         ) : null
       }
     >
-      <AdminGroupTabs tabs={CATALOG_GROUP_TABS} />
       <AdminTabStrip activeId={activeTab} role="group" aria-label="Product views">
         <AdminTabButton
           tabId="view"
@@ -1984,21 +1992,23 @@ export default function AdminProductsPage() {
               </div>
               <div className="mt-4">
                 <label htmlFor="admin-product-care-instructions" className="mb-1.5 block text-[15px] font-medium text-[var(--color-ink)]">Care instructions <span aria-hidden="true">*</span></label>
-                <textarea
+                <select
                   id="admin-product-care-instructions"
                   name="careInstructions"
                   value={form.careInstructions}
                   onChange={handleChange}
-                  placeholder="Enter care instructions for this product"
-                  rows={2}
                   aria-required="true"
                   aria-invalid={Boolean(fieldErrors.careInstructions)}
                   aria-describedby={fieldErrors.careInstructions ? "admin-product-care-instructions-error" : undefined}
                   className={cn(
-                    "w-full resize-y rounded-lg border border-[var(--color-line)] bg-white/60 px-4 py-3 text-[15px] outline-none focus:bg-white focus:ring-2 focus:ring-[var(--color-ink)]/20",
+                    "w-full rounded-lg border border-[var(--color-line)] bg-white/60 px-4 py-3 text-[15px] outline-none focus:bg-white focus:ring-2 focus:ring-[var(--color-ink)]/20",
                     fieldErrors.careInstructions && "border-rose-400 focus:ring-rose-200"
                   )}
-                />
+                >
+                  <option value="">Select care instructions</option>
+                  <option value="Dry Wash Only">Dry Wash Only</option>
+                  <option value="Hand Wash">Hand Wash</option>
+                </select>
                 {fieldErrors.careInstructions && (
                   <p id="admin-product-care-instructions-error" role="alert" className="mt-1.5 text-sm text-rose-600">{fieldErrors.careInstructions}</p>
                 )}
@@ -2069,6 +2079,13 @@ export default function AdminProductsPage() {
 
               <div className={cn(activeSection === "stock" ? "block" : "hidden")}>
               <ProductVariantsSection
+                categoryId={form.categoryId}
+                onAddColor={async (name) => {
+                  const created = await createColor(name);
+                  if (!created) throw new Error("Could not add color.");
+                  queryClient.setQueryData<ColorRow[]>(["admin", "colors"], (prev = []) => [...prev, created]);
+                  return created;
+                }}
                 variants={variants}
                 setVariants={setVariants}
                 sizes={sizes}
@@ -2160,7 +2177,7 @@ export default function AdminProductsPage() {
                 </div>
               </div>
 
-              <div className="sticky bottom-4 z-10 mt-6 flex items-center gap-2 rounded-xl border border-[var(--color-line)] bg-white/95 p-3 shadow-[0_8px_24px_rgba(45,42,38,0.12)] backdrop-blur">
+              <div className="sticky bottom-4 z-10 mt-6 flex min-w-0 flex-wrap items-center gap-2 rounded-xl border border-[var(--color-line)] bg-white/95 p-3 shadow-[0_8px_24px_rgba(45,42,38,0.12)] backdrop-blur [&>button]:h-auto [&>button]:min-h-11 [&>button]:min-w-0 [&>button]:flex-1 [&>button]:whitespace-normal sm:[&>button]:flex-none">
                 <Button
                   type="submit"
                   disabled={createProductMutation.isPending || updateProductMutation.isPending || isUpdateReflecting}
@@ -2169,7 +2186,7 @@ export default function AdminProductsPage() {
                   {editingProductId
                     ? updateProductMutation.isPending || isUpdateReflecting
                       ? "Updating…"
-                      : "Update product"
+                      : "Update"
                     : createProductMutation.isPending
                       ? "Creating…"
                       : "Add product"}
@@ -2210,9 +2227,10 @@ export default function AdminProductsPage() {
                       setMetaDescriptionTouched(false);
                       setFieldErrors({});
                       setActiveSection("basics");
+                      setActiveTab("view");
                     }}
                   >
-                    Cancel edit
+                    Cancel
                   </Button>
                 )}
               </div>

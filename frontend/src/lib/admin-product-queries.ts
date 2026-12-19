@@ -23,7 +23,7 @@ const PRODUCTS_QUERY = `query SearchProductsList($search: SearchProduct!) {
     productId name description amountPaise formatted stockQuantity categoryId
     sku slug fabric weave occasion hasBlousePiece careInstructions productStatusId metaTitle metaDescription
     images { imageId thumbnailUrl url }
-    variantStock { variantId sizeId sizeName quantity }
+    variantStock { variantId sizeId sizeName colorId additionalPricePaise quantity }
   }
 }`;
 
@@ -32,7 +32,7 @@ const PRODUCT_BY_ID_QUERY = `query ProductById($search: SearchProduct!) {
     productId name description amountPaise formatted stockQuantity categoryId
     sku slug fabric weave occasion hasBlousePiece careInstructions productStatusId metaTitle metaDescription
     images { imageId thumbnailUrl url }
-    variantStock { variantId sizeId sizeName quantity }
+    variantStock { variantId sizeId sizeName colorId additionalPricePaise quantity }
   }
 }`;
 
@@ -219,27 +219,28 @@ export async function moveProductImageToProduct(
 export interface SizeRow {
   sizeId: string;
   sizeName: string;
+  categoryId?: string | null;
 }
 
 export async function fetchSizes(): Promise<SizeRow[]> {
   const data = await gqlAdmin<{ searchSize?: SizeRow[] }>(
-    `mutation Sizes { searchSize(input: { sizeId: "0" }) { sizeId sizeName } }`
+    `mutation Sizes { searchSize(input: { sizeId: "0" }) { sizeId sizeName categoryId } }`
   );
   return data?.searchSize ?? [];
 }
 
-export async function createSize(sizeName: string): Promise<SizeRow | null> {
+export async function createSize(sizeName: string, categoryId?: string | null): Promise<SizeRow | null> {
   const data = await gqlAdmin<{ createSize?: SizeRow[] }>(
-    `mutation CreateSize($input: NewSize!) { createSize(input: $input) { sizeId sizeName } }`,
-    { input: { sizeName: sizeName.trim() } }
+    `mutation CreateSize($input: NewSize!) { createSize(input: $input) { sizeId sizeName categoryId } }`,
+    { input: { sizeName: sizeName.trim(), categoryId: categoryId || undefined } }
   );
   return data?.createSize?.[0] ?? null;
 }
 
-export async function updateSize(sizeId: string, sizeName: string): Promise<SizeRow | null> {
+export async function updateSize(sizeId: string, sizeName: string, categoryId?: string | null): Promise<SizeRow | null> {
   const data = await gqlAdmin<{ updateSize?: SizeRow[] }>(
-    `mutation UpdateSize($input: SizeMutation!) { updateSize(input: $input) { sizeId sizeName } }`,
-    { input: { sizeId, sizeName: sizeName.trim() } }
+    `mutation UpdateSize($input: SizeMutation!) { updateSize(input: $input) { sizeId sizeName categoryId } }`,
+    { input: { sizeId, sizeName: sizeName.trim(), categoryId: categoryId === undefined ? undefined : categoryId || "0" } }
   );
   return data?.updateSize?.[0] ?? null;
 }

@@ -1,17 +1,14 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { Ruler, Palette, Shirt, Waves, PartyPopper, Settings, ShieldCheck } from "lucide-react";
+import { Palette, Shirt, Waves, PartyPopper, Settings, ShieldCheck } from "lucide-react";
+import { SizeManagerCard } from "@/components/admin/size-manager-card";
 import { AdminPageShell } from "@/components/admin/admin-page-shell";
 import { AdminTableCard } from "@/components/admin/admin-cards";
 import { TaxonomyManagerCard } from "@/components/admin/taxonomy-manager-card";
 import { ShippingMethodsCard } from "@/components/admin/shipping-methods-card";
 import { AbandonedCartSettingsCard } from "@/components/admin/abandoned-cart-settings-card";
 import {
-  fetchSizes,
-  createSize,
-  updateSize,
-  deleteSize,
   fetchColors,
   createColor,
   updateColor,
@@ -32,7 +29,6 @@ import {
 import { fetchUserRoles, createUserRole, updateUserRole, deleteUserRole } from "@/lib/admin-roles";
 
 export default function AdminSettingsPage() {
-  const sizesQuery = useQuery({ queryKey: ["admin", "sizes"], queryFn: fetchSizes });
   const colorsQuery = useQuery({ queryKey: ["admin", "colors"], queryFn: fetchColors });
   const fabricsQuery = useQuery({ queryKey: ["admin", "fabrics"], queryFn: fetchFabrics });
   const weavesQuery = useQuery({ queryKey: ["admin", "weaves"], queryFn: fetchWeaves });
@@ -42,19 +38,7 @@ export default function AdminSettingsPage() {
   return (
     <AdminPageShell>
       <div className="grid gap-6 lg:grid-cols-2">
-        <TaxonomyManagerCard
-          title="Sizes"
-          icon={<Ruler className="h-4 w-4 text-[var(--color-green)]" />}
-          queryKey={["admin", "sizes"]}
-          items={sizesQuery.data?.map((s) => ({ id: s.sizeId, name: s.sizeName })) ?? []}
-          isLoading={sizesQuery.isLoading}
-          isError={sizesQuery.isError}
-          noun="size"
-          namePlaceholder="e.g. XL"
-          onCreate={(name) => createSize(name)}
-          onUpdate={(id, name) => updateSize(id, name)}
-          onDelete={(id) => deleteSize(id)}
-        />
+        <SizeManagerCard />
 
         <TaxonomyManagerCard
           title="Colors"
