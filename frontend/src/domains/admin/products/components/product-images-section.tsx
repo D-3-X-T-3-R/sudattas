@@ -89,6 +89,7 @@ function ImagesToolbar({
       <p className="text-sm text-[var(--color-muted)]">Drag photos here, or</p>
       <Button
         type="button"
+        data-product-photo-picker
         variant="outline"
         className="rounded-full border-[var(--color-line)] px-5"
         onClick={() => fileInputRef.current?.click()}

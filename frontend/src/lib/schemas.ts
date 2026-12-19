@@ -85,7 +85,7 @@ export type VerifyRazorpayPayload = z.infer<typeof verifyRazorpayPayloadSchema>;
 
 /* Admin: form and API shapes */
 export const adminProductFormSchema = z.object({
-  name: z.string().min(1, "Name is required"),
+  name: z.string().trim().min(1, "Name is required"),
   description: z.string(),
   priceRupees: rupeesInputSchema,
   categoryId: z.string().min(1, "Please select a category"),

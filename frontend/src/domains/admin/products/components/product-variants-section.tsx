@@ -9,6 +9,8 @@ import type { Dispatch, SetStateAction } from "react";
 import { useState } from "react";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { categorySizeOptions } from "@/lib/category-variants";
+import { findDuplicateVariantIndexes } from "../product-form-progress";
+export { findDuplicateVariantIndexes } from "../product-form-progress";
 
 type ProductVariantsSectionProps = {
   variants: AdminProductVariantRow[];
@@ -56,28 +58,6 @@ function AddColorDialog({ row, colors, onAddColor, onSelect, onClose }: {
       </div>
     </DialogContent>
   </Dialog>;
-}
-
-/** Rows with the same (size, color) combination represent the exact same real item split
- * across two DB rows with independently-tracked stock — the backend rejects this on save, but
- * flagging it inline here is faster to notice than a save-time error. Blank-size rows are
- * excluded; the separate "must have a size" check already covers those. */
-export function findDuplicateVariantIndexes(variants: AdminProductVariantRow[]): Set<number> {
-  const firstIndexForKey = new Map<string, number>();
-  const duplicates = new Set<number>();
-  variants.forEach((v, idx) => {
-    const sizeId = v.sizeId?.trim();
-    if (!sizeId) return;
-    const key = `${sizeId}::${v.colorId?.trim() ?? ""}`;
-    const firstIndex = firstIndexForKey.get(key);
-    if (firstIndex === undefined) {
-      firstIndexForKey.set(key, idx);
-    } else {
-      duplicates.add(firstIndex);
-      duplicates.add(idx);
-    }
-  });
-  return duplicates;
 }
 
 export function ProductVariantsSection({
@@ -218,6 +198,7 @@ export function ProductVariantsSection({
         })}
         <Button
           type="button"
+          data-add-variant
           variant="outline"
           className="rounded-lg border-[var(--color-line)]"
           onClick={() =>

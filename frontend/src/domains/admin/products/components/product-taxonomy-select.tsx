@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
+import { normalizeCatalogLabel } from "@/lib/catalog-labels";
 
 interface ProductTaxonomySelectProps {
   field: "fabric" | "weave" | "occasion";
@@ -19,7 +20,7 @@ export function ProductTaxonomySelect({ field, value, options, onChange, onAdd }
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
   const id = `admin-product-${field}`;
-  const choices = [...new Set(value ? [...options, value] : options)];
+  const choices = [...new Set((value ? [...options, value] : options).map(normalizeCatalogLabel))];
 
   async function add() {
     if (!name.trim() || saving) return;
@@ -27,7 +28,7 @@ export function ProductTaxonomySelect({ field, value, options, onChange, onAdd }
     setError("");
     try {
       const existing = choices.find((choice) => choice.toLowerCase() === name.trim().toLowerCase());
-      onChange(existing ?? await onAdd(name.trim()));
+      onChange(existing ?? await onAdd(normalizeCatalogLabel(name)));
       setOpen(false);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : `Could not add ${field}.`);
@@ -39,7 +40,7 @@ export function ProductTaxonomySelect({ field, value, options, onChange, onAdd }
   return (
     <div className="min-w-0">
       <label htmlFor={id} className="mb-1.5 block text-[15px] font-medium capitalize text-[var(--color-ink)]">{field}</label>
-      <select id={id} name={field} value={value} onChange={(event) => {
+      <select id={id} name={field} value={normalizeCatalogLabel(value)} onChange={(event) => {
         if (event.target.value !== "__add__") {
           onChange(event.target.value);
           return;

@@ -7,6 +7,7 @@ use std::time::Duration;
 // Phase 1 additions
 pub mod auth;
 pub mod cancellation_saga;
+pub mod catalog_labels;
 pub mod money;
 pub mod observability;
 pub mod order_policy;

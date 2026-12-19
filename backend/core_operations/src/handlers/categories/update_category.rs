@@ -11,7 +11,7 @@ pub async fn update_category(
     let req = request.into_inner();
 
     let categories = product_categories::ActiveModel {
-        name: ActiveValue::Set(req.name),
+        name: ActiveValue::Set(crate::catalog_labels::normalize_label(&req.name)),
         category_id: ActiveValue::Set(req.category_id),
         // Unset leaves the existing value untouched — SeaORM only issues SET for fields marked Set.
         exchange_eligible: match req.exchange_eligible {

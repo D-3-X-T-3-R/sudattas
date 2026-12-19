@@ -168,6 +168,7 @@ pub(crate) async fn search_product(
     let response = client
         .search_product(SearchProductRequest {
             name: search.name,
+            name_or_sku: search.name_or_sku,
             description: search.description,
             starting_price_paise,
             ending_price_paise,

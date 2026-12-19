@@ -1,4 +1,4 @@
-use crate::handlers::db_errors::map_db_error_to_status;
+use crate::handlers::db_errors::{map_db_error_to_status, map_product_db_error_to_status};
 use crate::handlers::{inventory, product_images, product_mood_mappings, product_variants};
 use core_db_entities::entity::{product_images as image_rows, products};
 use proto::proto::core::{
@@ -35,15 +35,15 @@ pub async fn create_product(
         price_paise: ActiveValue::Set(req.price_paise as i32),
         fabric: req
             .fabric
-            .map(|s| ActiveValue::Set(Some(s)))
+            .map(|s| ActiveValue::Set(Some(crate::catalog_labels::normalize_label(&s))))
             .unwrap_or(ActiveValue::NotSet),
         weave: req
             .weave
-            .map(|s| ActiveValue::Set(Some(s)))
+            .map(|s| ActiveValue::Set(Some(crate::catalog_labels::normalize_label(&s))))
             .unwrap_or(ActiveValue::NotSet),
         occasion: req
             .occasion
-            .map(|s| ActiveValue::Set(Some(s)))
+            .map(|s| ActiveValue::Set(Some(crate::catalog_labels::normalize_label(&s))))
             .unwrap_or(ActiveValue::NotSet),
         has_blouse_piece: req
             .has_blouse_piece
@@ -95,7 +95,7 @@ pub async fn create_product(
             };
             Ok(Response::new(response))
         }
-        Err(e) => Err(map_db_error_to_status(e)),
+        Err(e) => Err(map_product_db_error_to_status(e)),
     }
 }
 

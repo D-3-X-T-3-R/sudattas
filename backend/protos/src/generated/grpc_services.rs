@@ -264,6 +264,9 @@ pub struct SearchProductRequest {
     /// settable via the public SearchProduct input); ANDed with product_status_id if both are set.
     #[prost(string, optional, tag = "14")]
     pub product_status_code: ::core::option::Option<::prost::alloc::string::String>,
+    /// Match either product name or SKU; combined with the other filters using AND.
+    #[prost(string, optional, tag = "15")]
+    pub name_or_sku: ::core::option::Option<::prost::alloc::string::String>,
 }
 #[derive(serde::Serialize, serde::Deserialize)]
 #[derive(Clone, PartialEq, ::prost::Message)]

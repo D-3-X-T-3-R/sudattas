@@ -3,6 +3,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { Palette, Shirt, Waves, PartyPopper, Settings, ShieldCheck } from "lucide-react";
 import { SizeManagerCard } from "@/components/admin/size-manager-card";
+import { CategoryManagerCard } from "@/components/admin/category-manager-card";
 import { AdminPageShell } from "@/components/admin/admin-page-shell";
 import { AdminTableCard } from "@/components/admin/admin-cards";
 import { TaxonomyManagerCard } from "@/components/admin/taxonomy-manager-card";
@@ -38,6 +39,7 @@ export default function AdminSettingsPage() {
   return (
     <AdminPageShell>
       <div className="grid gap-6 lg:grid-cols-2">
+        <CategoryManagerCard />
         <SizeManagerCard />
 
         <TaxonomyManagerCard

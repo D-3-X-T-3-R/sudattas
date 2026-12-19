@@ -72,6 +72,7 @@ async fn integration_create_product_search_by_name_and_category_returns_product(
     let search_res = core_operations::handlers::products::search_product(
         &txn,
         Request::new(SearchProductRequest {
+            name_or_sku: None,
             name: Some(product_name.clone()),
             description: None,
             starting_price_paise: None,

@@ -7,6 +7,7 @@
 
 import { gqlAdmin } from "./graphql-client";
 import { normalizeLimit } from "./admin-query-utils";
+import { normalizeCatalogLabel } from "./catalog-labels";
 import type {
   CategoryRow,
   OccasionRow,
@@ -39,12 +40,13 @@ const PRODUCT_BY_ID_QUERY = `query ProductById($search: SearchProduct!) {
 /** Fetch all categories for admin dropdowns. */
 export async function fetchCategories(): Promise<CategoryRow[]> {
   const data = await gqlAdmin<{ searchCategory?: CategoryRow[] }>(CATEGORIES_QUERY);
-  return data?.searchCategory ?? [];
+  return (data?.searchCategory ?? []).map((category) => ({ ...category, name: normalizeCatalogLabel(category.name) }));
 }
 
 /** Fetch products for admin list with optional filters. */
 export async function fetchProductsList(params: {
   name?: string;
+  nameOrSku?: string;
   categoryId?: string;
   fabric?: string;
   weave?: string;
@@ -57,6 +59,7 @@ export async function fetchProductsList(params: {
 }): Promise<ProductListRowWithVariantStock[]> {
   const search: Record<string, string> = {};
   if (params.name) search.name = params.name;
+  if (params.nameOrSku) search.nameOrSku = params.nameOrSku;
   if (params.categoryId) search.categoryId = params.categoryId;
   if (params.fabric) search.fabric = params.fabric;
   if (params.weave) search.weave = params.weave;
@@ -262,13 +265,13 @@ export async function fetchColors(): Promise<ColorRow[]> {
   const data = await gqlAdmin<{ searchColor?: ColorRow[] }>(
     `mutation Colors { searchColor(input: { colorId: "0" }) { colorId colorName } }`
   );
-  return data?.searchColor ?? [];
+  return (data?.searchColor ?? []).map((item) => ({ ...item, colorName: normalizeCatalogLabel(item.colorName) }));
 }
 
 export async function createColor(colorName: string): Promise<ColorRow | null> {
   const data = await gqlAdmin<{ createColor?: ColorRow[] }>(
     `mutation CreateColor($input: NewColor!) { createColor(input: $input) { colorId colorName } }`,
-    { input: { colorName: colorName.trim() } }
+    { input: { colorName: normalizeCatalogLabel(colorName) } }
   );
   return data?.createColor?.[0] ?? null;
 }
@@ -276,7 +279,7 @@ export async function createColor(colorName: string): Promise<ColorRow | null> {
 export async function updateColor(colorId: string, colorName: string): Promise<ColorRow | null> {
   const data = await gqlAdmin<{ updateColor?: ColorRow[] }>(
     `mutation UpdateColor($input: ColorMutation!) { updateColor(input: $input) { colorId colorName } }`,
-    { input: { colorId, colorName: colorName.trim() } }
+    { input: { colorId, colorName: normalizeCatalogLabel(colorName) } }
   );
   return data?.updateColor?.[0] ?? null;
 }
@@ -298,13 +301,13 @@ export async function fetchFabrics(): Promise<FabricRow[]> {
   const data = await gqlAdmin<{ searchFabric?: FabricRow[] }>(
     `mutation Fabrics { searchFabric(input: { fabricId: "0" }) { fabricId fabricName } }`
   );
-  return data?.searchFabric ?? [];
+  return (data?.searchFabric ?? []).map((item) => ({ ...item, fabricName: normalizeCatalogLabel(item.fabricName) }));
 }
 
 export async function createFabric(fabricName: string): Promise<FabricRow | null> {
   const data = await gqlAdmin<{ createFabric?: FabricRow[] }>(
     `mutation CreateFabric($input: NewFabric!) { createFabric(input: $input) { fabricId fabricName } }`,
-    { input: { fabricName: fabricName.trim() } }
+    { input: { fabricName: normalizeCatalogLabel(fabricName) } }
   );
   return data?.createFabric?.[0] ?? null;
 }
@@ -312,7 +315,7 @@ export async function createFabric(fabricName: string): Promise<FabricRow | null
 export async function updateFabric(fabricId: string, fabricName: string): Promise<FabricRow | null> {
   const data = await gqlAdmin<{ updateFabric?: FabricRow[] }>(
     `mutation UpdateFabric($input: FabricMutation!) { updateFabric(input: $input) { fabricId fabricName } }`,
-    { input: { fabricId, fabricName: fabricName.trim() } }
+    { input: { fabricId, fabricName: normalizeCatalogLabel(fabricName) } }
   );
   return data?.updateFabric?.[0] ?? null;
 }
@@ -334,13 +337,13 @@ export async function fetchWeaves(): Promise<WeaveRow[]> {
   const data = await gqlAdmin<{ searchWeave?: WeaveRow[] }>(
     `mutation Weaves { searchWeave(input: { weaveId: "0" }) { weaveId weaveName } }`
   );
-  return data?.searchWeave ?? [];
+  return (data?.searchWeave ?? []).map((item) => ({ ...item, weaveName: normalizeCatalogLabel(item.weaveName) }));
 }
 
 export async function createWeave(weaveName: string): Promise<WeaveRow | null> {
   const data = await gqlAdmin<{ createWeave?: WeaveRow[] }>(
     `mutation CreateWeave($input: NewWeave!) { createWeave(input: $input) { weaveId weaveName } }`,
-    { input: { weaveName: weaveName.trim() } }
+    { input: { weaveName: normalizeCatalogLabel(weaveName) } }
   );
   return data?.createWeave?.[0] ?? null;
 }
@@ -348,7 +351,7 @@ export async function createWeave(weaveName: string): Promise<WeaveRow | null> {
 export async function updateWeave(weaveId: string, weaveName: string): Promise<WeaveRow | null> {
   const data = await gqlAdmin<{ updateWeave?: WeaveRow[] }>(
     `mutation UpdateWeave($input: WeaveMutation!) { updateWeave(input: $input) { weaveId weaveName } }`,
-    { input: { weaveId, weaveName: weaveName.trim() } }
+    { input: { weaveId, weaveName: normalizeCatalogLabel(weaveName) } }
   );
   return data?.updateWeave?.[0] ?? null;
 }
@@ -364,13 +367,13 @@ const OCCASIONS_MUTATION = `mutation Occasions { searchOccasion(input: { occasio
 
 export async function fetchOccasions(): Promise<OccasionRow[]> {
   const data = await gqlAdmin<{ searchOccasion?: OccasionRow[] }>(OCCASIONS_MUTATION);
-  return data?.searchOccasion ?? [];
+  return (data?.searchOccasion ?? []).map((item) => ({ ...item, occasionName: normalizeCatalogLabel(item.occasionName) }));
 }
 
 export async function createOccasion(occasionName: string): Promise<OccasionRow | null> {
   const data = await gqlAdmin<{ createOccasion?: OccasionRow[] }>(
     `mutation CreateOccasion($input: NewOccasion!) { createOccasion(input: $input) { occasionId occasionName } }`,
-    { input: { occasionName: occasionName.trim() } }
+    { input: { occasionName: normalizeCatalogLabel(occasionName) } }
   );
   return data?.createOccasion?.[0] ?? null;
 }
@@ -381,7 +384,7 @@ export async function updateOccasion(
 ): Promise<OccasionRow | null> {
   const data = await gqlAdmin<{ updateOccasion?: OccasionRow[] }>(
     `mutation UpdateOccasion($input: OccasionMutation!) { updateOccasion(input: $input) { occasionId occasionName } }`,
-    { input: { occasionId, occasionName: occasionName.trim() } }
+    { input: { occasionId, occasionName: normalizeCatalogLabel(occasionName) } }
   );
   return data?.updateOccasion?.[0] ?? null;
 }
@@ -412,7 +415,7 @@ export async function searchProductMoods(params?: {
     }`,
     { input: Object.keys(input).length ? input : {} }
   );
-  return data?.searchProductMood ?? [];
+  return (data?.searchProductMood ?? []).map((item) => ({ ...item, moodName: normalizeCatalogLabel(item.moodName) }));
 }
 
 /** Moods from newest products (storefront; backend walks recent products for distinct mood ids). */
@@ -436,7 +439,7 @@ export async function fetchShopHighlightMoods(opts?: {
 
 /** Create a new product mood. Returns the created mood (with moodId and moodName). */
 export async function createProductMood(moodName: string): Promise<ProductMoodRow | null> {
-  const name = moodName?.trim();
+  const name = normalizeCatalogLabel(moodName ?? "");
   if (!name) return null;
   const data = await gqlAdmin<{ createProductMood?: ProductMoodRow[] }>(
     `mutation CreateProductMood($input: NewProductMood!) {
@@ -456,7 +459,7 @@ export async function updateProductMood(
     `mutation UpdateProductMood($input: ProductMoodMutation!) {
       updateProductMood(input: $input) { moodId moodName }
     }`,
-    { input: { moodId, moodName: moodName.trim() } }
+    { input: { moodId, moodName: normalizeCatalogLabel(moodName) } }
   );
   return data?.updateProductMood?.[0] ?? null;
 }

@@ -32,6 +32,7 @@ impl WishlistItem {
     async fn product_details(&self) -> FieldResult<Vec<Product>> {
         crate::resolvers::product::handlers::search_product(
             SearchProduct {
+                name_or_sku: None,
                 product_id: Some(self.product_id.to_string()),
                 name: None,
                 description: None,

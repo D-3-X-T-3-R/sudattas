@@ -142,14 +142,14 @@ export function ProductsFiltersCard({
       preview={
           <div className="min-w-0 flex-1">
             <label htmlFor="products-name" className="mb-1.5 block text-sm font-medium text-[var(--color-muted)]">
-              Name
+              Name or SKU
             </label>
             <Input
               id="products-name"
               type="text"
               value={appliedFilters.searchName}
               onChange={(e) => onFiltersChange({ ...appliedFilters, searchName: e.target.value })}
-              placeholder="e.g. silk"
+              placeholder="Search name or SKU"
               className="h-11"
             />
           </div>

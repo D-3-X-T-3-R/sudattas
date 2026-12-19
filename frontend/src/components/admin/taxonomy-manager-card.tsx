@@ -156,7 +156,7 @@ export function TaxonomyManagerCard({
       setEditingId(null);
       setEditingName("");
       setManageError("");
-      showToast({ title, description: `${title.replace(/s$/, "")} renamed.` });
+      showToast({ title, description: `${noun[0].toUpperCase()}${noun.slice(1)} renamed.` });
     },
     onError: (err: Error) => setManageError(err.message || `Failed to rename ${noun}.`),
   });

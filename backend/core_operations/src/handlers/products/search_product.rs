@@ -2,7 +2,7 @@ use crate::handlers::db_errors::map_db_error_to_status;
 use core_db_entities::entity::{product_mood_mapping, products};
 use proto::proto::core::{ProductResponse, ProductsResponse, SearchProductRequest};
 use sea_orm::{
-    ColumnTrait, DatabaseTransaction, EntityTrait, QueryFilter, QuerySelect, QueryTrait,
+    ColumnTrait, Condition, DatabaseTransaction, EntityTrait, QueryFilter, QuerySelect, QueryTrait,
 };
 use tonic::{Request, Response, Status};
 
@@ -13,6 +13,18 @@ pub async fn search_product(
     let req = request.into_inner();
 
     let mut query = products::Entity::find();
+    if let Some(term) = req
+        .name_or_sku
+        .as_deref()
+        .map(str::trim)
+        .filter(|term| !term.is_empty())
+    {
+        query = query.filter(
+            Condition::any()
+                .add(products::Column::Name.contains(term))
+                .add(products::Column::Sku.contains(term)),
+        );
+    }
 
     if let Some(code) = req.product_status_code.as_deref() {
         // Resolved against the DB rather than a hardcoded id — see product_status_code's doc

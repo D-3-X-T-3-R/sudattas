@@ -157,6 +157,8 @@ message SearchProductRequest {
     // GraphQL layer to enforce non-admin callers only ever see active products (not client
     // settable via the public SearchProduct input); ANDed with product_status_id if both are set.
     optional string product_status_code = 14;
+    // Match either product name or SKU; combined with the other filters using AND.
+    optional string name_or_sku = 15;
 }
 
 message GetProductsByIdRequest {

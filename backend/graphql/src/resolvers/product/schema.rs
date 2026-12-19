@@ -221,6 +221,7 @@ pub struct ProductCreationVariantInput {
 pub struct SearchProduct {
     pub product_id: Option<String>,
     pub name: Option<String>,
+    pub name_or_sku: Option<String>,
     pub description: Option<String>,
     /// Min price in paise (inclusive)
     pub starting_price_paise: Option<String>,

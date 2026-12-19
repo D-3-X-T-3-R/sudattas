@@ -1,4 +1,4 @@
-use crate::handlers::db_errors::map_db_error_to_status;
+use crate::handlers::db_errors::map_product_db_error_to_status;
 use core_db_entities::entity::products;
 use proto::proto::core::{ProductResponse, ProductsResponse, UpdateProductRequest};
 use sea_orm::{ActiveModelTrait, ActiveValue, DatabaseTransaction};
@@ -26,15 +26,15 @@ pub async fn update_product(
         price_paise: ActiveValue::Set(req.price_paise as i32),
         fabric: req
             .fabric
-            .map(|s| ActiveValue::Set(Some(s)))
+            .map(|s| ActiveValue::Set(Some(crate::catalog_labels::normalize_label(&s))))
             .unwrap_or(ActiveValue::NotSet),
         weave: req
             .weave
-            .map(|s| ActiveValue::Set(Some(s)))
+            .map(|s| ActiveValue::Set(Some(crate::catalog_labels::normalize_label(&s))))
             .unwrap_or(ActiveValue::NotSet),
         occasion: req
             .occasion
-            .map(|s| ActiveValue::Set(Some(s)))
+            .map(|s| ActiveValue::Set(Some(crate::catalog_labels::normalize_label(&s))))
             .unwrap_or(ActiveValue::NotSet),
         has_blouse_piece: req
             .has_blouse_piece
@@ -83,6 +83,6 @@ pub async fn update_product(
             };
             Ok(Response::new(response))
         }
-        Err(e) => Err(map_db_error_to_status(e)),
+        Err(e) => Err(map_product_db_error_to_status(e)),
     }
 }

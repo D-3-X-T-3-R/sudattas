@@ -61,6 +61,23 @@ pub fn map_db_error_to_status(db_error: DbErr) -> Status {
     }
 }
 
+/// Preserve which product identifier needs correction when a unique key rejects it.
+pub fn map_product_db_error_to_status(db_error: DbErr) -> Status {
+    if let DbErr::Exec(ref error) = db_error {
+        let message = error.to_string().to_lowercase();
+        if message.contains("duplicate entry") || message.contains("1062") {
+            let key = message.split("for key").last().unwrap_or(&message);
+            if key.contains("sku") {
+                return Status::already_exists("SKU already exists. Enter a unique SKU.");
+            }
+            if key.contains("slug") {
+                return Status::already_exists("Slug already exists. Enter a unique slug.");
+            }
+        }
+    }
+    map_db_error_to_status(db_error)
+}
+
 /// True if `status` was produced from a MySQL/InnoDB deadlock (error 1213: "Deadlock found when
 /// trying to get lock; try restarting transaction"). Deadlocks are expected occasionally when
 /// concurrent code paths lock the same tables in different orders — e.g. create_refund /
@@ -71,4 +88,22 @@ pub fn map_db_error_to_status(db_error: DbErr) -> Status {
 pub fn is_deadlock_status(status: &Status) -> bool {
     status.code() == tonic::Code::Internal
         && (status.message().contains("Deadlock found") || status.message().contains("1213"))
+}
+
+#[cfg(test)]
+mod product_errors_tests {
+    use super::*;
+    use sea_orm::RuntimeErr;
+
+    #[test]
+    fn catalog_duplicate_identifiers_name_the_invalid_field() {
+        for (key, field) in [("Products.sku", "SKU"), ("Products.slug", "Slug")] {
+            let error = DbErr::Exec(RuntimeErr::Internal(format!(
+                "1062 Duplicate entry 'test' for key '{key}'"
+            )));
+            let status = map_product_db_error_to_status(error);
+            assert_eq!(status.code(), tonic::Code::AlreadyExists);
+            assert!(status.message().contains(field));
+        }
+    }
 }

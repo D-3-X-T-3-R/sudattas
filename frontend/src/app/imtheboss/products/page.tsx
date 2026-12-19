@@ -9,6 +9,11 @@ import { gqlAdmin } from "@/lib/graphqlAdmin";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { uploadNewProductImages, uploadProductImage } from "@/domains/admin/products/upload-product-image";
 import { adminProductFormSchema } from "@/lib/schemas";
+import { isSareeCategory, normalizeCatalogLabel } from "@/lib/catalog-labels";
+import {
+  PRODUCT_FORM_SECTIONS, productSectionCompletion, variantProblem, productFieldTarget, productErrorTarget,
+  type ProductFormSection,
+} from "@/domains/admin/products/product-form-progress";
 import {
   BACKEND_MAX_META_TITLE_LEN,
   BACKEND_MAX_META_DESCRIPTION_LEN,
@@ -63,7 +68,6 @@ import { ProductsGridCard } from "@/domains/admin/products/components/products-g
 import { ProductPreviewDialog } from "@/domains/admin/products/components/product-preview-dialog";
 import { ArchiveProductDialog } from "@/domains/admin/products/components/archive-product-dialog";
 import { PermanentlyDeleteProductDialog } from "@/domains/admin/products/components/permanently-delete-product-dialog";
-import { DeleteCategoryDialog } from "@/domains/admin/products/components/delete-category-dialog";
 import { MoveImageDialog } from "@/domains/admin/products/components/move-image-dialog";
 import { DeleteEntityDialog } from "@/components/admin/delete-entity-dialog";
 import {
@@ -72,7 +76,6 @@ import {
 } from "@/domains/admin/products/components/product-images-dialogs";
 import {
   ProductVariantsSection,
-  findDuplicateVariantIndexes,
 } from "@/domains/admin/products/components/product-variants-section";
 import { ProductMoodsSection } from "@/domains/admin/products/components/product-moods-section";
 import { ProductImagesSection } from "@/domains/admin/products/components/product-images-section";
@@ -83,7 +86,7 @@ import { cn } from "@/lib/utils";
 import { useToast } from "@/components/ui/toast";
 import { Spinner } from "@/components/ui/loading";
 import { AdminTabButton, AdminTabStrip } from "@/components/admin/admin-tab-strip";
-import { Pencil, Package, Plus, Trash2 } from "lucide-react";
+import { CheckCircle2, Pencil, Package, Plus } from "lucide-react";
 import {
   MAX_MONEY_PAISE,
   formatInrDisplay,
@@ -113,23 +116,7 @@ type ProductFormState = {
 
 const DRAFT_KEY = "sudattas_admin_product_draft";
 
-type FormSection = "basics" | "details" | "stock" | "moods" | "photos";
-
-const SECTION_FOR_FIELD: Partial<Record<keyof ProductFormState, FormSection>> = {
-  name: "basics",
-  description: "basics",
-  priceRupees: "basics",
-  categoryId: "basics",
-  sku: "details",
-  slug: "details",
-  fabric: "details",
-  weave: "details",
-  occasion: "details",
-  careInstructions: "details",
-  productStatusId: "details",
-  metaTitle: "details",
-  metaDescription: "details",
-};
+type FormSection = ProductFormSection;
 
 /** Derive a URL-safe slug from a product name (lowercase, hyphenated, no repeats). */
 function slugify(name: string): string {
@@ -223,7 +210,7 @@ export default function AdminProductsPage() {
   const [activeTab, setActiveTab] = useState<"view" | "add">("view");
   const pendingSearch = useMemo(() => {
     const next: {
-      name?: string;
+      nameOrSku?: string;
       categoryId?: string;
       moodId?: string;
       fabric?: string;
@@ -236,7 +223,7 @@ export default function AdminProductsPage() {
     } = {};
     const trimmedName = searchName.trim();
     const trimmedLimit = searchLimit.trim();
-    if (trimmedName) next.name = trimmedName;
+    if (trimmedName) next.nameOrSku = trimmedName;
     if (searchCategoryId) next.categoryId = searchCategoryId;
     if (searchMoodId) next.moodId = searchMoodId;
     if (searchFabric) next.fabric = searchFabric;
@@ -365,16 +352,9 @@ export default function AdminProductsPage() {
   const [deleteMoodError, setDeleteMoodError] = useState("");
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
-  const [showNewCategory, setShowNewCategory] = useState(false);
-  const [newCategoryName, setNewCategoryName] = useState("");
-  const [categoryError, setCategoryError] = useState("");
-  const [showManageCategories, setShowManageCategories] = useState(false);
-  const [editingCategoryId, setEditingCategoryId] = useState<string | null>(null);
-  const [editingCategoryName, setEditingCategoryName] = useState("");
-  const [categoryManageError, setCategoryManageError] = useState("");
-  const [deleteCategoryConfirm, setDeleteCategoryConfirm] = useState<CategoryRow | null>(null);
-  const [deleteCategoryError, setDeleteCategoryError] = useState("");
-  const [activeSection, setActiveSection] = useState<FormSection>("basics");
+  const [activeSection, setActiveSection] = useState<FormSection>("photos");
+  const productFormRef = useRef<HTMLFormElement>(null);
+  const [focusRequest, setFocusRequest] = useState<{ selector: string } | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Partial<Record<keyof ProductFormState, string>>>({});
   const [slugTouched, setSlugTouched] = useState(false);
   const [metaTitleTouched, setMetaTitleTouched] = useState(false);
@@ -386,6 +366,27 @@ export default function AdminProductsPage() {
   const [existingProductImages, setExistingProductImages] = useState<ProductImageListItem[]>([]);
   const [imageError, setImageError] = useState("");
   const [imageMessage, setImageMessage] = useState("");
+  useEffect(() => {
+    if (!focusRequest) return;
+    const frame = window.requestAnimationFrame(() => {
+      const element = productFormRef.current?.querySelector<HTMLElement>(focusRequest.selector);
+      element?.scrollIntoView?.({ behavior: "smooth", block: "center" });
+      element?.focus({ preventScroll: true });
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [focusRequest]);
+  function revealField(section: FormSection, selector: string) {
+    setActiveSection(section);
+    setFocusRequest({ selector: `[data-product-section="${section}"] :is(${selector})` });
+  }
+  function handleProductError(err: Error & { fieldErrors?: Record<string, string> | null }) {
+    setError(err.message || "Failed to save product.");
+    const target = productErrorTarget(err);
+    if (!target) return;
+    if (target.section === "photos") setImageError(target.message);
+    if ("field" in target) setFieldErrors((prev) => ({ ...prev, [target.field]: target.message }));
+    revealField(target.section, target.selector);
+  }
   const [imageDialogOpen, setImageDialogOpen] = useState(false);
   const [moveImageTarget, setMoveImageTarget] = useState<ProductImageListItem | null>(null);
   const [moveImageError, setMoveImageError] = useState("");
@@ -446,119 +447,6 @@ export default function AdminProductsPage() {
       setForm((prev) => ({ ...prev, categoryId: categories[0].categoryId }));
     }
   }, [categories, form.categoryId]);
-
-  const createCategoryMutation = useMutation({
-    mutationFn: async (name: string) => {
-      const data = await gqlAdmin<{ createCategory?: Array<{ categoryId: string; name: string }> }>(
-        `mutation CreateCategory($category: NewCategory!) {
-          createCategory(category: $category) { categoryId name }
-        }`,
-        { category: { name: name.trim() } }
-      );
-      return data?.createCategory?.[0];
-    },
-    onSuccess: (created) => {
-      if (created) {
-        queryClient.invalidateQueries({ queryKey: ["admin", "categories"] });
-        setForm((prev) => ({ ...prev, categoryId: created.categoryId }));
-        setNewCategoryName("");
-        setShowNewCategory(false);
-        setCategoryError("");
-      }
-    },
-    onError: (err: Error) => setCategoryError(err.message || "Failed to create category."),
-  });
-
-  const updateCategoryMutation = useMutation({
-    mutationFn: async ({ categoryId, name }: { categoryId: string; name: string }) => {
-      const data = await gqlAdmin<{ updateCategory?: Array<{ categoryId: string; name: string }> }>(
-        `mutation UpdateCategory($category: CategoryMutation!) {
-          updateCategory(category: $category) { categoryId name }
-        }`,
-        { category: { categoryId, name: name.trim() } }
-      );
-      return data?.updateCategory?.[0];
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["admin", "categories"] });
-      setEditingCategoryId(null);
-      setEditingCategoryName("");
-      setCategoryManageError("");
-      showToast({ title: "Category", description: "Category renamed." });
-    },
-    onError: (err: Error) => setCategoryManageError(err.message || "Failed to rename category."),
-  });
-
-  const toggleExchangeEligibleMutation = useMutation({
-    mutationFn: async ({
-      categoryId,
-      exchangeEligible,
-    }: {
-      categoryId: string;
-      exchangeEligible: boolean;
-    }) => {
-      const currentName = categories.find((c) => c.categoryId === categoryId)?.name ?? "";
-      const data = await gqlAdmin<{
-        updateCategory?: Array<{ categoryId: string; name: string; exchangeEligible: boolean }>;
-      }>(
-        `mutation UpdateCategoryExchangeEligible($category: CategoryMutation!) {
-          updateCategory(category: $category) { categoryId name exchangeEligible }
-        }`,
-        { category: { categoryId, name: currentName, exchangeEligible } }
-      );
-      return data?.updateCategory?.[0];
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["admin", "categories"] });
-    },
-    onError: (err: Error) =>
-      setCategoryManageError(err.message || "Failed to update exchange eligibility."),
-  });
-
-  const deleteCategoryMutation = useMutation({
-    mutationFn: async (categoryId: string) => {
-      const data = await gqlAdmin<{ deleteCategory?: Array<{ categoryId: string; name: string }> }>(
-        `mutation DeleteCategory($categoryId: String!) {
-          deleteCategory(categoryId: $categoryId) { categoryId name }
-        }`,
-        { categoryId }
-      );
-      return data?.deleteCategory?.[0];
-    },
-    onSuccess: (deleted) => {
-      queryClient.invalidateQueries({ queryKey: ["admin", "categories"] });
-      setDeleteCategoryConfirm(null);
-      setDeleteCategoryError("");
-      showToast({
-        title: "Category",
-        description: deleted?.name ? `"${deleted.name}" deleted.` : "Category deleted.",
-      });
-    },
-    onError: (err: Error) =>
-      setDeleteCategoryError(err.message || "Failed to delete category."),
-  });
-
-  const beginEditCategory = (c: CategoryRow) => {
-    setEditingCategoryId(c.categoryId);
-    setEditingCategoryName(c.name);
-    setCategoryManageError("");
-  };
-
-  const cancelEditCategory = () => {
-    setEditingCategoryId(null);
-    setEditingCategoryName("");
-    setCategoryManageError("");
-  };
-
-  const handleSaveCategoryRename = () => {
-    if (!editingCategoryId) return;
-    const name = editingCategoryName.trim();
-    if (!name) {
-      setCategoryManageError("Category name is required.");
-      return;
-    }
-    updateCategoryMutation.mutate({ categoryId: editingCategoryId, name });
-  };
 
   const uploadedNewPhotos = useRef(new WeakMap<File, string>());
 
@@ -621,6 +509,7 @@ export default function AdminProductsPage() {
       return created;
     },
     onSuccess: async (created) => {
+      setActiveSection("photos");
       setMessage(`Created: ${created.name}${created.formatted ? ` (${formatInrDisplay(created.formatted)})` : ""}`);
       setVariants([]);
       setSelectedMoodIds([]);
@@ -650,13 +539,7 @@ export default function AdminProductsPage() {
       }
       await queryClient.invalidateQueries({ queryKey: ["admin", "products"] });
     },
-    onError: (err: Error) => {
-      setError(err.message || "Failed to create product.");
-      showToast({
-        title: "Product",
-        description: "Failed to create product.",
-      });
-    },
+    onError: handleProductError,
   });
 
   const updateProductMutation = useMutation({
@@ -958,7 +841,7 @@ export default function AdminProductsPage() {
         setIsUpdateReflecting(false);
       }
     },
-    onError: (err: Error) => setError(err.message || "Failed to update product."),
+    onError: handleProductError,
   });
 
   const handleChange = (
@@ -977,6 +860,9 @@ export default function AdminProductsPage() {
     if (name === "metaDescription") setMetaDescriptionTouched(true);
     setForm((prev) => {
       const next = { ...prev, [name]: fieldValue };
+      if (name === "categoryId") {
+        next.hasBlousePiece = isSareeCategory(categories.find((category) => category.categoryId === value)?.name);
+      }
       if (name === "name" && !slugTouched) {
         next.slug = slugify(value);
       }
@@ -1015,17 +901,6 @@ export default function AdminProductsPage() {
     setMessage("");
   };
 
-  const handleAddCategory = (e: React.FormEvent) => {
-    e.preventDefault();
-    const name = newCategoryName.trim();
-    if (!name) {
-      setCategoryError("Category name is required.");
-      return;
-    }
-    setCategoryError("");
-    createCategoryMutation.mutate(name);
-  };
-
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     setError("");
@@ -1035,7 +910,7 @@ export default function AdminProductsPage() {
     setFieldErrors({});
 
     if (!editingProductId && imageFiles.length === 0) {
-      setActiveSection("photos");
+      revealField("photos", "[data-product-photo-picker]");
       setImageError("At least one product image is required.");
       return;
     }
@@ -1043,16 +918,23 @@ export default function AdminProductsPage() {
     if (!parsed.success) {
       const flat = parsed.error.flatten().fieldErrors;
       const nextFieldErrors: Partial<Record<keyof ProductFormState, string>> = {};
-      let firstSection: FormSection | null = null;
       for (const [key, messages] of Object.entries(flat)) {
         const msg = messages?.[0];
         if (!msg) continue;
         const field = key as keyof ProductFormState;
         nextFieldErrors[field] = msg;
-        if (!firstSection) firstSection = SECTION_FOR_FIELD[field] ?? "basics";
       }
       setFieldErrors(nextFieldErrors);
-      setActiveSection(firstSection ?? "basics");
+      for (const section of PRODUCT_FORM_SECTIONS) {
+        const field = section.fields.find((key) => nextFieldErrors[key]);
+        if (field) {
+          const target = productFieldTarget(field)!;
+          revealField(target.section, target.selector);
+          break;
+        }
+        const stockError = section.id === "stock" ? variantProblem(variants) : null;
+        if (stockError) { setError(stockError.message); revealField("stock", stockError.selector); break; }
+      }
       return;
     }
     const {
@@ -1072,44 +954,38 @@ export default function AdminProductsPage() {
       metaDescription,
     } = parsed.data;
     const pricePaise = rupeesInputToPaise(priceRupees || "0");
+    if (!categories.some((category) => category.categoryId === categoryId)) {
+      setFieldErrors({ categoryId: "Please select an available category." });
+      revealField("basics", '[name="categoryId"]');
+      return;
+    }
     if (pricePaise <= 0) {
-      setActiveSection("basics");
+      revealField("basics", '[name="priceRupees"]');
       setError("Price must be greater than 0.");
       return;
     }
     if (pricePaise > MAX_MONEY_PAISE) {
-      setActiveSection("basics");
+      revealField("basics", '[name="priceRupees"]');
       setError("Price exceeds supported maximum.");
       return;
     }
-    if (variants.length === 0) {
-      setActiveSection("stock");
-      setError("Add at least one variant (size) with stock.");
+    const stockError = variantProblem(variants);
+    if (stockError) {
+      setError(stockError.message);
+      revealField("stock", stockError.selector);
       return;
     }
-    const invalidVariant = variants.find(
-      (v) =>
-        !v.sizeId ||
-        v.quantityAvailable.trim() === "" ||
-        Number.isNaN(Number(v.quantityAvailable)) ||
-        Number(v.quantityAvailable) < 0
-    );
-    if (invalidVariant && variants.length > 0) {
-      setActiveSection("stock");
-      setError("Each variant must have a size and non-negative stock quantity.");
+    const unavailableSize = variants.findIndex((variant) => !sizes.some((size) => size.sizeId === variant.sizeId)
+      && !(editingProductId && variant.variantId && variant.sizeId === "0"));
+    if (unavailableSize >= 0) {
+      setError("Select an available size for this variant.");
+      revealField("stock", `[aria-label="Variant ${unavailableSize + 1} size"]`);
       return;
     }
-    if (findDuplicateVariantIndexes(variants).size > 0) {
-      setActiveSection("stock");
-      setError("Remove or change duplicate size/color combinations before saving.");
-      return;
-    }
-    if (variants.some((v) => v.additionalPricePaise.trim() && (
-      optionalRupeesInputToPaise(v.additionalPricePaise) === null ||
-      rupeesInputToPaise(v.additionalPricePaise) > MAX_MONEY_PAISE
-    ))) {
-      setActiveSection("stock");
-      setError("Enter a valid extra price in rupees, with up to two decimal places.");
+    const unavailableColor = variants.findIndex((variant) => variant.colorId && !colors.some((color) => color.colorId === variant.colorId));
+    if (unavailableColor >= 0) {
+      setError("Select an available color for this variant.");
+      revealField("stock", `[aria-label="Variant ${unavailableColor + 1} color"]`);
       return;
     }
     if (editingProductId) {
@@ -1121,10 +997,10 @@ export default function AdminProductsPage() {
         categoryId,
         sku: sku || undefined,
         slug: slug || undefined,
-        fabric: fabric || undefined,
-        weave: weave || undefined,
-        occasion: occasion || undefined,
-        hasBlousePiece,
+        fabric: normalizeCatalogLabel(fabric) || undefined,
+        weave: normalizeCatalogLabel(weave) || undefined,
+        occasion: normalizeCatalogLabel(occasion) || undefined,
+        hasBlousePiece: isSareeCategory(categories.find((category) => category.categoryId === categoryId)?.name) ? hasBlousePiece : false,
         careInstructions: careInstructions || undefined,
         productStatusId: productStatusId || undefined,
         metaTitle: metaTitle || undefined,
@@ -1144,10 +1020,10 @@ export default function AdminProductsPage() {
         categoryId,
         sku: sku || undefined,
         slug: slug || undefined,
-        fabric: fabric || undefined,
-        weave: weave || undefined,
-        occasion: occasion || undefined,
-        hasBlousePiece,
+        fabric: normalizeCatalogLabel(fabric) || undefined,
+        weave: normalizeCatalogLabel(weave) || undefined,
+        occasion: normalizeCatalogLabel(occasion) || undefined,
+        hasBlousePiece: isSareeCategory(categories.find((category) => category.categoryId === categoryId)?.name) ? hasBlousePiece : false,
         careInstructions: careInstructions || undefined,
         productStatusId: productStatusId || undefined,
         metaTitle: metaTitle || undefined,
@@ -1374,13 +1250,7 @@ export default function AdminProductsPage() {
   };
 
   const totalPhotos = existingProductImages.length + imageFiles.length;
-  const FORM_SECTIONS: { id: FormSection; label: string; fields: (keyof ProductFormState)[]; completion?: number }[] = [
-    { id: "basics", label: "Basics", fields: ["name", "description", "priceRupees", "categoryId"] },
-    { id: "details", label: "Details", fields: ["sku", "slug", "fabric", "weave", "occasion", "careInstructions", "productStatusId", "metaTitle", "metaDescription"] },
-    { id: "stock", label: "Sizes & stock", fields: [], completion: variants.length || undefined },
-    { id: "moods", label: "Moods", fields: [], completion: selectedMoodIds.length || undefined },
-    { id: "photos", label: "Photos", fields: [], completion: totalPhotos || undefined },
-  ];
+  const completion = productSectionCompletion(form, variants, totalPhotos, selectedMoodIds.length);
 
   return (
     <AdminPageShell
@@ -1437,7 +1307,7 @@ export default function AdminProductsPage() {
             setImageError("");
             setImageMessage("");
             setFieldErrors({});
-            setActiveSection("basics");
+            setActiveSection("photos");
             setSlugTouched(false);
             setMetaTitleTouched(false);
             setMetaDescriptionTouched(false);
@@ -1526,21 +1396,6 @@ export default function AdminProductsPage() {
             onConfirm={() => {
               if (permanentDeleteConfirm) {
                 permanentlyDeleteMutation.mutate(permanentDeleteConfirm.productId);
-              }
-            }}
-          />
-
-          <DeleteCategoryDialog
-            category={deleteCategoryConfirm}
-            isPending={deleteCategoryMutation.isPending}
-            error={deleteCategoryError}
-            onClose={() => {
-              setDeleteCategoryConfirm(null);
-              setDeleteCategoryError("");
-            }}
-            onConfirm={() => {
-              if (deleteCategoryConfirm) {
-                deleteCategoryMutation.mutate(deleteCategoryConfirm.categoryId);
               }
             }}
           />
@@ -1638,7 +1493,7 @@ export default function AdminProductsPage() {
                 {message}
               </div>
             )}
-            <form onSubmit={handleSubmit}>
+    <form ref={productFormRef} noValidate onSubmit={handleSubmit}>
               <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_320px] lg:items-start lg:gap-8">
                 <div className="min-w-0 space-y-4">
                   <AdminTabStrip
@@ -1646,27 +1501,30 @@ export default function AdminProductsPage() {
                     role="tablist"
                     aria-label="Product form sections"
                   >
-                    {FORM_SECTIONS.map((s) => {
+                    {PRODUCT_FORM_SECTIONS.map((s) => {
                       const isActive = activeSection === s.id;
-                      const hasError = s.fields.some((f) => Boolean(fieldErrors[f]));
+                      const hasError = s.fields.some((f) => Boolean(fieldErrors[f])) || (s.id === "photos" && !!imageError)
+                        || (s.id === "stock" && !!error && !!variantProblem(variants));
+                      const isComplete = completion[s.id] && !hasError;
                       return (
                         <AdminTabButton
                           key={s.id}
                           role="tab"
+                          aria-label={`${s.label}${isComplete ? " complete" : ""}`}
                           active={isActive}
                           tabId={s.id}
                           onClick={() => setActiveSection(s.id)}
                           className={cn("flex items-center gap-1.5", hasError && !isActive && "text-rose-600")}
                         >
                           {s.label}
-                          {s.completion ? <span className="text-xs opacity-80">(<AdminNumber value={s.completion} />)</span> : null}
+                          {isComplete && <><CheckCircle2 className={cn("h-4 w-4", isActive ? "text-white" : "text-emerald-600")} aria-hidden="true" /><span className="sr-only">complete</span></>}
                           {hasError ? <span className="h-1.5 w-1.5 rounded-full bg-rose-500" aria-hidden="true" /> : null}
                         </AdminTabButton>
                       );
                     })}
                   </AdminTabStrip>
 
-              <div className={cn(activeSection === "basics" ? "block space-y-4" : "hidden")}>
+              <div data-product-section="basics" className={cn(activeSection === "basics" ? "block space-y-4" : "hidden")}>
               <div>
                 <label htmlFor="admin-product-name" className="mb-1.5 block text-[15px] font-medium text-[var(--color-ink)]">
                   Name *
@@ -1761,154 +1619,10 @@ export default function AdminProductsPage() {
                     {fieldErrors.categoryId}
                   </p>
                 ) : null}
-                <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setShowNewCategory((s) => !s);
-                      setCategoryError("");
-                      setNewCategoryName("");
-                    }}
-                    className="text-sm font-medium text-[var(--color-accent-brown)] underline focus:outline-none"
-                  >
-                    {showNewCategory ? "Cancel" : "+ Add new category"}
-                  </button>
-                  {categories.length > 0 && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setShowManageCategories((s) => !s);
-                        cancelEditCategory();
-                      }}
-                      className="text-sm font-medium text-[var(--color-accent-brown)] underline focus:outline-none"
-                    >
-                      {showManageCategories ? "Hide categories" : "Manage categories"}
-                    </button>
-                  )}
-                </div>
-                {showNewCategory && (
-                  <div className="mt-3 flex flex-wrap items-end gap-2 rounded-lg border border-[var(--color-line)] p-3">
-                    <div className="min-w-0 flex-1">
-                      <label htmlFor="admin-product-new-category" className="sr-only">New category name</label>
-                      <Input
-                        id="admin-product-new-category"
-                        type="text"
-                        value={newCategoryName}
-                        onChange={(e) => {
-                          setNewCategoryName(e.target.value);
-                          setCategoryError("");
-                        }}
-                        placeholder="e.g. Silk Sarees"
-                        className="rounded-lg text-[15px]"
-                        autoFocus
-                      />
-                    </div>
-                    <Button
-                      type="button"
-                      onClick={handleAddCategory}
-                      disabled={createCategoryMutation.isPending}
-                      className="rounded-lg bg-[var(--color-accent-brown)] hover:bg-[var(--color-accent-brown)]/90"
-                    >
-                      {createCategoryMutation.isPending ? "Adding…" : "Add category"}
-                    </Button>
-                    {categoryError && (
-                      <p className="w-full text-sm text-red-600" role="alert">
-                        {categoryError}
-                      </p>
-                    )}
-                  </div>
-                )}
-                {categories.length === 0 && !showNewCategory && (
-                  <p className="mt-1 text-xs text-[var(--color-muted)]">
-                    No categories yet. Use &quot;Add new category&quot; above to
-                    create one.
-                  </p>
-                )}
-                {showManageCategories && (
-                  <div className="mt-3 divide-y divide-[var(--color-line)] rounded-lg border border-[var(--color-line)]">
-                    {categories.map((c) => (
-                      <div key={c.categoryId} className="flex items-center gap-2 p-2.5">
-                        {editingCategoryId === c.categoryId ? (
-                          <>
-                            <Input
-                              value={editingCategoryName}
-                              onChange={(e) => {
-                                setEditingCategoryName(e.target.value);
-                                setCategoryManageError("");
-                              }}
-                              className="min-w-0 flex-1 rounded-lg text-[15px]"
-                              autoFocus
-                            />
-                            <Button
-                              type="button"
-                              size="sm"
-                              onClick={handleSaveCategoryRename}
-                              disabled={updateCategoryMutation.isPending}
-                              className="rounded-lg bg-[var(--color-accent-brown)] hover:bg-[var(--color-accent-brown)]/90"
-                            >
-                              {updateCategoryMutation.isPending ? "Saving…" : "Save"}
-                            </Button>
-                            <Button type="button" size="sm" variant="outline" onClick={cancelEditCategory}>
-                              Cancel
-                            </Button>
-                          </>
-                        ) : (
-                          <>
-                            <span className="min-w-0 flex-1 truncate text-[15px] text-[var(--color-ink)]">
-                              {c.name || `Category ${c.categoryId}`}
-                            </span>
-                            <label
-                              className="flex shrink-0 items-center gap-1.5 text-xs text-[var(--color-muted)]"
-                              title="Products in this category can be exchanged (same product, different size/colour, same price) instead of only refunded"
-                            >
-                              <input
-                                type="checkbox"
-                                checked={!!c.exchangeEligible}
-                                onChange={(e) =>
-                                  toggleExchangeEligibleMutation.mutate({
-                                    categoryId: c.categoryId,
-                                    exchangeEligible: e.target.checked,
-                                  })
-                                }
-                                disabled={toggleExchangeEligibleMutation.isPending}
-                                className="h-3.5 w-3.5 rounded border-[var(--color-line)]"
-                              />
-                              Exchange
-                            </label>
-                            <button
-                              type="button"
-                              onClick={() => beginEditCategory(c)}
-                              aria-label={`Edit ${c.name}`}
-                              className="rounded-md p-1.5 text-[var(--color-muted)] hover:bg-[var(--color-surface-soft)] hover:text-[var(--color-ink)]"
-                            >
-                              <Pencil className="h-4 w-4" />
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setDeleteCategoryError("");
-                                setDeleteCategoryConfirm(c);
-                              }}
-                              aria-label={`Delete ${c.name}`}
-                              className="rounded-md p-1.5 text-[var(--color-muted)] hover:bg-red-50 hover:text-red-600"
-                            >
-                              <Trash2 className="h-4 w-4" />
-                            </button>
-                          </>
-                        )}
-                      </div>
-                    ))}
-                    {categoryManageError && (
-                      <p className="p-2.5 text-sm text-red-600" role="alert">
-                        {categoryManageError}
-                      </p>
-                    )}
-                  </div>
-                )}
               </div>
               </div>
 
-              <div className={cn(activeSection === "details" ? "block space-y-4" : "hidden")}>
+              <div data-product-section="details" className={cn(activeSection === "details" ? "block space-y-4" : "hidden")}>
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div>
                   <label htmlFor="admin-product-sku" className="mb-1.5 block text-[15px] font-medium text-[var(--color-ink)]">SKU <span aria-hidden="true">*</span></label>
@@ -1977,7 +1691,7 @@ export default function AdminProductsPage() {
                   }}
                 />
               </div>
-              <div className="mt-4 flex items-center gap-2">
+              {isSareeCategory(categories.find((category) => category.categoryId === form.categoryId)?.name) && <div className="mt-4 flex items-center gap-2">
                 <input
                   type="checkbox"
                   id="hasBlousePiece"
@@ -1989,7 +1703,7 @@ export default function AdminProductsPage() {
                 <label htmlFor="hasBlousePiece" className="text-sm font-medium text-[var(--color-ink)]">
                   Has blouse piece
                 </label>
-              </div>
+              </div>}
               <div className="mt-4">
                 <label htmlFor="admin-product-care-instructions" className="mb-1.5 block text-[15px] font-medium text-[var(--color-ink)]">Care instructions <span aria-hidden="true">*</span></label>
                 <select
@@ -2077,7 +1791,7 @@ export default function AdminProductsPage() {
               </div>
               </div>
 
-              <div className={cn(activeSection === "stock" ? "block" : "hidden")}>
+              <div data-product-section="stock" className={cn(activeSection === "stock" ? "block" : "hidden")}>
               <ProductVariantsSection
                 categoryId={form.categoryId}
                 onAddColor={async (name) => {
@@ -2093,7 +1807,7 @@ export default function AdminProductsPage() {
               />
               </div>
 
-              <div className={cn(activeSection === "moods" ? "block" : "hidden")}>
+              <div data-product-section="moods" className={cn(activeSection === "moods" ? "block" : "hidden")}>
               <ProductMoodsSection
                 existingMoods={existingMoods}
                 selectedMoodIds={selectedMoodIds}
@@ -2134,7 +1848,7 @@ export default function AdminProductsPage() {
               />
               </div>
 
-              <div className={cn(activeSection === "photos" ? "block" : "hidden")}>
+              <div data-product-section="photos" className={cn(activeSection === "photos" ? "block" : "hidden")}>
               <ProductImagesSection
                 imageError={imageError}
                 imageMessage={imageMessage}

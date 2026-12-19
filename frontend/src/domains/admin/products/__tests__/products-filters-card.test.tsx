@@ -18,7 +18,7 @@ it("keeps name search visible and applies or discards popup filter changes", asy
       onFiltersChange={(next) => { changed(next); setFilters(next); }} onClear={vi.fn()} onRefresh={vi.fn()} />;
   }
   render(<Editor />);
-  expect(screen.getByLabelText("Name")).toBeVisible();
+  expect(screen.getByLabelText("Name or SKU")).toBeVisible();
   expect(screen.queryByLabelText("Category")).not.toBeInTheDocument();
   await user.click(screen.getByRole("button", { name: "Filters" }));
   let popup = screen.getByRole("dialog", { name: "Filters" });

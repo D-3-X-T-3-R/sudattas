@@ -9,6 +9,34 @@ use sea_orm::{DatabaseBackend, MockDatabase, MockExecResult, TransactionTrait};
 use tonic::Request;
 
 #[tokio::test]
+async fn search_matches_name_or_sku_before_applying_other_filters_and_limit() {
+    use core_operations::handlers::products::search_product;
+    let db = MockDatabase::new(DatabaseBackend::MySql)
+        .append_query_results(vec![Vec::<products::Model>::new()])
+        .into_connection();
+    let txn = db.begin().await.expect("begin");
+    search_product(
+        &txn,
+        Request::new(SearchProductRequest {
+            name_or_sku: Some("SKU-42".into()),
+            category_id: Some(5),
+            limit: Some(20),
+            ..Default::default()
+        }),
+    )
+    .await
+    .expect("search");
+    txn.rollback().await.expect("rollback");
+    let log = format!("{:?}", db.into_transaction_log());
+    assert!(
+        log.contains("`Name` LIKE ? OR `Products`.`sku` LIKE ?"),
+        "{log}"
+    );
+    assert!(log.contains("AND `Products`.`CategoryID` = ?"), "{log}");
+    assert!(log.contains("LIMIT ?"), "{log}");
+}
+
+#[tokio::test]
 async fn create_product_inserts_and_returns_created_model() {
     use core_operations::handlers::products::create_product;
 
@@ -217,6 +245,7 @@ async fn search_product_filters_by_multiple_fields_and_pagination() {
     let txn = db.begin().await.expect("begin");
 
     let req = Request::new(SearchProductRequest {
+        name_or_sku: None,
         product_id: Some(4),
         name: Some("Festive".to_string()),
         description: Some("Red".to_string()),
@@ -273,6 +302,7 @@ async fn search_product_filters_by_product_id_only() {
     let txn = db.begin().await.expect("begin");
 
     let req = Request::new(SearchProductRequest {
+        name_or_sku: None,
         product_id: Some(20),
         name: None,
         description: None,
@@ -327,6 +357,7 @@ async fn search_product_filters_by_name_only() {
     let txn = db.begin().await.expect("begin");
 
     let req = Request::new(SearchProductRequest {
+        name_or_sku: None,
         product_id: None,
         name: Some("Dress".to_string()),
         description: None,
@@ -380,6 +411,7 @@ async fn search_product_filters_by_category_only() {
     let txn = db.begin().await.expect("begin");
 
     let req = Request::new(SearchProductRequest {
+        name_or_sku: None,
         product_id: None,
         name: None,
         description: None,
@@ -433,6 +465,7 @@ async fn search_product_filters_by_price_range_only() {
     let txn = db.begin().await.expect("begin");
 
     let req = Request::new(SearchProductRequest {
+        name_or_sku: None,
         product_id: None,
         name: None,
         description: None,
