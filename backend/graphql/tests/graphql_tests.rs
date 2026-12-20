@@ -2317,3 +2317,34 @@ async fn test_permanently_delete_product_requires_admin_authorization() {
         err_str
     );
 }
+
+#[tokio::test]
+async fn business_settings_require_admin_access() {
+    let ctx = Context {
+        jwks: JWKSet { keys: vec![] },
+        redis_url: None,
+        auth: None,
+        request_id: None,
+        idempotency_key: None,
+        client_action: None,
+        guest_session_id: None,
+        jwt_subject: None,
+        admin_authorized: Some(false),
+        admin_resolution_source: None,
+        account_status: None,
+    };
+    for query in [
+        "{ businessSettings }",
+        r#"mutation { updateBusinessSettings(settingsJson: "{}") }"#,
+    ] {
+        let (_, errors) =
+            juniper::execute(query, None, &schema(), &juniper::Variables::new(), &ctx)
+                .await
+                .unwrap();
+        assert!(!errors.is_empty(), "non-admin access must be rejected");
+        assert!(
+            format!("{:?}", errors[0]).to_lowercase().contains("admin"),
+            "access must be denied before contacting gRPC"
+        );
+    }
+}

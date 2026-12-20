@@ -10,6 +10,59 @@ use crate::resolvers::{
     utils::{connect_grpc_client, parse_i64},
 };
 
+pub(crate) async fn business_settings() -> Result<String, GqlError> {
+    let mut client = connect_grpc_client().await?;
+    Ok(client
+        .get_business_settings(proto::proto::core::GetBusinessSettingsRequest {})
+        .await?
+        .into_inner()
+        .settings_json)
+}
+
+pub(crate) async fn update_business_settings(settings_json: String) -> Result<String, GqlError> {
+    let mut client = connect_grpc_client().await?;
+    Ok(client
+        .update_business_settings(proto::proto::core::UpdateBusinessSettingsRequest {
+            settings_json,
+        })
+        .await?
+        .into_inner()
+        .settings_json)
+}
+
+pub(crate) async fn storefront_settings() -> Result<super::schema::StorefrontSettings, GqlError> {
+    let json = business_settings().await?;
+    let settings: serde_json::Value = serde_json::from_str(&json).map_err(|_| {
+        GqlError::new(
+            "Invalid saved business settings",
+            crate::resolvers::error::Code::Internal,
+        )
+    })?;
+    let integer = |key: &str| {
+        settings
+            .get(key)
+            .and_then(|v| v.as_i64())
+            .and_then(|v| i32::try_from(v).ok())
+            .ok_or_else(|| {
+                GqlError::new(
+                    "Invalid public business settings",
+                    crate::resolvers::error::Code::Internal,
+                )
+            })
+    };
+    Ok(super::schema::StorefrontSettings {
+        cancel_window_hours: integer("cancelWindowHours")?,
+        return_window_days: integer("returnWindowDays")?,
+        pickup_delay_hours: integer("pickupDelayHours")?,
+        free_shipping_threshold_minor: integer("freeShippingThresholdMinor")?,
+        store_display_name: settings
+            .get("storeDisplayName")
+            .and_then(|v| v.as_str())
+            .unwrap_or("Sudatta's")
+            .to_string(),
+    })
+}
+
 fn settings_response_to_gql(row: AbandonedCartSettingsResponse) -> AbandonedCartSettings {
     AbandonedCartSettings {
         enabled: row.enabled,

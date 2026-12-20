@@ -10,7 +10,7 @@ import { StorefrontLiveSearch } from "@/components/storefront-live-search";
 import { DesktopNavDropdown } from "@/components/desktop-nav-dropdown";
 import { cn } from "@/lib/utils";
 import { setPendingHomeSection } from "@/hooks/use-scroll-to";
-import { freeShippingThresholdMinor } from "@/lib/env/public";
+import { useStorefrontSettings } from "@/context/storefront-settings-context";
 
 const NAV_LINKS = [
   { type: "section", id: "top", label: "Home" },
@@ -22,10 +22,6 @@ const NAV_LINKS = [
   { type: "route", href: "/about", label: "About Us" },
 ] as const;
 
-const thresholdMinor = freeShippingThresholdMinor();
-const thresholdRupees = thresholdMinor / 100;
-const thresholdDisplay = `₹${thresholdRupees.toLocaleString("en-IN")}`;
-const BANNER_TEXT = `FREE SHIPPING ON ALL ORDERS ABOVE ${thresholdDisplay}`;
 const BANNER_SEPARATOR = "                              ★                              ";
 
 export interface HeaderProps {
@@ -68,6 +64,10 @@ function WishlistLink({ wishCount, desktop = false }: { wishCount: number; deskt
 
 function AnnouncementBanner() {
   const [paused, setPaused] = useState(false);
+  const settings = useStorefrontSettings();
+  if (!settings) return null;
+  const threshold = settings.freeShippingThresholdMinor;
+  const BANNER_TEXT = threshold === 0 ? "FREE SHIPPING ON ALL ORDERS" : `FREE SHIPPING ON ALL ORDERS ABOVE ₹${(threshold / 100).toLocaleString("en-IN")}`;
   const segment = Array(6).fill(`${BANNER_TEXT}${BANNER_SEPARATOR}`).join("");
 
   return (

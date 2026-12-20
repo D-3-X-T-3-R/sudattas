@@ -1,3 +1,4 @@
+import { getStorefrontSettings } from "@/lib/storefront-settings-server";
 import Link from "next/link";
 import { Check, Clock3, ShieldAlert } from "lucide-react";
 import { StatusTimeline, type TimelineStep } from "@/components/status-timeline";
@@ -43,10 +44,7 @@ export default async function CheckoutSuccessPage({
 }: {
   searchParams: Promise<{ orderId?: string; payment?: string; invoice?: string }>;
 }) {
-  const cancelWindowHours = Number.parseInt((process.env.CANCEL_WINDOW_HOURS ?? "12").trim(), 10);
-  const pickupDelayHours = Number.parseInt((process.env.PICKUP_DELAY_HOURS ?? "48").trim(), 10);
-  const normalizedCancelWindowHours = Number.isFinite(cancelWindowHours) && cancelWindowHours > 0 ? cancelWindowHours : 12;
-  const normalizedPickupDelayHours = Number.isFinite(pickupDelayHours) && pickupDelayHours > 0 ? pickupDelayHours : 48;
+  const { cancelWindowHours: normalizedCancelWindowHours, pickupDelayHours: normalizedPickupDelayHours } = await getStorefrontSettings();
 
   const params = await searchParams;
   const orderId = params.orderId?.trim() ?? "";

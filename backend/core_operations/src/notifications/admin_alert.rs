@@ -1,4 +1,4 @@
-//! Admin alerts: a plain email to `ADMIN_NOTIFY_EMAILS` and an ntfy push to `NTFY_TOPIC`, each
+//! Admin alerts: a plain email to saved admin recipients and an ntfy push to `NTFY_TOPIC`, each
 //! driven by its own outbox event (`AdminOrderEmail` / `AdminOrderPush`) so a failing channel
 //! retries on its own without re-sending the customer's emails. The payload's `kind` says what
 //! happened — new paid order, customer cancellation, exchange request, or Shiprocket booking.
@@ -127,15 +127,9 @@ impl AdminAlert {
     }
 }
 
-/// Comma-separated `ADMIN_NOTIFY_EMAILS`, trimmed; empty when unset (channel disabled).
+/// Recipients from the saved business settings; empty disables the email channel.
 pub fn admin_notify_emails() -> Vec<String> {
-    std::env::var("ADMIN_NOTIFY_EMAILS")
-        .unwrap_or_default()
-        .split(',')
-        .map(str::trim)
-        .filter(|s| !s.is_empty())
-        .map(String::from)
-        .collect()
+    crate::business_settings::current().notification_emails
 }
 
 /// `NTFY_TOPIC`, or `None` when unset (channel disabled).

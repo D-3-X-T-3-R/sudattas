@@ -247,5 +247,7 @@ service GRPCServices {
     // Health / readiness (DB ping; for orchestrators)
     rpc Readiness(ReadinessRequest) returns (ReadinessResponse);
     rpc GetAbandonedCartSettings(GetAbandonedCartSettingsRequest) returns (AbandonedCartSettingsResponse);
+    rpc GetBusinessSettings(GetBusinessSettingsRequest) returns (BusinessSettingsResponse);
+    rpc UpdateBusinessSettings(UpdateBusinessSettingsRequest) returns (BusinessSettingsResponse);
     rpc UpdateAbandonedCartSettings(UpdateAbandonedCartSettingsRequest) returns (AbandonedCartSettingsResponse);
 }

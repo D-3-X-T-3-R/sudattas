@@ -1,14 +1,8 @@
+import { getStorefrontSettings } from "@/lib/storefront-settings-server";
 import { PolicyPageShell } from "@/components/policy-page-shell";
 
-export default function ShippingPolicyPage() {
-  const pickupDelayHours = Number.parseInt(
-    (process.env.PICKUP_DELAY_HOURS ?? "48").trim(),
-    10
-  );
-  const normalizedPickupDelayHours =
-    Number.isFinite(pickupDelayHours) && pickupDelayHours > 0
-      ? pickupDelayHours
-      : 48;
+export default async function ShippingPolicyPage() {
+  const { pickupDelayHours: normalizedPickupDelayHours, cancelWindowHours } = await getStorefrontSettings();
 
   return (
     <PolicyPageShell
@@ -19,7 +13,7 @@ export default function ShippingPolicyPage() {
         {
           heading: "When your order ships",
           body: [
-            "You can cancel for free within 12 hours of placing your order (see our Cancellation Policy). We hold off on booking your shipment during this window.",
+            `You can cancel for free within ${cancelWindowHours} hours of placing your order (see our Cancellation Policy). We hold off on booking your shipment during this window.`,
             `After that, we book your shipment and it's usually picked up by the courier within ${normalizedPickupDelayHours} hours, unless we need to reach out about your address.`,
           ],
         },

@@ -8,6 +8,7 @@ use serde::{Deserialize, Serialize};
 pub struct Model {
     #[sea_orm(primary_key, auto_increment = false)]
     pub setting_key: String,
+    #[sea_orm(column_type = "Text")]
     pub setting_value: String,
     pub updated_at: DateTimeUtc,
 }

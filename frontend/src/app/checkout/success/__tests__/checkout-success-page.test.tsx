@@ -1,3 +1,4 @@
+vi.mock("@/lib/storefront-settings-server", () => ({ getStorefrontSettings: vi.fn(async () => ({ cancelWindowHours: 12, returnWindowDays: 7, pickupDelayHours: 48, freeShippingThresholdMinor: 1500000, storeDisplayName: "Test store" })) }));
 import { render, screen } from "@testing-library/react";
 import CheckoutSuccessPage from "@/app/checkout/success/page";
 

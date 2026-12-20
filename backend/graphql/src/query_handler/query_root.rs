@@ -696,6 +696,19 @@ impl QueryRoot {
             .map_err(|e| e.into_field_error())
     }
 
+    async fn business_settings(context: &Context) -> FieldResult<String> {
+        require_admin(context)?;
+        app_settings::handlers::business_settings()
+            .await
+            .map_err(|e| e.into_field_error())
+    }
+
+    async fn storefront_settings() -> FieldResult<app_settings::schema::StorefrontSettings> {
+        app_settings::handlers::storefront_settings()
+            .await
+            .map_err(|e| e.into_field_error())
+    }
+
     // P2 Data retention: export current user's PII (no password)
     #[instrument(skip_all, err(Debug))]
     async fn export_my_pii(context: &Context) -> FieldResult<UserPiiExport> {

@@ -9,6 +9,7 @@ import { AdminTableCard } from "@/components/admin/admin-cards";
 import { TaxonomyManagerCard } from "@/components/admin/taxonomy-manager-card";
 import { ShippingMethodsCard } from "@/components/admin/shipping-methods-card";
 import { AbandonedCartSettingsCard } from "@/components/admin/abandoned-cart-settings-card";
+import { BusinessSettingsCard } from "@/components/admin/business-settings-card";
 import {
   fetchColors,
   createColor,
@@ -38,6 +39,7 @@ export default function AdminSettingsPage() {
 
   return (
     <AdminPageShell>
+      <div className="mb-6"><BusinessSettingsCard /></div>
       <div className="grid gap-6 lg:grid-cols-2">
         <CategoryManagerCard />
         <SizeManagerCard />

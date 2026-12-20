@@ -240,12 +240,7 @@ fn seller_info() -> SellerInfo {
         .ok()
         .map(|v| v.trim().to_string())
         .filter(|v| !v.is_empty())
-        .or_else(|| {
-            std::env::var("STORE_DISPLAY_NAME")
-                .ok()
-                .map(|v| v.trim().to_string())
-                .filter(|v| !v.is_empty())
-        })
+        .or_else(|| Some(crate::business_settings::current().store_display_name))
         .unwrap_or_else(|| DEFAULT_SELLER_NAME.to_string());
 
     let mut address_lines = Vec::new();

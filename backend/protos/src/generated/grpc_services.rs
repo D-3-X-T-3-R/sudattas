@@ -3141,6 +3141,21 @@ pub struct ReadinessResponse {
 pub struct GetAbandonedCartSettingsRequest {}
 #[derive(serde::Serialize, serde::Deserialize)]
 #[derive(Clone, Copy, PartialEq, ::prost::Message)]
+pub struct GetBusinessSettingsRequest {}
+#[derive(serde::Serialize, serde::Deserialize)]
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct BusinessSettingsResponse {
+    #[prost(string, tag = "1")]
+    pub settings_json: ::prost::alloc::string::String,
+}
+#[derive(serde::Serialize, serde::Deserialize)]
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct UpdateBusinessSettingsRequest {
+    #[prost(string, tag = "1")]
+    pub settings_json: ::prost::alloc::string::String,
+}
+#[derive(serde::Serialize, serde::Deserialize)]
+#[derive(Clone, Copy, PartialEq, ::prost::Message)]
 pub struct AbandonedCartSettingsResponse {
     #[prost(bool, tag = "1")]
     pub enabled: bool,
@@ -7544,6 +7559,61 @@ pub mod grpc_services_client {
                 );
             self.inner.unary(req, path, codec).await
         }
+        pub async fn get_business_settings(
+            &mut self,
+            request: impl tonic::IntoRequest<super::GetBusinessSettingsRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::BusinessSettingsResponse>,
+            tonic::Status,
+        > {
+            self.inner
+                .ready()
+                .await
+                .map_err(|e| {
+                    tonic::Status::unknown(
+                        format!("Service was not ready: {}", e.into()),
+                    )
+                })?;
+            let codec = tonic::codec::ProstCodec::default();
+            let path = http::uri::PathAndQuery::from_static(
+                "/grpc_services.GRPCServices/GetBusinessSettings",
+            );
+            let mut req = request.into_request();
+            req.extensions_mut()
+                .insert(
+                    GrpcMethod::new("grpc_services.GRPCServices", "GetBusinessSettings"),
+                );
+            self.inner.unary(req, path, codec).await
+        }
+        pub async fn update_business_settings(
+            &mut self,
+            request: impl tonic::IntoRequest<super::UpdateBusinessSettingsRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::BusinessSettingsResponse>,
+            tonic::Status,
+        > {
+            self.inner
+                .ready()
+                .await
+                .map_err(|e| {
+                    tonic::Status::unknown(
+                        format!("Service was not ready: {}", e.into()),
+                    )
+                })?;
+            let codec = tonic::codec::ProstCodec::default();
+            let path = http::uri::PathAndQuery::from_static(
+                "/grpc_services.GRPCServices/UpdateBusinessSettings",
+            );
+            let mut req = request.into_request();
+            req.extensions_mut()
+                .insert(
+                    GrpcMethod::new(
+                        "grpc_services.GRPCServices",
+                        "UpdateBusinessSettings",
+                    ),
+                );
+            self.inner.unary(req, path, codec).await
+        }
         pub async fn update_abandoned_cart_settings(
             &mut self,
             request: impl tonic::IntoRequest<super::UpdateAbandonedCartSettingsRequest>,
@@ -8688,6 +8758,20 @@ pub mod grpc_services_server {
             request: tonic::Request<super::GetAbandonedCartSettingsRequest>,
         ) -> std::result::Result<
             tonic::Response<super::AbandonedCartSettingsResponse>,
+            tonic::Status,
+        >;
+        async fn get_business_settings(
+            &self,
+            request: tonic::Request<super::GetBusinessSettingsRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::BusinessSettingsResponse>,
+            tonic::Status,
+        >;
+        async fn update_business_settings(
+            &self,
+            request: tonic::Request<super::UpdateBusinessSettingsRequest>,
+        ) -> std::result::Result<
+            tonic::Response<super::BusinessSettingsResponse>,
             tonic::Status,
         >;
         async fn update_abandoned_cart_settings(
@@ -16568,6 +16652,101 @@ pub mod grpc_services_server {
                     let inner = self.inner.clone();
                     let fut = async move {
                         let method = GetAbandonedCartSettingsSvc(inner);
+                        let codec = tonic::codec::ProstCodec::default();
+                        let mut grpc = tonic::server::Grpc::new(codec)
+                            .apply_compression_config(
+                                accept_compression_encodings,
+                                send_compression_encodings,
+                            )
+                            .apply_max_message_size_config(
+                                max_decoding_message_size,
+                                max_encoding_message_size,
+                            );
+                        let res = grpc.unary(method, req).await;
+                        Ok(res)
+                    };
+                    Box::pin(fut)
+                }
+                "/grpc_services.GRPCServices/GetBusinessSettings" => {
+                    #[allow(non_camel_case_types)]
+                    struct GetBusinessSettingsSvc<T: GrpcServices>(pub Arc<T>);
+                    impl<
+                        T: GrpcServices,
+                    > tonic::server::UnaryService<super::GetBusinessSettingsRequest>
+                    for GetBusinessSettingsSvc<T> {
+                        type Response = super::BusinessSettingsResponse;
+                        type Future = BoxFuture<
+                            tonic::Response<Self::Response>,
+                            tonic::Status,
+                        >;
+                        fn call(
+                            &mut self,
+                            request: tonic::Request<super::GetBusinessSettingsRequest>,
+                        ) -> Self::Future {
+                            let inner = Arc::clone(&self.0);
+                            let fut = async move {
+                                <T as GrpcServices>::get_business_settings(&inner, request)
+                                    .await
+                            };
+                            Box::pin(fut)
+                        }
+                    }
+                    let accept_compression_encodings = self.accept_compression_encodings;
+                    let send_compression_encodings = self.send_compression_encodings;
+                    let max_decoding_message_size = self.max_decoding_message_size;
+                    let max_encoding_message_size = self.max_encoding_message_size;
+                    let inner = self.inner.clone();
+                    let fut = async move {
+                        let method = GetBusinessSettingsSvc(inner);
+                        let codec = tonic::codec::ProstCodec::default();
+                        let mut grpc = tonic::server::Grpc::new(codec)
+                            .apply_compression_config(
+                                accept_compression_encodings,
+                                send_compression_encodings,
+                            )
+                            .apply_max_message_size_config(
+                                max_decoding_message_size,
+                                max_encoding_message_size,
+                            );
+                        let res = grpc.unary(method, req).await;
+                        Ok(res)
+                    };
+                    Box::pin(fut)
+                }
+                "/grpc_services.GRPCServices/UpdateBusinessSettings" => {
+                    #[allow(non_camel_case_types)]
+                    struct UpdateBusinessSettingsSvc<T: GrpcServices>(pub Arc<T>);
+                    impl<
+                        T: GrpcServices,
+                    > tonic::server::UnaryService<super::UpdateBusinessSettingsRequest>
+                    for UpdateBusinessSettingsSvc<T> {
+                        type Response = super::BusinessSettingsResponse;
+                        type Future = BoxFuture<
+                            tonic::Response<Self::Response>,
+                            tonic::Status,
+                        >;
+                        fn call(
+                            &mut self,
+                            request: tonic::Request<super::UpdateBusinessSettingsRequest>,
+                        ) -> Self::Future {
+                            let inner = Arc::clone(&self.0);
+                            let fut = async move {
+                                <T as GrpcServices>::update_business_settings(
+                                        &inner,
+                                        request,
+                                    )
+                                    .await
+                            };
+                            Box::pin(fut)
+                        }
+                    }
+                    let accept_compression_encodings = self.accept_compression_encodings;
+                    let send_compression_encodings = self.send_compression_encodings;
+                    let max_decoding_message_size = self.max_decoding_message_size;
+                    let max_encoding_message_size = self.max_encoding_message_size;
+                    let inner = self.inner.clone();
+                    let fut = async move {
+                        let method = UpdateBusinessSettingsSvc(inner);
                         let codec = tonic::codec::ProstCodec::default();
                         let mut grpc = tonic::server::Grpc::new(codec)
                             .apply_compression_config(

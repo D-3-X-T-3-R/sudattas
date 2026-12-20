@@ -1907,6 +1907,9 @@ message ReadinessResponse {
 // a generic key/value store) — DB-backed so a change here takes effect on the worker's next
 // tick with no restart, unlike the ABANDONED_CART_* env vars it falls back to when unset.
 message GetAbandonedCartSettingsRequest {}
+message GetBusinessSettingsRequest {}
+message BusinessSettingsResponse { string settings_json = 1; }
+message UpdateBusinessSettingsRequest { string settings_json = 1; }
 
 message AbandonedCartSettingsResponse {
     bool enabled = 1;

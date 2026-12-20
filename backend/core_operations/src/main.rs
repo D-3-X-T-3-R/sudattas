@@ -167,6 +167,23 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             .map_err(|e| format!("database connect failed: {e}"))?,
     );
 
+    core_operations::business_settings::initialize(shared_db.as_ref())
+        .await
+        .map_err(|e| format!("business settings initialization failed: {e}"))?;
+    let settings_db = shared_db.clone();
+    tokio::spawn(async move {
+        let mut tick = tokio::time::interval(Duration::from_secs(5));
+        loop {
+            tick.tick().await;
+            match core_operations::business_settings::load(settings_db.as_ref()).await {
+                Ok(settings) => core_operations::business_settings::publish(settings),
+                Err(error) => log::warn!(
+                    "business settings refresh failed; retaining last saved settings: {error}"
+                ),
+            }
+        }
+    });
+
     let metrics_addr = startup.grpc_metrics_addr;
     let metrics_route = warp::get()
         .and(warp::path(String::from("metrics")))

@@ -1,6 +1,8 @@
+import { getStorefrontSettings } from "@/lib/storefront-settings-server";
 import { PolicyPageShell } from "@/components/policy-page-shell";
 
-export default function ReturnsAndExchangesPage() {
+export default async function ReturnsAndExchangesPage() {
+  const { cancelWindowHours, returnWindowDays } = await getStorefrontSettings();
   return (
     <PolicyPageShell
       eyebrow="Returns & Exchanges"
@@ -10,15 +12,15 @@ export default function ReturnsAndExchangesPage() {
         {
           heading: "Cancelling your order",
           body: [
-            "You can cancel any time before the courier picks up your order, and we'll start your refund right away.",
+            `You can cancel within ${cancelWindowHours} hours of placing your order, and we'll start your refund right away.`,
             "Once it's been picked up, you can no longer cancel it yourself, but you can still refuse it at the door if you'd rather send it back.",
           ],
         },
         {
           heading: "Exchanging for a different size",
           body: [
-            "If an item is eligible for exchange, you'll see a \"Request exchange\" button on that order. You can use it within 7 days of delivery to swap for a different size of the same item for free. Only one exchange request is allowed per item.",
-            "The item should be unused, unworn, and still have its original tags and packaging. It should be in the same condition it arrived in. Exchanges are only available on certain products, and only if the size you want is in stock. If you don't see the \"Request exchange\" button on an order, that item either isn't eligible, or the 7-day window has passed.",
+            `If an item is eligible for exchange, you'll see a "Request exchange" button on that order. You can use it within ${returnWindowDays} days of delivery to swap for a different size of the same item for free. Only one exchange request is allowed per item.`,
+            `The item should be unused, unworn, and still have its original tags and packaging. It should be in the same condition it arrived in. Exchanges are only available on certain products, and only if the size you want is in stock. If you don't see the "Request exchange" button on an order, that item either isn't eligible, or the ${returnWindowDays}-day window has passed.`,
             "Once your request is approved, a courier will pick up the item from you, and we'll send your replacement as soon as we receive it back. You can follow every step right on your order page.",
           ],
         },

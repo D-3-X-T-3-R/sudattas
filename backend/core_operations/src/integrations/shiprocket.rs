@@ -35,7 +35,7 @@ pub enum ShiprocketError {
     #[error("exchange {0}'s order item no longer exists")]
     ExchangeOrderDetailNotFound(i64),
     #[error(
-        "no pickup location matching SHIPROCKET_PICKUP_LOCATION found on this Shiprocket account"
+        "no pickup location matching the saved pickup location found on this Shiprocket account"
     )]
     PickupLocationNotFound,
     #[error("order {0} is missing PublicOrderRef (database migration required)")]
@@ -77,10 +77,7 @@ struct Config {
 
 impl Config {
     fn from_env() -> Option<Self> {
-        Self::from_env_prefix("SHIPROCKET", "Primary")
-    }
-
-    fn from_env_prefix(prefix: &str, default_pickup_location: &str) -> Option<Self> {
+        let prefix = "SHIPROCKET";
         load_env_once();
         let email = std::env::var(format!("{prefix}_EMAIL"))
             .ok()?
@@ -98,37 +95,19 @@ impl Config {
             .trim()
             .trim_end_matches('/')
             .to_string();
-        let pickup_location = std::env::var(format!("{prefix}_PICKUP_LOCATION"))
-            .unwrap_or_else(|_| default_pickup_location.to_string())
-            .trim()
-            .to_string();
-        let pickup_postcode = std::env::var(format!("{prefix}_PICKUP_POSTCODE"))
-            .ok()
-            .map(|s| s.trim().to_string())
-            .filter(|s| !s.is_empty());
-        let default_weight_kg = std::env::var(format!("{prefix}_DEFAULT_WEIGHT_KG"))
-            .ok()
-            .and_then(|s| s.parse().ok())
-            .unwrap_or(0.5);
+        let settings = crate::business_settings::current();
+        let pickup_location = settings.pickup_location;
+        let pickup_postcode =
+            (!settings.pickup_postcode.is_empty()).then_some(settings.pickup_postcode);
+        let default_weight_kg = settings.default_weight_kg;
         let estimated_unit_weight_kg = std::env::var(format!("{prefix}_ESTIMATED_UNIT_WEIGHT_KG"))
             .ok()
             .and_then(|s| s.parse().ok())
             .unwrap_or(default_weight_kg);
-        let length_cm = std::env::var(format!("{prefix}_PACKAGE_LENGTH_CM"))
-            .ok()
-            .and_then(|s| s.parse().ok())
-            .unwrap_or(10.0);
-        let breadth_cm = std::env::var(format!("{prefix}_PACKAGE_BREADTH_CM"))
-            .ok()
-            .and_then(|s| s.parse().ok())
-            .unwrap_or(10.0);
-        let height_cm = std::env::var(format!("{prefix}_PACKAGE_HEIGHT_CM"))
-            .ok()
-            .and_then(|s| s.parse().ok())
-            .unwrap_or(10.0);
-        let courier_id = std::env::var(format!("{prefix}_COURIER_ID"))
-            .ok()
-            .and_then(|s| s.parse().ok());
+        let length_cm = settings.package_length_cm;
+        let breadth_cm = settings.package_breadth_cm;
+        let height_cm = settings.package_height_cm;
+        let courier_id = settings.courier_id;
         Some(Self {
             email,
             password,
@@ -422,7 +401,7 @@ pub async fn best_courier_quote_for_checkout(
 ) -> Result<Option<ShiprocketCourierQuote>, ShiprocketError> {
     let cfg = Config::from_env().ok_or(ShiprocketError::NotConfigured)?;
     let pickup_postcode = cfg.pickup_postcode.as_deref().ok_or_else(|| {
-        ShiprocketError::QuoteFailed("set SHIPROCKET_PICKUP_POSTCODE".to_string())
+        ShiprocketError::QuoteFailed("set the pickup postcode in Admin Settings".to_string())
     })?;
     let pickup: String = pickup_postcode
         .chars()
