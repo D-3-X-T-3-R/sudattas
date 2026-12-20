@@ -35,7 +35,7 @@ export function AdminGroupTabs({ tabs }: { tabs: AdminGroupTab[] }) {
   };
 
   return (
-    <AdminTabStrip activeId={selected} getPreviousId={previous} role="tablist" aria-label="Section pages">
+    <AdminTabStrip activeId={selected} getPreviousId={previous} role="tablist" aria-label="Section pages" className="max-w-none flex-nowrap whitespace-nowrap">
       {tabs.map((tab) => {
         const isActive = selected === tab.href;
         return (
@@ -45,7 +45,7 @@ export function AdminGroupTabs({ tabs }: { tabs: AdminGroupTab[] }) {
             role="tab"
             aria-selected={isActive}
             data-tab-id={tab.href}
-            className={adminTabClassName(isActive)}
+            className={adminTabClassName(isActive, "px-2.5 text-xs sm:px-4 sm:text-sm")}
           >
             {tab.label}
           </Link>

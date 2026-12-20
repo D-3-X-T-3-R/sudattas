@@ -21,8 +21,7 @@ export default function ImTheBossLayout({
       <div className="admin-root">
         <AdminTabHistoryProvider>
           <AdminShell>
-            <AdminSectionNavigation />
-            {children}
+            <AdminSectionNavigation>{children}</AdminSectionNavigation>
           </AdminShell>
         </AdminTabHistoryProvider>
       </div>

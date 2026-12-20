@@ -1256,7 +1256,7 @@ export default function AdminProductsPage() {
     <AdminPageShell
       action={
         activeTab === "view" ? (
-          <span className="inline-flex items-center gap-2 rounded-full border border-[var(--color-line)] bg-[var(--color-surface-soft)] px-4 py-2 text-sm font-semibold text-[var(--color-ink)]">
+          <span className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border border-[var(--color-line)] bg-[var(--color-surface-soft)] px-3 py-2 text-xs font-semibold text-[var(--color-ink)] sm:gap-2 sm:px-4 sm:text-sm">
             <Package className="h-4 w-4" />
             <AdminNumber value={products.length} pending={productsLoading} /> products
           </span>
