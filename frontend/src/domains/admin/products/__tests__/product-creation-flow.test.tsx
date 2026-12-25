@@ -4,7 +4,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { Dispatch, SetStateAction } from "react";
 import AdminProductsPage from "@/app/imtheboss/products/page";
 import { gqlAdmin } from "@/lib/graphqlAdmin";
-import { fetchProductsList, fetchProductById } from "@/lib/admin-queries";
+import { fetchProductsList, fetchProductById, fetchOccasions } from "@/lib/admin-queries";
 
 const toast = vi.hoisted(() => vi.fn());
 vi.mock("@/components/ui/toast", () => ({ useToast: () => ({ showToast: toast }) }));
@@ -31,6 +31,7 @@ beforeEach(() => {
   vi.mocked(gqlAdmin).mockReset();
   vi.mocked(fetchProductsList).mockResolvedValue([]);
   vi.mocked(fetchProductById).mockReset();
+  vi.mocked(fetchOccasions).mockResolvedValue([]);
   URL.createObjectURL = vi.fn(() => "blob:test-photo");
   URL.revokeObjectURL = vi.fn();
 });
@@ -108,7 +109,8 @@ it("shows blouse-piece only for sarees and sends a duplicate SKU back to its fie
 
 it("loads the saved private cost while editing and submits the new rupee amount as paise", async () => {
   const user = userEvent.setup();
-  const product = { productId: "1", name: "Existing saree", formatted: "1,000.00", amountPaise: "100000", costPricePaise: "55000", categoryId: "1", sku: "SAREE_1", careInstructions: "Hand Wash", productStatusId: "2", images: [{ imageId: "1", url: "photo.jpg" }], variantStock: [{ variantId: "1", sizeId: "free", sizeName: "Free Size", colorId: null, additionalPricePaise: "0", quantity: 3 }] };
+  const product = { productId: "1", name: "Existing saree", occasion: "Wedding", occasions: ["Wedding"], formatted: "1,000.00", amountPaise: "100000", costPricePaise: "55000", categoryId: "1", sku: "SAREE_1", careInstructions: "Hand Wash", productStatusId: "2", images: [{ imageId: "1", url: "photo.jpg" }], variantStock: [{ variantId: "1", sizeId: "free", sizeName: "Free Size", colorId: null, additionalPricePaise: "0", quantity: 3 }] };
+  vi.mocked(fetchOccasions).mockResolvedValue([{ occasionId: "1", occasionName: "Wedding" }, { occasionId: "2", occasionName: "Casual" }]);
   vi.mocked(fetchProductsList).mockResolvedValue([product]);
   vi.mocked(fetchProductById).mockResolvedValue(product);
   vi.mocked(gqlAdmin).mockImplementation(async (query) => {
@@ -125,6 +127,9 @@ it("loads the saved private cost while editing and submits the new rupee amount 
   await user.clear(cost);
   await user.type(cost, "1250.50");
   expect(screen.getByLabelText("SKU")).toHaveValue("SAREE_1");
+  await user.click(screen.getByRole("tab", { name: /Details/ }));
+  expect(screen.getByRole("checkbox", { name: "Wedding" })).toBeChecked();
+  await user.click(screen.getByRole("checkbox", { name: "Casual" }));
   // Existing variant loading uses a separate endpoint; create a valid row if none was returned.
   await user.click(screen.getByRole("tab", { name: /Size & stock/ }));
   if (!screen.queryByLabelText("Variant 1 size")) {
@@ -133,5 +138,5 @@ it("loads the saved private cost while editing and submits the new rupee amount 
     await user.type(screen.getByLabelText("Variant 1 quantity"), "3");
   }
   await user.click(screen.getByRole("button", { name: "Update", exact: true }));
-  await waitFor(() => expect(gqlAdmin).toHaveBeenCalledWith(expect.stringContaining("mutation UpdateProduct"), expect.objectContaining({ product: expect.objectContaining({ costPricePaise: "125050" }) })));
+  await waitFor(() => expect(gqlAdmin).toHaveBeenCalledWith(expect.stringContaining("mutation UpdateProduct"), expect.objectContaining({ product: expect.objectContaining({ costPricePaise: "125050", occasion: '["Wedding","Casual"]' }) })));
 });

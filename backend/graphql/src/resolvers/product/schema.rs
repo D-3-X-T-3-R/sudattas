@@ -96,8 +96,21 @@ impl Product {
         &self.weave
     }
 
-    async fn occasion(&self) -> &Option<String> {
-        &self.occasion
+    async fn occasion(&self) -> Option<String> {
+        let names = self.occasions().await;
+        if names.is_empty() {
+            None
+        } else {
+            Some(names.join(", "))
+        }
+    }
+
+    async fn occasions(&self) -> Vec<String> {
+        let value = self.occasion.as_deref().unwrap_or("").trim();
+        if value.is_empty() {
+            return vec![];
+        }
+        serde_json::from_str::<Vec<String>>(value).unwrap_or_else(|_| vec![value.to_string()])
     }
 
     async fn has_blouse_piece(&self) -> &Option<bool> {
@@ -320,6 +333,24 @@ impl PermanentlyDeleteProductResult {
 mod sku_privacy_tests {
     use super::*;
     use crate::{AuthSource, Context, JWKSet};
+
+    #[tokio::test]
+    async fn exposes_multiple_occasions_and_a_readable_legacy_display_value() {
+        let product = Product {
+            occasion: Some(r#"["Wedding","Festive"]"#.into()),
+            ..Default::default()
+        };
+        assert_eq!(product.occasions().await, vec!["Wedding", "Festive"]);
+        assert_eq!(
+            product.occasion().await.as_deref(),
+            Some("Wedding, Festive")
+        );
+        let legacy = Product {
+            occasion: Some("Wedding".into()),
+            ..Default::default()
+        };
+        assert_eq!(legacy.occasions().await, vec!["Wedding"]);
+    }
 
     #[tokio::test]
     async fn sku_with_internal_cost_is_visible_only_to_admins() {

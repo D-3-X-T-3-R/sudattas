@@ -1,3 +1,4 @@
+import { productOccasions } from "@/lib/product-occasions";
 import {
   useCallback,
   useEffect,
@@ -114,13 +115,16 @@ function cleanCatalogProducts(products: Product[]): Product[] {
 
 function buildOptions(
   products: Product[],
-  getValue: (product: Product) => string | null | undefined
+  getValue: (product: Product) => string | string[] | null | undefined
 ): FilterOption[] {
   const counts = new Map<string, number>();
   for (const product of products) {
-    const value = (getValue(product) ?? "").trim();
-    if (!value || !isPublicCatalogName(value)) continue;
-    counts.set(value, (counts.get(value) ?? 0) + 1);
+    const raw = getValue(product);
+    const values = [...new Set((Array.isArray(raw) ? raw : [raw ?? ""]).map(value => value.trim()))];
+    for (const value of values) {
+      if (!value || !isPublicCatalogName(value)) continue;
+      counts.set(value, (counts.get(value) ?? 0) + 1);
+    }
   }
   return Array.from(counts.entries())
     .map(([value, count]) => ({ value, label: value, count }))
@@ -219,7 +223,7 @@ function productMatches(product: Product, filters: {
   if (filters.selectedFabrics.length > 0 && !filters.selectedFabrics.includes(product.fabric)) {
     return false;
   }
-  if (filters.selectedOccasions.length > 0 && !filters.selectedOccasions.includes(product.occasion)) {
+  if (filters.selectedOccasions.length > 0 && !productOccasions(product).some(value => filters.selectedOccasions.includes(value))) {
     return false;
   }
   if (filters.selectedCrafts.length > 0 && !filters.selectedCrafts.includes(product.weave ?? "")) {
@@ -510,7 +514,7 @@ function useExploreFilterOptions(products: Product[], selectedCategories: string
     [products]
   );
   const occasionFilterOptions = useMemo(
-    () => buildOptions(products, (product) => product.occasion),
+    () => buildOptions(products, (product) => productOccasions(product)),
     [products]
   );
   const craftOptions = useMemo(

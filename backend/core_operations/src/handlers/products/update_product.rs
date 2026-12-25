@@ -9,6 +9,12 @@ pub async fn update_product(
     request: Request<UpdateProductRequest>,
 ) -> Result<Response<ProductsResponse>, Status> {
     let req = request.into_inner();
+    let occasion = req
+        .occasion
+        .as_deref()
+        .map(crate::product_occasions::normalize)
+        .transpose()
+        .map_err(Status::invalid_argument)?;
     let cost_price_paise = super::product_costs::required_cost(req.cost_price_paise)
         .map_err(Status::invalid_argument)?;
     let sku = crate::product_sku::for_update(
@@ -40,9 +46,8 @@ pub async fn update_product(
             .weave
             .map(|s| ActiveValue::Set(Some(crate::catalog_labels::normalize_label(&s))))
             .unwrap_or(ActiveValue::NotSet),
-        occasion: req
-            .occasion
-            .map(|s| ActiveValue::Set(Some(crate::catalog_labels::normalize_label(&s))))
+        occasion: occasion
+            .map(ActiveValue::Set)
             .unwrap_or(ActiveValue::NotSet),
         has_blouse_piece: req
             .has_blouse_piece

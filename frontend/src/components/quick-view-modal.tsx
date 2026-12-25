@@ -9,6 +9,7 @@ import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Accordion } from "@/components/ui/accordion";
 import { ProductInTheBox } from "@/components/product-in-the-box";
+import { SwipePhotoGallery } from "@/components/swipe-photo-gallery";
 import { formatProductPrice } from "@/lib/money";
 import type { Product } from "@/lib/schemas";
 import { cn } from "@/lib/utils";
@@ -35,7 +36,6 @@ function isExternalImage(src: string | undefined): boolean {
 }
 
 function QuickViewGallery({ product, images, selectedImageIndex, setSelectedImageIndex }: { product: Product; images: string[]; selectedImageIndex: number; setSelectedImageIndex: (idx: number) => void; }) {
-  const mainImage = images[selectedImageIndex] || product.image;
   return (
     <div className="flex gap-3 bg-white p-4 md:p-6">
       <div className="flex flex-col gap-2">
@@ -45,9 +45,10 @@ function QuickViewGallery({ product, images, selectedImageIndex, setSelectedImag
           </button>
         ))}
       </div>
-      <div className="relative min-h-0 flex-1 aspect-[2/3]">
-        <Image src={mainImage} alt={product.imageAlt || product.name} fill className="object-cover" sizes="(max-width: 768px) 100vw, 50vw" unoptimized={isExternalImage(mainImage)} />
-      </div>
+      <SwipePhotoGallery images={images} selectedIndex={selectedImageIndex} onSelect={setSelectedImageIndex}
+        className="min-h-0 flex-1 aspect-[2/3]"
+        renderImage={(src) => <Image src={src} alt={product.imageAlt || product.name} fill loading="eager" draggable={false}
+          className="object-cover" sizes="(max-width: 768px) 100vw, 50vw" unoptimized={isExternalImage(src)} />} />
     </div>
   );
 }
@@ -148,7 +149,7 @@ function QuickViewActions({
         <Accordion title="Product Details" defaultOpen>
           <div className="grid gap-2 text-sm">
             <div className="flex justify-between"><span>Material</span><span className="text-[var(--color-ink)]">{product.fabric}</span></div>
-            <div className="flex justify-between"><span>Occasion</span><span className="text-[var(--color-ink)]">{product.occasion}</span></div>
+            <div className="flex justify-between gap-3"><span>Occasion</span><span className="min-w-0 break-words text-right text-[var(--color-ink)]">{product.occasion}</span></div>
           </div>
         </Accordion>
         <Accordion title="Delivery & Payment"><p>Shipping, COD/prepaid eligibility, and delivery timelines are confirmed during checkout for your order and location.</p></Accordion>

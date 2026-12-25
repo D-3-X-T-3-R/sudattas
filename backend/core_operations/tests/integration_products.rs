@@ -24,6 +24,107 @@ use tonic::Request;
 
 #[tokio::test]
 #[ignore = "requires TEST_DATABASE_URL and migrated schema"]
+async fn integration_multiple_occasions_save_filter_and_clear() {
+    let db = Database::connect(&test_db_url()).await.expect("test DB");
+    let txn = db.begin().await.expect("begin");
+    let category = product_categories::ActiveModel {
+        name: ActiveValue::Set(format!(
+            "occasions_{}",
+            Utc::now().timestamp_nanos_opt().unwrap()
+        )),
+        exchange_eligible: ActiveValue::Set(0),
+        ..Default::default()
+    }
+    .insert(&txn)
+    .await
+    .unwrap();
+    let created = core_operations::handlers::products::create_product(
+        &txn,
+        Request::new(CreateProductRequest {
+            name: "Multiple occasions".into(),
+            category_id: category.category_id,
+            cost_price_paise: Some(0),
+            price_paise: 100000,
+            product_code: Some("OCCASIONS".into()),
+            occasion: Some(r#"["WEDDING","FESTIVE"]"#.into()),
+            ..Default::default()
+        }),
+    )
+    .await
+    .unwrap()
+    .into_inner()
+    .items
+    .remove(0);
+    assert_eq!(
+        created.occasion.as_deref(),
+        Some(r#"["Wedding","Festive"]"#)
+    );
+    let legacy = products::ActiveModel {
+        name: ActiveValue::Set("Legacy occasion".into()),
+        category_id: ActiveValue::Set(category.category_id),
+        cost_price_paise: ActiveValue::Set(0),
+        price_paise: ActiveValue::Set(100000),
+        occasion: ActiveValue::Set(Some("Wedding".into())),
+        ..Default::default()
+    }
+    .insert(&txn)
+    .await
+    .unwrap();
+    for (occasion, expected) in [("Festive", 1), ("Wedding", 2), ("Fest", 0)] {
+        let rows = core_operations::handlers::products::search_product(
+            &txn,
+            Request::new(SearchProductRequest {
+                category_id: Some(category.category_id),
+                occasion: Some(occasion.into()),
+                ..Default::default()
+            }),
+        )
+        .await
+        .unwrap()
+        .into_inner()
+        .items;
+        assert_eq!(rows.len(), expected, "{occasion}");
+    }
+    core_operations::handlers::products::update_product(
+        &txn,
+        Request::new(UpdateProductRequest {
+            product_id: created.product_id,
+            name: "Multiple occasions".into(),
+            category_id: category.category_id,
+            cost_price_paise: Some(0),
+            price_paise: 100000,
+            occasion: Some("[]".into()),
+            ..Default::default()
+        }),
+    )
+    .await
+    .unwrap();
+    assert!(products::Entity::find_by_id(created.product_id)
+        .one(&txn)
+        .await
+        .unwrap()
+        .unwrap()
+        .occasion
+        .is_none());
+    let rows = core_operations::handlers::products::search_product(
+        &txn,
+        Request::new(SearchProductRequest {
+            category_id: Some(category.category_id),
+            occasion: Some("Wedding".into()),
+            ..Default::default()
+        }),
+    )
+    .await
+    .unwrap()
+    .into_inner()
+    .items;
+    assert_eq!(rows.len(), 1);
+    assert_eq!(rows[0].product_id, legacy.product_id);
+    txn.rollback().await.unwrap();
+}
+
+#[tokio::test]
+#[ignore = "requires TEST_DATABASE_URL and migrated schema"]
 async fn integration_cost_price_persists_on_create_and_update() {
     let db = Database::connect(&test_db_url())
         .await

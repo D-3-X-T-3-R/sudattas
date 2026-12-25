@@ -6,7 +6,7 @@ export async function fetchAdminProductPreview(productId: string): Promise<Produ
     `query AdminProductPreview($search: SearchProduct!) {
       searchProduct(search: $search) {
         productId name description amountPaise formatted stockQuantity categoryId
-        sku slug fabric weave occasion hasBlousePiece careInstructions productStatusId
+        sku slug fabric weave occasion occasions hasBlousePiece careInstructions productStatusId
         images { imageId thumbnailUrl url }
         variantStock(includeAll: true) {
           variantId sizeId sizeName colorId colorName additionalPricePaise quantity reorderLevel

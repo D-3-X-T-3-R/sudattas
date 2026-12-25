@@ -2,6 +2,7 @@
 
 import { AdminAmount, AdminNumber } from "@/components/admin/admin-number";
 import { useMemo, useState } from "react";
+import { SwipePhotoGallery } from "@/components/swipe-photo-gallery";
 import { useQuery } from "@tanstack/react-query";
 import { fetchAdminProductPreview } from "@/lib/admin-product-preview";
 import { ProductVariantDetails } from "./product-variant-details";
@@ -49,7 +50,7 @@ export function ProductPreviewDialog({
   const preview = useProductPreview(initialProduct, open);
   const product = preview.data ?? initialProduct;
   const [selectedImageIndex, setSelectedImageIndex] = useState(0);
-  const [touchStartX, setTouchStartX] = useState<number | null>(null);
+
 
   const imageUrls = useMemo(() => {
     if (!product) return [];
@@ -67,56 +68,31 @@ export function ProductPreviewDialog({
       .filter((u) => !!u);
   }, [product]);
 
+
   if (!product) return null;
 
   const hasImages = imageUrls.length > 0;
-  const activeImage = hasImages
-    ? imageUrls[Math.min(selectedImageIndex, imageUrls.length - 1)]
-    : null;
+
 
   return (
     <Dialog open={open} onOpenChange={(next) => !next && onClose()}>
       <DialogContent title="Product preview" className="flex max-h-[calc(100dvh-1rem)] flex-col sm:max-w-2xl" contentClassName="min-h-0 overflow-y-auto">
         <div className="grid min-w-0 grid-cols-1 items-start gap-4 sm:grid-cols-2">
-          <div
-            className="relative aspect-[2/3] max-h-[55dvh] w-full touch-pan-y overflow-hidden rounded-lg border border-[var(--color-line)] bg-[var(--color-surface)] sm:max-h-[70dvh]"
-            onTouchStart={(e) => setTouchStartX(e.changedTouches[0]?.clientX ?? null)}
-            onTouchEnd={(e) => {
-              if (!hasImages || imageUrls.length <= 1 || touchStartX == null) return;
-              const endX = e.changedTouches[0]?.clientX ?? touchStartX;
-              const delta = endX - touchStartX;
-              if (delta > 40) {
-                setSelectedImageIndex((prev) =>
-                  prev === 0 ? imageUrls.length - 1 : prev - 1
-                );
-              } else if (delta < -40) {
-                setSelectedImageIndex((prev) =>
-                  prev === imageUrls.length - 1 ? 0 : prev + 1
-                );
-              }
-              setTouchStartX(null);
-            }}
-          >
-            {activeImage ? (
+          <SwipePhotoGallery images={imageUrls} selectedIndex={selectedImageIndex} onSelect={setSelectedImageIndex}
+            className="aspect-[2/3] max-h-[55dvh] w-full rounded-lg border border-[var(--color-line)] bg-[var(--color-surface)] sm:max-h-[70dvh]"
+            renderImage={(src) => (
               // eslint-disable-next-line @next/next/no-img-element
-              <img
-                src={activeImage}
-                alt={product.name}
-                className="h-full w-full object-contain"
-              />
-            ) : (
-              <div className="flex h-full items-center justify-center text-sm text-[var(--color-muted)]">
-                No image
-              </div>
-            )}
+              <img src={src} alt={product.name} draggable={false} className="h-full w-full object-contain" />
+            )}>
+            {!hasImages && <div className="flex h-full items-center justify-center text-sm text-[var(--color-muted)]">No image</div>}
             {imageUrls.length > 1 && (
               <div className="pointer-events-none absolute inset-x-0 bottom-2 flex justify-center">
                 <div className="rounded-full bg-black/40 px-2 py-0.5 text-[10px] text-white">
-                  <AdminNumber value={selectedImageIndex + 1} /> / <AdminNumber value={imageUrls.length} />
+                  <AdminNumber value={Math.min(selectedImageIndex, imageUrls.length - 1) + 1} /> / <AdminNumber value={imageUrls.length} />
                 </div>
               </div>
             )}
-          </div>
+          </SwipePhotoGallery>
           <div className="min-w-0 space-y-3 break-words">
             <div>
               <h3 className="text-xl font-semibold text-[var(--color-ink)]">

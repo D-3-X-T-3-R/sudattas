@@ -95,7 +95,7 @@ export function productErrorTarget(error: Error & { fieldErrors?: Record<string,
     [/cost[_ ]?price|cost_price_paise/i, "costPriceRupees"],
     [/\bsku\b|product[_ ]?code/i, "productCode"], [/\bslug\b/i, "slug"], [/meta[_ ]?title|seo title/i, "metaTitle"],
     [/meta[_ ]?description|seo description/i, "metaDescription"], [/care[_ ]?instructions/i, "careInstructions"],
-    [/\bcategory\b/i, "categoryId"], [/\bfabric\b/i, "fabric"], [/\bweave\b/i, "weave"], [/\boccasion\b/i, "occasion"],
+    [/\bcategory\b/i, "categoryId"], [/\bfabric\b/i, "fabric"], [/\bweave\b/i, "weave"], [/\boccasions?\b/i, "occasion"],
     [/\bname\b/i, "name"], [/\bdescription\b/i, "description"],
   ] as const) {
     if (pattern.test(message)) return { ...productFieldTarget(field)!, message };

@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/react";
+import { act, render, renderHook, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ReactNode } from "react";
 import { ExploreSection } from "@/components/explore-section";
@@ -6,7 +6,7 @@ import { useExploreFilters, type StorefrontCatalogController } from "@/domains/s
 import { PRODUCTS_SEED } from "@/lib/seed-data";
 vi.mock("@/components/scroll-reveal", () => ({ ScrollReveal: ({ children }: { children: ReactNode }) => <div>{children}</div> }));
 vi.mock("@/components/product-card", () => ({ ProductCard: ({ product }: { product: { name: string } }) => <div>{product.name}</div> }));
-const products = PRODUCTS_SEED.slice(0, 2).map((product, i) => ({ ...product, name: i ? "Medium product" : "Small product", variantStock: [{ variantId: String(i), sizeId: String(i), sizeName: i ? "M" : "S", quantity: 5 }] }));
+const products = PRODUCTS_SEED.slice(0, 2).map((product, i) => ({ ...product, occasion: i ? "Casual" : "Wedding, Festive", occasions: i ? ["Casual"] : ["Wedding", "Festive"], name: i ? "Medium product" : "Small product", variantStock: [{ variantId: String(i), sizeId: String(i), sizeName: i ? "M" : "S", quantity: 5 }] }));
 const ignoreMood = async () => {};
 function Harness() {
   const filters = useExploreFilters(products, null, ignoreMood);
@@ -43,4 +43,15 @@ it("keeps product results unchanged until APPLY and discards dismissed changes",
   expect(screen.queryByText("Medium product")).not.toBeInTheDocument();
   await user.click(within(popup).getByRole("button", { name: "APPLY" }));
   expect(screen.getByText("Medium product")).toBeInTheDocument();
+});
+
+it("matches each occasion on a product with multiple occasions", () => {
+  const { result } = renderHook(() => useExploreFilters(products, null, ignoreMood));
+  expect(result.current.occasionFilterOptions.map(option => option.value)).toEqual(["Casual", "Festive", "Wedding"]);
+  act(() => result.current.setSelectedOccasions(["Wedding"]));
+  expect(result.current.filtered.map(product => product.name)).toEqual(["Small product"]);
+  act(() => result.current.setSelectedOccasions(["Festive"]));
+  expect(result.current.filtered.map(product => product.name)).toEqual(["Small product"]);
+  act(() => result.current.setSelectedOccasions(["Casual"]));
+  expect(result.current.filtered.map(product => product.name)).toEqual(["Medium product"]);
 });

@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import React from "react";
 import { ProductDetailView } from "@/components/product-detail-view";
@@ -21,6 +21,7 @@ vi.mock("next/image", () => ({
     const { src = "", alt = "", ...rest } = props;
     delete rest.fill;
     delete rest.unoptimized;
+    delete rest.priority;
     return React.createElement("img", { src: String(src), alt: String(alt), ...rest });
   },
 }));
@@ -45,6 +46,47 @@ const product: Product = {
 };
 
 describe("ProductDetailView", () => {
+  it("moves during a short drag and animates back without changing the photo", async () => {
+    render(<ProductDetailView product={{ ...product, images: ["/first.jpg", "/second.jpg"] }}
+      wished={false} onToggleWish={vi.fn()} onAddToCart={vi.fn()} />);
+    const gallery = screen.getByRole("group", { name: "Product photos" });
+    const track = gallery.querySelector<HTMLElement>("[data-gallery-track]")!;
+    const start = { clientX: 200, clientY: 100 };
+    const end = { clientX: 175, clientY: 100 };
+    fireEvent.touchStart(gallery, { touches: [start], changedTouches: [start] });
+    fireEvent.touchMove(gallery, { touches: [end], changedTouches: [end] });
+    expect(track.style.transform).toContain("25px");
+    expect(track.style.transition).toBe("none");
+    fireEvent.touchEnd(gallery, { touches: [], changedTouches: [end] });
+    expect(track.style.transform).toContain("0px");
+    expect(track.style.transition).toContain("220ms");
+    await waitFor(() => expect(track.style.transition).toBe("none"));
+    expect(within(gallery).getByRole("img")).toHaveAttribute("src", "/first.jpg");
+  });
+  it("swipes photos in either direction while ignoring vertical scrolling and pinch gestures", async () => {
+    render(<ProductDetailView product={{ ...product, images: ["/first.jpg", "/second.jpg"] }}
+      wished={false} onToggleWish={vi.fn()} onAddToCart={vi.fn()} />);
+    const gallery = screen.getByRole("group", { name: "Product photos" });
+    const photo = within(gallery).getByRole("img");
+    const start = { clientX: 200, clientY: 100 };
+    fireEvent.touchStart(gallery, { touches: [start], changedTouches: [start] });
+    fireEvent.touchMove(gallery, { touches: [{ clientX: 50, clientY: 105 }], changedTouches: [{ clientX: 50, clientY: 105 }] });
+    expect(gallery.querySelector<HTMLElement>("[data-gallery-track]")?.style.transform).toContain("150px");
+    expect(photo).toHaveAttribute("src", "/first.jpg");
+    fireEvent.touchEnd(gallery, { touches: [], changedTouches: [{ clientX: 50, clientY: 105 }] });
+    await waitFor(() => expect(photo).toHaveAttribute("src", "/second.jpg"));
+    fireEvent.touchStart(gallery, { touches: [start], changedTouches: [start] });
+    fireEvent.touchEnd(gallery, { touches: [], changedTouches: [{ clientX: 150, clientY: 270 }] });
+    expect(photo).toHaveAttribute("src", "/second.jpg");
+    fireEvent.touchStart(gallery, { touches: [start], changedTouches: [start] });
+    fireEvent.touchMove(gallery, { touches: [start, { clientX: 100, clientY: 100 }] });
+    fireEvent.touchEnd(gallery, { touches: [], changedTouches: [{ clientX: 50, clientY: 100 }] });
+    expect(photo).toHaveAttribute("src", "/second.jpg");
+    const rightStart = { clientX: 50, clientY: 100 };
+    fireEvent.touchStart(gallery, { touches: [rightStart], changedTouches: [rightStart] });
+    fireEvent.touchEnd(gallery, { touches: [], changedTouches: [start] });
+    await waitFor(() => expect(photo).toHaveAttribute("src", "/first.jpg"));
+  });
   it.each([true, false, null])("uses the blouse-piece flag (%s) for the package contents", (included) => {
     render(<ProductDetailView product={{ ...product, hasBlousePiece: included }}
       wished={false} onToggleWish={vi.fn()} onAddToCart={vi.fn()} />);

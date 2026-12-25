@@ -1,4 +1,5 @@
 "use client";
+import { productOccasions } from "@/lib/product-occasions";
 
 import { useMemo, useState } from "react";
 import Image from "next/image";
@@ -71,13 +72,16 @@ function normalizeSizeName(name: string): string {
 
 function buildOptions(
   products: CollectionCardProduct[],
-  getValue: (product: CollectionCardProduct) => string | null | undefined
+  getValue: (product: CollectionCardProduct) => string | string[] | null | undefined
 ): FilterOption[] {
   const counts = new Map<string, number>();
   for (const product of products) {
-    const value = (getValue(product) ?? "").trim();
-    if (!value) continue;
-    counts.set(value, (counts.get(value) ?? 0) + 1);
+    const raw = getValue(product);
+    const values = [...new Set((Array.isArray(raw) ? raw : [raw ?? ""]).map(value => value.trim()))];
+    for (const value of values) {
+      if (!value) continue;
+      counts.set(value, (counts.get(value) ?? 0) + 1);
+    }
   }
   return Array.from(counts.entries())
     .map(([value, count]) => ({ value, label: value, count }))
@@ -161,7 +165,7 @@ function filterMatches(product: CollectionCardProduct, selection: FilterSelectio
   }
   if (
     selection.selectedOccasions.length > 0 &&
-    !selection.selectedOccasions.includes(product.occasion)
+    !productOccasions(product).some(value => selection.selectedOccasions.includes(value))
   ) {
     return false;
   }
@@ -223,7 +227,7 @@ function useCollectionFilters(data: StorefrontCollectionPageData) {
     [data.products]
   );
   const occasionOptions = useMemo(
-    () => buildOptions(data.products, (product) => product.occasion),
+    () => buildOptions(data.products, (product) => productOccasions(product)),
     [data.products]
   );
   const craftOptions = useMemo(

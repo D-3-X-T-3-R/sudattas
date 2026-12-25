@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { ProductPreviewDialog } from "../components/product-preview-dialog";
@@ -32,6 +32,22 @@ beforeEach(() => {
   vi.spyOn(window, "matchMedia").mockImplementation((query) => ({ ...matchMedia(query), matches: true }));
 });
 afterEach(() => { vi.restoreAllMocks(); });
+
+it("swipes the admin product photo and ignores a vertical scroll", async () => {
+  vi.mocked(fetchAdminProductPreview).mockResolvedValue({ ...freshProduct, images: [{ imageId: "1", url: "/first.jpg" }, { imageId: "2", url: "/second.jpg" }] });
+  renderPreview();
+  const gallery = screen.getByRole("group", { name: "Product photos" });
+  await waitFor(() => expect(within(gallery).getByRole("img")).toHaveAttribute("src", "/first.jpg?v=1"));
+  const start = { clientX: 200, clientY: 100 };
+  fireEvent.touchStart(gallery, { touches: [start], changedTouches: [start] });
+  fireEvent.touchMove(gallery, { touches: [{ clientX: 50, clientY: 105 }], changedTouches: [{ clientX: 50, clientY: 105 }] });
+  expect(gallery.querySelector<HTMLElement>("[data-gallery-track]")?.style.transform).toContain("150px");
+  fireEvent.touchEnd(gallery, { touches: [], changedTouches: [{ clientX: 50, clientY: 105 }] });
+  await waitFor(() => expect(within(gallery).getByRole("img")).toHaveAttribute("src", "/second.jpg?v=2"));
+  fireEvent.touchStart(gallery, { touches: [start], changedTouches: [start] });
+  fireEvent.touchEnd(gallery, { touches: [], changedTouches: [{ clientX: 150, clientY: 270 }] });
+  expect(within(gallery).getByRole("img")).toHaveAttribute("src", "/second.jpg?v=2");
+});
 
 it("shows current stock and complete variant prices, including every free-size color", async () => {
   vi.mocked(fetchAdminProductPreview).mockResolvedValue(freshProduct);

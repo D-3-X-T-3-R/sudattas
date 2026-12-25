@@ -40,6 +40,7 @@ function mapToStorefrontProduct(
     reviews: 0,
     fabric: row.fabric ?? "",
     occasion: row.occasion ?? "",
+    occasions: row.occasions ?? undefined,
     hasBlousePiece: row.hasBlousePiece ?? null,
     description: row.description ?? "",
     image: imageUrl,

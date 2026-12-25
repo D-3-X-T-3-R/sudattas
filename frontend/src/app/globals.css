@@ -561,7 +561,7 @@ body::before {
 
 .announcement-marquee {
   width: max-content;
-  animation: announcement-marquee 40s linear infinite;
+  animation: announcement-marquee 60s linear infinite;
   will-change: transform;
 }
 

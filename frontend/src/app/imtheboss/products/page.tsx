@@ -1,4 +1,5 @@
 "use client";
+import { encodeOccasions, occasionValues, productOccasions } from "@/lib/product-occasions";
 import { previewProductSku, MAX_PRODUCT_CODE_LENGTH } from "@/lib/product-sku";
 /* eslint-disable max-lines */
 /* eslint-disable max-lines-per-function */
@@ -488,7 +489,7 @@ export default function AdminProductsPage() {
       if (payload.slug?.trim()) product.slug = payload.slug.trim();
       if (payload.fabric?.trim()) product.fabric = payload.fabric.trim();
       if (payload.weave?.trim()) product.weave = payload.weave.trim();
-      if (payload.occasion?.trim()) product.occasion = payload.occasion.trim();
+      if (payload.occasion !== undefined) product.occasion = payload.occasion;
       if (payload.hasBlousePiece !== undefined) product.hasBlousePiece = payload.hasBlousePiece;
       if (payload.careInstructions?.trim()) product.careInstructions = payload.careInstructions.trim();
       if (payload.productStatusId?.trim()) product.productStatusId = payload.productStatusId.trim();
@@ -591,7 +592,7 @@ export default function AdminProductsPage() {
       if (payload.slug?.trim()) product.slug = payload.slug.trim();
       if (payload.fabric?.trim()) product.fabric = payload.fabric.trim();
       if (payload.weave?.trim()) product.weave = payload.weave.trim();
-      if (payload.occasion?.trim()) product.occasion = payload.occasion.trim();
+      if (payload.occasion !== undefined) product.occasion = payload.occasion;
       if (payload.hasBlousePiece !== undefined) product.hasBlousePiece = payload.hasBlousePiece;
       if (payload.careInstructions?.trim()) product.careInstructions = payload.careInstructions.trim();
       if (payload.productStatusId?.trim()) product.productStatusId = payload.productStatusId.trim();
@@ -1015,7 +1016,7 @@ export default function AdminProductsPage() {
         slug: slug || undefined,
         fabric: normalizeCatalogLabel(fabric) || undefined,
         weave: normalizeCatalogLabel(weave) || undefined,
-        occasion: normalizeCatalogLabel(occasion) || undefined,
+        occasion: encodeOccasions(occasionValues(occasion)),
         hasBlousePiece: isSareeCategory(categories.find((category) => category.categoryId === categoryId)?.name) ? hasBlousePiece : false,
         careInstructions: careInstructions || undefined,
         productStatusId: productStatusId || undefined,
@@ -1039,7 +1040,7 @@ export default function AdminProductsPage() {
         slug: slug || undefined,
         fabric: normalizeCatalogLabel(fabric) || undefined,
         weave: normalizeCatalogLabel(weave) || undefined,
-        occasion: normalizeCatalogLabel(occasion) || undefined,
+        occasion: encodeOccasions(occasionValues(occasion)),
         hasBlousePiece: isSareeCategory(categories.find((category) => category.categoryId === categoryId)?.name) ? hasBlousePiece : false,
         careInstructions: careInstructions || undefined,
         productStatusId: productStatusId || undefined,
@@ -1225,7 +1226,7 @@ export default function AdminProductsPage() {
       slug: product.slug ?? "",
       fabric: product.fabric ?? "",
       weave: product.weave ?? "",
-      occasion: product.occasion ?? "",
+      occasion: encodeOccasions(productOccasions(product)),
       hasBlousePiece: product.hasBlousePiece ?? true,
       careInstructions: product.careInstructions ?? "",
       productStatusId: product.productStatusId ?? "",
@@ -1715,7 +1716,7 @@ export default function AdminProductsPage() {
                   }}
                 />
                 <ProductTaxonomySelect
-                  field="occasion" value={form.occasion} options={occasions.map((item) => item.occasionName)}
+                  field="occasion" multiple value={form.occasion} options={occasions.map((item) => item.occasionName)}
                   onChange={(value) => setFormField("occasion", value)}
                   onAdd={async (name) => {
                     const item = await createOccasion(name);

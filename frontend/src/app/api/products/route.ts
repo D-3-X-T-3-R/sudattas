@@ -61,6 +61,7 @@ function mapToStorefrontProduct(
     fabric: row.fabric ?? "",
     weave: row.weave ?? "",
     occasion: row.occasion ?? "",
+    occasions: row.occasions ?? undefined,
     hasBlousePiece: row.hasBlousePiece ?? null,
     stockQuantity: row.stockQuantity ?? null,
     description: row.description ?? "",

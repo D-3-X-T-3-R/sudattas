@@ -67,6 +67,7 @@ function mapToStorefrontProduct(
     reviews: ratingSummary?.count ?? 0,
     fabric: row.fabric ?? "",
     occasion: row.occasion ?? "",
+    occasions: row.occasions ?? undefined,
     hasBlousePiece: row.hasBlousePiece ?? null,
     description: row.description ?? "",
     careInstructions: row.careInstructions ?? undefined,

@@ -38,7 +38,7 @@ const CATEGORIES_QUERY = `query Categories { searchCategory(search: {}) { catego
 const PRODUCTS_QUERY = `query SearchProductsList($search: SearchProduct!) {
   searchProduct(search: $search) {
     productId name description amountPaise formatted stockQuantity categoryId
-    sku slug fabric weave occasion hasBlousePiece careInstructions productStatusId metaTitle metaDescription
+    sku slug fabric weave occasion occasions hasBlousePiece careInstructions productStatusId metaTitle metaDescription
     images { imageId thumbnailUrl url }
     variantStock { variantId sizeId sizeName colorId additionalPricePaise quantity }
   }
@@ -47,7 +47,7 @@ const PRODUCTS_QUERY = `query SearchProductsList($search: SearchProduct!) {
 const PRODUCT_BY_ID_QUERY = `query ProductById($search: SearchProduct!) {
   searchProduct(search: $search) {
     productId name description amountPaise formatted stockQuantity categoryId
-    sku slug fabric weave occasion hasBlousePiece careInstructions productStatusId metaTitle metaDescription
+    sku slug fabric weave occasion occasions hasBlousePiece careInstructions productStatusId metaTitle metaDescription
     images { imageId thumbnailUrl url }
     variantStock { variantId sizeId sizeName colorId additionalPricePaise quantity }
   }

@@ -46,6 +46,7 @@ export interface ProductListRow {
   fabric?: string | null;
   weave?: string | null;
   occasion?: string | null;
+  occasions?: string[] | null;
   hasBlousePiece?: boolean | null;
   careInstructions?: string | null;
   productStatusId?: string | null;

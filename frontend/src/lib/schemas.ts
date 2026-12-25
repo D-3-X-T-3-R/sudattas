@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { MAX_SKU_COST_PAISE, PRODUCT_CODE_PATTERN } from "@/lib/product-sku";
 import { rupeesInputToPaise } from "@/lib/money";
+import { occasionValues, MAX_PRODUCT_OCCASIONS } from "@/lib/product-occasions";
 import {
   BACKEND_MAX_META_DESCRIPTION_LEN,
   BACKEND_MAX_META_TITLE_LEN,
@@ -23,6 +24,7 @@ export const productSchema = z.object({
   fabric: z.string(),
   weave: z.string().optional(),
   occasion: z.string(),
+  occasions: z.array(z.string()).optional(),
   hasBlousePiece: z.boolean().nullable().optional(),
   stockQuantity: z.string().nullable().optional(),
   description: z.string(),
@@ -107,7 +109,7 @@ export const adminProductFormSchema = z.object({
     .or(z.literal("")),
   fabric: z.string().optional(),
   weave: z.string().optional(),
-  occasion: z.string().optional(),
+  occasion: z.string().optional().refine(value => occasionValues(value).length <= MAX_PRODUCT_OCCASIONS, "Choose up to 20 occasions"),
   hasBlousePiece: z.boolean().optional(),
   careInstructions: z.string().trim().min(1, "Care instructions are required")
     .refine((value) => !value || value === "Dry Wash Only" || value === "Hand Wash", "Choose Dry Wash Only or Hand Wash"),

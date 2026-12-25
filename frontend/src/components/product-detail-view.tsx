@@ -12,6 +12,7 @@ import { ScrollCarousel } from "@/components/ui/carousel";
 import { Kicker, SectionHeading } from "@/components/ui/typography";
 import { ProductCard } from "@/components/product-card";
 import { ProductInTheBox } from "@/components/product-in-the-box";
+import { SwipePhotoGallery } from "@/components/swipe-photo-gallery";
 // Reviews/ratings are disabled in the frontend for now (backend + component kept intact —
 // see product-rating-widget.tsx — re-enable by uncommenting this import and its usage below).
 // import { ProductRatingWidget } from "@/components/product-rating-widget";
@@ -45,13 +46,11 @@ function getStockForSize(variantStock: VariantStockRow[], sizeName: string): num
 
 function ProductGallery({
   images,
-  mainImage,
   productName,
   selectedImageIndex,
   setSelectedImageIndex,
 }: {
   images: string[];
-  mainImage: string;
   productName: string;
   selectedImageIndex: number;
   setSelectedImageIndex: (value: number) => void;
@@ -84,17 +83,10 @@ function ProductGallery({
         ))}
       </div>
 
-      <div id="pdp-main-image" className="order-1 relative aspect-[2/3] overflow-hidden rounded-[var(--radius-md)] border border-[var(--color-line)] bg-[var(--color-surface-soft)] shadow-[var(--shadow-soft)] md:order-2">
-        <Image
-          src={mainImage}
-          alt={productName}
-          fill
-          priority
-          className="object-cover"
-          sizes="(max-width: 768px) 100vw, 50vw"
-          unoptimized={bypassProductImageOptimization(mainImage)}
-        />
-      </div>
+      <SwipePhotoGallery id="pdp-main-image" images={images} selectedIndex={selectedImageIndex} onSelect={setSelectedImageIndex}
+        className="order-1 aspect-[2/3] rounded-[var(--radius-md)] border border-[var(--color-line)] bg-[var(--color-surface-soft)] shadow-[var(--shadow-soft)] md:order-2"
+        renderImage={(src, active) => <Image src={src} alt={productName} fill priority={active} loading="eager" draggable={false}
+          className="object-cover" sizes="(max-width: 768px) 100vw, 50vw" unoptimized={bypassProductImageOptimization(src)} />} />
     </div>
   );
 }
@@ -110,7 +102,7 @@ function ProductDetails({ product }: { product: Product }) {
           </div>
           <div className="flex justify-between gap-2">
             <span>Occasion</span>
-            <span className="text-[var(--color-ink)]">{product.occasion || "N/A"}</span>
+            <span className="min-w-0 break-words text-right text-[var(--color-ink)]">{product.occasion || "N/A"}</span>
           </div>
         </div>
         {product.description ? <p className="mt-3 leading-relaxed">{product.description}</p> : null}
@@ -207,14 +199,12 @@ export function ProductDetailView({
     return list.filter(Boolean).length ? list : [product.image || ""];
   }, [product]);
 
-  const mainImage = images[selectedImageIndex] || product.image;
 
   return (
     <>
     <section className="grid gap-8 md:grid-cols-[3fr_2fr] md:items-start md:gap-10 lg:gap-14">
       <ProductGallery
         images={images}
-        mainImage={mainImage}
         productName={product.imageAlt || product.name}
         selectedImageIndex={selectedImageIndex}
         setSelectedImageIndex={setSelectedImageIndex}

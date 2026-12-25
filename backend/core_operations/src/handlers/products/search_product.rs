@@ -1,6 +1,7 @@
 use crate::handlers::db_errors::map_db_error_to_status;
 use core_db_entities::entity::{product_mood_mapping, products};
 use proto::proto::core::{ProductResponse, ProductsResponse, SearchProductRequest};
+use sea_orm::sea_query::Expr;
 use sea_orm::{
     ColumnTrait, Condition, DatabaseTransaction, EntityTrait, QueryFilter, QuerySelect, QueryTrait,
 };
@@ -78,7 +79,13 @@ pub async fn search_product(
         .apply_if(req.fabric, |q, v| q.filter(products::Column::Fabric.eq(v)))
         .apply_if(req.weave, |q, v| q.filter(products::Column::Weave.eq(v)))
         .apply_if(req.occasion, |q, v| {
-            q.filter(products::Column::Occasion.eq(v))
+            let name = crate::catalog_labels::normalize_label(&v);
+            q.filter(Condition::any()
+                .add(products::Column::Occasion.eq(name.clone()))
+                .add(Expr::cust_with_values(
+                    "CASE WHEN JSON_VALID(`Products`.`occasion`) THEN JSON_CONTAINS(`Products`.`occasion`, JSON_QUOTE(?)) ELSE FALSE END",
+                    [name],
+                )))
         })
         .apply_if(req.product_status_id, |q, v| {
             q.filter(products::Column::ProductStatusId.eq(v))

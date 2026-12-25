@@ -23,6 +23,7 @@ export interface CollectionCardProduct {
   fabric: string;
   weave: string;
   occasion: string;
+  occasions?: string[];
   hasBlousePiece: boolean | null;
   stockQuantity: string | null;
   variantStock: ProductVariantStockRow[];
@@ -108,6 +109,7 @@ async function loadCollectionByCategoryId(categoryId: string): Promise<Storefron
       fabric: row.fabric?.trim() ?? "",
       weave: row.weave?.trim() ?? "",
       occasion: row.occasion?.trim() ?? "",
+      occasions: row.occasions ?? undefined,
       hasBlousePiece: row.hasBlousePiece ?? null,
       stockQuantity: row.stockQuantity ?? null,
       variantStock: row.variantStock ?? [],

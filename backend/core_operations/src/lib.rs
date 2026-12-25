@@ -12,6 +12,7 @@ pub mod catalog_labels;
 pub mod money;
 pub mod observability;
 pub mod order_policy;
+pub mod product_occasions;
 pub mod product_sku;
 pub mod product_state;
 pub mod razorpay;
