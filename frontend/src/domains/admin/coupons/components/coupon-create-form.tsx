@@ -20,7 +20,10 @@ export function CouponCreateForm() {
   const [minOrderValue, setMinOrderValue] = useState("");
   const [usageLimit, setUsageLimit] = useState("");
   const [maxUsesPerCustomer, setMaxUsesPerCustomer] = useState("");
-  const [startsAt, setStartsAt] = useState(() => new Date().toISOString().slice(0, 16));
+  const [startsAt, setStartsAt] = useState(() => {
+    const now = new Date();
+    return new Date(now.getTime() - now.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
+  });
   const [endsAt, setEndsAt] = useState("");
   const [error, setError] = useState("");
 

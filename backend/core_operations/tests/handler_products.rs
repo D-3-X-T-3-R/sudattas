@@ -9,10 +9,39 @@ use sea_orm::{DatabaseBackend, MockDatabase, MockExecResult, TransactionTrait};
 use tonic::Request;
 
 #[tokio::test]
+async fn search_matches_name_or_sku_before_applying_other_filters_and_limit() {
+    use core_operations::handlers::products::search_product;
+    let db = MockDatabase::new(DatabaseBackend::MySql)
+        .append_query_results(vec![Vec::<products::Model>::new()])
+        .into_connection();
+    let txn = db.begin().await.expect("begin");
+    search_product(
+        &txn,
+        Request::new(SearchProductRequest {
+            name_or_sku: Some("SKU-42".into()),
+            category_id: Some(5),
+            limit: Some(20),
+            ..Default::default()
+        }),
+    )
+    .await
+    .expect("search");
+    txn.rollback().await.expect("rollback");
+    let log = format!("{:?}", db.into_transaction_log());
+    assert!(
+        log.contains("`Name` LIKE ? OR `Products`.`sku` LIKE ?"),
+        "{log}"
+    );
+    assert!(log.contains("AND `Products`.`CategoryID` = ?"), "{log}");
+    assert!(log.contains("LIMIT ?"), "{log}");
+}
+
+#[tokio::test]
 async fn create_product_inserts_and_returns_created_model() {
     use core_operations::handlers::products::create_product;
 
     let model = products::Model {
+        cost_price_paise: 0,
         product_id: 1,
         sku: Some("SKU-1".to_string()),
         name: "Saree".to_string(),
@@ -42,6 +71,8 @@ async fn create_product_inserts_and_returns_created_model() {
     let txn = db.begin().await.expect("begin");
 
     let req = Request::new(CreateProductRequest {
+        product_code: Some(uuid::Uuid::new_v4().simple().to_string()),
+        cost_price_paise: Some(0),
         name: "Saree".to_string(),
         description: Some("A nice saree".to_string()),
         price_paise: 99_90,
@@ -56,6 +87,7 @@ async fn create_product_inserts_and_returns_created_model() {
         product_status_id: None,
         meta_title: None,
         meta_description: None,
+        details: None,
     });
     let result = create_product(&txn, req).await;
     assert!(result.is_ok());
@@ -73,6 +105,7 @@ async fn update_product_updates_fields_and_returns_response() {
     use core_operations::handlers::products::update_product;
 
     let updated = products::Model {
+        cost_price_paise: 0,
         product_id: 2,
         sku: Some("SKU-2".to_string()),
         name: "Updated".to_string(),
@@ -102,6 +135,8 @@ async fn update_product_updates_fields_and_returns_response() {
     let txn = db.begin().await.expect("begin");
 
     let req = Request::new(UpdateProductRequest {
+        product_code: None,
+        cost_price_paise: Some(0),
         product_id: 2,
         name: "Updated".to_string(),
         description: Some("Updated desc".to_string()),
@@ -133,6 +168,7 @@ async fn delete_product_deletes_existing_and_returns_response() {
     use core_operations::handlers::products::delete_product;
 
     let model = products::Model {
+        cost_price_paise: 0,
         product_id: 3,
         sku: Some("SKU-3".to_string()),
         name: "DeleteMe".to_string(),
@@ -191,6 +227,7 @@ async fn search_product_filters_by_multiple_fields_and_pagination() {
     use core_operations::handlers::products::search_product;
 
     let model = products::Model {
+        cost_price_paise: 0,
         product_id: 4,
         sku: Some("SKU-4".to_string()),
         name: "Festive Saree".to_string(),
@@ -216,6 +253,7 @@ async fn search_product_filters_by_multiple_fields_and_pagination() {
     let txn = db.begin().await.expect("begin");
 
     let req = Request::new(SearchProductRequest {
+        name_or_sku: None,
         product_id: Some(4),
         name: Some("Festive".to_string()),
         description: Some("Red".to_string()),
@@ -247,6 +285,7 @@ async fn search_product_filters_by_product_id_only() {
     use core_operations::handlers::products::search_product;
 
     let model = products::Model {
+        cost_price_paise: 0,
         product_id: 20,
         sku: Some("SKU-20".to_string()),
         name: "Single".to_string(),
@@ -272,6 +311,7 @@ async fn search_product_filters_by_product_id_only() {
     let txn = db.begin().await.expect("begin");
 
     let req = Request::new(SearchProductRequest {
+        name_or_sku: None,
         product_id: Some(20),
         name: None,
         description: None,
@@ -301,6 +341,7 @@ async fn search_product_filters_by_name_only() {
     use core_operations::handlers::products::search_product;
 
     let model = products::Model {
+        cost_price_paise: 0,
         product_id: 21,
         sku: Some("SKU-21".to_string()),
         name: "Cotton Dress".to_string(),
@@ -326,6 +367,7 @@ async fn search_product_filters_by_name_only() {
     let txn = db.begin().await.expect("begin");
 
     let req = Request::new(SearchProductRequest {
+        name_or_sku: None,
         product_id: None,
         name: Some("Dress".to_string()),
         description: None,
@@ -354,6 +396,7 @@ async fn search_product_filters_by_category_only() {
     use core_operations::handlers::products::search_product;
 
     let model = products::Model {
+        cost_price_paise: 0,
         product_id: 22,
         sku: Some("SKU-22".to_string()),
         name: "CategoryOnly".to_string(),
@@ -379,6 +422,7 @@ async fn search_product_filters_by_category_only() {
     let txn = db.begin().await.expect("begin");
 
     let req = Request::new(SearchProductRequest {
+        name_or_sku: None,
         product_id: None,
         name: None,
         description: None,
@@ -407,6 +451,7 @@ async fn search_product_filters_by_price_range_only() {
     use core_operations::handlers::products::search_product;
 
     let model = products::Model {
+        cost_price_paise: 0,
         product_id: 23,
         sku: Some("SKU-23".to_string()),
         name: "PriceRange".to_string(),
@@ -432,6 +477,7 @@ async fn search_product_filters_by_price_range_only() {
     let txn = db.begin().await.expect("begin");
 
     let req = Request::new(SearchProductRequest {
+        name_or_sku: None,
         product_id: None,
         name: None,
         description: None,
@@ -460,6 +506,7 @@ async fn get_products_by_id_returns_matching_products() {
     use core_operations::handlers::products::get_product_by_ids::get_products_by_id;
 
     let p1 = products::Model {
+        cost_price_paise: 0,
         product_id: 10,
         sku: Some("SKU-10".to_string()),
         name: "P1".to_string(),
@@ -479,6 +526,7 @@ async fn get_products_by_id_returns_matching_products() {
         updated_at: None,
     };
     let p2 = products::Model {
+        cost_price_paise: 0,
         product_id: 11,
         ..p1.clone()
     };
@@ -511,6 +559,7 @@ async fn permanently_delete_product_rejects_when_order_history_exists() {
     use proto::proto::core::PermanentlyDeleteProductRequest;
 
     let product = products::Model {
+        cost_price_paise: 0,
         product_id: 42,
         sku: Some("SKU-42".to_string()),
         name: "Kanjivaram Saree".to_string(),

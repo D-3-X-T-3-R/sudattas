@@ -45,15 +45,27 @@ pub fn paise_checked_mul(price_paise: i64, quantity: i64) -> Result<i64, &'stati
         .ok_or("paise multiplication overflow")
 }
 
-/// Format paise as a rupee string for user-facing messages (e.g. "₹2,000.00" is NOT produced —
-/// no thousands separator, just "₹2000.00"). Never surface raw paise counts in customer-facing
-/// text; this is the one place callers should reach for when building such a message.
+/// Group whole rupees using the Indian system: 1,000; 1,00,000; 1,00,00,000.
+pub fn format_inr_major(value: u64) -> String {
+    let digits = value.to_string();
+    let mut out = String::with_capacity(digits.len() + digits.len() / 2);
+    for (index, digit) in digits.chars().enumerate() {
+        let remaining = digits.len() - index;
+        if index > 0 && (remaining == 3 || (remaining > 3 && remaining % 2 == 1)) {
+            out.push(',');
+        }
+        out.push(digit);
+    }
+    out
+}
+
+/// Format paise for user-facing messages, including Indian digit grouping.
 pub fn format_inr_paise(paise: i64) -> String {
     let sign = if paise < 0 { "-" } else { "" };
     let abs = paise.unsigned_abs();
     let rupees = abs / 100;
     let sub = abs % 100;
-    format!("{sign}₹{rupees}.{sub:02}")
+    format!("{sign}₹{}.{sub:02}", format_inr_major(rupees))
 }
 
 #[cfg(test)]
@@ -64,7 +76,9 @@ mod tests {
     /// format_inr_paise: whole rupees, sub-rupee paise, and negative amounts all render correctly.
     #[test]
     fn format_inr_paise_renders_rupees_not_paise() {
-        assert_eq!(format_inr_paise(200000), "₹2000.00");
+        assert_eq!(format_inr_paise(200000), "₹2,000.00");
+        assert_eq!(format_inr_paise(123456789), "₹12,34,567.89");
+        assert_eq!(format_inr_paise(-12345678), "-₹1,23,456.78");
         assert_eq!(format_inr_paise(5000), "₹50.00");
         assert_eq!(format_inr_paise(50), "₹0.50");
         assert_eq!(format_inr_paise(0), "₹0.00");

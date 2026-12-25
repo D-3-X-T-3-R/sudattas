@@ -1,8 +1,9 @@
 "use client";
 
+import { AdminAmount, AdminNumber } from "@/components/admin/admin-number";
 import { Pencil, Trash2, RotateCcw, Package, Ban } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Spinner } from "@/components/ui/loading";
+import { CardsSkeleton } from "@/components/ui/skeleton";
 import type { ProductListRow } from "@/lib/admin-queries";
 import { AdminTableCard } from "@/components/admin/admin-cards";
 import { StatusBadge } from "@/components/admin/status-badge";
@@ -58,9 +59,7 @@ export function ProductsGridCard({
       ) : null}
 
       {productsLoading && !productsError ? (
-        <div className="flex justify-center py-8">
-          <Spinner />
-        </div>
+        <CardsSkeleton className="sm:grid-cols-3 lg:grid-cols-4" count={8} actions />
       ) : null}
 
       {!productsLoading && !productsError && products.length === 0 ? (
@@ -78,7 +77,7 @@ export function ProductsGridCard({
                 key={p.productId}
                 className="overflow-hidden rounded-xl border border-[var(--color-line)] bg-white"
               >
-                <button type="button" onClick={() => onOpenProduct(p)} className="block w-full text-left">
+                <button type="button" aria-label={`View ${p.name} details`} onClick={() => onOpenProduct(p)} className="block w-full text-left">
                   <div className="aspect-[2/3] w-full bg-[var(--color-surface-soft)]">
                     {thumb ? (
                       // eslint-disable-next-line @next/next/no-img-element
@@ -93,7 +92,7 @@ export function ProductsGridCard({
 
                 <div className="space-y-1.5 border-t border-[var(--color-line)] p-3.5">
                   <div className="flex items-start justify-between gap-2">
-                    <p className="line-clamp-1 text-[15px] font-semibold text-[var(--color-ink)]">{p.name}</p>
+                    <button type="button" onClick={() => onOpenProduct(p)} className="line-clamp-1 text-left text-[15px] font-semibold text-[var(--color-ink)] hover:underline focus-visible:outline-2 focus-visible:outline-offset-2">{p.name}</button>
                     <StatusBadge
                       label={getProductStatusLabel(p.productStatusId)}
                       className="shrink-0 px-2 py-0.5 text-xs"
@@ -102,8 +101,8 @@ export function ProductsGridCard({
                   <p className="text-sm text-[var(--color-muted)]">
                     {categoryNameById[p.categoryId ?? ""] ?? p.categoryId ?? "-"}
                   </p>
-                  <p className="text-[15px] font-medium text-[var(--color-ink)]">{p.formatted}</p>
-                  <p className="text-sm text-[var(--color-muted)]">Stock: {p.stockQuantity ?? "-"}</p>
+                  <p className="text-[15px] font-medium text-[var(--color-ink)]"><AdminAmount formatted={p.formatted} /></p>
+                  <p className="text-sm text-[var(--color-muted)]">Stock: {p.stockQuantity == null ? "-" : <AdminNumber value={p.stockQuantity} />}</p>
 
                   <div className="flex flex-col gap-2 pt-2">
                     <Button

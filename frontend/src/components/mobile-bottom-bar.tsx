@@ -1,13 +1,16 @@
 "use client";
 
 import Link from "next/link";
-import { Heart, Search, ShoppingBag, User } from "lucide-react";
+import { usePathname } from "next/navigation";
+import { Heart, Home, Search, ShoppingBag, User } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { SlidingTabIndicator } from "@/components/ui/sliding-tab-indicator";
 
 export interface MobileBottomBarProps {
   wishCount: number;
   cartCount: number;
   authenticated: boolean;
+  searchOpen?: boolean;
   onProfileOpen: () => void;
   onSearchOpen: () => void;
 }
@@ -16,17 +19,22 @@ export function MobileBottomBar({
   wishCount,
   cartCount,
   authenticated,
+  searchOpen = false,
   onProfileOpen,
   onSearchOpen,
 }: MobileBottomBarProps) {
+  const pathname = usePathname();
+  if (pathname?.startsWith("/product/")) return null;
+  const current = pathname === "/" || pathname === "/wishlist" ||
+    pathname === "/bag" || (authenticated && pathname === "/profile") ? pathname : undefined;
   const itemClass =
-    "relative flex min-h-14 min-w-0 flex-col items-center justify-center gap-1 rounded-md px-1 text-[10px] font-semibold uppercase tracking-[0.12em] text-[var(--color-ink)] transition-colors hover:bg-[var(--color-surface-soft)] hover:text-[var(--color-green)]";
+    "relative flex min-h-12 min-w-0 items-center justify-center rounded-full px-1 text-[var(--color-ink)] transition-colors hover:bg-[var(--color-surface-soft)] hover:text-[var(--color-green)] aria-[current=page]:hover:bg-transparent aria-expanded:hover:bg-transparent";
   const iconWrapClass =
     "relative inline-flex h-6 w-6 items-center justify-center";
 
   return (
     <nav
-      className="mobile-bottom-bar fixed z-40 rounded-2xl border border-[var(--color-line)] bg-[var(--color-surface)]/98 shadow-[0_10px_30px_rgba(45,42,38,0.18)] backdrop-blur will-change-transform [backface-visibility:hidden] [transform:translateZ(0)] lg:hidden"
+      className="mobile-bottom-bar fixed z-40 mx-auto w-[80%] max-w-sm rounded-full border border-[var(--color-line)] bg-[var(--color-surface)]/98 shadow-[0_10px_30px_rgba(45,42,38,0.18)] backdrop-blur will-change-transform [backface-visibility:hidden] [transform:translateZ(0)] lg:hidden"
       style={{
         bottom: "calc(0.75rem + env(safe-area-inset-bottom))",
         left: "max(0.75rem, env(safe-area-inset-left))",
@@ -34,34 +42,44 @@ export function MobileBottomBar({
       }}
       aria-label="Mobile utilities"
     >
-      <div className="mx-auto grid w-full grid-cols-4 gap-1 px-2 py-1.5">
+      <div className="relative mx-auto grid w-full grid-cols-5 gap-1 px-2 py-1.5">
+        <SlidingTabIndicator
+          activeId={searchOpen ? "search" : current}
+          className="rounded-full bg-[var(--color-green)]/10"
+        />
+        <Link href="/" className={itemClass} aria-label="Home" aria-current={current === "/" ? "page" : undefined} data-tab-id="/" data-button-press>
+          <span className={iconWrapClass}>
+            <Home className="h-5 w-5" />
+          </span>
+        </Link>
+
         {authenticated ? (
-          <Link href="/profile" className={itemClass} aria-label="Profile">
+          <Link href="/profile" className={itemClass} aria-label="Profile" aria-current={current === "/profile" ? "page" : undefined} data-tab-id="/profile" data-button-press>
             <span className={iconWrapClass}>
               <User className="h-5 w-5" />
             </span>
-            <span className="truncate">Profile</span>
           </Link>
         ) : (
           <button type="button" onClick={onProfileOpen} className={itemClass} aria-label="Sign in">
             <span className={iconWrapClass}>
               <User className="h-5 w-5" />
             </span>
-            <span className="truncate">Profile</span>
           </button>
         )}
 
-        <button type="button" onClick={onSearchOpen} className={itemClass} aria-label="Search">
+        <button data-site-search data-tab-id="search" type="button" onClick={onSearchOpen} className={itemClass} aria-label="Search" aria-expanded={searchOpen}>
           <span className={iconWrapClass}>
             <Search className="h-5 w-5" />
           </span>
-          <span className="truncate">Search</span>
         </button>
 
         <Link
           href="/wishlist"
+          data-button-press
+          data-tab-id="/wishlist"
           className={cn(itemClass, wishCount > 0 && "text-[var(--color-gold)]")}
           aria-label="Wishlist"
+          aria-current={current === "/wishlist" ? "page" : undefined}
         >
           <span className={iconWrapClass}>
             <Heart className="h-5 w-5" />
@@ -71,13 +89,15 @@ export function MobileBottomBar({
               </span>
             )}
           </span>
-          <span className="truncate">Wishlist</span>
         </Link>
 
         <Link
           href="/bag"
+          data-button-press
+          data-tab-id="/bag"
           className={cn(itemClass, cartCount > 0 && "text-[var(--color-gold)]")}
           aria-label="Bag"
+          aria-current={current === "/bag" ? "page" : undefined}
         >
           <span className={iconWrapClass}>
             <ShoppingBag className="h-5 w-5" />
@@ -87,7 +107,6 @@ export function MobileBottomBar({
               </span>
             )}
           </span>
-          <span className="truncate">Bag</span>
         </Link>
       </div>
     </nav>

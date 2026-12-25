@@ -13,7 +13,7 @@ pub struct ProductImage {
     pub thumbnail_url: Option<String>,
 }
 
-#[graphql_object]
+#[graphql_object(context = crate::Context)]
 #[graphql(description = "ProductImage Data")]
 impl ProductImage {
     async fn image_id(&self) -> &String {
@@ -47,6 +47,7 @@ impl ProductImage {
     async fn product_details(&self) -> FieldResult<Vec<Product>> {
         crate::resolvers::product::handlers::search_product(
             SearchProduct {
+                name_or_sku: None,
                 product_id: Some(self.product_id.to_string()),
                 name: None,
                 description: None,

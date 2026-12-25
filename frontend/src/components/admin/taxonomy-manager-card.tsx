@@ -1,5 +1,7 @@
 "use client";
 
+import { RowsSkeleton } from "@/components/ui/skeleton";
+
 import { useState, type ReactNode } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Pencil, Trash2 } from "lucide-react";
@@ -24,6 +26,7 @@ interface TaxonomyRowProps {
   onSave: () => void;
   onCancel: () => void;
   onRequestDelete: () => void;
+  actions?: ReactNode;
 }
 
 function TaxonomyRow({
@@ -36,6 +39,7 @@ function TaxonomyRow({
   onSave,
   onCancel,
   onRequestDelete,
+  actions,
 }: TaxonomyRowProps) {
   if (isEditing) {
     return (
@@ -62,8 +66,9 @@ function TaxonomyRow({
     );
   }
   return (
-    <div className="flex items-center gap-2 p-2.5">
+    <div className="flex flex-wrap items-center gap-2 p-2.5">
       <span className="min-w-0 flex-1 truncate text-[15px] text-[var(--color-ink)]">{item.name}</span>
+      {actions}
       <button
         type="button"
         onClick={onBeginEdit}
@@ -98,6 +103,8 @@ interface TaxonomyManagerCardProps {
   onCreate: (name: string) => Promise<unknown>;
   onUpdate: (id: string, name: string) => Promise<unknown>;
   onDelete: (id: string) => Promise<void>;
+  headerContent?: ReactNode;
+  renderItemActions?: (item: TaxonomyItem) => ReactNode;
 }
 
 /**
@@ -117,6 +124,8 @@ export function TaxonomyManagerCard({
   onCreate,
   onUpdate,
   onDelete,
+  headerContent,
+  renderItemActions,
 }: TaxonomyManagerCardProps) {
   const queryClient = useQueryClient();
   const { showToast } = useToast();
@@ -147,7 +156,7 @@ export function TaxonomyManagerCard({
       setEditingId(null);
       setEditingName("");
       setManageError("");
-      showToast({ title, description: `${title.replace(/s$/, "")} renamed.` });
+      showToast({ title, description: `${noun[0].toUpperCase()}${noun.slice(1)} renamed.` });
     },
     onError: (err: Error) => setManageError(err.message || `Failed to rename ${noun}.`),
   });
@@ -174,8 +183,9 @@ export function TaxonomyManagerCard({
 
   return (
     <AdminTableCard title={title} icon={icon}>
+      {headerContent}
       {isLoading ? (
-        <p className="py-4 text-center text-sm text-[var(--color-muted)]">Loading…</p>
+        <RowsSkeleton label="Loading" />
       ) : null}
       {isError ? (
         <p className="py-4 text-center text-sm text-rose-700">Could not load {title.toLowerCase()}.</p>
@@ -191,6 +201,7 @@ export function TaxonomyManagerCard({
                 <TaxonomyRow
                   key={item.id}
                   item={item}
+                  actions={renderItemActions?.(item)}
                   isEditing={editingId === item.id}
                   editingName={editingName}
                   setEditingName={(name) => {

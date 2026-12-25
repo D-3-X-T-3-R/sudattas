@@ -1,11 +1,11 @@
 "use client";
 
+import { RowsSkeleton } from "@/components/ui/skeleton";
+
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
 import { Truck } from "lucide-react";
 import { AdminPageShell } from "@/components/admin/admin-page-shell";
-import { AdminGroupTabs } from "@/components/admin/admin-group-tabs";
-import { ORDERS_GROUP_TABS } from "@/lib/admin-nav-groups";
 import { AdminTableCard } from "@/components/admin/admin-cards";
 import { StatusBadge } from "@/components/admin/status-badge";
 import { fetchOrdersList } from "@/lib/admin-queries";
@@ -50,15 +50,10 @@ export default function AdminShipmentsPage() {
   const shipments = shipmentsQuery.data ?? [];
 
   return (
-    <AdminPageShell
-      label="Shipments"
-      title="Shipments"
-      description={`Tracking across the ${RECENT_ORDERS_LIMIT} most recent orders. Create or edit a shipment from its order page.`}
-    >
-      <AdminGroupTabs tabs={ORDERS_GROUP_TABS} />
+    <AdminPageShell>
       <AdminTableCard title="Shipments" icon={<Truck className="h-4 w-4 text-[var(--color-green)]" />}>
         {isLoading ? (
-          <p className="py-8 text-center text-sm text-[var(--color-muted)]">Loading shipments…</p>
+          <RowsSkeleton label="Loading shipments" />
         ) : null}
         {isError ? (
           <p className="py-8 text-center text-sm text-rose-700">Could not load shipments.</p>
@@ -95,8 +90,8 @@ export default function AdminShipmentsPage() {
                       </Link>
                     </td>
                     <td className="py-3 pr-4 text-[var(--color-muted)]">{s.customerUserId}</td>
-                    <td className="py-3 pr-4 text-[var(--color-ink)]">{s.awbCode || "—"}</td>
-                    <td className="py-3 pr-4 text-[var(--color-ink)]">{s.carrier || "—"}</td>
+                    <td className="py-3 pr-4 text-[var(--color-ink)]">{s.awbCode || "N/A"}</td>
+                    <td className="py-3 pr-4 text-[var(--color-ink)]">{s.carrier || "N/A"}</td>
                     <td className="py-3 pr-4">
                       <StatusBadge label={s.customerTrackingStatus || s.status} />
                     </td>

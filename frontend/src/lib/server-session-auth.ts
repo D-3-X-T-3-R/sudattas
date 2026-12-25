@@ -112,7 +112,7 @@ async function callGraphqlRaw<T = unknown>(
         body: JSON.stringify({ query, variables }),
         cache: "no-store",
       },
-      { max429Retries: 1, maxNetworkRetries: 1, baseBackoffMs: 400 }
+      { max429Retries: 1, maxNetworkRetries: 1, baseBackoffMs: 400, retryUnsafeMethod: /^\s*query\b/.test(query) }
     );
     const text = await res.text();
     if (!res.ok) {

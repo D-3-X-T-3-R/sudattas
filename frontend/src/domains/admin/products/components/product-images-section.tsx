@@ -2,6 +2,7 @@
 /* eslint-disable @next/next/no-img-element */
 
 import { useState } from "react";
+import { AdminNumber } from "@/components/admin/admin-number";
 import { Button } from "@/components/ui/button";
 import type { ProductImageListItem } from "@/lib/admin-queries";
 import type { AdminReorderableImage } from "@/domains/admin/products/components/product-images-dialogs";
@@ -88,6 +89,7 @@ function ImagesToolbar({
       <p className="text-sm text-[var(--color-muted)]">Drag photos here, or</p>
       <Button
         type="button"
+        data-product-photo-picker
         variant="outline"
         className="rounded-full border-[var(--color-line)] px-5"
         onClick={() => fileInputRef.current?.click()}
@@ -272,14 +274,14 @@ export function ProductImagesSection(props: ProductImagesSectionProps) {
               <p className="text-sm font-medium text-[var(--color-ink)]">
                 Added photos
                 {orderedProductImages != null
-                  ? ` (${orderedProductImages.length})`
+                  ? <> (<AdminNumber value={orderedProductImages.length} />)</>
                   : existingProductImages.length > 0 && imagePreviews.length > 0
-                    ? ` (${existingProductImages.length} existing, ${imagePreviews.length} new)`
+                    ? <> (<AdminNumber value={existingProductImages.length} /> existing, <AdminNumber value={imagePreviews.length} /> new)</>
                     : existingProductImages.length > 0
-                      ? ` (${existingProductImages.length})`
-                      : ` (${imagePreviews.length} selected)`}
+                      ? <> (<AdminNumber value={existingProductImages.length} />)</>
+                      : <> (<AdminNumber value={imagePreviews.length} /> selected)</>}
               </p>
-              {editingProductId && (existingProductImages.length > 0 || imagePreviews.length > 0) && (
+              {(existingProductImages.length + imagePreviews.length > 1) && (
                 <Button
                   type="button"
                   variant="outline"

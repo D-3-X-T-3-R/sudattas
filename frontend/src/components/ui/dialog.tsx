@@ -34,21 +34,26 @@ const DialogContent = React.forwardRef<
     titleClassName?: string;
     showClose?: boolean;
     contentClassName?: string;
+    headerClassName?: string;
+    closeButtonClassName?: string;
+    overlayClassName?: string;
+    closeIcon?: React.ReactNode;
+    footer?: React.ReactNode;
   }
->(({ className, children, title, titleClassName, showClose = true, contentClassName, ...props }, ref) => (
+>(({ className, children, title, titleClassName, showClose = true, contentClassName, headerClassName, closeButtonClassName, overlayClassName, closeIcon, footer, ...props }, ref) => (
   <DialogPortal>
-    <DialogOverlay />
+    <DialogOverlay className={overlayClassName} />
     <DialogPrimitive.Content
       ref={ref}
       aria-describedby={undefined}
       className={cn(
-        "fixed left-1/2 top-1/2 z-50 w-[92vw] max-w-4xl -translate-x-1/2 -translate-y-1/2 overflow-hidden rounded-lg border border-[var(--color-line)] bg-[var(--color-surface)] shadow-[var(--shadow-soft)] focus:outline-none",
+        "fixed left-1/2 top-1/2 z-50 flex max-h-[calc(100dvh-2rem)] w-[92vw] max-w-4xl -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-lg border border-[var(--color-line)] bg-[var(--color-surface)] shadow-[var(--shadow-soft)] focus:outline-none",
         className
       )}
       {...props}
     >
       {(title || showClose) ? (
-        <div className="flex items-center justify-between border-b border-[var(--color-line)] px-4 py-3">
+        <div className={cn("flex shrink-0 items-center justify-between border-b border-[var(--color-line)] px-4 py-3", headerClassName)}>
           {title ? (
             <DialogPrimitive.Title
               className={cn(
@@ -63,8 +68,8 @@ const DialogContent = React.forwardRef<
           )}
           {showClose && (
             <DialogPrimitive.Close asChild>
-              <Button variant="outline" size="icon" aria-label="Close">
-                <X className="h-5 w-5" />
+              <Button variant="outline" size="icon" aria-label="Close" className={closeButtonClassName}>
+                {closeIcon ?? <X className="h-5 w-5" />}
               </Button>
             </DialogPrimitive.Close>
           )}
@@ -72,7 +77,8 @@ const DialogContent = React.forwardRef<
       ) : (
         <DialogPrimitive.Title className="sr-only">Dialog</DialogPrimitive.Title>
       )}
-      <div className={cn("p-4 sm:p-5", contentClassName)}>{children}</div>
+      <div className={cn("min-h-0 overflow-y-auto overscroll-contain p-4 sm:p-5", contentClassName)}>{children}</div>
+      {footer && <div className="shrink-0 border-t border-[var(--color-line)] bg-[var(--color-surface)] p-4 pb-[max(1rem,env(safe-area-inset-bottom))]">{footer}</div>}
     </DialogPrimitive.Content>
   </DialogPortal>
 ));

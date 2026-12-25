@@ -1,6 +1,9 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { ChartSkeleton } from "@/components/ui/skeleton";
+
+import { AdminNumber } from "@/components/admin/admin-number";
+import { useMemo, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { ResponsiveBar } from "@nivo/bar";
@@ -15,7 +18,7 @@ import {
   lastNDaysRange,
 } from "@/lib/admin-queries";
 import { formatInrFromPaise } from "@/lib/money";
-import { Filter, Flame, Boxes } from "lucide-react";
+import { Flame, Boxes } from "lucide-react";
 
 // Chart chrome tokens — shared with dashboard-charts.tsx's mark specs (hairline grid, muted axis).
 const GRID_LINE = "#e1e0d9";
@@ -73,7 +76,7 @@ export function HorizontalBarChart({
         valueFormat={valueFormat}
         tooltip={({ indexValue, value }) => (
           <div className="rounded-lg border border-[var(--color-line)] bg-white px-3.5 py-2.5 shadow-[0_8px_24px_rgba(45,42,38,0.12)]">
-            <p className="text-base font-semibold text-[var(--color-ink)]">{valueFormat(Number(value))}</p>
+            <p className="text-base font-semibold text-[var(--color-ink)]"><AdminNumber value={Number(value)} format={(n) => valueFormat(Math.round(n))} /></p>
             <p className="text-sm text-[var(--color-muted)]">{String(indexValue)}</p>
           </div>
         )}
@@ -177,7 +180,7 @@ function ListCard({
   title: string;
   icon: React.ReactNode;
   emptyText: string;
-  rows: { key: string; label: string; value: string; href?: string }[];
+  rows: { key: string; label: string; value: ReactNode; href?: string }[];
 }) {
   return (
     <Card className="rounded-2xl border-[var(--color-line)] bg-white shadow-[var(--admin-card-shadow)]">
@@ -222,6 +225,7 @@ function ListCard({
 /** Top sellers, top revenue, best categories, and stock-health call-outs for the selected date range. */
 export function DashboardProductPerformance() {
   const [rangeKey, setRangeKey] = useState<RangeKey>("30");
+  const [draftRangeKey, setDraftRangeKey] = useState<RangeKey>("30");
   const range = useMemo(() => {
     const opt = RANGE_OPTIONS.find((o) => o.key === rangeKey) ?? RANGE_OPTIONS[1];
     return lastNDaysRange(opt.days);
@@ -233,18 +237,19 @@ export function DashboardProductPerformance() {
   return (
     <div className="mt-10 space-y-4">
       <div>
-        <p className="text-base font-semibold text-[var(--color-ink)]">Product performance</p>
-        <p className="mt-1 text-sm text-[var(--color-muted)]">What&apos;s selling, and what needs attention.</p>
+        <p className="text-base font-semibold text-[var(--color-on-deep)]">Product performance</p>
+        <p className="mt-1 text-sm text-[var(--color-on-deep-muted)]">What&apos;s selling, and what needs attention.</p>
       </div>
 
-      <AdminFilterCard title="Date range" icon={<Filter className="h-4 w-4 text-[var(--color-green)]" />}>
+      <AdminFilterCard title="Date range" onOpen={() => setDraftRangeKey(rangeKey)}
+        onApply={() => setRangeKey(draftRangeKey)} onReset={() => setDraftRangeKey("30")}>
         <div className="flex flex-wrap gap-2">
           {RANGE_OPTIONS.map((opt) => (
             <Button
               key={opt.key}
               type="button"
-              variant={rangeKey === opt.key ? "default" : "outline"}
-              onClick={() => setRangeKey(opt.key)}
+              variant={draftRangeKey === opt.key ? "default" : "outline"}
+              onClick={() => setDraftRangeKey(opt.key)}
             >
               {opt.label}
             </Button>
@@ -257,7 +262,7 @@ export function DashboardProductPerformance() {
           Could not load product performance for this range.
         </div>
       ) : isLoading ? (
-        <p className="py-8 text-center text-sm text-[var(--color-muted)]">Loading product performance...</p>
+        <ChartSkeleton label="Loading product performance" />
       ) : (
         <>
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
@@ -294,7 +299,7 @@ export function DashboardProductPerformance() {
               rows={needsRestocking.map((p) => ({
                 key: p.productId,
                 label: p.name,
-                value: `${p.stockQuantity ?? 0} left`,
+                value: <><AdminNumber value={p.stockQuantity ?? 0} /> left</>,
                 href: "/imtheboss/products",
               }))}
             />
@@ -305,7 +310,7 @@ export function DashboardProductPerformance() {
               rows={fastMovers.map((p, i) => ({
                 key: `${p.label}-${i}`,
                 label: p.label,
-                value: `${p.value} sold`,
+                value: <><AdminNumber value={p.value} /> sold</>,
               }))}
             />
           </div>

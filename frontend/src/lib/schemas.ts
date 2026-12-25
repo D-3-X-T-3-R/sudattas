@@ -1,10 +1,14 @@
 import { z } from "zod";
+import { MAX_SKU_COST_PAISE, PRODUCT_CODE_PATTERN } from "@/lib/product-sku";
+import { rupeesInputToPaise } from "@/lib/money";
+import { occasionValues, MAX_PRODUCT_OCCASIONS } from "@/lib/product-occasions";
 import {
   BACKEND_MAX_META_DESCRIPTION_LEN,
   BACKEND_MAX_META_TITLE_LEN,
   BACKEND_MAX_QUANTITY_PER_ITEM,
   BACKEND_MAX_SKU_SLUG_LEN,
   rupeesInputSchema,
+  costPriceInputSchema,
 } from "@/lib/validation-schemas";
 
 export const productSchema = z.object({
@@ -20,9 +24,11 @@ export const productSchema = z.object({
   fabric: z.string(),
   weave: z.string().optional(),
   occasion: z.string(),
+  occasions: z.array(z.string()).optional(),
   hasBlousePiece: z.boolean().nullable().optional(),
   stockQuantity: z.string().nullable().optional(),
   description: z.string(),
+  careInstructions: z.string().optional(),
   /** Admin-set SEO overrides; storefront falls back to a name/description-based default when unset. */
   metaTitle: z.string().optional(),
   metaDescription: z.string().optional(),
@@ -36,6 +42,8 @@ export const productSchema = z.object({
     .array(
       z.object({
         variantId: z.string().optional(),
+        colorId: z.string().nullable().optional(),
+        additionalPricePaise: z.string().nullable().optional(),
         sizeId: z.string(),
         sizeName: z.string(),
         quantity: z.number(),
@@ -82,19 +90,14 @@ export type VerifyRazorpayPayload = z.infer<typeof verifyRazorpayPayloadSchema>;
 
 /* Admin: form and API shapes */
 export const adminProductFormSchema = z.object({
-  name: z.string().min(1, "Name is required"),
+  name: z.string().trim().min(1, "Name is required"),
   description: z.string(),
   priceRupees: rupeesInputSchema,
+  costPriceRupees: costPriceInputSchema,
   categoryId: z.string().min(1, "Please select a category"),
-  sku: z
-    .string()
-    .trim()
-    .regex(
-      new RegExp(`^[A-Za-z0-9_-]{1,${BACKEND_MAX_SKU_SLUG_LEN}}$`),
-      "SKU may only contain letters, numbers, hyphen and underscore"
-    )
-    .optional()
-    .or(z.literal("")),
+  // Populated only for an existing product; new products use the manual product code.
+  sku: z.string().trim().optional(),
+  productCode: z.string().trim().optional(),
   slug: z
     .string()
     .trim()
@@ -106,9 +109,10 @@ export const adminProductFormSchema = z.object({
     .or(z.literal("")),
   fabric: z.string().optional(),
   weave: z.string().optional(),
-  occasion: z.string().optional(),
+  occasion: z.string().optional().refine(value => occasionValues(value).length <= MAX_PRODUCT_OCCASIONS, "Choose up to 20 occasions"),
   hasBlousePiece: z.boolean().optional(),
-  careInstructions: z.string().optional(),
+  careInstructions: z.string().trim().min(1, "Care instructions are required")
+    .refine((value) => !value || value === "Dry Wash Only" || value === "Hand Wash", "Choose Dry Wash Only or Hand Wash"),
   productStatusId: z.string().optional(),
   metaTitle: z
     .string()
@@ -121,6 +125,14 @@ export const adminProductFormSchema = z.object({
       `SEO description must not exceed ${BACKEND_MAX_META_DESCRIPTION_LEN} characters`
     )
     .optional(),
+}).superRefine((form, context) => {
+  if (form.sku) return;
+  const code = form.productCode ?? "";
+  if (!code) context.addIssue({ code: "custom", path: ["productCode"], message: "Product code is required" });
+  else if (!PRODUCT_CODE_PATTERN.test(code)) context.addIssue({ code: "custom", path: ["productCode"], message: "Use only letters and numbers, up to 64 characters" });
+  if (rupeesInputToPaise(form.costPriceRupees) > MAX_SKU_COST_PAISE) {
+    context.addIssue({ code: "custom", path: ["costPriceRupees"], message: "A four-digit SKU cost code supports a cost price up to ₹99,990" });
+  }
 });
 export const adminNewCategorySchema = z.object({ name: z.string().min(1) });
 export type AdminProductForm = z.infer<typeof adminProductFormSchema>;

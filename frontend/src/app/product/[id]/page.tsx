@@ -67,7 +67,10 @@ function mapToStorefrontProduct(
     reviews: ratingSummary?.count ?? 0,
     fabric: row.fabric ?? "",
     occasion: row.occasion ?? "",
+    occasions: row.occasions ?? undefined,
+    hasBlousePiece: row.hasBlousePiece ?? null,
     description: row.description ?? "",
+    careInstructions: row.careInstructions ?? undefined,
     metaTitle: row.metaTitle ?? undefined,
     metaDescription: row.metaDescription ?? undefined,
     image: imageUrl,
@@ -133,7 +136,7 @@ export async function generateMetadata({
   const data = await getProductPageData(id);
   if (!data) {
     return {
-      title: "Product Not Found | Sudatta's",
+      title: "Product Not Found | Sudatta's Designer Boutique",
       description: "The product you are looking for does not exist.",
     };
   }

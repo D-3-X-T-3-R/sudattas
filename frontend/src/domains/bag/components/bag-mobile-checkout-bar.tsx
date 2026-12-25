@@ -1,3 +1,4 @@
+import { useEffect, useRef } from "react";
 import { INR } from "@/lib/constants";
 
 type BagMobileCheckoutBarProps = {
@@ -20,10 +21,25 @@ export function BagMobileCheckoutBar({
   onCheckout,
 }: BagMobileCheckoutBarProps) {
   const total = Math.max(0, selectedSubtotal - discountAmount + shippingAmount);
+  const bar = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const node = bar.current;
+    if (!node || !visible) return;
+    const root = document.documentElement;
+    const update = () => root.style.setProperty("--checkout-bar-height", `${node.offsetHeight}px`);
+    const observer = new ResizeObserver(update);
+    observer.observe(node);
+    update();
+    return () => {
+      observer.disconnect();
+      root.style.removeProperty("--checkout-bar-height");
+    };
+  }, [visible]);
   return (
     <div
+      ref={bar}
       aria-hidden={!visible}
-      className={`fixed bottom-[calc(5rem+env(safe-area-inset-bottom))] left-0 right-0 z-30 border-t border-[var(--color-line)] bg-[var(--color-surface)]/98 px-4 py-3 shadow-[0_-8px_22px_rgba(45,42,38,0.07)] backdrop-blur-sm transition duration-200 ease-out lg:hidden ${
+      className={`fixed bottom-[var(--mobile-dock-offset)] left-0 right-0 z-30 border-t border-[var(--color-line)] bg-[var(--color-surface)]/98 px-4 py-3 shadow-[0_-8px_22px_rgba(45,42,38,0.07)] backdrop-blur-sm transition duration-200 ease-out lg:hidden ${
         visible ? "translate-y-0 opacity-100" : "pointer-events-none translate-y-3 opacity-0"
       }`}
     >

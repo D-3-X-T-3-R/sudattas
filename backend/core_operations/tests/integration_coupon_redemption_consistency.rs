@@ -149,6 +149,7 @@ async fn seed_coupon_checkout_order(db: &DatabaseConnection, now_tag: i64) -> Co
     .expect("insert ProductCategories");
 
     let product = products::ActiveModel {
+        cost_price_paise: sea_orm::ActiveValue::Set(0),
         product_id: ActiveValue::NotSet,
         sku: ActiveValue::Set(None),
         name: ActiveValue::Set("Coupon Consistency Saree".to_string()),

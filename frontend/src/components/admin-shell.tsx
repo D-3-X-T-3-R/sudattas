@@ -1,9 +1,11 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { useLockBodyScroll } from "@/hooks/use-lock-body-scroll";
 import Link from "next/link";
 import Image from "next/image";
-import { usePathname } from "next/navigation";
+import { BRAND_LOGO_IMAGE } from "@/lib/brand-logo";
+import { useParams, usePathname } from "next/navigation";
 import { signOut } from "next-auth/react";
 import type { LucideIcon } from "lucide-react";
 import {
@@ -66,11 +68,14 @@ const NAV: NavItem[] = [
   { href: `${ADMIN_BASE}/settings`, icon: Settings, label: "Settings" },
 ];
 
-function getTitle(pathname: string): string {
+function getTitle(pathname: string, orderId?: string): string {
   const segment =
     pathname === ADMIN_BASE || pathname === `${ADMIN_BASE}/`
       ? "dashboard"
       : pathname.replace(new RegExp(`^${ADMIN_BASE}/?`), "");
+  if (segment === "orders/new") return "Create order";
+  if (segment.startsWith("orders/")) return orderId ? `Order #${orderId}` : "Order details";
+
   const titles: Record<string, string> = {
     dashboard: "Dashboard",
     orders: "Orders",
@@ -94,12 +99,45 @@ function getTitle(pathname: string): string {
 
 export function AdminShell({ children }: { children: React.ReactNode }) {
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const sidebar = useRef<HTMLElement>(null);
+  const toggle = useRef<HTMLButtonElement>(null);
+  const closeButton = useRef<HTMLButtonElement>(null);
   const pathname = usePathname() ?? "";
-  const title = getTitle(pathname);
+  const params = useParams<{ orderId?: string }>();
+  const title = getTitle(pathname, params?.orderId);
+  useLockBodyScroll(sidebarOpen);
+
+  useEffect(() => {
+    if (!sidebarOpen) return;
+    const opener = toggle.current;
+    closeButton.current?.focus();
+    const desktop = matchMedia("(width >= 48rem)");
+    const onResize = () => { if (desktop.matches) setSidebarOpen(false); };
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setSidebarOpen(false);
+      if (event.key !== "Tab") return;
+      const items = sidebar.current?.querySelectorAll<HTMLElement>("a[href], button:not([disabled])");
+      if (!items?.length) return;
+      const first = items[0];
+      const last = items[items.length - 1];
+      if (event.shiftKey ? document.activeElement === first : document.activeElement === last) {
+        event.preventDefault();
+        (event.shiftKey ? last : first).focus();
+      }
+    };
+    desktop.addEventListener("change", onResize);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      desktop.removeEventListener("change", onResize);
+      document.removeEventListener("keydown", onKeyDown);
+      if (opener?.getClientRects().length) opener.focus();
+    };
+  }, [sidebarOpen]);
 
   return (
-    <div className="flex min-h-screen bg-[var(--admin-surface)] text-[var(--foreground)]">
+    <div className="flex min-h-dvh bg-[var(--admin-surface)] text-[var(--foreground)]">
       <a
+        inert={sidebarOpen}
         href="#admin-main-content"
         className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-md focus:bg-white focus:px-3 focus:py-2 focus:text-sm focus:text-[var(--color-ink)] focus:shadow"
       >
@@ -112,38 +150,43 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
           onClick={() => setSidebarOpen(false)}
           className="fixed inset-0 z-30 bg-black/30 md:hidden"
           aria-label="Close menu"
+          tabIndex={-1}
+          aria-hidden="true"
         />
       ) : null}
 
       <aside
+        ref={sidebar}
+        role={sidebarOpen ? "dialog" : undefined}
+        aria-modal={sidebarOpen || undefined}
         aria-label="Admin sidebar"
         className={cn(
-          "fixed inset-y-0 left-0 z-40 flex w-[288px] flex-col border-r border-[var(--admin-border-subtle)] bg-[var(--admin-sidebar-bg)] transition-transform duration-200",
-          sidebarOpen ? "translate-x-0" : "-translate-x-full md:translate-x-0"
+          "fixed inset-y-0 left-0 z-40 flex w-[288px] flex-col border-r border-[var(--admin-border-subtle)] bg-[var(--admin-surface)] transition-transform duration-200",
+          sidebarOpen ? "translate-x-0" : "invisible -translate-x-full md:visible md:translate-x-0",
+          "motion-reduce:transition-none"
         )}
       >
-        <div className="flex h-[72px] items-center justify-between border-b border-[var(--admin-border-subtle)] px-5">
+        <div className="flex h-[72px] shrink-0 items-center justify-between border-b border-[var(--admin-border-subtle)] px-5">
           <Link href={ADMIN_BASE} className="flex items-center gap-3">
             <Image
-              src="/logo.png"
+              {...BRAND_LOGO_IMAGE}
               alt="Sudatta's"
-              width={130}
-              height={37}
               className="h-8 w-auto"
             />
           </Link>
           <Button
+            ref={closeButton}
             variant="ghost"
             size="icon"
             onClick={() => setSidebarOpen(false)}
-            className="md:hidden"
+            className="text-[var(--color-on-deep)] hover:bg-[var(--color-green-2)] focus-visible:ring-[var(--color-gold-soft)] md:hidden"
             aria-label="Close menu"
           >
             <X className="h-5 w-5" />
           </Button>
         </div>
 
-        <nav className="flex-1 space-y-1.5 p-4" aria-label="Admin navigation">
+        <nav className="min-h-0 flex-1 space-y-1.5 overflow-y-auto overscroll-contain p-4" aria-label="Admin navigation">
           {NAV.map(({ href, icon: Icon, label, match }) => {
             const isActive =
               href === ADMIN_BASE
@@ -156,10 +199,10 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
                 href={href}
                 onClick={() => setSidebarOpen(false)}
                 className={cn(
-                  "flex items-center gap-3.5 rounded-xl border px-4 py-3.5 text-[15px] font-semibold",
+                  "flex items-center gap-3.5 rounded-xl border border-transparent px-4 py-3.5 text-[15px] font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-gold-soft)]",
                   isActive
-                    ? "border-transparent bg-[var(--color-green)] text-white shadow-[var(--shadow-action)]"
-                    : "border-transparent text-[var(--admin-sidebar-text-muted)] hover:bg-[var(--admin-sidebar-hover)] hover:text-[var(--admin-sidebar-text)]"
+                    ? "bg-[var(--color-gold-soft)] text-[var(--color-green)]"
+                    : "text-[var(--color-on-deep)] hover:bg-[var(--color-green-2)]"
                 )}
                 aria-current={isActive ? "page" : undefined}
               >
@@ -172,34 +215,39 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
 
       </aside>
 
-      <main id="admin-main-content" className="flex min-w-0 flex-1 flex-col md:ml-[288px]">
-        <header className="sticky top-0 z-20 flex h-[72px] items-center gap-3 border-b border-[var(--admin-border-subtle)] bg-[var(--admin-surface)]/95 px-4 backdrop-blur md:px-7">
+      <main inert={sidebarOpen} id="admin-main-content" className="flex min-w-0 flex-1 flex-col pt-[72px] md:ml-[288px]">
+        <header className="fixed inset-x-0 top-0 z-20 flex h-[72px] items-center gap-3 border-b border-[var(--admin-border-subtle)] bg-[var(--admin-surface)]/95 px-4 backdrop-blur md:left-[288px] md:px-7">
           <Button
+            ref={toggle}
+            aria-expanded={sidebarOpen}
             variant="ghost"
             size="icon"
             onClick={() => setSidebarOpen(true)}
-            className="md:hidden"
+            className="shrink-0 text-[var(--color-on-deep)] hover:bg-[var(--color-green-2)] focus-visible:ring-[var(--color-gold-soft)] md:hidden"
             aria-label="Open menu"
           >
             <Menu className="h-5 w-5" />
           </Button>
-          <div>
-            <p className="text-sm font-medium text-[var(--color-muted)]">Sudatta&apos;s Admin</p>
-            <h1 className="font-display text-2xl leading-none text-[var(--color-ink)] md:text-[1.7rem]">{title}</h1>
+          <div className="min-w-0">
+            <p className="text-sm font-medium text-[var(--color-gold-soft)]">Sudatta&apos;s Admin</p>
+            <h1 className="truncate font-display text-2xl leading-none text-[var(--color-on-deep)] md:text-[1.7rem]">{title}</h1>
           </div>
 
-          <div className="ml-auto flex items-center gap-1.5">
+          <div className="ml-auto flex shrink-0 items-center gap-1.5">
             <Link
               href={STORE_URL}
-              className="flex items-center gap-2 rounded-xl border border-transparent px-3 py-2 text-sm font-semibold text-[var(--admin-sidebar-text-muted)] hover:bg-[var(--admin-sidebar-hover)] hover:text-[var(--admin-sidebar-text)]"
+              data-button-press
+              aria-label="Back to store"
+              className="flex items-center gap-2 rounded-xl px-3 py-2 text-sm font-semibold text-[var(--color-on-deep)] hover:bg-[var(--color-green-2)] focus-visible:outline-2 focus-visible:outline-[var(--color-gold-soft)]"
             >
               <ExternalLink className="h-4 w-4" />
               <span className="hidden sm:inline">Back to store</span>
             </Link>
             <button
               type="button"
+              aria-label="Sign out"
               onClick={() => signOut({ callbackUrl: "/imtheboss/login" })}
-              className="flex items-center gap-2 rounded-xl border border-transparent px-3 py-2 text-sm font-semibold text-[var(--admin-sidebar-text-muted)] hover:bg-[var(--admin-sidebar-hover)] hover:text-[var(--admin-sidebar-text)]"
+              className="flex items-center gap-2 rounded-xl px-3 py-2 text-sm font-semibold text-[var(--color-on-deep)] hover:bg-[var(--color-green-2)] focus-visible:outline-2 focus-visible:outline-[var(--color-gold-soft)]"
             >
               <LogOut className="h-4 w-4" />
               <span className="hidden sm:inline">Sign out</span>
@@ -207,7 +255,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
           </div>
         </header>
 
-        <div className="flex-1 p-4 md:p-7 lg:p-8">{children}</div>
+        <div className="elastic-scroll-content flex-1 p-4 md:p-7 lg:p-8" data-admin-elastic-content>{children}</div>
       </main>
     </div>
   );

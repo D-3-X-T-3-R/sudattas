@@ -1,5 +1,8 @@
 "use client";
 
+import { RowsSkeleton } from "@/components/ui/skeleton";
+
+import { AdminNumber } from "@/components/admin/admin-number";
 import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Boxes, Trash2 } from "lucide-react";
@@ -47,8 +50,8 @@ export function InventoryStockCard({
     >
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <p className="text-sm text-[var(--color-muted)]">
-          {rows.length} inventory row{rows.length === 1 ? "" : "s"}
-          {lowStockCount > 0 ? ` · ${lowStockCount} at or below reorder level` : ""}
+          <AdminNumber value={rows.length} /> inventory row{rows.length === 1 ? "" : "s"}
+          {lowStockCount > 0 ? <> · <AdminNumber value={lowStockCount} /> at or below reorder level</> : null}
         </p>
         <label className="flex items-center gap-2 text-sm text-[var(--color-ink)]">
           <input
@@ -62,7 +65,7 @@ export function InventoryStockCard({
       </div>
 
       {isLoading ? (
-        <p className="py-8 text-center text-sm text-[var(--color-muted)]">Loading inventory…</p>
+        <RowsSkeleton label="Loading inventory" />
       ) : null}
       {isError ? (
         <p className="py-8 text-center text-sm text-rose-700">Could not load inventory.</p>
@@ -100,10 +103,10 @@ export function InventoryStockCard({
                           : "text-[var(--color-ink)]"
                       }
                     >
-                      {row.quantityAvailable}
+                      <AdminNumber value={row.quantityAvailable} />
                     </span>
                   </td>
-                  <td className="py-3 pr-4 text-[var(--color-muted)]">{row.reorderLevel}</td>
+                  <td className="py-3 pr-4 text-[var(--color-muted)]"><AdminNumber value={row.reorderLevel} /></td>
                   <td className="py-3 text-right">
                     <button
                       type="button"
@@ -111,7 +114,7 @@ export function InventoryStockCard({
                         setDeleteError("");
                         setDeleteConfirm(row);
                       }}
-                      aria-label={`Delete inventory row for ${row.productName} — ${row.sizeName}`}
+                      aria-label={`Delete inventory row for ${row.productName} (${row.sizeName})`}
                       className="rounded-md p-1.5 text-[var(--color-muted)] hover:bg-red-50 hover:text-red-600"
                     >
                       <Trash2 className="h-4 w-4" />
@@ -126,12 +129,12 @@ export function InventoryStockCard({
 
       <DeleteEntityDialog
         entity={
-          deleteConfirm ? { name: `${deleteConfirm.productName} — ${deleteConfirm.sizeName}` } : null
+          deleteConfirm ? { name: `${deleteConfirm.productName} (${deleteConfirm.sizeName})` } : null
         }
         label="inventory row"
         isPending={deleteMutation.isPending}
         error={deleteError}
-        warning="This removes stock tracking for this size — the variant itself is not deleted. Only do this for a variant that's been discontinued."
+        warning="This removes stock tracking for this size. The variant itself is not deleted. Only do this for a variant that's been discontinued."
         onClose={() => {
           setDeleteConfirm(null);
           setDeleteError("");

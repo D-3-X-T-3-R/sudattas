@@ -115,6 +115,8 @@ const ADMIN_ROUTES = [
     roots: [
       "abandonedCartSettings",
       "updateAbandonedCartSettings",
+      "businessSettings",
+      "updateBusinessSettings",
     ],
   },
   {
@@ -179,6 +181,7 @@ const ADMIN_ROUTES = [
       "updateCategory",
       "deleteCategory",
       "searchProduct",
+      "adminProductCosts",
       "createProduct",
       "updateProduct",
       "deleteProduct",

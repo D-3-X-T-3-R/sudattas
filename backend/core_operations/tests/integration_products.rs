@@ -22,6 +22,268 @@ use sea_orm::{
 };
 use tonic::Request;
 
+#[tokio::test]
+#[ignore = "requires TEST_DATABASE_URL and migrated schema"]
+async fn integration_multiple_occasions_save_filter_and_clear() {
+    let db = Database::connect(&test_db_url()).await.expect("test DB");
+    let txn = db.begin().await.expect("begin");
+    let category = product_categories::ActiveModel {
+        name: ActiveValue::Set(format!(
+            "occasions_{}",
+            Utc::now().timestamp_nanos_opt().unwrap()
+        )),
+        exchange_eligible: ActiveValue::Set(0),
+        ..Default::default()
+    }
+    .insert(&txn)
+    .await
+    .unwrap();
+    let created = core_operations::handlers::products::create_product(
+        &txn,
+        Request::new(CreateProductRequest {
+            name: "Multiple occasions".into(),
+            category_id: category.category_id,
+            cost_price_paise: Some(0),
+            price_paise: 100000,
+            product_code: Some("OCCASIONS".into()),
+            occasion: Some(r#"["WEDDING","FESTIVE"]"#.into()),
+            ..Default::default()
+        }),
+    )
+    .await
+    .unwrap()
+    .into_inner()
+    .items
+    .remove(0);
+    assert_eq!(
+        created.occasion.as_deref(),
+        Some(r#"["Wedding","Festive"]"#)
+    );
+    let legacy = products::ActiveModel {
+        name: ActiveValue::Set("Legacy occasion".into()),
+        category_id: ActiveValue::Set(category.category_id),
+        cost_price_paise: ActiveValue::Set(0),
+        price_paise: ActiveValue::Set(100000),
+        occasion: ActiveValue::Set(Some("Wedding".into())),
+        ..Default::default()
+    }
+    .insert(&txn)
+    .await
+    .unwrap();
+    for (occasion, expected) in [("Festive", 1), ("Wedding", 2), ("Fest", 0)] {
+        let rows = core_operations::handlers::products::search_product(
+            &txn,
+            Request::new(SearchProductRequest {
+                category_id: Some(category.category_id),
+                occasion: Some(occasion.into()),
+                ..Default::default()
+            }),
+        )
+        .await
+        .unwrap()
+        .into_inner()
+        .items;
+        assert_eq!(rows.len(), expected, "{occasion}");
+    }
+    core_operations::handlers::products::update_product(
+        &txn,
+        Request::new(UpdateProductRequest {
+            product_id: created.product_id,
+            name: "Multiple occasions".into(),
+            category_id: category.category_id,
+            cost_price_paise: Some(0),
+            price_paise: 100000,
+            occasion: Some("[]".into()),
+            ..Default::default()
+        }),
+    )
+    .await
+    .unwrap();
+    assert!(products::Entity::find_by_id(created.product_id)
+        .one(&txn)
+        .await
+        .unwrap()
+        .unwrap()
+        .occasion
+        .is_none());
+    let rows = core_operations::handlers::products::search_product(
+        &txn,
+        Request::new(SearchProductRequest {
+            category_id: Some(category.category_id),
+            occasion: Some("Wedding".into()),
+            ..Default::default()
+        }),
+    )
+    .await
+    .unwrap()
+    .into_inner()
+    .items;
+    assert_eq!(rows.len(), 1);
+    assert_eq!(rows[0].product_id, legacy.product_id);
+    txn.rollback().await.unwrap();
+}
+
+#[tokio::test]
+#[ignore = "requires TEST_DATABASE_URL and migrated schema"]
+async fn integration_cost_price_persists_on_create_and_update() {
+    let db = Database::connect(&test_db_url())
+        .await
+        .expect("test database");
+    let txn = db.begin().await.expect("begin");
+    let category = product_categories::ActiveModel {
+        name: ActiveValue::Set(format!(
+            "cost_test_{}",
+            Utc::now().timestamp_nanos_opt().unwrap()
+        )),
+        exchange_eligible: ActiveValue::Set(0),
+        ..Default::default()
+    }
+    .insert(&txn)
+    .await
+    .expect("category");
+    let created = core_operations::handlers::products::create_product(
+        &txn,
+        Request::new(CreateProductRequest {
+            product_code: Some(" a1042 ".into()),
+            sku: Some("FORGED_SKU".into()),
+            name: "Cost test".into(),
+            price_paise: 150000,
+            cost_price_paise: Some(55000),
+            category_id: category.category_id,
+            ..Default::default()
+        }),
+    )
+    .await
+    .expect("create")
+    .into_inner()
+    .items
+    .remove(0);
+    let saved = products::Entity::find_by_id(created.product_id)
+        .one(&txn)
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(saved.cost_price_paise, 55000);
+    assert_eq!(
+        created.sku.as_deref(),
+        Some(format!("SDB_C{:03}_0055_A1042", category.category_id).as_str())
+    );
+    let duplicate = core_operations::handlers::products::create_product(
+        &txn,
+        Request::new(CreateProductRequest {
+            product_code: Some("A1042".into()),
+            name: "Duplicate SKU test".into(),
+            price_paise: 150000,
+            cost_price_paise: Some(55000),
+            category_id: category.category_id,
+            ..Default::default()
+        }),
+    )
+    .await
+    .unwrap_err();
+    assert_eq!(duplicate.code(), tonic::Code::AlreadyExists);
+    core_operations::handlers::products::update_product(
+        &txn,
+        Request::new(UpdateProductRequest {
+            product_code: None,
+            product_id: created.product_id,
+            name: "Cost test".into(),
+            price_paise: 150000,
+            cost_price_paise: Some(125050),
+            category_id: category.category_id,
+            ..Default::default()
+        }),
+    )
+    .await
+    .expect("update");
+    let costs = core_operations::handlers::products::product_costs::get_admin_product_costs(
+        &txn,
+        vec![created.product_id],
+    )
+    .await
+    .unwrap();
+    assert_eq!(costs[0].cost_price_paise, 125050);
+    assert_eq!(
+        products::Entity::find_by_id(created.product_id)
+            .one(&txn)
+            .await
+            .unwrap()
+            .unwrap()
+            .sku,
+        created.sku
+    );
+    core_operations::handlers::products::update_product(
+        &txn,
+        Request::new(UpdateProductRequest {
+            product_code: None,
+            product_id: created.product_id,
+            name: "Cost test".into(),
+            price_paise: 150000,
+            cost_price_paise: Some(0),
+            category_id: category.category_id,
+            ..Default::default()
+        }),
+    )
+    .await
+    .expect("zero cost");
+    assert_eq!(
+        products::Entity::find_by_id(created.product_id)
+            .one(&txn)
+            .await
+            .unwrap()
+            .unwrap()
+            .cost_price_paise,
+        0
+    );
+    let legacy = products::ActiveModel {
+        name: ActiveValue::Set("Legacy SKU test".into()),
+        price_paise: ActiveValue::Set(150000),
+        cost_price_paise: ActiveValue::Set(0),
+        category_id: ActiveValue::Set(category.category_id),
+        ..Default::default()
+    }
+    .insert(&txn)
+    .await
+    .expect("legacy product without SKU");
+    let assigned = core_operations::handlers::products::update_product(
+        &txn,
+        Request::new(UpdateProductRequest {
+            product_id: legacy.product_id,
+            product_code: Some("legacy1".into()),
+            name: "Legacy SKU test".into(),
+            price_paise: 150000,
+            cost_price_paise: Some(55123),
+            category_id: category.category_id,
+            ..Default::default()
+        }),
+    )
+    .await
+    .expect("assign missing SKU")
+    .into_inner()
+    .items
+    .remove(0);
+    assert_eq!(
+        assigned.sku.as_deref(),
+        Some(format!("SDB_C{:03}_0056_LEGACY1", category.category_id).as_str())
+    );
+    let rewritten = core_operations::handlers::products::update_product(
+        &txn,
+        Request::new(UpdateProductRequest {
+            product_id: legacy.product_id,
+            product_code: Some("CHANGED".into()),
+            name: "Legacy SKU test".into(),
+            price_paise: 150000,
+            cost_price_paise: Some(55123),
+            category_id: category.category_id,
+            ..Default::default()
+        }),
+    )
+    .await
+    .unwrap_err();
+    assert_eq!(rewritten.code(), tonic::Code::InvalidArgument);
+    txn.rollback().await.expect("rollback test data");
+}
+
 /// PR1 – create_product + search_product by name and category returns the created product.
 #[tokio::test]
 #[ignore = "requires TEST_DATABASE_URL and migrated schema"]
@@ -45,6 +307,8 @@ async fn integration_create_product_search_by_name_and_category_returns_product(
     let create_res = core_operations::handlers::products::create_product(
         &txn,
         Request::new(CreateProductRequest {
+            product_code: Some(uuid::Uuid::new_v4().simple().to_string()),
+            cost_price_paise: Some(0),
             name: product_name.clone(),
             description: Some("Integration test product".to_string()),
             price_paise: 7_500,
@@ -59,6 +323,7 @@ async fn integration_create_product_search_by_name_and_category_returns_product(
             product_status_id: None,
             meta_title: None,
             meta_description: None,
+            details: None,
         }),
     )
     .await
@@ -71,6 +336,7 @@ async fn integration_create_product_search_by_name_and_category_returns_product(
     let search_res = core_operations::handlers::products::search_product(
         &txn,
         Request::new(SearchProductRequest {
+            name_or_sku: None,
             name: Some(product_name.clone()),
             description: None,
             starting_price_paise: None,
@@ -126,6 +392,8 @@ async fn integration_create_product_and_variant_get_by_id_returns_product_and_va
     let create_res = core_operations::handlers::products::create_product(
         &txn,
         Request::new(CreateProductRequest {
+            product_code: Some(uuid::Uuid::new_v4().simple().to_string()),
+            cost_price_paise: Some(0),
             name: format!("Product PR2 {}", now_tag),
             description: None,
             price_paise: 12_000,
@@ -140,6 +408,7 @@ async fn integration_create_product_and_variant_get_by_id_returns_product_and_va
             product_status_id: None,
             meta_title: None,
             meta_description: None,
+            details: None,
         }),
     )
     .await
@@ -206,6 +475,8 @@ async fn integration_update_product_price_get_by_id_reflects_new_price() {
     let create_res = core_operations::handlers::products::create_product(
         &txn,
         Request::new(CreateProductRequest {
+            product_code: Some(uuid::Uuid::new_v4().simple().to_string()),
+            cost_price_paise: Some(0),
             name: format!("Product PR3 {}", now_tag),
             description: None,
             price_paise: 9_000,
@@ -220,6 +491,7 @@ async fn integration_update_product_price_get_by_id_reflects_new_price() {
             product_status_id: None,
             meta_title: None,
             meta_description: None,
+            details: None,
         }),
     )
     .await
@@ -230,6 +502,8 @@ async fn integration_update_product_price_get_by_id_reflects_new_price() {
     let _ = core_operations::handlers::products::update_product(
         &txn,
         Request::new(UpdateProductRequest {
+            product_code: None,
+            cost_price_paise: Some(0),
             product_id,
             name: format!("Product PR3 {}", now_tag),
             description: None,
@@ -290,6 +564,8 @@ async fn integration_delete_product_get_by_id_returns_empty() {
     let create_res = core_operations::handlers::products::create_product(
         &txn,
         Request::new(CreateProductRequest {
+            product_code: Some(uuid::Uuid::new_v4().simple().to_string()),
+            cost_price_paise: Some(0),
             name: format!("Product PR4 {}", now_tag),
             description: None,
             price_paise: 3_000,
@@ -304,6 +580,7 @@ async fn integration_delete_product_get_by_id_returns_empty() {
             product_status_id: None,
             meta_title: None,
             meta_description: None,
+            details: None,
         }),
     )
     .await

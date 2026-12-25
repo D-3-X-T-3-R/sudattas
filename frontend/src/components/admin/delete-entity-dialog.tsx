@@ -40,10 +40,11 @@ export function DeleteEntityDialog({
           </p>
         )}
         <div className="mt-5 flex justify-end gap-2">
-          <Button variant="outline" onClick={onClose}>
+          <Button type="button" variant="outline" disabled={isPending} onClick={onClose}>
             Cancel
           </Button>
           <Button
+            type="button"
             variant="outline"
             className="border-red-200 text-red-600 hover:bg-red-50"
             onClick={onConfirm}

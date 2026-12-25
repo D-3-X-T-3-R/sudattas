@@ -20,7 +20,7 @@ pub fn html_escape(s: &str) -> String {
 }
 
 pub fn store_display_name() -> String {
-    std::env::var("STORE_DISPLAY_NAME").unwrap_or_else(|_| "Sudatta's".to_string())
+    crate::business_settings::current().store_display_name
 }
 
 pub fn storefront_url() -> String {

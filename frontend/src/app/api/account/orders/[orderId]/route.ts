@@ -1,3 +1,4 @@
+import { getStorefrontSettings } from "@/lib/storefront-settings-server";
 ﻿import {
   apiError,
   callGraphqlAsCustomer,
@@ -492,14 +493,9 @@ export async function GET(
   const refunds = refundsResult.data?.getRefunds ?? [];
   const returnRequests = returnsResult.data?.searchReturnRequests ?? [];
   const exchangeRequests = exchangesResult.data?.searchExchangeRequests ?? [];
-  const returnWindowDays = Number.parseInt(
-    (process.env.RETURN_WINDOW_DAYS ?? "7").trim(),
-    10
-  );
-  const normalizedReturnWindowDays =
-    Number.isFinite(returnWindowDays) && returnWindowDays > 0
-      ? returnWindowDays
-      : 7;
+  let settings;
+  try { settings = await getStorefrontSettings(); } catch { return apiError("Store settings are temporarily unavailable", 503, "SERVICE_UNAVAILABLE"); }
+  const normalizedReturnWindowDays = settings.returnWindowDays;
 
   const refundSettlementStatus = order.refundSettlementStatus?.trim() || null;
   const processedRefunds = refunds.filter(

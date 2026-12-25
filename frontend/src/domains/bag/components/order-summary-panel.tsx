@@ -64,7 +64,7 @@ export function OrderSummaryPanel({
         {cartLines.map(({ id, product, qty, sizeName }) => (
           <div key={id} className="flex items-start justify-between gap-3 text-sm">
             <p className="min-w-0 text-[var(--color-muted)]">
-              <span className="text-[var(--color-ink)]">{product.name}</span>
+              <span className="font-sans font-normal text-[var(--color-ink)]">{product.name}</span>
               {sizeName && sizeName.toLowerCase() !== "free size" ? ` / ${sizeName}` : ""} &times; {qty}
             </p>
             <p className="shrink-0 font-medium text-[var(--color-ink)]">

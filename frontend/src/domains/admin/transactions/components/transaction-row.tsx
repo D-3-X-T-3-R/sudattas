@@ -1,9 +1,9 @@
 "use client";
 
+import { AdminAmount } from "@/components/admin/admin-number";
 import { Pencil, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { formatInrFromPaise } from "@/lib/money";
 import type { TransactionRow as TransactionRowData } from "@/lib/admin-transactions";
 
 function formatTxDate(raw: string): string {
@@ -93,7 +93,7 @@ export function TransactionRow({
     <tr className="border-b border-[var(--color-line)] last:border-0">
       <td className="py-2.5 pr-4 text-[var(--color-muted)]">{formatTxDate(tx.transactionDate)}</td>
       <td className="py-2.5 pr-4 text-[var(--color-ink)]">#{tx.userId}</td>
-      <td className="py-2.5 pr-4 text-[var(--color-ink)]">{formatInrFromPaise(tx.amountPaise)}</td>
+      <td className="py-2.5 pr-4 text-[var(--color-ink)]"><AdminAmount paise={tx.amountPaise} /></td>
       <td className="py-2.5 pr-4 text-[var(--color-muted)] capitalize">{tx.type}</td>
       <td className="py-2.5">
         <div className="flex gap-1.5">

@@ -29,8 +29,8 @@ export function PermanentlyDeleteProductDialog({
     <Dialog open={!!product} onOpenChange={(open) => !open && !isPending && onClose()}>
       <DialogContent className="sm:max-w-md">
         <p className="text-[15px] leading-relaxed text-[var(--color-ink)]">
-          Permanently delete <strong>{product?.name ?? ""}</strong>? This cannot be undone —
-          it removes the product, its variants, inventory, cart lines, reviews, wishlist
+          Permanently delete <strong>{product?.name ?? ""}</strong>? This cannot be undone.
+          It removes the product, its variants, inventory, cart lines, reviews, wishlist
           entries, and images (including from storage) for good. If it has ever been ordered,
           this will be refused; use Archive for that instead.
         </p>

@@ -1,14 +1,17 @@
 "use client";
 
 import { Button } from "@/components/ui/button";
+import { useState } from "react";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
-import { Download, Filter } from "lucide-react";
+import { Download } from "lucide-react";
 import { AdminFilterCard } from "@/components/admin/admin-cards";
 
 type CustomersFiltersCardProps = {
   searchQuery: string;
   setSearchQuery: (value: string) => void;
+  phoneQuery: string;
+  setPhoneQuery: (value: string) => void;
   filterAuth: string;
   setFilterAuth: (value: string) => void;
   pageSize: number;
@@ -22,18 +25,28 @@ type CustomersFiltersCardProps = {
 export function CustomersFiltersCard({
   searchQuery,
   setSearchQuery,
-  filterAuth,
-  setFilterAuth,
-  pageSize,
-  setPageSize,
+  phoneQuery,
+  setPhoneQuery,
+  filterAuth: appliedFilterAuth,
+  setFilterAuth: applyFilterAuth,
+  pageSize: appliedPageSize,
+  setPageSize: applyPageSize,
   setPage,
   onRefresh,
   onExportCsv,
   exportDisabled,
 }: CustomersFiltersCardProps) {
+  const [filterAuth, setFilterAuth] = useState(appliedFilterAuth);
+  const [pageSize, setPageSize] = useState(appliedPageSize);
   return (
-    <AdminFilterCard title="Filters" icon={<Filter className="h-4 w-4 text-[var(--color-green)]" />}>
-      <div className="flex flex-wrap items-end gap-4">
+    <AdminFilterCard onOpen={() => { setFilterAuth(appliedFilterAuth); setPageSize(appliedPageSize); }}
+      onApply={() => { setPage(1); applyFilterAuth(filterAuth); applyPageSize(pageSize); }}
+      onReset={() => { setFilterAuth(""); setPageSize(50); }}
+      actions={<>
+        <Button type="button" variant="outline" onClick={onRefresh}>Refresh</Button>
+        <Button type="button" variant="outline" onClick={onExportCsv} disabled={exportDisabled}><Download className="h-4 w-4" />Export CSV</Button>
+      </>}
+      preview={<>
         <div>
           <label htmlFor="customers-search" className="mb-1.5 block text-sm font-medium text-[var(--color-muted)]">
             Search
@@ -41,16 +54,27 @@ export function CustomersFiltersCard({
           <Input
             id="customers-search"
             type="text"
-            placeholder="Name, email, or ID"
+            placeholder="Name, email, phone, or ID"
             value={searchQuery}
             onChange={(e) => {
               setPage(1);
               setSearchQuery(e.target.value);
             }}
-            className="h-11 w-64 text-[15px]"
+            className="h-11 w-full max-w-72 text-[15px] sm:w-72"
           />
         </div>
 
+        <div>
+          <label htmlFor="customers-phone-search" className="mb-1.5 block text-sm font-medium text-[var(--color-muted)]">
+            Phone number
+          </label>
+          <Input id="customers-phone-search" type="tel" placeholder="Enter any digits" value={phoneQuery}
+            onChange={(event) => { setPage(1); setPhoneQuery(event.target.value); }}
+            className="h-11 w-full max-w-56 text-[15px] sm:w-56" />
+        </div>
+
+      </>}>
+      <div className="flex flex-wrap items-end gap-4">
         <div>
           <label htmlFor="customers-auth" className="mb-1.5 block text-sm font-medium text-[var(--color-muted)]">
             Signed in with
@@ -63,7 +87,6 @@ export function CustomersFiltersCard({
             )}
             value={filterAuth}
             onChange={(e) => {
-              setPage(1);
               setFilterAuth(e.target.value);
             }}
           >
@@ -85,7 +108,6 @@ export function CustomersFiltersCard({
             )}
             value={String(pageSize)}
             onChange={(e) => {
-              setPage(1);
               setPageSize(Number(e.target.value));
             }}
           >
@@ -95,19 +117,6 @@ export function CustomersFiltersCard({
           </select>
         </div>
 
-        <Button type="button" variant="outline" onClick={onRefresh}>
-          Refresh
-        </Button>
-
-        <Button
-          type="button"
-          variant="outline"
-          onClick={onExportCsv}
-          disabled={exportDisabled}
-        >
-          <Download className="mr-1.5 h-4 w-4" />
-          Export CSV
-        </Button>
       </div>
     </AdminFilterCard>
   );

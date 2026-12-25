@@ -17,11 +17,19 @@ pub struct Model {
 pub enum Relation {
     #[sea_orm(has_many = "super::products::Entity")]
     Products,
+    #[sea_orm(has_many = "super::sizes::Entity")]
+    Sizes,
 }
 
 impl Related<super::products::Entity> for Entity {
     fn to() -> RelationDef {
         Relation::Products.def()
+    }
+}
+
+impl Related<super::sizes::Entity> for Entity {
+    fn to() -> RelationDef {
+        Relation::Sizes.def()
     }
 }
 

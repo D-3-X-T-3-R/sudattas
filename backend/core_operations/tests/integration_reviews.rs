@@ -64,6 +64,8 @@ async fn create_user_and_product(txn: &sea_orm::DatabaseTransaction, now_tag: i6
     let create_res = core_operations::handlers::products::create_product(
         txn,
         Request::new(CreateProductRequest {
+            product_code: Some(uuid::Uuid::new_v4().simple().to_string()),
+            cost_price_paise: Some(0),
             name: format!("Review Product {}", now_tag),
             description: None,
             price_paise: 2_000,
@@ -78,6 +80,7 @@ async fn create_user_and_product(txn: &sea_orm::DatabaseTransaction, now_tag: i6
             product_status_id: None,
             meta_title: None,
             meta_description: None,
+            details: None,
         }),
     )
     .await

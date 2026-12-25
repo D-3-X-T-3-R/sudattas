@@ -1,5 +1,7 @@
 "use client";
 
+import { RowsSkeleton } from "@/components/ui/skeleton";
+
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Truck } from "lucide-react";
@@ -90,7 +92,7 @@ export function OrderShipmentCard({ orderId }: OrderShipmentCardProps) {
       </div>
       <CardContent className="mt-4">
         {shipmentsQuery.isLoading ? (
-          <p className="text-sm text-[var(--color-muted)]">Loading…</p>
+          <RowsSkeleton label="Loading" />
         ) : shipmentsQuery.isError ? (
           <p className="text-sm text-rose-700">Could not load shipment.</p>
         ) : shipments.length === 0 ? (

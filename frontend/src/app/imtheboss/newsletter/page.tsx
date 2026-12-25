@@ -1,5 +1,8 @@
 "use client";
 
+import { RowsSkeleton } from "@/components/ui/skeleton";
+
+import { AdminNumber } from "@/components/admin/admin-number";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Mail, Trash2, Download, Send } from "lucide-react";
@@ -84,8 +87,8 @@ function ComposeCampaignCard({ activeCount }: { activeCount: number }) {
   return (
     <AdminTableCard title="Compose campaign" icon={<Send className="h-4 w-4 text-[var(--color-green)]" />}>
       <p className="mb-4 text-sm text-[var(--color-muted)]">
-        Sends immediately to all {activeCount} currently-subscribed email{activeCount === 1 ? "" : "s"} —
-        there&apos;s no draft or scheduled state. Recipients get it wrapped in the site&apos;s branded
+        Sends immediately to all <AdminNumber value={activeCount} /> currently-subscribed email{activeCount === 1 ? "" : "s"}.
+        There&apos;s no draft or scheduled state. Recipients get it wrapped in the site&apos;s branded
         template automatically, with a working unsubscribe link.
       </p>
       <div className="space-y-4">
@@ -135,7 +138,7 @@ function ComposeCampaignCard({ activeCount }: { activeCount: number }) {
 
       <div className="mt-5 flex items-center gap-3">
         <Button type="button" disabled={!canSend} onClick={() => setConfirmOpen(true)}>
-          Send to {activeCount} subscriber{activeCount === 1 ? "" : "s"}
+          Send to <AdminNumber value={activeCount} /> subscriber{activeCount === 1 ? "" : "s"}
         </Button>
         {activeCount === 0 ? (
           <span className="text-sm text-[var(--color-muted)]">No active subscribers yet.</span>
@@ -152,8 +155,8 @@ function ComposeCampaignCard({ activeCount }: { activeCount: number }) {
       <Dialog open={confirmOpen} onOpenChange={(open) => !open && !sendMutation.isPending && setConfirmOpen(false)}>
         <DialogContent className="sm:max-w-md">
           <p className="text-[15px] leading-relaxed text-[var(--color-ink)]">
-            Send <strong>&ldquo;{subject}&rdquo;</strong> to all {activeCount} subscribed email
-            {activeCount === 1 ? "" : "s"} now? This sends for real — there&apos;s no preview or undo
+            Send <strong>&ldquo;{subject}&rdquo;</strong> to all <AdminNumber value={activeCount} /> subscribed email
+            {activeCount === 1 ? "" : "s"} now? This sends for real. There&apos;s no preview or undo
             once it starts.
           </p>
           <div className="mt-5 flex justify-end gap-2">
@@ -180,14 +183,14 @@ function CampaignHistoryCard() {
   return (
     <AdminTableCard title="Campaign history">
       {campaignsQuery.isLoading ? (
-        <p className="py-8 text-center text-sm text-[var(--color-muted)]">Loading campaigns…</p>
+        <RowsSkeleton label="Loading campaigns" />
       ) : null}
       {campaignsQuery.isError ? (
         <p className="py-8 text-center text-sm text-rose-700">Could not load campaign history.</p>
       ) : null}
       {!campaignsQuery.isLoading && !campaignsQuery.isError && campaigns.length === 0 ? (
         <p className="py-8 text-center text-sm text-[var(--color-muted)]">
-          Nothing sent yet — compose one above.
+          Nothing sent yet. Compose one above.
         </p>
       ) : null}
       {!campaignsQuery.isLoading && !campaignsQuery.isError && campaigns.length > 0 ? (
@@ -207,14 +210,14 @@ function CampaignHistoryCard() {
                 <tr key={c.campaignId} className="border-b border-[var(--color-line)] last:border-0">
                   <td className="py-3 pr-4 text-[var(--color-ink)]">{c.subject}</td>
                   <td className="py-3 pr-4 text-[var(--color-muted)]">{formatSentAt(c.sentAt)}</td>
-                  <td className="py-3 pr-4 text-[var(--color-muted)]">{c.recipientCount}</td>
+                  <td className="py-3 pr-4 text-[var(--color-muted)]"><AdminNumber value={c.recipientCount} /></td>
                   <td className="py-3">
                     <span className="rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-xs font-medium text-emerald-700">
-                      {c.successCount} sent
+                      <AdminNumber value={c.successCount} /> sent
                     </span>
                     {Number(c.failureCount) > 0 ? (
                       <span className="ml-1.5 rounded-full border border-red-200 bg-red-50 px-2.5 py-1 text-xs font-medium text-red-700">
-                        {c.failureCount} failed
+                        <AdminNumber value={c.failureCount} /> failed
                       </span>
                     ) : null}
                   </td>
@@ -261,9 +264,6 @@ export default function AdminNewsletterPage() {
 
   return (
     <AdminPageShell
-      label="Newsletter"
-      title="Newsletter"
-      description={`${activeCount} of ${subscribers.length} subscriber${subscribers.length === 1 ? "" : "s"} currently subscribed.`}
       action={
         <Button
           type="button"
@@ -283,7 +283,7 @@ export default function AdminNewsletterPage() {
 
         <AdminTableCard title="Subscribers" icon={<Mail className="h-4 w-4 text-[var(--color-green)]" />}>
           {subsQuery.isLoading ? (
-            <p className="py-8 text-center text-sm text-[var(--color-muted)]">Loading subscribers…</p>
+            <RowsSkeleton label="Loading subscribers" />
           ) : null}
           {subsQuery.isError ? (
             <p className="py-8 text-center text-sm text-rose-700">Could not load subscribers.</p>
@@ -294,6 +294,9 @@ export default function AdminNewsletterPage() {
 
           {!subsQuery.isLoading && !subsQuery.isError && subscribers.length > 0 ? (
             <div className="overflow-x-auto">
+              <p className="mb-3 text-sm text-[var(--color-muted)]">
+                <AdminNumber value={activeCount} /> of <AdminNumber value={subscribers.length} /> subscribed
+              </p>
               <table className="w-full min-w-[560px] border-collapse text-[15px]">
                 <caption className="sr-only">Newsletter subscribers</caption>
                 <thead>

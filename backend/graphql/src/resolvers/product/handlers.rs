@@ -1,6 +1,7 @@
 use proto::proto::core::{
     ActivateProductRequest, ArchiveProductRequest, CreateProductRequest, DeleteProductRequest,
     GetProductsByIdRequest, GetRelatedProductsRequest, PermanentlyDeleteProductRequest,
+    ProductCreationDetails, ProductCreationVariant, ProductVariantResponse, SearchColorRequest,
     SearchInventoryItemRequest, SearchProductRequest, SearchProductVariantRequest,
     SearchSizeRequest, UpdateProductRequest,
 };
@@ -21,18 +22,17 @@ use crate::validation::{
     validate_sku_slug, MAX_META_DESCRIPTION_LEN, MAX_META_TITLE_LEN,
 };
 
-#[instrument]
+#[instrument(skip_all)]
 pub(crate) async fn create_product(product: NewProduct) -> Result<Vec<Product>, GqlError> {
     let mut client = connect_grpc_client().await?;
 
     let name = product.name;
     let price_paise = parse_i64(&product.price_paise, "price_paise")?;
     validate_amount_paise(price_paise, "price_paise")?;
+    let cost_price_paise = parse_i64(&product.cost_price_paise, "cost_price_paise")?;
+    validate_non_negative_amount_paise(cost_price_paise, "cost_price_paise")?;
     let description = product.description;
     let category_id = parse_i64(&product.category_id, "category id")?;
-    if let Some(ref sku) = product.sku {
-        validate_sku_slug(sku, "sku")?;
-    }
     if let Some(ref slug) = product.slug {
         validate_sku_slug(slug, "slug")?;
     }
@@ -51,13 +51,63 @@ pub(crate) async fn create_product(product: NewProduct) -> Result<Vec<Product>, 
         .as_ref()
         .and_then(|s| s.parse().ok());
 
+    let details = product
+        .details
+        .map(|details| -> Result<_, GqlError> {
+            let variants = details
+                .variants
+                .into_iter()
+                .map(|variant| {
+                    let additional_price_paise = variant
+                        .additional_price_paise
+                        .as_deref()
+                        .map(|value| parse_i64(value, "additional price"))
+                        .transpose()?;
+                    if let Some(price) = additional_price_paise {
+                        validate_non_negative_amount_paise(price, "additional_price_paise")?;
+                    }
+                    Ok(ProductCreationVariant {
+                        size_id: parse_i64(&variant.size_id, "size id")?,
+                        color_id: variant
+                            .color_id
+                            .as_deref()
+                            .map(|value| parse_i64(value, "color id"))
+                            .transpose()?,
+                        additional_price_paise,
+                        quantity_available: parse_i64(
+                            &variant.quantity_available,
+                            "quantity available",
+                        )?,
+                        reorder_level: variant
+                            .reorder_level
+                            .as_deref()
+                            .map(|value| parse_i64(value, "reorder level"))
+                            .transpose()?
+                            .unwrap_or(0),
+                    })
+                })
+                .collect::<Result<Vec<_>, GqlError>>()?;
+            let mood_ids = details
+                .mood_ids
+                .iter()
+                .map(|id| parse_i64(id, "mood id"))
+                .collect::<Result<Vec<_>, _>>()?;
+            Ok(ProductCreationDetails {
+                image_keys: details.image_keys,
+                variants,
+                mood_ids,
+            })
+        })
+        .transpose()?;
+
     let response = client
         .create_product(CreateProductRequest {
             name,
+            product_code: Some(product.product_code),
             description: Some(description),
             price_paise,
             category_id,
-            sku: product.sku,
+            sku: None,
             slug: product.slug,
             fabric: product.fabric,
             weave: product.weave,
@@ -67,6 +117,8 @@ pub(crate) async fn create_product(product: NewProduct) -> Result<Vec<Product>, 
             product_status_id,
             meta_title: product.meta_title,
             meta_description: product.meta_description,
+            details,
+            cost_price_paise: Some(cost_price_paise),
         })
         .await?;
 
@@ -86,6 +138,12 @@ pub(crate) async fn search_product(
     search: SearchProduct,
     restrict_to_status_code: Option<&str>,
 ) -> Result<Vec<Product>, GqlError> {
+    if restrict_to_status_code.is_some() && search.name_or_sku.is_some() {
+        return Err(GqlError::new(
+            "Search by SKU is available only to admins",
+            crate::resolvers::error::Code::PermissionDenied,
+        ));
+    }
     let mut client = connect_grpc_client().await?;
 
     let starting_price_paise = match search.starting_price_paise.as_ref() {
@@ -117,6 +175,7 @@ pub(crate) async fn search_product(
     let response = client
         .search_product(SearchProductRequest {
             name: search.name,
+            name_or_sku: search.name_or_sku,
             description: search.description,
             starting_price_paise,
             ending_price_paise,
@@ -224,14 +283,13 @@ pub(crate) async fn permanently_delete_product(
     })
 }
 
-#[instrument]
+#[instrument(skip_all)]
 pub(crate) async fn update_product(product: ProductMutation) -> Result<Vec<Product>, GqlError> {
     let mut client = connect_grpc_client().await?;
     let price_paise = parse_i64(&product.price_paise, "price_paise")?;
     validate_amount_paise(price_paise, "price_paise")?;
-    if let Some(ref sku) = product.sku {
-        validate_sku_slug(sku, "sku")?;
-    }
+    let cost_price_paise = parse_i64(&product.cost_price_paise, "cost_price_paise")?;
+    validate_non_negative_amount_paise(cost_price_paise, "cost_price_paise")?;
     if let Some(ref slug) = product.slug {
         validate_sku_slug(slug, "slug")?;
     }
@@ -254,11 +312,13 @@ pub(crate) async fn update_product(product: ProductMutation) -> Result<Vec<Produ
     let response = client
         .update_product(UpdateProductRequest {
             name: product.name,
+            product_code: product.product_code,
             description: Some(product.description),
             price_paise,
+            cost_price_paise: Some(cost_price_paise),
             category_id: parse_i64(&product.category_id, "category id")?,
             product_id: to_i64(product.product_id),
-            sku: product.sku,
+            sku: None,
             slug: product.slug,
             fabric: product.fabric,
             weave: product.weave,
@@ -365,10 +425,24 @@ pub(crate) async fn get_stock_for_product(product_id: &str) -> Result<Option<Str
     }
 }
 
-/// Per-size stock for storefront. Variants with size_id appear per size; variants with no size_id become one "Free Size" entry.
+fn select_stock_variants(
+    variants: Vec<ProductVariantResponse>,
+    include_all: bool,
+) -> Vec<ProductVariantResponse> {
+    let (mut sized, free): (Vec<_>, Vec<_>) =
+        variants.into_iter().partition(|v| v.size_id.is_some());
+    sized.extend(
+        free.into_iter()
+            .take(if include_all { usize::MAX } else { 1 }),
+    );
+    sized
+}
+
+/// The admin preview requests every variant, including separate free-size colors.
 #[instrument]
 pub(crate) async fn get_variant_stock_for_product(
     product_id: &str,
+    include_all: bool,
 ) -> Result<Vec<ProductVariantStock>, GqlError> {
     let mut client = connect_grpc_client().await?;
     let product_id_i64 = parse_i64(product_id, "product id")?;
@@ -379,16 +453,7 @@ pub(crate) async fn get_variant_stock_for_product(
             product_id: Some(product_id_i64),
         })
         .await?;
-    let all_variants: Vec<_> = variants_resp.into_inner().items;
-    let variants_with_size: Vec<_> = all_variants
-        .iter()
-        .filter(|v| v.size_id.is_some())
-        .cloned()
-        .collect();
-    let free_size_variants: Vec<_> = all_variants
-        .into_iter()
-        .filter(|v| v.size_id.is_none())
-        .collect();
+    let variants = select_stock_variants(variants_resp.into_inner().items, include_all);
 
     // Build size_id -> size_name map (fetch all sizes once)
     let sizes_resp = client.search_size(SearchSizeRequest { size_id: 0 }).await?;
@@ -400,13 +465,29 @@ pub(crate) async fn get_variant_stock_for_product(
         .collect();
 
     let mut out = Vec::new();
+    let color_names: std::collections::HashMap<i64, String> = if include_all {
+        client
+            .search_color(SearchColorRequest { color_id: 0 })
+            .await?
+            .into_inner()
+            .items
+            .into_iter()
+            .map(|c| (c.color_id, c.color_name))
+            .collect()
+    } else {
+        std::collections::HashMap::new()
+    };
 
-    for v in variants_with_size {
-        let size_id = v.size_id.expect("filtered to Some");
-        let size_name = size_names
-            .get(&size_id)
-            .cloned()
-            .unwrap_or_else(|| size_id.to_string());
+    for v in variants {
+        let size_name = v
+            .size_id
+            .map(|id| {
+                size_names
+                    .get(&id)
+                    .cloned()
+                    .unwrap_or_else(|| id.to_string())
+            })
+            .unwrap_or_else(|| "Free Size".to_string());
 
         let inv_resp = client
             .search_inventory_item(SearchInventoryItemRequest {
@@ -414,44 +495,103 @@ pub(crate) async fn get_variant_stock_for_product(
                 variant_id: Some(v.variant_id),
             })
             .await?;
-        let quantity: i32 = inv_resp
-            .into_inner()
-            .items
-            .into_iter()
+        let inventory = inv_resp.into_inner().items;
+        let quantity: i32 = inventory
+            .iter()
             .map(|i| i.quantity_available)
+            .sum::<i64>()
+            .clamp(0, i64::from(i32::MAX)) as i32;
+        let reorder_level = inventory
+            .iter()
+            .map(|i| i.reorder_level)
             .sum::<i64>()
             .clamp(0, i64::from(i32::MAX)) as i32;
 
         out.push(ProductVariantStock {
             variant_id: v.variant_id.to_string(),
-            size_id: size_id.to_string(),
+            color_id: v.color_id.map(|id| id.to_string()),
+            color_name: v.color_id.and_then(|id| color_names.get(&id).cloned()),
+            additional_price_paise: v.additional_price_paise.unwrap_or(0).to_string(),
+            size_id: v.size_id.unwrap_or(0).to_string(),
             size_name,
             quantity,
-        });
-    }
-
-    // Free size: single entry using first variant with no size_id
-    if let Some(first) = free_size_variants.first() {
-        let inv_resp = client
-            .search_inventory_item(SearchInventoryItemRequest {
-                inventory_id: None,
-                variant_id: Some(first.variant_id),
-            })
-            .await?;
-        let quantity: i32 = inv_resp
-            .into_inner()
-            .items
-            .into_iter()
-            .map(|i| i.quantity_available)
-            .sum::<i64>()
-            .clamp(0, i64::from(i32::MAX)) as i32;
-        out.push(ProductVariantStock {
-            variant_id: first.variant_id.to_string(),
-            size_id: "0".to_string(),
-            size_name: "Free Size".to_string(),
-            quantity,
+            reorder_level,
         });
     }
 
     Ok(out)
+}
+
+/// Called only by the admin-authorized GraphQL query.
+pub(crate) async fn admin_product_costs(
+    product_ids: Vec<String>,
+) -> Result<Vec<super::schema::AdminProductCost>, GqlError> {
+    let ids = product_ids
+        .iter()
+        .map(|id| parse_i64(id, "product id"))
+        .collect::<Result<Vec<_>, _>>()?;
+    let mut client = connect_grpc_client().await?;
+    let rows = client
+        .get_admin_product_costs(proto::proto::core::GetAdminProductCostsRequest {
+            product_ids: ids,
+        })
+        .await?
+        .into_inner()
+        .items;
+    Ok(rows
+        .into_iter()
+        .map(|row| super::schema::AdminProductCost {
+            product_id: row.product_id.to_string(),
+            cost_price_paise: row.cost_price_paise.to_string(),
+        })
+        .collect())
+}
+
+#[cfg(test)]
+mod variant_stock_tests {
+    use super::*;
+
+    fn variants() -> Vec<ProductVariantResponse> {
+        vec![
+            ProductVariantResponse {
+                variant_id: 1,
+                size_id: None,
+                color_id: Some(1),
+                ..Default::default()
+            },
+            ProductVariantResponse {
+                variant_id: 2,
+                size_id: Some(32),
+                ..Default::default()
+            },
+            ProductVariantResponse {
+                variant_id: 3,
+                size_id: None,
+                color_id: Some(2),
+                ..Default::default()
+            },
+        ]
+    }
+
+    #[test]
+    fn admin_preview_includes_every_free_size_color() {
+        assert_eq!(
+            select_stock_variants(variants(), true)
+                .iter()
+                .map(|v| v.variant_id)
+                .collect::<Vec<_>>(),
+            vec![2, 1, 3]
+        );
+    }
+
+    #[test]
+    fn default_stock_keeps_the_existing_free_size_behavior() {
+        assert_eq!(
+            select_stock_variants(variants(), false)
+                .iter()
+                .map(|v| v.variant_id)
+                .collect::<Vec<_>>(),
+            vec![2, 1]
+        );
+    }
 }

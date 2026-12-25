@@ -41,7 +41,7 @@ describe("storefront readiness", () => {
     expect(shouldGateStorefrontPath("/imtheboss/login", false)).toBe(false);
     expect(shouldGateStorefrontPath("/api/admin/graphql", false)).toBe(false);
     expect(shouldGateStorefrontPath("/_next/static/chunks/app.js", false)).toBe(false);
-    expect(shouldGateStorefrontPath("/logo.png", false)).toBe(false);
+    expect(shouldGateStorefrontPath("/Sudattas-Horizontal-Allura.png", false)).toBe(false);
     expect(shouldGateStorefrontPath(STOREFRONT_COMING_SOON_PATH, false)).toBe(false);
 
     expect(shouldGateStorefrontPath("/collections", true)).toBe(false);

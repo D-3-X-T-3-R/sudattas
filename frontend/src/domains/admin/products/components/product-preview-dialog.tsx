@@ -1,6 +1,11 @@
 "use client";
 
+import { AdminAmount, AdminNumber } from "@/components/admin/admin-number";
 import { useMemo, useState } from "react";
+import { SwipePhotoGallery } from "@/components/swipe-photo-gallery";
+import { useQuery } from "@tanstack/react-query";
+import { fetchAdminProductPreview } from "@/lib/admin-product-preview";
+import { ProductVariantDetails } from "./product-variant-details";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import type { ProductListRow, ProductImageListItem } from "@/lib/admin-queries";
@@ -25,15 +30,27 @@ interface ProductPreviewDialogProps {
   getProductStatusLabel: (statusId?: string | null) => string;
 }
 
+function useProductPreview(product: ProductListRow | null, open: boolean) {
+  return useQuery({
+    queryKey: ["admin", "product-preview", product?.productId],
+    queryFn: () => fetchAdminProductPreview(product!.productId),
+    enabled: open && !!product,
+    staleTime: 0,
+    retry: false,
+  });
+}
+
 export function ProductPreviewDialog({
-  product,
+  product: initialProduct,
   open,
   onClose,
   categoryNameById,
   getProductStatusLabel,
 }: ProductPreviewDialogProps) {
+  const preview = useProductPreview(initialProduct, open);
+  const product = preview.data ?? initialProduct;
   const [selectedImageIndex, setSelectedImageIndex] = useState(0);
-  const [touchStartX, setTouchStartX] = useState<number | null>(null);
+
 
   const imageUrls = useMemo(() => {
     if (!product) return [];
@@ -51,62 +68,38 @@ export function ProductPreviewDialog({
       .filter((u) => !!u);
   }, [product]);
 
+
   if (!product) return null;
 
   const hasImages = imageUrls.length > 0;
-  const activeImage = hasImages
-    ? imageUrls[Math.min(selectedImageIndex, imageUrls.length - 1)]
-    : null;
+
 
   return (
     <Dialog open={open} onOpenChange={(next) => !next && onClose()}>
-      <DialogContent className="sm:max-w-2xl">
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <div
-            className="relative aspect-[2/3] overflow-hidden rounded-lg border border-[var(--color-line)] bg-[var(--color-surface)]"
-            onTouchStart={(e) => setTouchStartX(e.changedTouches[0]?.clientX ?? null)}
-            onTouchEnd={(e) => {
-              if (!hasImages || imageUrls.length <= 1 || touchStartX == null) return;
-              const endX = e.changedTouches[0]?.clientX ?? touchStartX;
-              const delta = endX - touchStartX;
-              if (delta > 40) {
-                setSelectedImageIndex((prev) =>
-                  prev === 0 ? imageUrls.length - 1 : prev - 1
-                );
-              } else if (delta < -40) {
-                setSelectedImageIndex((prev) =>
-                  prev === imageUrls.length - 1 ? 0 : prev + 1
-                );
-              }
-              setTouchStartX(null);
-            }}
-          >
-            {activeImage ? (
+      <DialogContent title="Product preview" className="flex max-h-[calc(100dvh-1rem)] flex-col sm:max-w-2xl" contentClassName="min-h-0 overflow-y-auto">
+        <div className="grid min-w-0 grid-cols-1 items-start gap-4 sm:grid-cols-2">
+          <SwipePhotoGallery images={imageUrls} selectedIndex={selectedImageIndex} onSelect={setSelectedImageIndex}
+            className="aspect-[2/3] max-h-[55dvh] w-full rounded-lg border border-[var(--color-line)] bg-[var(--color-surface)] sm:max-h-[70dvh]"
+            renderImage={(src) => (
               // eslint-disable-next-line @next/next/no-img-element
-              <img
-                src={activeImage}
-                alt={product.name}
-                className="h-full w-full object-cover"
-              />
-            ) : (
-              <div className="flex h-full items-center justify-center text-sm text-[var(--color-muted)]">
-                No image
-              </div>
-            )}
+              <img src={src} alt={product.name} draggable={false} className="h-full w-full object-contain" />
+            )}>
+            {!hasImages && <div className="flex h-full items-center justify-center text-sm text-[var(--color-muted)]">No image</div>}
             {imageUrls.length > 1 && (
               <div className="pointer-events-none absolute inset-x-0 bottom-2 flex justify-center">
                 <div className="rounded-full bg-black/40 px-2 py-0.5 text-[10px] text-white">
-                  {selectedImageIndex + 1} / {imageUrls.length}
+                  <AdminNumber value={Math.min(selectedImageIndex, imageUrls.length - 1) + 1} /> / <AdminNumber value={imageUrls.length} />
                 </div>
               </div>
             )}
-          </div>
-          <div className="space-y-3">
+          </SwipePhotoGallery>
+          <div className="min-w-0 space-y-3 break-words">
             <div>
               <h3 className="text-xl font-semibold text-[var(--color-ink)]">
                 {product.name}
               </h3>
-              <p className="mt-1 text-lg font-medium text-[var(--color-ink)]">{product.formatted}</p>
+              <p className="mt-1 text-sm text-[var(--color-muted)]">Base price</p>
+              <p className="text-lg font-medium text-[var(--color-ink)]"><AdminAmount paise={product.amountPaise} formatted={product.formatted} /></p>
             </div>
             {product.description ? (
               <p className="text-[15px] text-[var(--color-muted)]">{product.description}</p>
@@ -114,11 +107,13 @@ export function ProductPreviewDialog({
             <div className="grid grid-cols-2 gap-x-4 gap-y-2.5 rounded-lg border border-[var(--color-line)] p-4 text-[15px]">
               <div>
                 <p className="text-sm text-[var(--color-muted)]">Category</p>
-                <p className="text-[var(--color-ink)]">{categoryNameById[product.categoryId ?? ""] ?? product.categoryId ?? "—"}</p>
+                <p className="text-[var(--color-ink)]">{categoryNameById[product.categoryId ?? ""] ?? product.categoryId ?? "N/A"}</p>
               </div>
               <div>
                 <p className="text-sm text-[var(--color-muted)]">Stock</p>
-                <p className="text-[var(--color-ink)]">{product.stockQuantity ?? "—"}</p>
+                <p aria-label="Total stock" className="text-[var(--color-ink)]"><AdminNumber pending={preview.isPending} value={preview.data
+                  ? (preview.data.variantStock ?? []).reduce((total, row) => total + row.quantity, 0)
+                  : product.stockQuantity} /></p>
               </div>
               <div>
                 <p className="text-sm text-[var(--color-muted)]">Status</p>
@@ -126,25 +121,25 @@ export function ProductPreviewDialog({
               </div>
               <div>
                 <p className="text-sm text-[var(--color-muted)]">Fabric</p>
-                <p className="text-[var(--color-ink)]">{product.fabric ?? "—"}</p>
+                <p className="text-[var(--color-ink)]">{product.fabric ?? "N/A"}</p>
               </div>
               <div>
                 <p className="text-sm text-[var(--color-muted)]">Weave</p>
-                <p className="text-[var(--color-ink)]">{product.weave ?? "—"}</p>
+                <p className="text-[var(--color-ink)]">{product.weave ?? "N/A"}</p>
               </div>
               <div>
                 <p className="text-sm text-[var(--color-muted)]">Occasion</p>
-                <p className="text-[var(--color-ink)]">{product.occasion ?? "—"}</p>
+                <p className="text-[var(--color-ink)]">{product.occasion ?? "N/A"}</p>
               </div>
               <div>
                 <p className="text-sm text-[var(--color-muted)]">Blouse piece</p>
                 <p className="text-[var(--color-ink)]">
-                  {product.hasBlousePiece == null ? "—" : product.hasBlousePiece ? "Yes" : "No"}
+                  {product.hasBlousePiece == null ? "N/A" : product.hasBlousePiece ? "Yes" : "No"}
                 </p>
               </div>
               <div>
                 <p className="text-sm text-[var(--color-muted)]">SKU</p>
-                <p className="text-[var(--color-ink)]">{product.sku ?? "—"}</p>
+                <p className="text-[var(--color-ink)]">{product.sku ?? "N/A"}</p>
               </div>
               {product.careInstructions ? (
                 <div className="col-span-2">
@@ -153,7 +148,7 @@ export function ProductPreviewDialog({
                 </div>
               ) : null}
               <div className="col-span-2 border-t border-[var(--color-line)] pt-2.5 text-sm text-[var(--color-muted)]">
-                Product #{product.productId} &middot; Slug: {product.slug ?? "—"}
+                Product #{product.productId} &middot; Slug: {product.slug ?? "N/A"}
               </div>
             </div>
             {imageUrls.length > 1 && (
@@ -188,6 +183,9 @@ export function ProductPreviewDialog({
             )}
           </div>
         </div>
+        {preview.isFetching && !preview.isPending && <p role="status" className="mt-4 text-sm text-[var(--color-muted)]">Refreshing variant details…</p>}
+        <ProductVariantDetails product={preview.data} loading={preview.isPending} error={preview.isError}
+          onRetry={() => { void preview.refetch(); }} />
       </DialogContent>
     </Dialog>
   );

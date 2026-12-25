@@ -52,11 +52,16 @@ function isAdminRoute(pathname: string | null): boolean {
 }
 
 function StorefrontProviderActive({ children }: { children: ReactNode }) {
-  const { status } = useSession();
+  const { status, data: session } = useSession();
   const { showToast } = useToast();
   const { announce } = useLiveAnnouncer();
 
-  const { wishlist, toggleWish } = useStorefrontWishlist({ status, showToast, announce });
+  const { wishlist, toggleWish } = useStorefrontWishlist({
+    status,
+    accountKey: session?.customerUserId ?? session?.user?.email,
+    showToast,
+    announce,
+  });
   const {
     cartLoading,
     cartLines,

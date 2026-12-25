@@ -1,5 +1,6 @@
 "use client";
 
+import { AdminNumber } from "@/components/admin/admin-number";
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
@@ -22,6 +23,7 @@ const MAX_CUSTOMER_PAGE_SIZE = 100;
 
 export default function AdminCustomersPage() {
   const [searchQuery, setSearchQuery] = useState("");
+  const [phoneQuery, setPhoneQuery] = useState("");
   const [filterAuth, setFilterAuth] = useState("");
   const [sortKey, setSortKey] = useState<SortKey>("created");
   const [sortDir, setSortDir] = useState<SortDir>("desc");
@@ -51,14 +53,19 @@ export default function AdminCustomersPage() {
 
   const filteredAndSorted = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
+    const phoneDigits = /^[+\d\s().-]+$/.test(q) ? q.replace(/\D/g, "") : "";
+    const phoneFilter = phoneQuery.replace(/\D/g, "");
     const auth = filterAuth.trim();
     let list = customers.filter((c) => {
       if (auth && c.authProvider !== auth) return false;
+      const phone = (c.phone ?? "").replace(/\D/g, "");
+      if (phoneFilter && !phone.includes(phoneFilter)) return false;
       if (!q) return true;
       const name = (c.fullName ?? c.username ?? "").toLowerCase();
       const email = (c.email ?? "").toLowerCase();
       const uid = (c.userId ?? "").toLowerCase();
-      return name.includes(q) || email.includes(q) || uid.includes(q);
+      return name.includes(q) || email.includes(q) || uid.includes(q)
+        || (phoneDigits !== "" && phone.includes(phoneDigits));
     });
     list = [...list].sort((a, b) => {
       let cmp = 0;
@@ -84,7 +91,7 @@ export default function AdminCustomersPage() {
       return sortDir === "asc" ? cmp : -cmp;
     });
     return list;
-  }, [customers, searchQuery, filterAuth, sortKey, sortDir, orderStats]);
+  }, [customers, searchQuery, phoneQuery, filterAuth, sortKey, sortDir, orderStats]);
 
   const pagedCustomers = useMemo(() => {
     const safeSize = Math.min(Math.max(pageSize, 10), MAX_CUSTOMER_PAGE_SIZE);
@@ -111,19 +118,18 @@ export default function AdminCustomersPage() {
 
   return (
     <AdminPageShell
-      label="Customers"
-      title="Customer directory"
-      description="Search, filter, and inspect customer history with fast order context."
       action={
         <span className="inline-flex items-center gap-2 rounded-full border border-[var(--color-line)] bg-[var(--color-surface-soft)] px-4 py-2 text-sm font-semibold text-[var(--color-ink)]">
           <Users className="h-4 w-4" />
-          {filteredAndSorted.length} customers
+          <AdminNumber value={filteredAndSorted.length} /> customers
         </span>
       }
     >
       <CustomersFiltersCard
         searchQuery={searchQuery}
         setSearchQuery={setSearchQuery}
+        phoneQuery={phoneQuery}
+        setPhoneQuery={setPhoneQuery}
         filterAuth={filterAuth}
         setFilterAuth={setFilterAuth}
         pageSize={pageSize}

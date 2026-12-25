@@ -7,9 +7,9 @@ import { useStorefrontCatalog } from "@/domains/storefront/hooks/use-storefront-
 import { ensureGuestSession } from "@/lib/session";
 import { ExploreSection } from "@/components/explore-section";
 import { Footer } from "@/components/footer";
-import { Section } from "@/components/ui/section";
-import { Spinner } from "@/components/ui/loading";
+import { CatalogSectionSkeleton } from "@/components/page-skeletons";
 import { useToast } from "@/components/ui/toast";
+import { finishProductReturnTransition, navigateToProductWithTransition } from "@/lib/product-page-transition";
 
 export function StorefrontExploreListingPage() {
   const router = useRouter();
@@ -21,8 +21,12 @@ export function StorefrontExploreListingPage() {
     void ensureGuestSession();
   }, []);
 
+  useEffect(() => {
+    if (!catalog.loadingProducts) finishProductReturnTransition();
+  }, [catalog.loadingProducts]);
+
   return (
-    <div className="min-h-screen bg-[var(--background)] text-[var(--foreground)]">
+    <div className="bg-[var(--background)] text-[var(--foreground)] lg:min-h-screen">
       {catalog.productsError && !catalog.productsBannerDismissed ? (
         <div className="border-b border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
           <div className="mx-auto flex max-w-[var(--container-max)] items-start justify-between gap-3 px-[var(--gutter-mobile)] md:px-[var(--gutter-tablet)]">
@@ -43,17 +47,13 @@ export function StorefrontExploreListingPage() {
       ) : null}
 
       {catalog.loadingProducts ? (
-        <Section id="explore">
-          <div className="flex justify-center py-16">
-            <Spinner />
-          </div>
-        </Section>
+        <CatalogSectionSkeleton id="explore" />
       ) : (
         <ExploreSection
           catalog={catalog}
           wishlist={wishlist}
           onToggleWish={toggleWish}
-          onQuickView={(product) => router.push(`/product/${product.id}`)}
+          onQuickView={(product, origin) => navigateToProductWithTransition(router, product, origin)}
         />
       )}
 

@@ -21,6 +21,8 @@ npm run dev
 
 Open [http://localhost:3000](http://localhost:3000). The **admin panel** is at [http://localhost:3000/imtheboss](http://localhost:3000/imtheboss) (Dashboard, Orders, Products, Customers, Settings).
 
+The compatibility floor follows Tailwind CSS v4: Safari 16.4, Chromium 111 and Firefox 128. Use a production build on a trusted HTTPS origin for real-device testing, especially checkout. For development previews only, set `NEXT_DEV_ALLOWED_HOSTS` to a comma-separated list of the exact hostnames or IP addresses you use.
+
 ## Scripts
 
 - `npm run dev` - development server

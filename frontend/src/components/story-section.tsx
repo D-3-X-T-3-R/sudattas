@@ -33,7 +33,7 @@ export function StorySection() {
       <ScrollReveal>
         <div className="mx-auto max-w-2xl px-[var(--gutter-mobile)] text-center md:px-[var(--gutter-tablet)]">
           <Kicker tone="inverse">Stay in the loop</Kicker>
-          <HeroHeading inverse size="sm" className="mt-4">
+          <HeroHeading inverse size="sm" typeface="allura" className="mt-4 whitespace-nowrap" style={{ fontSize: "clamp(1rem, 5vw, 3rem)" }}>
             Get the next drop first.
           </HeroHeading>
           <p className="mt-6 text-sm leading-relaxed text-[var(--color-on-deep-muted)] sm:text-base">
@@ -41,7 +41,7 @@ export function StorySection() {
           </p>
           {status === "done" ? (
             <p className="mx-auto mt-8 max-w-md text-sm font-medium text-[var(--color-gold)]">
-              You&rsquo;re in — thanks for subscribing.
+              You&rsquo;re in. Thanks for subscribing.
             </p>
           ) : (
             <form

@@ -1,5 +1,8 @@
 "use client";
 
+import { RowsSkeleton } from "@/components/ui/skeleton";
+
+import { AdminNumber } from "@/components/admin/admin-number";
 import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { History, Trash2 } from "lucide-react";
@@ -59,13 +62,13 @@ export function InventoryLogsCard({ logs, isLoading, isError, variantLabels }: I
   return (
     <AdminTableCard title="Inventory logs" icon={<History className="h-4 w-4 text-[var(--color-green)]" />}>
       <p className="mb-3 text-sm text-[var(--color-muted)]">
-        A manual audit trail of stock changes — nothing in the system writes here automatically
+        A manual audit trail of stock changes. Nothing in the system writes here automatically
         yet (orders, cancellations, and restocks don&apos;t log here), so this stays empty unless
         entries are added below.
       </p>
 
       {isLoading ? (
-        <p className="py-6 text-center text-sm text-[var(--color-muted)]">Loading…</p>
+        <RowsSkeleton label="Loading" />
       ) : null}
       {isError ? (
         <p className="py-6 text-center text-sm text-rose-700">Could not load inventory logs.</p>
@@ -95,9 +98,9 @@ export function InventoryLogsCard({ logs, isLoading, isError, variantLabels }: I
                   <tr key={log.logId} className="border-b border-[var(--color-line)] last:border-0">
                     <td className="py-3 pr-4 text-[var(--color-muted)]">{formatLogTime(log.logTime)}</td>
                     <td className="py-3 pr-4 text-[var(--color-ink)]">
-                      {label ? `${label.productName} — ${label.sizeName}` : `Variant #${log.variantId}`}
+                      {label ? `${label.productName} (${label.sizeName})` : `Variant #${log.variantId}`}
                     </td>
-                    <td className="py-3 pr-4 text-[var(--color-ink)]">{log.changeQuantity}</td>
+                    <td className="py-3 pr-4 text-[var(--color-ink)]"><AdminNumber value={log.changeQuantity} /></td>
                     <td className="py-3 pr-4 text-[var(--color-muted)]">{log.reason}</td>
                     <td className="py-3 text-right">
                       <button
@@ -129,7 +132,7 @@ export function InventoryLogsCard({ logs, isLoading, isError, variantLabels }: I
             <option value="">Select variant…</option>
             {variantOptions.map(([id, label]) => (
               <option key={id} value={id}>
-                {label.productName} — {label.sizeName}
+                {label.productName} ({label.sizeName})
               </option>
             ))}
           </select>

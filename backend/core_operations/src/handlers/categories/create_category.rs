@@ -11,7 +11,7 @@ pub async fn create_category(
     let req = request.into_inner();
     let product = product_categories::ActiveModel {
         category_id: ActiveValue::NotSet,
-        name: ActiveValue::Set(req.name.clone()),
+        name: ActiveValue::Set(crate::catalog_labels::normalize_label(&req.name)),
         exchange_eligible: ActiveValue::Set(i8::from(req.exchange_eligible.unwrap_or(false))),
     };
 

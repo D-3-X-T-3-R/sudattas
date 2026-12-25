@@ -16,18 +16,18 @@ export async function generateMetadata({
   const data = await loadCollectionByCategorySlug(slug).catch(() => null);
   if (!data) {
     return {
-      title: "Collection Not Found | Sudatta's",
+      title: "Collection Not Found | Sudatta's Designer Boutique",
       description: "The requested collection is unavailable.",
     };
   }
   return {
-    title: `${data.categoryName} Collection | Sudatta's`,
+    title: `${data.categoryName} Collection | Sudatta's Designer Boutique`,
     description: `Shop the ${data.categoryName} collection at Sudatta's.`,
     alternates: {
       canonical: `${siteUrl()}/collections/${encodeURIComponent(data.categorySlug)}`,
     },
     openGraph: {
-      title: `${data.categoryName} Collection | Sudatta's`,
+      title: `${data.categoryName} Collection | Sudatta's Designer Boutique`,
       description: `Shop the ${data.categoryName} collection at Sudatta's.`,
       type: "website",
       url: `${siteUrl()}/collections/${encodeURIComponent(data.categorySlug)}`,

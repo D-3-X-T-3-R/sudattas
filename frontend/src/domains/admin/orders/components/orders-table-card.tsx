@@ -1,5 +1,8 @@
 "use client";
 
+import { RowsSkeleton } from "@/components/ui/skeleton";
+
+import { AdminAmount, AdminNumber } from "@/components/admin/admin-number";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import type { OrderListRow } from "@/lib/admin-queries";
@@ -36,7 +39,7 @@ export function OrdersTableCard({
   return (
     <AdminTableCard title="Orders" icon={<ListOrdered className="h-4 w-4 text-[var(--color-green)]" />} className="mt-6">
       {isLoading ? (
-        <p className="py-8 text-center text-sm text-[var(--color-muted)]">Loading orders...</p>
+        <RowsSkeleton label="Loading orders" />
       ) : null}
 
       {isError ? (
@@ -82,7 +85,7 @@ export function OrdersTableCard({
                     <td className="py-4 pr-4 font-medium">{order.orderId}</td>
                     <td className="py-4 pr-4">{formatOrderDate(order.orderDate)}</td>
                     <td className="py-4 pr-4 text-[var(--color-muted)]">{order.userId}</td>
-                    <td className="py-4 pr-4 font-medium">{order.totalAmountFormatted}</td>
+                    <td className="py-4 pr-4 font-medium"><AdminAmount paise={order.totalAmountPaise} formatted={order.totalAmountFormatted} /></td>
                     <td className="py-4">
                       <StatusBadge label={getStatusLabel(order.statusId, statuses)} />
                     </td>
@@ -94,7 +97,7 @@ export function OrdersTableCard({
 
           <div className="flex items-center justify-between gap-3">
             <p className="text-sm text-[var(--color-muted)]">
-              Page {page} - showing up to {pageSize} rows
+              Page <AdminNumber value={page} /> - showing up to <AdminNumber value={pageSize} /> rows
             </p>
             <div className="flex gap-2">
               <Button

@@ -1,17 +1,18 @@
 "use client";
 
+import { RowsSkeleton } from "@/components/ui/skeleton";
+
+import { AdminAmount } from "@/components/admin/admin-number";
 import { useState } from "react";
+import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { useQuery } from "@tanstack/react-query";
 import { CreditCard } from "lucide-react";
 import { AdminPageShell } from "@/components/admin/admin-page-shell";
-import { AdminGroupTabs } from "@/components/admin/admin-group-tabs";
-import { FINANCE_GROUP_TABS } from "@/lib/admin-nav-groups";
 import { AdminTableCard } from "@/components/admin/admin-cards";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { StatusBadge } from "@/components/admin/status-badge";
 import { searchPaymentIntentsAdmin } from "@/lib/admin-payment-intents";
-import { formatInrFromPaise } from "@/lib/money";
 
 const STATUS_OPTIONS = [
   { value: "", label: "All statuses" },
@@ -23,7 +24,7 @@ const STATUS_OPTIONS = [
 ];
 
 function formatDate(raw: string): string {
-  if (!raw) return "—";
+  if (!raw) return "N/A";
   const d = new Date(raw);
   if (Number.isNaN(d.getTime())) return raw;
   return d.toLocaleString("en-IN", {
@@ -39,41 +40,29 @@ export default function AdminPaymentsPage() {
   const [orderId, setOrderId] = useState("");
   const [razorpayPaymentId, setRazorpayPaymentId] = useState("");
   const [status, setStatus] = useState("");
-  const [appliedFilters, setAppliedFilters] = useState<{
-    orderId?: string;
-    razorpayPaymentId?: string;
-    status?: string;
-  }>({});
+  const debouncedOrderId = useDebouncedValue(orderId.trim());
+  const debouncedPaymentId = useDebouncedValue(razorpayPaymentId.trim());
+  const filters = {
+    orderId: debouncedOrderId || undefined,
+    razorpayPaymentId: debouncedPaymentId || undefined,
+    status: status || undefined,
+  };
 
   const paymentsQuery = useQuery({
-    queryKey: ["admin", "payment-intents", appliedFilters],
-    queryFn: () => searchPaymentIntentsAdmin(appliedFilters),
+    queryKey: ["admin", "payment-intents", filters],
+    queryFn: () => searchPaymentIntentsAdmin(filters),
   });
-
-  const handleSearch = () => {
-    setAppliedFilters({
-      orderId: orderId.trim() || undefined,
-      razorpayPaymentId: razorpayPaymentId.trim() || undefined,
-      status: status || undefined,
-    });
-  };
 
   const handleClear = () => {
     setOrderId("");
     setRazorpayPaymentId("");
     setStatus("");
-    setAppliedFilters({});
   };
 
   const payments = paymentsQuery.data ?? [];
 
   return (
-    <AdminPageShell
-      label="Payments"
-      title="Payment intents"
-      description="Every real Razorpay checkout attempt — the gateway-side record, distinct from the manually-maintained Transactions ledger. Search by order, Razorpay payment ID, or status."
-    >
-      <AdminGroupTabs tabs={FINANCE_GROUP_TABS} />
+    <AdminPageShell>
       <AdminTableCard
         title="Payment intents"
         icon={<CreditCard className="h-4 w-4 text-[var(--color-green)]" />}
@@ -120,16 +109,13 @@ export default function AdminPaymentsPage() {
               ))}
             </select>
           </div>
-          <Button type="button" size="sm" onClick={handleSearch}>
-            Search
-          </Button>
           <Button type="button" size="sm" variant="outline" onClick={handleClear}>
             Clear
           </Button>
         </div>
 
         {paymentsQuery.isLoading ? (
-          <p className="py-8 text-center text-sm text-[var(--color-muted)]">Loading payment intents…</p>
+          <RowsSkeleton label="Loading payment intents" />
         ) : null}
         {paymentsQuery.isError ? (
           <p className="py-8 text-center text-sm text-rose-700">Could not load payment intents.</p>
@@ -157,15 +143,15 @@ export default function AdminPaymentsPage() {
                 {payments.map((p) => (
                   <tr key={p.intentId} className="border-b border-[var(--color-line)] last:border-0 align-top">
                     <td className="py-3 pr-4 text-[var(--color-ink)]">#{p.intentId}</td>
-                    <td className="py-3 pr-4 text-[var(--color-muted)]">{p.orderId ? `#${p.orderId}` : "—"}</td>
+                    <td className="py-3 pr-4 text-[var(--color-muted)]">{p.orderId ? `#${p.orderId}` : "N/A"}</td>
                     <td className="max-w-[14rem] truncate py-3 pr-4 text-xs text-[var(--color-muted)]" title={p.razorpayPaymentId ?? undefined}>
-                      {p.razorpayPaymentId ?? "—"}
+                      {p.razorpayPaymentId ?? "N/A"}
                     </td>
-                    <td className="py-3 pr-4 text-[var(--color-ink)]">{formatInrFromPaise(p.amountPaise)}</td>
+                    <td className="py-3 pr-4 text-[var(--color-ink)]"><AdminAmount paise={p.amountPaise} /></td>
                     <td className="py-3 pr-4 text-xs text-[var(--color-muted)]">
                       {p.gatewayFeePaise || p.gatewayTaxPaise
-                        ? `${formatInrFromPaise(p.gatewayFeePaise ?? "0")} / ${formatInrFromPaise(p.gatewayTaxPaise ?? "0")}`
-                        : "—"}
+                        ? <><AdminAmount paise={p.gatewayFeePaise ?? 0} /> / <AdminAmount paise={p.gatewayTaxPaise ?? 0} /></>
+                        : "N/A"}
                     </td>
                     <td className="py-3 pr-4">
                       <StatusBadge label={p.status} />

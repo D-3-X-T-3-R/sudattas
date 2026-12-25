@@ -6,10 +6,14 @@ use std::time::Duration;
 
 // Phase 1 additions
 pub mod auth;
+pub mod business_settings;
 pub mod cancellation_saga;
+pub mod catalog_labels;
 pub mod money;
 pub mod observability;
 pub mod order_policy;
+pub mod product_occasions;
+pub mod product_sku;
 pub mod product_state;
 pub mod razorpay;
 pub mod services;
@@ -416,6 +420,24 @@ impl GrpcServices for MyGRPCServices {
     }
 
     // Product Services
+    async fn get_admin_product_costs(
+        &self,
+        request: Request<proto::proto::core::GetAdminProductCostsRequest>,
+    ) -> Result<Response<proto::proto::core::AdminProductCostsResponse>, Status> {
+        let db = self
+            .db
+            .as_ref()
+            .ok_or_else(|| Status::unavailable("database not initialized"))?;
+        let items = handlers::products::product_costs::get_admin_product_costs(
+            db.as_ref(),
+            request.into_inner().product_ids,
+        )
+        .await?;
+        Ok(Response::new(
+            proto::proto::core::AdminProductCostsResponse { items },
+        ))
+    }
+
     async fn create_product(
         &self,
         request: Request<CreateProductRequest>,
@@ -3030,6 +3052,44 @@ impl GrpcServices for MyGRPCServices {
             ok: true,
             error: None,
         }))
+    }
+
+    async fn get_business_settings(
+        &self,
+        _request: Request<proto::proto::core::GetBusinessSettingsRequest>,
+    ) -> Result<Response<proto::proto::core::BusinessSettingsResponse>, Status> {
+        let db = self
+            .db
+            .as_ref()
+            .ok_or_else(|| Status::unavailable("database not initialized"))?;
+        let settings = business_settings::load(db.as_ref()).await?;
+        business_settings::publish(settings.clone());
+        Ok(Response::new(
+            proto::proto::core::BusinessSettingsResponse {
+                settings_json: serde_json::to_string(&settings)
+                    .map_err(|_| Status::internal("Could not serialize settings"))?,
+            },
+        ))
+    }
+
+    async fn update_business_settings(
+        &self,
+        request: Request<proto::proto::core::UpdateBusinessSettingsRequest>,
+    ) -> Result<Response<proto::proto::core::BusinessSettingsResponse>, Status> {
+        let db = self
+            .db
+            .as_ref()
+            .ok_or_else(|| Status::unavailable("database not initialized"))?;
+        let txn = db.begin().await.map_err(map_db_error_to_status)?;
+        let settings = business_settings::save(&txn, &request.into_inner().settings_json).await?;
+        txn.commit().await.map_err(map_db_error_to_status)?;
+        business_settings::publish(settings.clone());
+        Ok(Response::new(
+            proto::proto::core::BusinessSettingsResponse {
+                settings_json: serde_json::to_string(&settings)
+                    .map_err(|_| Status::internal("Could not serialize settings"))?,
+            },
+        ))
     }
 
     async fn get_abandoned_cart_settings(

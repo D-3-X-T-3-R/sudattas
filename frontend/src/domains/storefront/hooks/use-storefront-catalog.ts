@@ -1,3 +1,4 @@
+import { productOccasions } from "@/lib/product-occasions";
 import {
   useCallback,
   useEffect,
@@ -11,6 +12,8 @@ import { ensureGuestSession, getGuestSessionId, clearGuestSession } from "@/lib/
 import { toRouteFailureUi } from "@/lib/route-state";
 import { PRODUCTS_SEED } from "@/lib/seed-data";
 import type { Product } from "@/lib/schemas";
+import { productKnownStock } from "@/lib/product-stock";
+import { isPublicCatalogName } from "@/lib/public-catalog";
 import {
   formatInrFromPaise,
   optionalRupeesInputToPaise,
@@ -106,25 +109,22 @@ function looksLikeBadSession(msg: string | null): boolean {
   return !!msg && (msg.includes("Session invalid") || msg.includes("Session not found") || msg.includes("expired") || msg.includes("Unauthorized"));
 }
 
-function isPublicCatalogName(name: string): boolean {
-  const normalized = name.trim().toLowerCase();
-  if (!normalized) return false;
-  return !/^(itest|test|e2e|mock|seed)[_-]/.test(normalized);
-}
-
 function cleanCatalogProducts(products: Product[]): Product[] {
   return products.filter((product) => isPublicCatalogName(product.collection));
 }
 
 function buildOptions(
   products: Product[],
-  getValue: (product: Product) => string | null | undefined
+  getValue: (product: Product) => string | string[] | null | undefined
 ): FilterOption[] {
   const counts = new Map<string, number>();
   for (const product of products) {
-    const value = (getValue(product) ?? "").trim();
-    if (!value || !isPublicCatalogName(value)) continue;
-    counts.set(value, (counts.get(value) ?? 0) + 1);
+    const raw = getValue(product);
+    const values = [...new Set((Array.isArray(raw) ? raw : [raw ?? ""]).map(value => value.trim()))];
+    for (const value of values) {
+      if (!value || !isPublicCatalogName(value)) continue;
+      counts.set(value, (counts.get(value) ?? 0) + 1);
+    }
   }
   return Array.from(counts.entries())
     .map(([value, count]) => ({ value, label: value, count }))
@@ -133,16 +133,6 @@ function buildOptions(
 
 function productPricePaise(product: Product): number {
   return product.pricePaise ?? Math.max(0, Math.round(product.price * 100));
-}
-
-function productKnownStock(product: Product): number | null {
-  if (product.variantStock && product.variantStock.length > 0) {
-    return product.variantStock.reduce((sum, row) => sum + Math.max(0, row.quantity), 0);
-  }
-  const stock = product.stockQuantity?.trim();
-  if (!stock) return null;
-  const parsed = Number.parseInt(stock, 10);
-  return Number.isFinite(parsed) ? Math.max(0, parsed) : null;
 }
 
 function buildSizeOptions(products: Product[]): FilterOption[] {
@@ -233,7 +223,7 @@ function productMatches(product: Product, filters: {
   if (filters.selectedFabrics.length > 0 && !filters.selectedFabrics.includes(product.fabric)) {
     return false;
   }
-  if (filters.selectedOccasions.length > 0 && !filters.selectedOccasions.includes(product.occasion)) {
+  if (filters.selectedOccasions.length > 0 && !productOccasions(product).some(value => filters.selectedOccasions.includes(value))) {
     return false;
   }
   if (filters.selectedCrafts.length > 0 && !filters.selectedCrafts.includes(product.weave ?? "")) {
@@ -524,7 +514,7 @@ function useExploreFilterOptions(products: Product[], selectedCategories: string
     [products]
   );
   const occasionFilterOptions = useMemo(
-    () => buildOptions(products, (product) => product.occasion),
+    () => buildOptions(products, (product) => productOccasions(product)),
     [products]
   );
   const craftOptions = useMemo(
@@ -575,7 +565,7 @@ function useExploreFilterOptions(products: Product[], selectedCategories: string
   };
 }
 
-function useExploreFilters(
+export function useExploreFilters(
   products: Product[],
   shopMoodId: string | null,
   applyShopMoodFilter: (nextMoodId: string | null) => Promise<void>

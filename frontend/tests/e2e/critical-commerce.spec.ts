@@ -558,7 +558,7 @@ test("critical commerce browser journey", async ({ page }) => {
 
   await page.goto("/", { waitUntil: "domcontentloaded" });
   await expect(page.getByRole("button", { name: /sign in/i })).toBeVisible();
-  await expect(page.locator('button[aria-label^="View "]').first()).toBeVisible();
+  await expect(page.getByRole("link", { name: /View Amber Saree/ }).first()).toBeVisible();
 
   await expect.poll(async () =>
     page.evaluate(() => window.localStorage.getItem("sudattas_guest_session"))
@@ -573,7 +573,7 @@ test("critical commerce browser journey", async ({ page }) => {
 
   await page.goto("/", { waitUntil: "domcontentloaded" });
   await page.getByRole("button", { name: /sign in/i }).click();
-  await expect(page.locator("body")).toContainText("Continue with Google or sign in with phone OTP.");
+  await expect(page.getByRole("dialog").getByRole("button", { name: "Continue with Google" })).toBeVisible();
 
   mocks.setAuthenticated(true);
   await page.goto("/bag", { waitUntil: "domcontentloaded" });

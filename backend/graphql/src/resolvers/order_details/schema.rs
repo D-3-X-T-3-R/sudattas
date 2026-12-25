@@ -16,7 +16,7 @@ pub struct OrderDetails {
     pub cancelled_at: Option<String>,
 }
 
-#[graphql_object]
+#[graphql_object(context = crate::Context)]
 #[graphql(description = "Order Details Data")]
 impl OrderDetails {
     async fn order_id(&self) -> &String {

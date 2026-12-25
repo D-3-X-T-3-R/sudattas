@@ -19,6 +19,8 @@ import { OrderSummaryPanel } from "@/domains/bag/components/order-summary-panel"
 import { useRazorpayCheckout } from "@/hooks/use-razorpay-checkout";
 import { useCouponFlow } from "@/domains/bag/hooks/use-coupon-flow";
 import { useShippingEstimate } from "@/domains/bag/hooks/use-shipping-estimate";
+import { BagSkeleton } from "@/components/page-skeletons";
+import { RowsSkeleton } from "@/components/ui/skeleton";
 
 type CatalogSize = { sizeId: string; sizeName: string };
 
@@ -85,7 +87,7 @@ export default function BagPage() {
   const router = useRouter();
   const { status } = useSession();
   const { openLogin } = useStorefrontLogin();
-  const { cartLines, decCart, incCart, removeCart, toggleWish, wishlist, addToCart } = useStorefront();
+  const { cartLines, cartLoading, decCart, incCart, removeCart, toggleWish, wishlist, addToCart } = useStorefront();
   const { paymentMessage, paymentLoading, runCheckout } = useRazorpayCheckout();
   const reduceMotion = !!useReducedMotion();
 
@@ -94,6 +96,7 @@ export default function BagPage() {
   const [catalogSizes, setCatalogSizes] = useState<CatalogSize[]>([]);
 
   const [addresses, setAddresses] = useState<ShippingAddressRow[]>([]);
+  const [addressesLoading, setAddressesLoading] = useState(false);
   const [selectedAddressId, setSelectedAddressId] = useState<string | null>(null);
   const [addressPickerOpen, setAddressPickerOpen] = useState(false);
   const [addAddressOpen, setAddAddressOpen] = useState(false);
@@ -198,6 +201,7 @@ export default function BagPage() {
 
   const loadAddresses = useCallback(async () => {
     if (status !== "authenticated") return;
+    setAddressesLoading(true);
     try {
       const list = await fetchApiEnvelope<ShippingAddressRow[]>("/api/account/addresses", { cache: "no-store" });
       setAddresses(list);
@@ -208,6 +212,8 @@ export default function BagPage() {
     } catch {
       setAddresses([]);
       setSelectedAddressId(null);
+    } finally {
+      setAddressesLoading(false);
     }
   }, [status]);
 
@@ -386,9 +392,14 @@ export default function BagPage() {
   };
 
   return (
-    <div className="min-h-screen w-full min-w-0 bg-[var(--background)] text-[var(--foreground)]">
-      <main className="mx-auto w-full max-w-[1600px] px-[var(--gutter-mobile)] pb-[calc(7rem+env(safe-area-inset-bottom))] pt-3 md:px-[var(--gutter-tablet)] md:pt-4 lg:pb-14">
-        {cartLines.length === 0 ? (
+    <div className="w-full min-w-0 bg-[var(--background)] text-[var(--foreground)] lg:min-h-screen">
+      <main
+        className={cn(
+          "mx-auto w-full max-w-[1600px] px-[var(--gutter-mobile)] pt-3 md:px-[var(--gutter-tablet)] md:pt-4 lg:pb-14",
+          cartLines.length > 0 && "max-lg:pb-[calc(7rem+env(safe-area-inset-bottom))]"
+        )}
+      >
+        {cartLoading && cartLines.length === 0 ? <BagSkeleton /> : cartLines.length === 0 ? (
           <BagEmptyState />
         ) : (
           <>
@@ -402,7 +413,8 @@ export default function BagPage() {
                   </p>
 
                   <div className="mt-3 flex flex-col gap-3 border-b border-[var(--color-line)] pb-4 sm:flex-row sm:items-start sm:justify-between">
-                    <div className="min-w-0">
+                    <div className="min-w-0 flex-1">
+                      {status === "loading" || (addressesLoading && addresses.length === 0) ? <RowsSkeleton label="Loading delivery address" rows={1} /> : <>
                       <p className="text-sm leading-relaxed text-[var(--color-ink)] lg:hidden">
                         {status === "authenticated"
                           ? formatCompactDeliveryAddress(selectedAddress)
@@ -415,6 +427,7 @@ export default function BagPage() {
                           <p className="text-sm text-[var(--color-ink)]">Sign in to choose a delivery address</p>
                         )}
                       </div>
+                      </>}
                     </div>
                     <div className="flex shrink-0 items-center gap-3 text-[11px] font-semibold uppercase tracking-[0.14em]">
                       {status === "authenticated" ? (
@@ -558,7 +571,7 @@ export default function BagPage() {
       <Dialog open={addressPickerOpen} onOpenChange={setAddressPickerOpen}>
         <DialogContent title="Choose address" className="max-w-xl">
           <div className="space-y-2">
-            {addresses.length === 0 ? (
+            {addressesLoading ? <RowsSkeleton label="Loading addresses" rows={3} /> : addresses.length === 0 ? (
               <p className="text-sm text-[#615A50]">No saved addresses yet.</p>
             ) : (
               addresses.map((a) => (
@@ -575,7 +588,7 @@ export default function BagPage() {
                       });
                   }}
                   className={`w-full rounded-xl border p-3 text-left ${
-                    selectedAddressId === a.shippingAddressId ? "border-[#0F3D2E] bg-[#0F3D2E]/[0.06]" : "border-[#0F3D2E]/10 bg-white"
+                    selectedAddressId === a.shippingAddressId ? "border-[var(--color-green)] bg-[var(--color-green)]/[0.06]" : "border-[var(--color-green)]/10 bg-white"
                   }`}
                 >
                   <AddressBlock address={a} />
@@ -634,7 +647,7 @@ export default function BagPage() {
                   autoComplete="name"
                   aria-invalid={Boolean(addressError) && !newAddress.recipientName.trim()}
                   aria-describedby={addressError ? addressErrorId : undefined}
-                  className="h-10 w-full rounded-lg border border-[#0F3D2E]/20 px-3 text-sm"
+                  className="h-10 w-full rounded-lg border border-[var(--color-green)]/20 px-3 text-sm"
                 />
               </div>
               <div className="sm:col-span-2">
@@ -650,7 +663,7 @@ export default function BagPage() {
                   inputMode="tel"
                   aria-invalid={Boolean(addressError) && !newAddress.phoneNumber.trim()}
                   aria-describedby={addressError ? addressErrorId : undefined}
-                  className="h-10 w-full rounded-lg border border-[#0F3D2E]/20 px-3 text-sm"
+                  className="h-10 w-full rounded-lg border border-[var(--color-green)]/20 px-3 text-sm"
                 />
               </div>
               <div className="sm:col-span-2">
@@ -665,7 +678,7 @@ export default function BagPage() {
                   autoComplete="address-line1"
                   aria-invalid={Boolean(addressError) && !newAddress.road.trim()}
                   aria-describedby={addressError ? addressErrorId : undefined}
-                  className="h-10 w-full rounded-lg border border-[#0F3D2E]/20 px-3 text-sm"
+                  className="h-10 w-full rounded-lg border border-[var(--color-green)]/20 px-3 text-sm"
                 />
               </div>
               <div className="sm:col-span-2">
@@ -678,7 +691,7 @@ export default function BagPage() {
                   onChange={(e) => setNewAddress((p) => ({ ...p, apartmentNoOrName: e.target.value }))}
                   placeholder="Apartment / house (optional)"
                   autoComplete="address-line2"
-                  className="h-10 w-full rounded-lg border border-[#0F3D2E]/20 px-3 text-sm"
+                  className="h-10 w-full rounded-lg border border-[var(--color-green)]/20 px-3 text-sm"
                 />
               </div>
               <div>
@@ -693,7 +706,7 @@ export default function BagPage() {
                   autoComplete="address-level2"
                   aria-invalid={Boolean(addressError) && !newAddress.city.trim()}
                   aria-describedby={addressError ? addressErrorId : undefined}
-                  className="h-10 w-full rounded-lg border border-[#0F3D2E]/20 px-3 text-sm"
+                  className="h-10 w-full rounded-lg border border-[var(--color-green)]/20 px-3 text-sm"
                 />
               </div>
               <div>
@@ -708,7 +721,7 @@ export default function BagPage() {
                   autoComplete="address-level1"
                   aria-invalid={Boolean(addressError) && !newAddress.stateRegion.trim()}
                   aria-describedby={addressError ? addressErrorId : undefined}
-                  className="h-10 w-full rounded-lg border border-[#0F3D2E]/20 px-3 text-sm"
+                  className="h-10 w-full rounded-lg border border-[var(--color-green)]/20 px-3 text-sm"
                 />
               </div>
               <div>
@@ -723,7 +736,7 @@ export default function BagPage() {
                   autoComplete="country-name"
                   aria-invalid={Boolean(addressError) && !newAddress.country.trim()}
                   aria-describedby={addressError ? addressErrorId : undefined}
-                  className="h-10 w-full rounded-lg border border-[#0F3D2E]/20 px-3 text-sm"
+                  className="h-10 w-full rounded-lg border border-[var(--color-green)]/20 px-3 text-sm"
                 />
               </div>
               <div>
@@ -739,7 +752,7 @@ export default function BagPage() {
                   inputMode="numeric"
                   aria-invalid={Boolean(addressError) && newAddress.postalCode.replace(/\D/g, "").slice(0, 6).length !== 6}
                   aria-describedby={addressError ? addressErrorId : undefined}
-                  className="h-10 w-full rounded-lg border border-[#0F3D2E]/20 px-3 text-sm"
+                  className="h-10 w-full rounded-lg border border-[var(--color-green)]/20 px-3 text-sm"
                 />
               </div>
             </div>

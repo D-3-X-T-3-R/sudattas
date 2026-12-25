@@ -60,7 +60,16 @@ fn format_paise_inr(paise: i64) -> String {
     let abs = paise.unsigned_abs();
     let major = abs / 100;
     let minor = abs % 100;
-    format!("{}₹{}.{:02}", sign, major, minor)
+    let digits = major.to_string();
+    let mut grouped = String::with_capacity(digits.len() + digits.len() / 2);
+    for (index, digit) in digits.chars().enumerate() {
+        let remaining = digits.len() - index;
+        if index > 0 && (remaining == 3 || (remaining > 3 && remaining % 2 == 1)) {
+            grouped.push(',');
+        }
+        grouped.push(digit);
+    }
+    format!("{sign}₹{grouped}.{minor:02}")
 }
 
 #[cfg(test)]
@@ -86,5 +95,19 @@ mod tests {
     fn format_negative_paise() {
         let m = money_from_paise(-100, None);
         assert_eq!(m.formatted, "-₹1.00");
+    }
+
+    #[test]
+    fn format_indian_grouping() {
+        for (paise, expected) in [
+            (0, "₹0.00"),
+            (99999, "₹999.99"),
+            (100000, "₹1,000.00"),
+            (12345678, "₹1,23,456.78"),
+            (-123456789, "-₹12,34,567.89"),
+            (i64::MIN, "-₹92,23,37,20,36,85,47,758.08"),
+        ] {
+            assert_eq!(format_paise_inr(paise), expected);
+        }
     }
 }

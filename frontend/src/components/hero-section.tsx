@@ -6,6 +6,7 @@ import { ArrowRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { HeroHeading, Kicker } from "@/components/ui/typography";
 import { goTo } from "@/hooks/use-scroll-to";
+import styles from "./hero-section.module.css";
 
 export function HeroSection() {
   const reduce = useReducedMotion();
@@ -17,19 +18,23 @@ export function HeroSection() {
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: reduce ? 0 : 0.8, ease: [0.22, 1, 0.36, 1] }}
     >
-      <div className="mx-auto w-full max-w-[var(--container-max)] px-[var(--gutter-mobile)] md:px-[var(--gutter-tablet)]">
-        <div className="grid overflow-hidden rounded-lg border border-[var(--color-line)] shadow-[var(--shadow-soft)] lg:grid-cols-[30fr_70fr] lg:max-h-[800px]">
+      <div className={`${styles.canvas} mx-auto w-full max-w-[var(--container-max)] px-[var(--gutter-mobile)] md:px-[var(--gutter-tablet)]`}>
+        <div className={`${styles.card} grid overflow-hidden rounded-lg border border-[var(--color-line)] shadow-[var(--shadow-soft)]`}>
 
-          {/* Left: woven-texture brand panel */}
-          <div className="bg-deep-feature relative order-2 flex flex-col justify-center gap-5 px-6 py-8 sm:px-10 sm:py-10 lg:order-1 lg:px-10 lg:py-12">
-            <div className="ornament-rule ornament-rule--inverse w-28">
-              <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--color-gold)]" />
+          {/* Left: forest-green brand panel */}
+          <div className={`${styles.copy} bg-deep-feature relative order-2 flex min-w-0 flex-col justify-center gap-5 px-6 py-8 sm:px-10 sm:py-10 lg:order-1`}>
+            <div className={`${styles.rule} ornament-rule ornament-rule--inverse w-28`}>
+              <span className={`${styles.dot} h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--color-gold)]`} />
             </div>
-            <Kicker tone="inverse">Sudatta&apos;s Designer Boutique</Kicker>
-            <HeroHeading inverse className="max-w-md">
-              Heirloom weaves for the modern wardrobe
+            <Kicker tone="inverse" className={styles.kicker}>Sudatta&apos;s Designer Boutique</Kicker>
+            <HeroHeading
+              inverse
+              typeface="playfair"
+              className={`${styles.heading} max-w-md leading-[inherit]`}
+            >
+              <span>Heirloom</span>{" "}<span>weaves for</span>{" "}<span>the modern</span>{" "}<span>wardrobe</span>
             </HeroHeading>
-            <div className="flex flex-wrap gap-3">
+            <div className={`${styles.actions} flex flex-wrap gap-3`}>
               <Button
                 size="lg"
                 onClick={() => goTo("shop")}
@@ -49,15 +54,14 @@ export function HeroSection() {
             </div>
           </div>
 
-          {/* Right: models photo anchored to top — image is large enough to never upscale */}
           <div className="relative order-1 aspect-[4/3] lg:order-2 lg:aspect-auto">
             <Image
               src="/hero/hero_new.png"
-              alt="Four models wearing Sudatta's handcrafted sarees — silk, cotton, and block-print weaves"
+              alt="Four models wearing Sudatta's handcrafted sarees in silk, cotton, and block-print weaves"
               fill
               priority
-              className="object-cover [object-position:center_117%]"
-              sizes="(max-width: 1023px) 100vw, 70vw"
+              className={`${styles.photo} object-cover [object-position:center_117%]`}
+              sizes="(max-width: 1023px) 100vw, (max-width: 1920px) 70vw, 1344px"
             />
           </div>
 

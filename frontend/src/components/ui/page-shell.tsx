@@ -18,7 +18,7 @@ export function PageShell({
   wide = false,
 }: PageShellProps) {
   return (
-    <div className={cn("min-h-screen bg-[var(--background)] text-[var(--foreground)]", className)}>
+    <div className={cn("w-full min-w-0 bg-[var(--background)] text-[var(--foreground)] lg:min-h-screen", className)}>
       <main
         className={cn(
           "mx-auto w-full px-[var(--gutter-mobile)] md:px-[var(--gutter-tablet)]",

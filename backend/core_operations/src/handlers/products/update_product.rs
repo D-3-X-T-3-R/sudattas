@@ -1,4 +1,4 @@
-use crate::handlers::db_errors::map_db_error_to_status;
+use crate::handlers::db_errors::map_product_db_error_to_status;
 use core_db_entities::entity::products;
 use proto::proto::core::{ProductResponse, ProductsResponse, UpdateProductRequest};
 use sea_orm::{ActiveModelTrait, ActiveValue, DatabaseTransaction};
@@ -9,32 +9,45 @@ pub async fn update_product(
     request: Request<UpdateProductRequest>,
 ) -> Result<Response<ProductsResponse>, Status> {
     let req = request.into_inner();
+    let occasion = req
+        .occasion
+        .as_deref()
+        .map(crate::product_occasions::normalize)
+        .transpose()
+        .map_err(Status::invalid_argument)?;
+    let cost_price_paise = super::product_costs::required_cost(req.cost_price_paise)
+        .map_err(Status::invalid_argument)?;
+    let sku = crate::product_sku::for_update(
+        txn,
+        req.product_id,
+        req.category_id,
+        i64::from(cost_price_paise),
+        req.product_code.as_deref(),
+    )
+    .await?;
 
     let products = products::ActiveModel {
         name: ActiveValue::Set(req.name),
         description: ActiveValue::Set(req.description),
         product_id: ActiveValue::Set(req.product_id),
         category_id: ActiveValue::Set(req.category_id),
-        sku: req
-            .sku
-            .map(|s| ActiveValue::Set(Some(s)))
-            .unwrap_or(ActiveValue::NotSet),
+        sku,
         slug: req
             .slug
             .map(|s| ActiveValue::Set(Some(s)))
             .unwrap_or(ActiveValue::NotSet),
         price_paise: ActiveValue::Set(req.price_paise as i32),
+        cost_price_paise: ActiveValue::Set(cost_price_paise),
         fabric: req
             .fabric
-            .map(|s| ActiveValue::Set(Some(s)))
+            .map(|s| ActiveValue::Set(Some(crate::catalog_labels::normalize_label(&s))))
             .unwrap_or(ActiveValue::NotSet),
         weave: req
             .weave
-            .map(|s| ActiveValue::Set(Some(s)))
+            .map(|s| ActiveValue::Set(Some(crate::catalog_labels::normalize_label(&s))))
             .unwrap_or(ActiveValue::NotSet),
-        occasion: req
-            .occasion
-            .map(|s| ActiveValue::Set(Some(s)))
+        occasion: occasion
+            .map(ActiveValue::Set)
             .unwrap_or(ActiveValue::NotSet),
         has_blouse_piece: req
             .has_blouse_piece
@@ -83,6 +96,6 @@ pub async fn update_product(
             };
             Ok(Response::new(response))
         }
-        Err(e) => Err(map_db_error_to_status(e)),
+        Err(e) => Err(map_product_db_error_to_status(e)),
     }
 }

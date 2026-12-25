@@ -16,14 +16,14 @@ export function ScrollCarousel({ children, className, itemClassName }: ScrollCar
   const scrollByPage = (direction: 1 | -1) => {
     const node = trackRef.current;
     if (!node) return;
-    node.scrollBy({ left: direction * node.clientWidth * 0.85, behavior: "smooth" });
+    node.scrollBy({ left: direction * node.clientWidth * 0.85, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth" });
   };
 
   return (
     <div className={cn(className)}>
       <div
         ref={trackRef}
-        className="flex snap-x snap-mandatory gap-4 overflow-x-auto scroll-smooth pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        className="flex snap-x snap-mandatory gap-4 overflow-x-auto scroll-smooth motion-reduce:scroll-auto pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
       >
         {Children.map(children, (child) => (
           <div className={cn("w-[68%] shrink-0 snap-start sm:w-[42%] lg:w-[24%]", itemClassName)}>

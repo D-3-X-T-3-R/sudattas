@@ -30,7 +30,7 @@ export default function PrivacyPolicyPage() {
         {
           heading: "Cookies",
           body: [
-            "We currently use only strictly necessary cookies and local storage — to keep your bag, sign you in, and carry you through checkout. We do not set analytics or advertising cookies today.",
+            "We currently use only strictly necessary cookies and local storage to keep your bag, sign you in, and carry you through checkout. We do not set analytics or advertising cookies today.",
             "If that ever changes, the cookie notice you see on your first visit lets you choose before anything beyond these necessary cookies is set.",
           ],
         },

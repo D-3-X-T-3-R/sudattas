@@ -1918,6 +1918,16 @@ impl MutationRoot {
             .map_err(|e| e.into_field_error())
     }
 
+    async fn update_business_settings(
+        context: &Context,
+        settings_json: String,
+    ) -> FieldResult<String> {
+        require_admin(context)?;
+        app_settings::handlers::update_business_settings(settings_json)
+            .await
+            .map_err(|e| e.into_field_error())
+    }
+
     // Shipping addresses
     #[instrument(skip_all, err(Debug))]
     async fn create_shipping_address(

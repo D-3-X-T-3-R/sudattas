@@ -89,6 +89,7 @@ async fn integration_cart_delete_one_item_returns_remaining() {
     .expect("insert ProductCategories");
 
     let product = products::ActiveModel {
+        cost_price_paise: sea_orm::ActiveValue::Set(0),
         product_id: ActiveValue::NotSet,
         sku: ActiveValue::Set(None),
         name: ActiveValue::Set("C1 Product".to_string()),
@@ -237,6 +238,7 @@ async fn integration_create_cart_item_duplicate_variant_increments_quantity() {
     .expect("insert ProductCategories");
 
     let product = products::ActiveModel {
+        cost_price_paise: sea_orm::ActiveValue::Set(0),
         product_id: ActiveValue::NotSet,
         sku: ActiveValue::Set(None),
         name: ActiveValue::Set("C1b Product".to_string()),
@@ -378,6 +380,7 @@ async fn integration_merge_cart_moves_guest_items_and_sums_overlap() {
     .expect("insert ProductCategories");
 
     let product = products::ActiveModel {
+        cost_price_paise: sea_orm::ActiveValue::Set(0),
         product_id: ActiveValue::NotSet,
         sku: ActiveValue::Set(None),
         name: ActiveValue::Set("C1c Product".to_string()),
@@ -557,6 +560,7 @@ async fn integration_guest_cart_not_used_for_place_order() {
     .expect("insert ProductCategories");
 
     let product = products::ActiveModel {
+        cost_price_paise: sea_orm::ActiveValue::Set(0),
         product_id: ActiveValue::NotSet,
         sku: ActiveValue::Set(None),
         name: ActiveValue::Set("C2 Product".to_string()),
@@ -836,6 +840,7 @@ async fn integration_place_order_removes_only_selected_user_cart_items() {
     .expect("insert ProductCategories");
 
     let product = products::ActiveModel {
+        cost_price_paise: sea_orm::ActiveValue::Set(0),
         product_id: ActiveValue::NotSet,
         sku: ActiveValue::Set(None),
         name: ActiveValue::Set("C3 Product".to_string()),

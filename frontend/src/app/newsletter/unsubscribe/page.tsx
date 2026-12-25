@@ -1,5 +1,7 @@
 "use client";
 
+import { FormSkeleton } from "@/components/ui/skeleton";
+
 import { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
@@ -18,7 +20,7 @@ function UnsubscribeContent() {
   useEffect(() => {
     if (!subscriberId || !token) {
       setStatus("error");
-      setError("This unsubscribe link is missing information — please use the link from the email.");
+      setError("This unsubscribe link is missing information. Please use the link from the email.");
       return;
     }
     let cancelled = false;
@@ -76,9 +78,7 @@ export default function NewsletterUnsubscribePage() {
   return (
     <Suspense
       fallback={
-        <div className="mx-auto max-w-md px-6 py-24 text-center text-sm text-[var(--color-muted)]">
-          Loading…
-        </div>
+        <div className="mx-auto max-w-md px-6 py-24"><FormSkeleton label="Loading unsubscribe page" /></div>
       }
     >
       <UnsubscribeContent />

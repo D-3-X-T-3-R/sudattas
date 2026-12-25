@@ -42,16 +42,31 @@ function isValidRazorpayOrderId(value: string): boolean {
   return value.trim().startsWith("order_");
 }
 
+let razorpayScriptInFlight: Promise<void> | undefined;
 function loadRazorpayScript(): Promise<void> {
   if (typeof window !== "undefined" && window.Razorpay)
     return Promise.resolve();
-  return new Promise((resolve, reject) => {
+  if (razorpayScriptInFlight) return razorpayScriptInFlight;
+  razorpayScriptInFlight = new Promise<void>((resolve, reject) => {
     const s = document.createElement("script");
     s.src = "https://checkout.razorpay.com/v1/checkout.js";
-    s.onload = () => resolve();
-    s.onerror = () => reject(new Error("Failed to load Razorpay"));
+    const finish = (loaded: boolean) => {
+      clearTimeout(timer);
+      s.onload = s.onerror = null;
+      if (loaded && window.Razorpay) resolve();
+      else {
+        s.remove();
+        reject(new Error("The payment service could not load. Please retry."));
+      }
+    };
+    const timer = setTimeout(() => finish(false), 12_000);
+    s.onload = () => finish(true);
+    s.onerror = () => finish(false);
     document.body.appendChild(s);
+  }).finally(() => {
+    razorpayScriptInFlight = undefined;
   });
+  return razorpayScriptInFlight;
 }
 
 function normalizeVerifyPaymentState(rawStatus?: string | null): "paid" | "failed" | "pending" | "needs_review" {
@@ -88,6 +103,7 @@ export function useRazorpayCheckout() {
   const checkoutInFlightRef = useRef(false);
   const checkoutAttemptRef = useRef<{
     placeOrderKey: string;
+    selection: string;
     verifyKey?: string | null;
   } | null>(null);
 
@@ -138,15 +154,27 @@ export function useRazorpayCheckout() {
     setPaymentLoading(true);
     setPaymentMessageWithAnnounce("Processing...", "polite");
 
-    if (!checkoutAttemptRef.current) {
-      checkoutAttemptRef.current = {
+    let requestStarted = false;
+    try {
+      const selection = JSON.stringify([shippingAddressId, [...selectedCartLineIds].sort(), paymentMode, input?.couponCode?.trim() ?? ""]);
+      if (checkoutAttemptRef.current && checkoutAttemptRef.current.selection !== selection) {
+        setPaymentMessageWithAnnounce("The previous checkout outcome is uncertain. Check your orders before changing your selection.", "assertive");
+        checkoutInFlightRef.current = false;
+        setPaymentLoading(false);
+        return;
+      }
+      if (typeof globalThis.crypto?.randomUUID !== "function") {
+        setPaymentMessageWithAnnounce("Open the store over HTTPS to continue checkout.", "assertive");
+        resetAttempt();
+        return;
+      }
+      if (paymentMode === "prepaid") await loadRazorpayScript();
+      const activeAttempt = checkoutAttemptRef.current ??= {
         placeOrderKey: `checkout-place-${crypto.randomUUID()}`,
+        selection,
         verifyKey: null,
       };
-    }
-    const activeAttempt = checkoutAttemptRef.current;
-
-    try {
+      requestStarted = true;
       const start = await fetchApiEnvelope<{
         checkoutMode?: "prepaid" | "cod";
         order: {
@@ -224,7 +252,6 @@ export function useRazorpayCheckout() {
         return;
       }
 
-      await loadRazorpayScript();
       const verifyKey = activeAttempt.verifyKey;
       let finalized = false;
       const finalizeOnce = (fn: () => void) => {
@@ -400,8 +427,18 @@ export function useRazorpayCheckout() {
       setPaymentMessageWithAnnounce("Opening payment...", "polite");
       rzp.open();
     } catch (e) {
-      setPaymentMessageWithAnnounce(accountErrorMessage(e), "assertive");
-      resetAttempt();
+      const definitelyRejected = e instanceof ApiEnvelopeError && e.status >= 400 && e.status < 500 &&
+        ![408, 409, 429].includes(e.status);
+      if (!requestStarted || definitelyRejected) {
+        setPaymentMessageWithAnnounce(accountErrorMessage(e), "assertive");
+        checkoutInFlightRef.current = false;
+        setPaymentLoading(false);
+        if (definitelyRejected) checkoutAttemptRef.current = null;
+      } else {
+        checkoutInFlightRef.current = false;
+        setPaymentLoading(false);
+        setPaymentMessageWithAnnounce("Checkout could not be confirmed. Check your orders or retry with the same selection.", "assertive");
+      }
     }
   }, [accountErrorMessage, resetAttempt, setPaymentMessageWithAnnounce]);
 

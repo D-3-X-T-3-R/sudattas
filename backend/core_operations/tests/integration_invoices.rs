@@ -153,6 +153,7 @@ async fn seed_order(
     .await
     .expect("insert invoice category");
     let product = products::ActiveModel {
+        cost_price_paise: sea_orm::ActiveValue::Set(0),
         product_id: ActiveValue::NotSet,
         sku: ActiveValue::Set(None),
         name: ActiveValue::Set("Invoice Test Saree".to_string()),

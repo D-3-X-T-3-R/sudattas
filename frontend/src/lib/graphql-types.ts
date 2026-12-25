@@ -23,9 +23,13 @@ export interface OccasionRow {
 
 export interface ProductVariantStockRow {
   variantId?: string;
+  colorId?: string | null;
+  colorName?: string | null;
+  additionalPricePaise?: string | null;
   sizeId: string;
   sizeName: string;
   quantity: number;
+  reorderLevel?: number;
 }
 
 /** Product list row (searchProduct); used by admin list and storefront products API mapping. */
@@ -42,6 +46,7 @@ export interface ProductListRow {
   fabric?: string | null;
   weave?: string | null;
   occasion?: string | null;
+  occasions?: string[] | null;
   hasBlousePiece?: boolean | null;
   careInstructions?: string | null;
   productStatusId?: string | null;

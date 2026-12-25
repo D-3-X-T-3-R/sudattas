@@ -1,11 +1,12 @@
 "use client";
 
+import { RowsSkeleton } from "@/components/ui/skeleton";
+
+import { AdminNumber } from "@/components/admin/admin-number";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Repeat } from "lucide-react";
 import { AdminPageShell } from "@/components/admin/admin-page-shell";
-import { AdminGroupTabs } from "@/components/admin/admin-group-tabs";
-import { ORDERS_GROUP_TABS } from "@/lib/admin-nav-groups";
 import { AdminTableCard } from "@/components/admin/admin-cards";
 import { Button } from "@/components/ui/button";
 import { StatusBadge } from "@/components/admin/status-badge";
@@ -21,7 +22,7 @@ import {
 const OPEN_STATUSES = ["requested", "approved", "in_transit"];
 
 function formatDate(raw: string): string {
-  if (!raw) return "—";
+  if (!raw) return "N/A";
   const d = new Date(raw);
   if (Number.isNaN(d.getTime())) return raw;
   return d.toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" });
@@ -105,7 +106,7 @@ function ExchangeEmptyState({
   return (
     <>
       {isLoading ? (
-        <p className="py-8 text-center text-sm text-[var(--color-muted)]">Loading exchanges…</p>
+        <RowsSkeleton label="Loading exchanges" />
       ) : null}
       {isError ? (
         <p className="py-8 text-center text-sm text-rose-700">Could not load exchange requests.</p>
@@ -132,10 +133,10 @@ function ExchangeItemDetails({ ex }: { ex: ExchangeRequestRow }) {
         <tbody>
           <tr>
             <td className="py-1.5 pr-4 text-[var(--color-ink)]">#{ex.orderDetailId}</td>
-            <td className="py-1.5 pr-4 text-[var(--color-muted)]">{ex.quantity}</td>
+            <td className="py-1.5 pr-4 text-[var(--color-muted)]"><AdminNumber value={ex.quantity} /></td>
             <td className="py-1.5 pr-4 text-[var(--color-ink)]">#{ex.desiredVariantId}</td>
             <td className="py-1.5 text-[var(--color-muted)]">
-              {ex.replacementOrderId ? `#${ex.replacementOrderId}` : "—"}
+              {ex.replacementOrderId ? `#${ex.replacementOrderId}` : "N/A"}
             </td>
           </tr>
         </tbody>
@@ -157,12 +158,7 @@ export default function AdminExchangesPage() {
   const exchanges = exchangesQuery.data ?? [];
 
   return (
-    <AdminPageShell
-      label="Exchanges"
-      title="Exchange requests"
-      description="Category-scoped exchanges — same product, different size, same price. Schedule a reverse pickup so Shiprocket collects the original item from the customer; syncing its tracking auto-completes the exchange (stock restored, $0 replacement order created) once it's delivered back to the warehouse."
-    >
-      <AdminGroupTabs tabs={ORDERS_GROUP_TABS} />
+    <AdminPageShell>
       <AdminTableCard title="Exchange requests" icon={<Repeat className="h-4 w-4 text-[var(--color-green)]" />}>
         <ExchangeEmptyState
           isLoading={exchangesQuery.isLoading}
@@ -303,7 +299,7 @@ export default function AdminExchangesPage() {
                   {needsReceivedRetry ? (
                     <p className="mt-2 text-sm text-amber-700">
                       Item received but the replacement order hasn&apos;t been created yet (likely the
-                      desired size is out of stock) — click &ldquo;Mark received&rdquo; again to retry
+                      desired size is out of stock). Click &ldquo;Mark received&rdquo; again to retry
                       once stock is available.
                     </p>
                     ) : null}

@@ -172,7 +172,7 @@ async fn deliver_abandoned_cart(event: &outbox_events::Model) -> Result<(), Stat
     send_transactional_email(&to, &subject, &text, &html).await
 }
 
-/// Admin alert email to every `ADMIN_NOTIFY_EMAILS` recipient; skipped when unset.
+/// Admin alert email to every saved notification recipient; skipped when empty.
 async fn deliver_admin_order_email(
     db: &DatabaseConnection,
     event: &outbox_events::Model,
@@ -181,7 +181,7 @@ async fn deliver_admin_order_email(
     if recipients.is_empty() {
         info!(
             event_id = event.event_id,
-            "outbox: AdminOrderEmail skipped (ADMIN_NOTIFY_EMAILS not set)"
+            "outbox: AdminOrderEmail skipped (no notification recipients configured)"
         );
         return Ok(());
     }

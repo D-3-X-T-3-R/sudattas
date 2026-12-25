@@ -8,6 +8,8 @@ export interface AdminOrderDetailLine {
   priceFormatted: string;
   productName: string | null;
   productId: string | null;
+  imageUrl: string | null;
+  imageFallbackUrl: string | null;
 }
 
 /** One entry in an order's audit timeline. */
@@ -63,6 +65,7 @@ const ADMIN_ORDER_DETAIL_QUERY = `query AdminOrderDetail($search: SearchOrder!) 
       productDetails {
         productId
         name
+        images { thumbnailUrl url }
       }
     }
   }
@@ -125,7 +128,11 @@ export async function fetchAdminOrderById(orderId: string): Promise<AdminOrderDe
           variantId: string;
           quantity: string;
           priceFormatted: string;
-          productDetails: Array<{ productId: string; name: string }>;
+          productDetails: Array<{
+            productId: string;
+            name: string;
+            images?: Array<{ thumbnailUrl?: string | null; url?: string | null }>;
+          }>;
         }>;
       }>;
     }>(ADMIN_ORDER_DETAIL_QUERY, {
@@ -141,6 +148,7 @@ export async function fetchAdminOrderById(orderId: string): Promise<AdminOrderDe
   }
   const lines: AdminOrderDetailLine[] = (row.orderDetails ?? []).map((d) => {
     const p = d.productDetails?.[0];
+    const image = p?.images?.find((photo) => photo.thumbnailUrl || photo.url);
     return {
       orderDetailId: d.orderDetailId,
       variantId: d.variantId,
@@ -148,6 +156,8 @@ export async function fetchAdminOrderById(orderId: string): Promise<AdminOrderDe
       priceFormatted: d.priceFormatted,
       productName: p?.name ?? null,
       productId: p?.productId ?? null,
+      imageUrl: image?.thumbnailUrl || image?.url || null,
+      imageFallbackUrl: image?.url || null,
     };
   });
   const refundTrackingState = deriveRefundTrackingState(eventsData?.getOrderEvents);

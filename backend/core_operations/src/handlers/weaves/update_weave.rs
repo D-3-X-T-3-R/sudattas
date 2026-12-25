@@ -11,7 +11,7 @@ pub async fn update_weave(
     let req = request.into_inner();
     let model = weaves::ActiveModel {
         weave_id: ActiveValue::Set(req.weave_id),
-        name: ActiveValue::Set(req.weave_name),
+        name: ActiveValue::Set(crate::catalog_labels::normalize_label(&req.weave_name)),
     };
 
     match model.update(txn).await {

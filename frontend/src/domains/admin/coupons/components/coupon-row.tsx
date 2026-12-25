@@ -3,19 +3,14 @@
 import { Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { StatusBadge } from "@/components/admin/status-badge";
-import { formatInrFromPaise } from "@/lib/money";
+import { AdminAmount, AdminNumber } from "@/components/admin/admin-number";
 import type { AdminCouponRow } from "@/lib/admin-coupons";
 
 function formatCouponDate(raw: string | null): string {
-  if (!raw) return "—";
+  if (!raw) return "N/A";
   const d = new Date(raw);
   if (Number.isNaN(d.getTime())) return raw;
   return d.toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" });
-}
-
-function formatDiscount(coupon: AdminCouponRow): string {
-  if (coupon.discountType === "percentage") return `${coupon.discountValue}% off`;
-  return `${formatInrFromPaise(String(coupon.discountValue))} off`;
 }
 
 interface CouponRowProps {
@@ -29,13 +24,17 @@ export function CouponRow({ coupon, isToggling, onToggleStatus, onRequestDelete 
   return (
     <tr className="border-b border-[var(--color-line)] last:border-0">
       <td className="py-3 pr-4 font-medium text-[var(--color-ink)]">{coupon.code}</td>
-      <td className="py-3 pr-4 text-[var(--color-ink)]">{formatDiscount(coupon)}</td>
-      <td className="py-3 pr-4 text-[var(--color-muted)]">
-        {coupon.minOrderValuePaise ? formatInrFromPaise(String(coupon.minOrderValuePaise)) : "—"}
+      <td className="py-3 pr-4 text-[var(--color-ink)]">
+        {coupon.discountType === "percentage"
+          ? <><AdminNumber value={coupon.discountValue} />% off</>
+          : <><AdminAmount paise={coupon.discountValue} /> off</>}
       </td>
       <td className="py-3 pr-4 text-[var(--color-muted)]">
-        {coupon.usageCount ?? 0}
-        {coupon.usageLimit ? ` / ${coupon.usageLimit}` : ""}
+        {coupon.minOrderValuePaise ? <AdminAmount paise={coupon.minOrderValuePaise} /> : "N/A"}
+      </td>
+      <td className="py-3 pr-4 text-[var(--color-muted)]">
+        <AdminNumber value={coupon.usageCount ?? 0} />
+        {coupon.usageLimit ? <> / <AdminNumber value={coupon.usageLimit} /></> : null}
       </td>
       <td className="py-3 pr-4">
         <StatusBadge label={coupon.status} />

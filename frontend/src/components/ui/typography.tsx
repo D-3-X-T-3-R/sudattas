@@ -3,10 +3,16 @@
 import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "@/lib/utils";
 
+export const alluraHeadingClass = "font-allura font-normal [-webkit-text-stroke:0.3px_currentColor]";
+
 const heroHeadingVariants = cva(
-  "font-display font-semibold tracking-[-0.02em] leading-[1.08]",
+  "tracking-[-0.02em]",
   {
     variants: {
+      typeface: {
+        allura: alluraHeadingClass,
+        playfair: "font-display font-semibold",
+      },
       size: {
         default: "text-[2.5rem] sm:text-[3.4rem] md:text-[4.5rem] lg:text-[5.25rem]",
         sm: "text-[2rem] sm:text-[2.6rem] md:text-[3.4rem] lg:text-[3.9rem]",
@@ -17,6 +23,7 @@ const heroHeadingVariants = cva(
       },
     },
     defaultVariants: {
+      typeface: "allura",
       size: "default",
       inverse: false,
     },
@@ -31,18 +38,19 @@ export function HeroHeading({
   className,
   size,
   inverse,
+  typeface,
   ...props
 }: HeroHeadingProps) {
   return (
     <h1
-      className={cn(heroHeadingVariants({ size, inverse }), className)}
+      className={cn(heroHeadingVariants({ size, inverse, typeface }), "leading-[1.08]", className)}
       {...props}
     />
   );
 }
 
 const sectionHeadingVariants = cva(
-  "font-display font-medium tracking-[-0.01em] leading-[1.12] text-[var(--color-ink)]",
+  `${alluraHeadingClass} tracking-[-0.01em] text-[var(--color-green)]`,
   {
     variants: {
       size: {
@@ -73,7 +81,7 @@ export function SectionHeading({
 }: SectionHeadingProps) {
   return (
     <h2
-      className={cn(sectionHeadingVariants({ size, inverse }), className)}
+      className={cn(sectionHeadingVariants({ size, inverse }), "leading-[1.12]", className)}
       {...props}
     />
   );

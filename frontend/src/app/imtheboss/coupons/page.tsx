@@ -1,5 +1,7 @@
 "use client";
 
+import { RowsSkeleton } from "@/components/ui/skeleton";
+
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Tag } from "lucide-react";
@@ -51,14 +53,10 @@ export default function AdminCouponsPage() {
   const coupons = couponsQuery.data ?? [];
 
   return (
-    <AdminPageShell
-      label="Coupons"
-      title="Coupon codes"
-      description="Create, activate/deactivate, and delete checkout coupons. Deleting a coupon with existing redemptions is blocked — deactivate it instead."
-    >
+    <AdminPageShell>
       <AdminTableCard title="Coupons" icon={<Tag className="h-4 w-4 text-[var(--color-green)]" />}>
         {couponsQuery.isLoading ? (
-          <p className="py-8 text-center text-sm text-[var(--color-muted)]">Loading coupons…</p>
+          <RowsSkeleton label="Loading coupons" />
         ) : null}
         {couponsQuery.isError ? (
           <p className="py-8 text-center text-sm text-rose-700">Could not load coupons.</p>
@@ -113,7 +111,7 @@ export default function AdminCouponsPage() {
         label="coupon"
         isPending={deleteMutation.isPending}
         error={deleteError}
-        warning="This cannot be undone. Coupons with existing redemptions can't be deleted — deactivate instead."
+        warning="This cannot be undone. Coupons with existing redemptions can't be deleted. Deactivate instead."
         onClose={() => {
           setDeleteConfirm(null);
           setDeleteError("");

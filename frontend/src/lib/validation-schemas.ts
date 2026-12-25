@@ -16,6 +16,11 @@ export const BACKEND_POSTAL_CODE_LEN = 6;
 export const BACKEND_MAX_META_TITLE_LEN = 70;
 export const BACKEND_MAX_META_DESCRIPTION_LEN = 160;
 
+export const costPriceInputSchema = z.string().trim()
+  .min(1, "Cost price is required")
+  .regex(RUPEES_INPUT_REGEX, "Enter a valid cost price (up to 2 decimals)")
+  .refine(value => rupeesInputToPaise(value) <= MAX_MONEY_PAISE, "Cost price exceeds supported maximum");
+
 export const PINCODE_REGEX = new RegExp(`^\\d{${BACKEND_POSTAL_CODE_LEN}}$`);
 export const PHONE_ALLOWED_REGEX = /^[0-9+\-()\s]+$/;
 

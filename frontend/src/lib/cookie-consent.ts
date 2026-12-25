@@ -14,13 +14,17 @@ export type CookieConsentChoice = "all" | "necessary";
 
 export function getCookieConsent(): CookieConsentChoice | null {
   if (typeof window === "undefined") return null;
-  const raw = window.localStorage.getItem(STORAGE_KEY);
-  return raw === "all" || raw === "necessary" ? raw : null;
+  try {
+    const raw = window.localStorage.getItem(STORAGE_KEY);
+    return raw === "all" || raw === "necessary" ? raw : null;
+  } catch {
+    return null;
+  }
 }
 
 export function setCookieConsent(choice: CookieConsentChoice): void {
   if (typeof window !== "undefined") {
-    window.localStorage.setItem(STORAGE_KEY, choice);
+    try { window.localStorage.setItem(STORAGE_KEY, choice); } catch { /* No persistent consent. */ }
   }
 }
 

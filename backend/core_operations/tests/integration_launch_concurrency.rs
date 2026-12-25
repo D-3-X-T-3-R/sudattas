@@ -116,6 +116,7 @@ async fn seed_variant(
     .expect("insert category");
 
     let product = products::ActiveModel {
+        cost_price_paise: sea_orm::ActiveValue::Set(0),
         product_id: ActiveValue::NotSet,
         sku: ActiveValue::Set(None),
         name: ActiveValue::Set(format!("Launch Concurrency Product {tag}")),

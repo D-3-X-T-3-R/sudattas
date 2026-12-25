@@ -7,11 +7,6 @@ const STRICT_REQUIRED_ENV_KEYS: &[&str] = &[
     "RAZORPAY_KEY_SECRET",
     "SHIPROCKET_EMAIL",
     "SHIPROCKET_PASSWORD",
-    "SHIPROCKET_PICKUP_LOCATION",
-    "CANCEL_WINDOW_HOURS",
-    "PICKUP_DELAY_HOURS",
-    "FREE_SHIPPING_THRESHOLD_MINOR",
-    "RETURN_WINDOW_DAYS",
     "R2_ACCOUNT_ID",
     "R2_ACCESS_KEY_ID",
     "R2_SECRET_ACCESS_KEY",
@@ -140,6 +135,11 @@ mod tests {
             "EMAIL_PROVIDER",
             "RESEND_API_KEY",
             "EMAIL_FROM",
+            "CANCEL_WINDOW_HOURS",
+            "RETURN_WINDOW_DAYS",
+            "PICKUP_DELAY_HOURS",
+            "FREE_SHIPPING_THRESHOLD_MINOR",
+            "SHIPROCKET_PICKUP_LOCATION",
         ];
         keys.extend(STRICT_REQUIRED_ENV_KEYS.iter().copied());
         keys
@@ -316,6 +316,15 @@ mod tests {
         env.set("APP_ENV", "development");
         env.set("STRICT_STARTUP_VALIDATION", "true");
         env.set("GRPC_AUTH_TOKEN", "expected_token");
+        for key in [
+            "CANCEL_WINDOW_HOURS",
+            "RETURN_WINDOW_DAYS",
+            "PICKUP_DELAY_HOURS",
+            "FREE_SHIPPING_THRESHOLD_MINOR",
+            "SHIPROCKET_PICKUP_LOCATION",
+        ] {
+            env.remove(key);
+        }
 
         StartupConfig::from_env().expect(
             "startup should pass under strict validation with EMAIL_PROVIDER=resend configured",

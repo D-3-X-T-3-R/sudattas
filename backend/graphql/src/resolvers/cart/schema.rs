@@ -10,7 +10,7 @@ pub struct Cart {
     pub quantity: String,
 }
 
-#[graphql_object]
+#[graphql_object(context = crate::Context)]
 #[graphql(description = "Cart Data")]
 impl Cart {
     async fn cart_id(&self) -> &String {

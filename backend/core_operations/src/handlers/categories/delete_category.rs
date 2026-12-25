@@ -38,7 +38,14 @@ pub async fn delete_category(
                         )))
                     }
                 }
-                Err(e) => Err(map_db_error_to_status(e)),
+                Err(e) => {
+                    let status = map_db_error_to_status(e);
+                    if status.code() == tonic::Code::FailedPrecondition {
+                        Err(Status::failed_precondition("This category is still used by products or other records. Move those products to another category before deleting it."))
+                    } else {
+                        Err(status)
+                    }
+                }
             }
         }
         Ok(None) => Err(Status::not_found(format!(

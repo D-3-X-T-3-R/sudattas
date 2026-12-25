@@ -39,7 +39,7 @@ const PRODUCTS_QUERY = `query SearchProductsList($search: SearchProduct!) {
     productId name description amountPaise formatted stockQuantity categoryId
     sku slug fabric weave occasion hasBlousePiece careInstructions productStatusId metaTitle metaDescription
     images { imageId thumbnailUrl url }
-    variantStock { variantId sizeId sizeName quantity }
+    variantStock { variantId sizeId sizeName colorId additionalPricePaise quantity }
   }
 }`;
 
@@ -48,7 +48,7 @@ const PRODUCT_BY_ID_QUERY = `query ProductById($search: SearchProduct!) {
     productId name description amountPaise formatted stockQuantity categoryId
     sku slug fabric weave occasion hasBlousePiece careInstructions productStatusId metaTitle metaDescription
     images { imageId thumbnailUrl url }
-    variantStock { variantId sizeId sizeName quantity }
+    variantStock { variantId sizeId sizeName colorId additionalPricePaise quantity }
   }
 }`;
 

@@ -28,7 +28,7 @@ const CART_FIELDS = `
     fabric
     occasion
     images { url thumbnailUrl }
-    variantStock { variantId sizeId sizeName quantity }
+    variantStock { variantId sizeId sizeName colorId additionalPricePaise quantity }
   }
 `;
 

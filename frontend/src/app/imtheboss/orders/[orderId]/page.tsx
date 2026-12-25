@@ -1,5 +1,8 @@
 "use client";
 
+import { FormSkeleton } from "@/components/ui/skeleton";
+
+import { AdminAmount, AdminNumber } from "@/components/admin/admin-number";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import Link from "next/link";
@@ -113,9 +116,6 @@ export default function AdminOrderDetailPage() {
 
   return (
     <AdminPageShell
-      label="Orders"
-      title={orderId ? `Order #${orderId}` : "Order detail"}
-      description="Review order data, status transitions, and shipment scheduling controls."
       action={
         <Button variant="outline" size="sm" asChild>
           <Link href="/imtheboss/orders" className="gap-1">
@@ -125,10 +125,10 @@ export default function AdminOrderDetailPage() {
         </Button>
       }
     >
-      {!orderId ? <p className="text-sm text-[var(--color-muted)]">Invalid order link.</p> : null}
+      {!orderId ? <p className="text-sm text-[var(--color-on-deep)]">Invalid order link.</p> : null}
 
       {isLoading && orderId ? (
-        <p className="py-12 text-center text-sm text-[var(--color-muted)]">Loading order...</p>
+        <FormSkeleton label="Loading order" />
       ) : null}
 
       {isError && errorUi ? (
@@ -168,7 +168,7 @@ export default function AdminOrderDetailPage() {
                 <div className="flex flex-wrap items-baseline gap-x-8 gap-y-1 border-b border-[var(--color-line)] pb-4">
                   <div>
                     <p className="text-sm text-[var(--color-muted)]">Total</p>
-                    <p className="text-2xl font-semibold text-[var(--color-ink)]">{order.totalAmountFormatted}</p>
+                    <p className="text-2xl font-semibold text-[var(--color-ink)]"><AdminAmount paise={order.totalAmountPaise} formatted={order.totalAmountFormatted} animateFromZero /></p>
                   </div>
                   <div>
                     <p className="text-sm text-[var(--color-muted)]">Placed</p>
@@ -223,14 +223,33 @@ export default function AdminOrderDetailPage() {
                         {order.lines.map((line) => (
                           <tr key={line.orderDetailId} className="border-b border-[var(--color-line)] last:border-0">
                             <td className="py-3.5 pr-4 text-[var(--color-ink)]">
-                              {line.productName ?? "-"}
-                              {line.productId ? (
-                                <span className="mt-0.5 block text-xs text-[var(--color-muted)]">Product #{line.productId}</span>
-                              ) : null}
+                              <div className="flex items-center gap-3">
+                                <span className="relative flex h-14 w-11 shrink-0 items-center justify-center overflow-hidden rounded border border-[var(--color-line)] bg-[var(--color-surface-soft)]">
+                                  <Package aria-hidden="true" className="h-4 w-4 text-[var(--color-muted)]" />
+                                  {line.imageUrl && (
+                                    // eslint-disable-next-line @next/next/no-img-element
+                                    <img src={line.imageUrl} alt="" loading="lazy" className="absolute inset-0 h-full w-full object-cover"
+                                      onError={(event) => {
+                                        const image = event.currentTarget;
+                                        if (line.imageFallbackUrl && image.getAttribute("src") !== line.imageFallbackUrl) {
+                                          image.src = line.imageFallbackUrl;
+                                        } else {
+                                          image.hidden = true;
+                                        }
+                                      }} />
+                                  )}
+                                </span>
+                                <span>
+                                  {line.productName ?? "–"}
+                                  {line.productId && (
+                                    <span className="mt-0.5 block text-xs text-[var(--color-muted)]">Product #{line.productId}</span>
+                                  )}
+                                </span>
+                              </div>
                             </td>
                             <td className="py-3.5 pr-4 text-xs text-[var(--color-muted)]">{line.variantId}</td>
-                            <td className="py-3.5 pr-4 text-[var(--color-ink)]">{line.quantity}</td>
-                            <td className="py-3.5 text-[var(--color-ink)]">{line.priceFormatted}</td>
+                            <td className="py-3.5 pr-4 text-[var(--color-ink)]"><AdminNumber value={line.quantity} /></td>
+                            <td className="py-3.5 text-[var(--color-ink)]"><AdminAmount formatted={line.priceFormatted} /></td>
                           </tr>
                         ))}
                       </tbody>

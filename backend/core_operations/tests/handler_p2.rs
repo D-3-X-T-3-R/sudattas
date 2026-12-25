@@ -141,6 +141,7 @@ async fn get_sitemap_product_urls_returns_slug_and_lastmod() {
 
     let now = chrono::Utc::now();
     let product_row = products::Model {
+        cost_price_paise: 0,
         product_id: 1,
         sku: None,
         name: "Saree".to_string(),

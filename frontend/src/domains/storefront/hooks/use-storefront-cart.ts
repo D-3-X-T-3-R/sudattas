@@ -54,21 +54,31 @@ export function useStorefrontCart({ showToast, announce }: UseStorefrontCartProp
   const lastToastRef = useRef<{ key: string; at: number } | null>(null);
   const inFlightRef = useRef<Set<string>>(new Set());
   const cartRef = useRef<CartState>({});
+  const queueRef = useRef(Promise.resolve());
+  const enqueue = useCallback((operation: () => Promise<void>) => {
+    const next = queueRef.current.then(operation);
+    queueRef.current = next.catch(() => undefined);
+    return next;
+  }, []);
+  const applyCart = useCallback((next: CartState) => {
+    cartRef.current = next;
+    setCart(next);
+  }, []);
 
   useEffect(() => {
     cartRef.current = cart;
   }, [cart]);
 
-  const reloadCartFromBackend = useCallback(async () => {
+  const reloadCartFromBackend = useCallback(() => enqueue(async () => {
     setCartLoading(true);
     try {
       await ensureGuestSession();
       const lines = await fetchCartLines();
-      setCart(lines ? cartLinesToState(lines) : {});
+      applyCart(lines ? cartLinesToState(lines) : {});
     } finally {
       setCartLoading(false);
     }
-  }, []);
+  }), [applyCart, enqueue]);
 
   useEffect(() => {
     void reloadCartFromBackend();
@@ -82,7 +92,7 @@ export function useStorefrontCart({ showToast, announce }: UseStorefrontCartProp
       if (variantId && sessionId) {
         const lines = await addCartItem(variantId, qty, sessionId);
         if (lines) {
-          setCart(cartLinesToState(lines));
+          applyCart(cartLinesToState(lines));
           const now = Date.now();
           const toastKey = `cart-add-${product.id}`;
           const last = lastToastRef.current;
@@ -102,7 +112,7 @@ export function useStorefrontCart({ showToast, announce }: UseStorefrontCartProp
       });
       announce("Could not update bag right now. Please retry.", "assertive");
     },
-    [announce, showToast]
+    [announce, applyCart, showToast]
   );
 
   const finalizeOp = (opKey: string) => {
@@ -115,12 +125,12 @@ export function useStorefrontCart({ showToast, announce }: UseStorefrontCartProp
       if (inFlightRef.current.has(opKey)) return;
       inFlightRef.current.add(opKey);
       try {
-        await addToCart(product, qty, sizeName);
+        await enqueue(() => addToCart(product, qty, sizeName));
       } finally {
         finalizeOp(opKey);
       }
     },
-    [addToCart]
+    [addToCart, enqueue]
   );
 
   const decCart = useCallback(
@@ -129,44 +139,46 @@ export function useStorefrontCart({ showToast, announce }: UseStorefrontCartProp
       if (inFlightRef.current.has(opKey)) return;
       inFlightRef.current.add(opKey);
       try {
-      const line = cartRef.current[id];
-      if (!line) return;
-      const sessionId = getGuestSessionId();
+        await enqueue(async () => {
+          const line = cartRef.current[id];
+          if (!line) return;
+          const sessionId = getGuestSessionId();
 
-      if (isBackendCartId(id) && sessionId) {
-        const newQty = line.qty - 1;
-        if (newQty < 1) {
-          const lines = await deleteCartItem(id, sessionId);
-          if (lines) setCart(cartLinesToState(lines));
-          else showToast({ group: "cart", title: "Bag", description: "Could not update bag right now. Please retry." });
-        } else {
-          const variantId = getVariantId(line.product, line.sizeName);
-          if (!variantId) {
-            showToast({ group: "cart", title: "Bag", description: "Could not update bag right now. Please retry." });
+          if (isBackendCartId(id) && sessionId) {
+            const newQty = line.qty - 1;
+            if (newQty < 1) {
+              const lines = await deleteCartItem(id, sessionId);
+              if (lines) applyCart(cartLinesToState(lines));
+              else showToast({ group: "cart", title: "Bag", description: "Could not update bag right now. Please retry." });
+            } else {
+              const variantId = getVariantId(line.product, line.sizeName);
+              if (!variantId) {
+                showToast({ group: "cart", title: "Bag", description: "Could not update bag right now. Please retry." });
+                return;
+              }
+              const lines = await updateCartItem(id, variantId, newQty, sessionId);
+              if (lines) applyCart(cartLinesToState(lines));
+              else showToast({ group: "cart", title: "Bag", description: "Could not update bag right now. Please retry." });
+            }
             return;
           }
-          const lines = await updateCartItem(id, variantId, newQty, sessionId);
-          if (lines) setCart(cartLinesToState(lines));
-          else showToast({ group: "cart", title: "Bag", description: "Could not update bag right now. Please retry." });
-        }
-        return;
-      }
 
-      setCart((prev) => {
-        const current = prev[id];
-        if (!current) return prev;
-        if (current.qty <= 1) {
-          const rest = { ...prev };
-          delete rest[id];
-          return rest;
-        }
-        return { ...prev, [id]: { ...current, qty: current.qty - 1 } };
-      });
+          setCart((prev) => {
+            const current = prev[id];
+            if (!current) return prev;
+            if (current.qty <= 1) {
+              const rest = { ...prev };
+              delete rest[id];
+              return rest;
+            }
+            return { ...prev, [id]: { ...current, qty: current.qty - 1 } };
+          });
+        });
       } finally {
         finalizeOp(opKey);
       }
     },
-    [showToast]
+    [applyCart, enqueue, showToast]
   );
 
   const incCart = useCallback(
@@ -175,29 +187,31 @@ export function useStorefrontCart({ showToast, announce }: UseStorefrontCartProp
       if (inFlightRef.current.has(opKey)) return;
       inFlightRef.current.add(opKey);
       try {
-      const line = cartRef.current[id];
-      if (!line) return;
-      const sessionId = getGuestSessionId();
+        await enqueue(async () => {
+          const line = cartRef.current[id];
+          if (!line) return;
+          const sessionId = getGuestSessionId();
 
-      if (isBackendCartId(id) && sessionId) {
-        const variantId = getVariantId(line.product, line.sizeName);
-        if (!variantId) return;
-        const lines = await updateCartItem(id, variantId, line.qty + 1, sessionId);
-        if (lines) setCart(cartLinesToState(lines));
-        else showToast({ group: "cart", title: "Bag", description: "Could not update bag right now. Please retry." });
-        return;
-      }
+          if (isBackendCartId(id) && sessionId) {
+            const variantId = getVariantId(line.product, line.sizeName);
+            if (!variantId) return;
+            const lines = await updateCartItem(id, variantId, line.qty + 1, sessionId);
+            if (lines) applyCart(cartLinesToState(lines));
+            else showToast({ group: "cart", title: "Bag", description: "Could not update bag right now. Please retry." });
+            return;
+          }
 
-      setCart((prev) => {
-        const current = prev[id];
-        if (!current) return prev;
-        return { ...prev, [id]: { ...current, qty: current.qty + 1 } };
-      });
+          setCart((prev) => {
+            const current = prev[id];
+            if (!current) return prev;
+            return { ...prev, [id]: { ...current, qty: current.qty + 1 } };
+          });
+        });
       } finally {
         finalizeOp(opKey);
       }
     },
-    [showToast]
+    [applyCart, enqueue, showToast]
   );
 
   const removeCart = useCallback(
@@ -206,24 +220,26 @@ export function useStorefrontCart({ showToast, announce }: UseStorefrontCartProp
       if (inFlightRef.current.has(opKey)) return;
       inFlightRef.current.add(opKey);
       try {
-      const sessionId = getGuestSessionId();
-      if (isBackendCartId(id) && sessionId) {
-        const lines = await deleteCartItem(id, sessionId);
-        if (lines) setCart(cartLinesToState(lines));
-        else showToast({ group: "cart", title: "Bag", description: "Could not update bag right now. Please retry." });
-        return;
-      }
+        await enqueue(async () => {
+          const sessionId = getGuestSessionId();
+          if (isBackendCartId(id) && sessionId) {
+            const lines = await deleteCartItem(id, sessionId);
+            if (lines) applyCart(cartLinesToState(lines));
+            else showToast({ group: "cart", title: "Bag", description: "Could not update bag right now. Please retry." });
+            return;
+          }
 
-      setCart((prev) => {
-        const rest = { ...prev };
-        delete rest[id];
-        return rest;
-      });
+          setCart((prev) => {
+            const rest = { ...prev };
+            delete rest[id];
+            return rest;
+          });
+        });
       } finally {
         finalizeOp(opKey);
       }
     },
-    [showToast]
+    [applyCart, enqueue, showToast]
   );
 
   const cartLines = useMemo(() => Object.values(cart), [cart]);

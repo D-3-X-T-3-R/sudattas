@@ -850,9 +850,9 @@ async fn place_order_write(
                 shipping_quote
                     .as_ref()
                     .map(|q| format!(
-                        " (courier quote: {} / ₹{:.2})",
+                        " (courier quote: {} / {})",
                         q.courier_name,
-                        (q.shipping_amount_minor as f64) / 100.0
+                        crate::money::format_inr_paise(q.shipping_amount_minor)
                     ))
                     .unwrap_or_default()
             )),

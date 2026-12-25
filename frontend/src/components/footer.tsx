@@ -1,6 +1,6 @@
 "use client";
 
-import Image from "next/image";
+import { BrandLogo } from "@/components/brand-logo";
 import Link from "next/link";
 import { Kicker } from "@/components/ui/typography";
 
@@ -13,13 +13,7 @@ export function Footer({ goTo }: FooterProps) {
     <footer className="bg-deep-feature py-14 md:py-20">
       <div className="mx-auto grid w-full max-w-[var(--container-max)] gap-10 px-[var(--gutter-mobile)] md:grid-cols-4 md:px-[var(--gutter-tablet)]">
         <div>
-          <Image
-            src="/hero/sudattas-logo.png"
-            alt="Sudatta's"
-            width={1413}
-            height={840}
-            className="h-32 w-auto md:h-40"
-          />
+          <BrandLogo footer className="block w-fit max-w-full" />
           <p className="mt-5 max-w-xs text-sm leading-relaxed text-[var(--color-on-deep-muted)]">
             Handcrafted Indian occasionwear that feels timeless, elegant, and
             effortlessly wearable.

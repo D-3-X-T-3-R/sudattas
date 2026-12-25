@@ -11,15 +11,37 @@ use uuid::Uuid;
 use super::r2_client::build_r2_client;
 use crate::handlers::db_errors::map_db_error_to_status;
 
+pub(crate) const NEW_PRODUCT_IMAGE_PREFIX: &str = "product/new/";
+
 /// Generate a presigned upload URL for a product image.
 /// The R2 object key follows:
-/// `product/<category_name>/<product_id>_<sku>_<index>_<unique>.<extension>`
+/// `product/<category_name>/<product_id>_<public_ref>_<index>_<unique>.<extension>`
 /// The `<unique>` suffix (8 hex chars) avoids collisions when two uploads get the same index (e.g. concurrent requests).
 pub async fn get_presigned_upload_url(
     db: &DatabaseConnection,
     request: Request<GetPresignedUploadUrlRequest>,
 ) -> Result<Response<PresignedUploadUrlResponse>, Status> {
     let req = request.into_inner();
+
+    // New products have no ID yet. Use a random object key so the browser can upload first.
+    if req.product_id == 0 {
+        let extension = Path::new(&req.filename)
+            .extension()
+            .and_then(|value| value.to_str());
+        let suffix = match extension {
+            Some(value)
+                if value.len() <= 12 && value.chars().all(|ch| ch.is_ascii_alphanumeric()) =>
+            {
+                format!(".{value}")
+            }
+            _ => String::new(),
+        };
+        let key = format!(
+            "{NEW_PRODUCT_IMAGE_PREFIX}{}{suffix}",
+            Uuid::new_v4().simple()
+        );
+        return presign_upload(key, &req.content_type).await;
+    }
 
     // Look up product metadata (category_id and sku) for folder/filename structure.
     let product = products::Entity::find_by_id(req.product_id)
@@ -47,11 +69,11 @@ pub async fn get_presigned_upload_url(
         .map(|c| if c.is_ascii_alphanumeric() { c } else { '_' })
         .collect();
 
-    // Derive a safe SKU segment for the filename.
-    let raw_sku = product
-        .sku
-        .clone()
-        .unwrap_or_else(|| format!("p{}", product.product_id));
+    // New SKUs contain manufacturing cost and must never appear in public image URLs.
+    let raw_sku = crate::product_sku::public_reference(
+        product.sku.as_deref(),
+        &format!("p{}", product.product_id),
+    );
     let safe_sku: String = raw_sku
         .chars()
         .map(|c| if c.is_ascii_alphanumeric() { c } else { '_' })
@@ -96,6 +118,13 @@ pub async fn get_presigned_upload_url(
         )
     };
 
+    presign_upload(key, &req.content_type).await
+}
+
+async fn presign_upload(
+    key: String,
+    content_type: &str,
+) -> Result<Response<PresignedUploadUrlResponse>, Status> {
     let (client, bucket, public_url) = build_r2_client()
         .ok_or_else(|| Status::failed_precondition("R2 not configured; check R2_* env vars"))?;
 
@@ -108,7 +137,7 @@ pub async fn get_presigned_upload_url(
         .put_object()
         .bucket(&bucket)
         .key(&key)
-        .content_type(&req.content_type)
+        .content_type(content_type)
         .presigned(presigning_config)
         .await
         .map_err(|e| Status::internal(e.to_string()))?;

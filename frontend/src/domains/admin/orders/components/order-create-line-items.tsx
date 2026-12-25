@@ -1,5 +1,8 @@
 "use client";
 
+import { RowsSkeleton } from "@/components/ui/skeleton";
+
+import { AdminAmount, AdminNumber } from "@/components/admin/admin-number";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Trash2, Package } from "lucide-react";
@@ -7,7 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { AdminTableCard } from "@/components/admin/admin-cards";
 import { fetchProductsList } from "@/lib/admin-queries";
-import { formatInrFromPaise, paiseToRupeesInput, rupeesInputToPaise } from "@/lib/money";
+import { paiseToRupeesInput, rupeesInputToPaise } from "@/lib/money";
 
 export interface OrderLineDraft {
   key: string;
@@ -65,7 +68,7 @@ export function OrderCreateLineItems({ lines, onAdd, onRemove }: OrderCreateLine
         {search.trim() && (
           <div className="max-h-40 overflow-y-auto rounded-lg border border-[var(--color-line)]">
             {searchQuery.isLoading ? (
-              <p className="p-2.5 text-sm text-[var(--color-muted)]">Searching…</p>
+              <RowsSkeleton label="Searching" rows={3} />
             ) : (searchQuery.data ?? []).length === 0 ? (
               <p className="p-2.5 text-sm text-[var(--color-muted)]">No matching products.</p>
             ) : (
@@ -83,7 +86,7 @@ export function OrderCreateLineItems({ lines, onAdd, onRemove }: OrderCreateLine
                         selectedProductId === p.productId ? "bg-[var(--color-surface-soft)] font-medium" : ""
                       }`}
                     >
-                      {p.name} <span className="text-[var(--color-muted)]">({p.formatted})</span>
+                      {p.name} <span className="text-[var(--color-muted)]">(<AdminAmount formatted={p.formatted} />)</span>
                     </button>
                   </li>
                 ))}
@@ -173,18 +176,18 @@ export function OrderCreateLineItems({ lines, onAdd, onRemove }: OrderCreateLine
                 <tr key={l.key} className="border-b border-[var(--color-line)] last:border-0">
                   <td className="py-2.5 pr-4 text-[var(--color-ink)]">{l.productName}</td>
                   <td className="py-2.5 pr-4 text-[var(--color-muted)]">{l.sizeName}</td>
-                  <td className="py-2.5 pr-4 text-[var(--color-ink)]">{l.quantity}</td>
+                  <td className="py-2.5 pr-4 text-[var(--color-ink)]"><AdminNumber value={l.quantity} /></td>
                   <td className="py-2.5 pr-4 text-[var(--color-ink)]">
-                    {formatInrFromPaise(Number(l.unitPricePaise) || 0)}
+                    <AdminAmount paise={Number(l.unitPricePaise) || 0} />
                   </td>
                   <td className="py-2.5 pr-4 text-[var(--color-ink)]">
-                    {formatInrFromPaise((Number(l.unitPricePaise) || 0) * (Number(l.quantity) || 0))}
+                    <AdminAmount paise={(Number(l.unitPricePaise) || 0) * (Number(l.quantity) || 0)} />
                   </td>
                   <td className="py-2.5 text-right">
                     <button
                       type="button"
                       onClick={() => onRemove(l.key)}
-                      aria-label={`Remove ${l.productName} — ${l.sizeName}`}
+                      aria-label={`Remove ${l.productName} (${l.sizeName})`}
                       className="rounded-md p-1.5 text-[var(--color-muted)] hover:bg-red-50 hover:text-red-600"
                     >
                       <Trash2 className="h-4 w-4" />
@@ -195,7 +198,7 @@ export function OrderCreateLineItems({ lines, onAdd, onRemove }: OrderCreateLine
             </tbody>
           </table>
           <p className="mt-3 text-right text-[15px] font-semibold text-[var(--color-ink)]">
-            Subtotal: {formatInrFromPaise(subtotalPaise)}
+            Subtotal: <AdminAmount paise={subtotalPaise} animateFromZero />
           </p>
         </div>
       ) : (

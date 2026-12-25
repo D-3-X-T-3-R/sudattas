@@ -1,5 +1,6 @@
 "use client";
 
+import { AdminAmount, AdminNumber } from "@/components/admin/admin-number";
 import { useState } from "react";
 import Link from "next/link";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
@@ -13,7 +14,7 @@ import {
   type CustomerListRow,
 } from "@/lib/admin-queries";
 import { Download, ExternalLink, Pencil, ShieldOff, ShieldCheck, User } from "lucide-react";
-import { formatCreateDate, formatCurrency } from "@/domains/admin/customers/utils";
+import { formatCreateDate } from "@/domains/admin/customers/utils";
 
 /** "active" | never-set both render as nothing extra — only a non-active status is called out. */
 function CustomerStatusBadge({ status }: { status: string | null }) {
@@ -148,7 +149,7 @@ function CustomerStatusConfirmation({
             <>
               Deactivate <strong>{customer.fullName ?? customer.username ?? customer.email}</strong>?
               They won&rsquo;t be able to log in, check out, or take any account action until
-              reactivated — existing orders are unaffected. Changes may take up to a few
+              reactivated. Existing orders are unaffected. Changes may take up to a few
               minutes to take effect everywhere.
             </>
           )}
@@ -224,14 +225,14 @@ function CustomerProfileDialogBody({
         <div>
           <p className="text-sm text-[var(--color-muted)]">Orders</p>
           <p className="text-xl font-semibold text-[var(--color-ink)]">
-            {orderStats.get(customer.userId)?.count ?? 0}
+            <AdminNumber value={orderStats.get(customer.userId)?.count ?? 0} />
           </p>
         </div>
         <div>
           <p className="text-sm text-[var(--color-muted)]">Total spent</p>
           <p className="text-xl font-semibold text-[var(--color-ink)]">
             {orderStats.get(customer.userId)
-              ? formatCurrency(orderStats.get(customer.userId)!.totalPaise)
+              ? <AdminAmount paise={orderStats.get(customer.userId)?.totalPaise} />
               : "-"}
           </p>
         </div>

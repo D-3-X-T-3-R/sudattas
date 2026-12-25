@@ -1,29 +1,27 @@
-﻿"use client";
+"use client";
 
-import { useEffect, useState } from "react";
-import Image from "next/image";
+import { Fragment, useEffect, useState } from "react";
+import { BrandLogo } from "@/components/brand-logo";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Search, Menu, Heart, ShoppingBag } from "lucide-react";
-import { Input } from "@/components/ui/input";
+import { Search, Heart, ShoppingBag } from "lucide-react";
+
+import { StorefrontLiveSearch } from "@/components/storefront-live-search";
+import { DesktopNavDropdown } from "@/components/desktop-nav-dropdown";
 import { cn } from "@/lib/utils";
 import { setPendingHomeSection } from "@/hooks/use-scroll-to";
-import { freeShippingThresholdMinor } from "@/lib/env/public";
+import { useStorefrontSettings } from "@/context/storefront-settings-context";
 
 const NAV_LINKS = [
   { type: "section", id: "top", label: "Home" },
-  { type: "section", id: "category-collections", label: "Collections" },
+  { type: "section", id: "category-collections", label: "Categories" },
   { type: "section", id: "shop", label: "New Arrivals" },
   { type: "section", id: "collections", label: "Moods" },
   { type: "section", id: "explore", label: "Explore" },
-  { type: "section", id: "journal", label: "Journal" },
+  // { type: "section", id: "journal", label: "Journal" },
   { type: "route", href: "/about", label: "About Us" },
 ] as const;
 
-const thresholdMinor = freeShippingThresholdMinor();
-const thresholdRupees = thresholdMinor / 100;
-const thresholdDisplay = `₹${thresholdRupees.toLocaleString("en-IN")}`;
-const BANNER_TEXT = `FREE SHIPPING ON ALL ORDERS ABOVE ${thresholdDisplay}`;
 const BANNER_SEPARATOR = "                              ★                              ";
 
 export interface HeaderProps {
@@ -32,6 +30,8 @@ export interface HeaderProps {
   cartCount: number;
   wishCount: number;
   setMenuOpen: (open: boolean) => void;
+  menuOpen?: boolean;
+  menuPresent?: boolean;
   goTo: (id: string, instant?: boolean) => void;
   searchOpen: boolean;
   setSearchOpen: (open: boolean) => void;
@@ -40,28 +40,13 @@ export interface HeaderProps {
   authButtons?: React.ReactNode;
 }
 
-function Logo({ className }: { className?: string }) {
-  return (
-    <Link href="/" aria-label="Sudatta's home" className={className}>
-      <Image
-        src="/hero/sudattas-logo.png"
-        alt="Sudatta's Designer Boutique"
-        width={168}
-        height={100}
-        priority
-        unoptimized
-        className="h-10 w-auto object-contain lg:h-12"
-      />
-    </Link>
-  );
-}
-
 function WishlistLink({ wishCount, desktop = false }: { wishCount: number; desktop?: boolean }) {
   return (
     <Link
       href="/wishlist"
+      data-button-press
       className={cn(
-        "relative inline-flex h-10 w-10 items-center justify-center rounded-md text-[var(--color-ink)] transition-colors hover:text-[var(--color-green)]",
+        "relative inline-flex h-10 w-10 items-center justify-center rounded-md text-[var(--color-gold)] transition-colors hover:text-[var(--color-gold-soft)]",
         desktop && "border border-transparent hover:border-[var(--color-line)]",
         wishCount > 0 && "text-[var(--color-gold)]"
       )}
@@ -78,24 +63,31 @@ function WishlistLink({ wishCount, desktop = false }: { wishCount: number; deskt
 }
 
 function AnnouncementBanner() {
+  const [paused, setPaused] = useState(false);
+  const settings = useStorefrontSettings();
+  if (!settings) return null;
+  const threshold = settings.freeShippingThresholdMinor;
+  const BANNER_TEXT = threshold === 0 ? "FREE SHIPPING ON ALL ORDERS" : `FREE SHIPPING ON ALL ORDERS ABOVE ₹${(threshold / 100).toLocaleString("en-IN")}`;
   const segment = Array(6).fill(`${BANNER_TEXT}${BANNER_SEPARATOR}`).join("");
 
   return (
     <div
-      className="overflow-hidden bg-[var(--color-green)] py-2"
-      style={{
-        backgroundImage:
-          "repeating-linear-gradient(135deg, rgba(255,255,255,0.025) 0px, rgba(255,255,255,0.025) 1px, transparent 1px, transparent 7px)",
-      }}
+      className="relative overflow-hidden bg-[var(--color-green)] py-1.5"
     >
-      <div className="announcement-marquee flex whitespace-nowrap">
-        <span className="shrink-0 text-[11px] font-semibold uppercase tracking-[0.22em] text-[var(--color-on-deep)]">
+      <span className="sr-only">{BANNER_TEXT}</span>
+      <div className="announcement-marquee flex whitespace-nowrap" aria-hidden="true" data-paused={paused}>
+        <span className="shrink-0 text-[13px] leading-[20.5px] font-semibold uppercase tracking-[0.22em] text-[var(--color-on-deep)]">
           {segment}
         </span>
-        <span className="shrink-0 text-[11px] font-semibold uppercase tracking-[0.22em] text-[var(--color-on-deep)]" aria-hidden>
+        <span className="shrink-0 text-[13px] leading-[20.5px] font-semibold uppercase tracking-[0.22em] text-[var(--color-on-deep)]" aria-hidden>
           {segment}
         </span>
       </div>
+      <button type="button" onClick={() => setPaused((value) => !value)}
+        className="absolute inset-y-0 right-0 bg-[var(--color-green)] px-2 text-sm text-white motion-reduce:hidden"
+        aria-label={paused ? "Resume announcements" : "Pause announcements"}>
+        {paused ? "▶" : "Ⅱ"}
+      </button>
     </div>
   );
 }
@@ -106,6 +98,8 @@ export function Header({
   cartCount,
   wishCount,
   setMenuOpen,
+  menuOpen = false,
+  menuPresent = menuOpen,
   goTo,
   searchOpen,
   setSearchOpen,
@@ -134,8 +128,10 @@ export function Header({
 
   return (
     <header
+      data-storefront-header
       className={cn(
-        "sticky top-0 z-40 w-full border-b border-[var(--color-line)] bg-[var(--color-surface)]/96 backdrop-blur",
+        "sticky top-0 z-40 w-full border-b border-[var(--color-green-nav)] bg-[var(--color-green-nav)]",
+        menuPresent && "z-[60]",
         scrolled && "shadow-[0_5px_18px_rgba(45,42,38,0.07)]"
       )}
     >
@@ -146,14 +142,20 @@ export function Header({
         <div className="relative mx-auto flex h-14 w-full max-w-[var(--container-max)] items-center justify-between px-[var(--gutter-mobile)]">
           <button
             type="button"
-            onClick={() => setMenuOpen(true)}
-            aria-label="Open menu"
-            className="inline-flex h-11 w-11 items-center justify-center rounded-md border border-[var(--color-line-strong)] bg-[var(--color-surface-soft)] text-[var(--color-green)] shadow-[var(--shadow-subtle)] transition-colors hover:border-[var(--color-gold)] hover:text-[var(--color-green-2)]"
+            id="mobile-menu-toggle"
+            onClick={() => setMenuOpen(!menuOpen)}
+            aria-label={menuOpen ? "Close menu" : "Open menu"}
+            aria-expanded={menuOpen}
+            className="inline-flex h-11 w-11 items-center justify-center text-[var(--color-gold)] transition-colors hover:text-[var(--color-gold-soft)]"
           >
-            <Menu size={20} strokeWidth={2.2} />
+            <span aria-hidden="true" className="relative h-5 w-5">
+              <span className={cn("absolute left-0 top-[3px] h-0.5 w-5 rounded-full bg-current transition-transform duration-200 motion-reduce:transition-none", menuOpen && "translate-y-[6px] rotate-45")} />
+              <span className={cn("absolute left-0 top-[9px] h-0.5 w-5 rounded-full bg-current transition-opacity duration-200 motion-reduce:transition-none", menuOpen && "opacity-0")} />
+              <span className={cn("absolute left-0 top-[15px] h-0.5 w-5 rounded-full bg-current transition-transform duration-200 motion-reduce:transition-none", menuOpen && "-translate-y-[6px] -rotate-45")} />
+            </span>
           </button>
 
-          <Logo className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2" />
+          <BrandLogo className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2" />
 
           <span className="h-11 w-11" aria-hidden />
         </div>
@@ -162,45 +164,51 @@ export function Header({
       {/* Desktop: single row */}
       <div className="hidden lg:block">
         <div className="relative mx-auto w-full max-w-[var(--container-max)] px-[var(--gutter-tablet)]">
-          <div className="flex items-center gap-6 py-1.5">
-            <Logo />
-
+          <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-x-4 gap-y-1 py-0.5">
             <nav
-              className="flex flex-1 min-w-0 items-center justify-center gap-5 xl:gap-7"
+              className="relative col-span-3 row-start-1 flex min-w-0 items-center justify-center gap-3 2xl:col-span-1 2xl:col-start-2 2xl:gap-5"
               aria-label="Primary"
             >
-              {NAV_LINKS.map((link) =>
-                link.type === "route" ? (
+              {NAV_LINKS.map((link) => (
+                <Fragment key={link.type === "route" ? link.href : link.id}>
+                  {link.type === "section" && link.id === "collections" && (
+                    <BrandLogo className="shrink-0" />
+                  )}
+                {link.type === "route" ? (
                   <Link
                     key={link.href}
                     href={link.href}
-                    className="group relative whitespace-nowrap px-0.5 py-1 text-[15px] font-semibold uppercase tracking-[0.1em] text-[var(--color-ink)] transition-colors hover:text-[var(--color-green)]"
+                    className="group relative whitespace-nowrap px-0.5 py-1 text-[17px] font-semibold uppercase tracking-[0.1em] text-[var(--color-gold)] transition-colors hover:text-[var(--color-gold-soft)]"
                   >
                     {link.label}
                     <span className="absolute -bottom-1 left-0 h-px w-0 bg-[var(--color-gold)] transition-all group-hover:w-full" />
                   </Link>
+                ) : link.id === "category-collections" || link.id === "collections" ? (
+                  <DesktopNavDropdown kind={link.id === "category-collections" ? "categories" : "moods"} navigate={navigate} />
                 ) : (
                   <button
                     key={link.id}
                     type="button"
                     onClick={() => navigate(link.id)}
-                    className="group relative whitespace-nowrap px-0.5 py-1 text-[15px] font-semibold uppercase tracking-[0.1em] text-[var(--color-ink)] transition-colors hover:text-[var(--color-green)]"
+                    className="group relative whitespace-nowrap px-0.5 py-1 text-[17px] font-semibold uppercase tracking-[0.1em] text-[var(--color-gold)] transition-colors hover:text-[var(--color-gold-soft)]"
                   >
                     {link.label}
                     <span className="absolute -bottom-1 left-0 h-px w-0 bg-[var(--color-gold)] transition-all group-hover:w-full" />
                   </button>
-                )
-              )}
+                )}
+                </Fragment>
+              ))}
             </nav>
 
-            <div className="flex shrink-0 items-center gap-2">
+            <div className="col-start-3 row-start-2 flex items-center justify-self-end gap-2 2xl:row-start-1">
               {authEnabled && authButtons ? (
                 <div className="flex items-center">{authButtons}</div>
               ) : null}
               <button
                 type="button"
                 onClick={() => setSearchOpen(!searchOpen)}
-                className="inline-flex h-10 w-10 items-center justify-center rounded-md border border-transparent text-[var(--color-ink)] transition-colors hover:border-[var(--color-line)] hover:text-[var(--color-green)]"
+                data-site-search
+                className="inline-flex h-10 w-10 items-center justify-center rounded-md border border-transparent text-[var(--color-gold)] transition-colors hover:border-[var(--color-line)] hover:text-[var(--color-gold-soft)]"
                 aria-label="Search"
               >
                 <Search size={20} />
@@ -208,8 +216,9 @@ export function Header({
               <WishlistLink wishCount={wishCount} desktop />
               <Link
                 href="/bag"
+                data-button-press
                 className={cn(
-                  "relative inline-flex h-10 w-10 items-center justify-center rounded-md border border-transparent text-[var(--color-ink)] transition-colors hover:border-[var(--color-line)] hover:text-[var(--color-green)]",
+                  "relative inline-flex h-10 w-10 items-center justify-center rounded-md border border-transparent text-[var(--color-gold)] transition-colors hover:border-[var(--color-line)] hover:text-[var(--color-gold-soft)]",
                   cartCount > 0 && "text-[var(--color-gold)]"
                 )}
                 aria-label="Bag"
@@ -225,28 +234,16 @@ export function Header({
           </div>
 
           {searchOpen ? (
-            <div className="absolute left-auto right-[var(--gutter-tablet)] top-full z-50 mt-2 w-[420px] rounded-lg border border-[var(--color-line)] bg-[var(--color-surface)] p-2 shadow-[var(--shadow-soft)]">
-              <Input
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                placeholder="Search collections, fabrics, styles"
-                className="h-9"
-                autoFocus
-              />
+            <div data-site-search className="absolute left-auto right-[var(--gutter-tablet)] top-full z-50 mt-2 w-[420px] rounded-lg border border-[var(--color-line)] bg-[var(--color-surface)] p-2 shadow-[var(--shadow-soft)]">
+              <StorefrontLiveSearch query={query} setQuery={setQuery} onSelect={() => setSearchOpen(false)} />
             </div>
           ) : null}
         </div>
       </div>
 
       {searchOpen ? (
-        <div className="fixed left-[var(--gutter-mobile)] right-[var(--gutter-mobile)] top-[calc(env(safe-area-inset-top)+4.55rem)] z-50 rounded-lg border border-[var(--color-line)] bg-[var(--color-surface)] p-2 shadow-[var(--shadow-soft)] lg:hidden">
-          <Input
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search collections, fabrics, styles"
-            className="h-9"
-            autoFocus
-          />
+        <div data-site-search className="fixed left-[var(--gutter-mobile)] right-[var(--gutter-mobile)] top-[var(--site-header-h)] z-50 rounded-lg border border-[var(--color-line)] bg-[var(--color-surface)] p-2 shadow-[var(--shadow-soft)] lg:hidden">
+          <StorefrontLiveSearch query={query} setQuery={setQuery} onSelect={() => setSearchOpen(false)} />
         </div>
       ) : null}
     </header>

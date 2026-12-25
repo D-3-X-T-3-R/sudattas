@@ -1,8 +1,9 @@
 use crate::handlers::db_errors::map_db_error_to_status;
 use core_db_entities::entity::{product_mood_mapping, products};
 use proto::proto::core::{ProductResponse, ProductsResponse, SearchProductRequest};
+use sea_orm::sea_query::Expr;
 use sea_orm::{
-    ColumnTrait, DatabaseTransaction, EntityTrait, QueryFilter, QuerySelect, QueryTrait,
+    ColumnTrait, Condition, DatabaseTransaction, EntityTrait, QueryFilter, QuerySelect, QueryTrait,
 };
 use tonic::{Request, Response, Status};
 
@@ -13,6 +14,18 @@ pub async fn search_product(
     let req = request.into_inner();
 
     let mut query = products::Entity::find();
+    if let Some(term) = req
+        .name_or_sku
+        .as_deref()
+        .map(str::trim)
+        .filter(|term| !term.is_empty())
+    {
+        query = query.filter(
+            Condition::any()
+                .add(products::Column::Name.contains(term))
+                .add(products::Column::Sku.contains(term)),
+        );
+    }
 
     if let Some(code) = req.product_status_code.as_deref() {
         // Resolved against the DB rather than a hardcoded id — see product_status_code's doc
@@ -66,7 +79,13 @@ pub async fn search_product(
         .apply_if(req.fabric, |q, v| q.filter(products::Column::Fabric.eq(v)))
         .apply_if(req.weave, |q, v| q.filter(products::Column::Weave.eq(v)))
         .apply_if(req.occasion, |q, v| {
-            q.filter(products::Column::Occasion.eq(v))
+            let name = crate::catalog_labels::normalize_label(&v);
+            q.filter(Condition::any()
+                .add(products::Column::Occasion.eq(name.clone()))
+                .add(Expr::cust_with_values(
+                    "CASE WHEN JSON_VALID(`Products`.`occasion`) THEN JSON_CONTAINS(`Products`.`occasion`, JSON_QUOTE(?)) ELSE FALSE END",
+                    [name],
+                )))
         })
         .apply_if(req.product_status_id, |q, v| {
             q.filter(products::Column::ProductStatusId.eq(v))

@@ -9,25 +9,25 @@ import { cn } from "@/lib/utils";
 // Placeholder chapters — swap images/copy for the real journal content once provided.
 const CHAPTERS = [
   {
-    image: "/hero/hero-sudattas-6.png",
+    image: "/hero/hero-sudattas-6.webp",
     alt: "The beginning of Sudatta's",
     eyebrow: "Chapter One",
     title: "Where it began",
-    body: "Sudatta's started as a small idea — to bring heirloom weaves to the modern wardrobe without losing the hand of the craftsperson behind them.",
+    body: "Sudatta's started as a small idea: to bring heirloom weaves to the modern wardrobe without losing the hand of the craftsperson behind them.",
   },
   {
-    image: "/hero/hero-sudattas-full.png",
+    image: "/hero/hero-sudattas-full.webp",
     alt: "The craft behind Sudatta's",
     eyebrow: "Chapter Two",
     title: "The craft",
-    body: "Every piece passes through hands that have spent decades perfecting their weave, print, or embroidery — a quiet, deliberate process that can't be rushed.",
+    body: "Every piece passes through hands that have spent decades perfecting their weave, print, or embroidery. It's a quiet, deliberate process that can't be rushed.",
   },
   {
-    image: "/hero/hero-sudattas-full-2.png",
+    image: "/hero/hero-sudattas-full-2.webp",
     alt: "Sudatta's today",
     eyebrow: "Chapter Three",
     title: "Today",
-    body: "From a small atelier to a growing community of women who wear Sudatta's for the moments that matter — this is just the beginning of the story.",
+    body: "From a small atelier to a growing community of women who wear Sudatta's for the moments that matter. This is just the beginning of the story.",
   },
 ];
 
@@ -40,7 +40,7 @@ export function JournalPageContent() {
           The journey of Sudatta&apos;s
         </HeroHeading>
         <p className="mt-4 text-sm leading-relaxed text-[var(--color-muted)] sm:text-base">
-          A look behind the loom — the people, the process, and the story still being written.
+          A look behind the loom: the people, the process, and the story still being written.
         </p>
       </div>
 
