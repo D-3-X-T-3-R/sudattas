@@ -12,6 +12,7 @@ pub mod catalog_labels;
 pub mod money;
 pub mod observability;
 pub mod order_policy;
+pub mod product_sku;
 pub mod product_state;
 pub mod razorpay;
 pub mod services;
@@ -418,6 +419,24 @@ impl GrpcServices for MyGRPCServices {
     }
 
     // Product Services
+    async fn get_admin_product_costs(
+        &self,
+        request: Request<proto::proto::core::GetAdminProductCostsRequest>,
+    ) -> Result<Response<proto::proto::core::AdminProductCostsResponse>, Status> {
+        let db = self
+            .db
+            .as_ref()
+            .ok_or_else(|| Status::unavailable("database not initialized"))?;
+        let items = handlers::products::product_costs::get_admin_product_costs(
+            db.as_ref(),
+            request.into_inner().product_ids,
+        )
+        .await?;
+        Ok(Response::new(
+            proto::proto::core::AdminProductCostsResponse { items },
+        ))
+    }
+
     async fn create_product(
         &self,
         request: Request<CreateProductRequest>,

@@ -131,6 +131,7 @@ async fn create_variant_with_cart_item(
     .expect("insert ProductCategories");
 
     let product = products::ActiveModel {
+        cost_price_paise: sea_orm::ActiveValue::Set(0),
         product_id: ActiveValue::NotSet,
         sku: ActiveValue::Set(None),
         name: ActiveValue::Set(format!("Selected Checkout {}", name_suffix)),

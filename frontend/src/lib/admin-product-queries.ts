@@ -11,12 +11,28 @@ import { normalizeCatalogLabel } from "./catalog-labels";
 import type {
   CategoryRow,
   OccasionRow,
-  ProductListRow,
-  ProductListRowWithVariantStock,
+  ProductListRow as CatalogProductListRow,
+  ProductListRowWithVariantStock as CatalogProductListRowWithVariantStock,
   ProductImageListItem,
 } from "./graphql-types";
 
-export type { CategoryRow, OccasionRow, ProductListRow, ProductListRowWithVariantStock, ProductImageListItem };
+export type { CategoryRow, OccasionRow, ProductImageListItem };
+export interface ProductListRow extends CatalogProductListRow { costPricePaise: string; }
+export interface ProductListRowWithVariantStock extends CatalogProductListRowWithVariantStock { costPricePaise: string; }
+
+async function withAdminCosts(products: CatalogProductListRowWithVariantStock[]): Promise<ProductListRowWithVariantStock[]> {
+  if (!products.length) return [];
+  const data = await gqlAdmin<{ adminProductCosts: Array<{ productId: string; costPricePaise: string }> }>(
+    'query AdminProductCosts($productIds: [String!]!) { adminProductCosts(productIds: $productIds) { productId costPricePaise } }',
+    { productIds: products.map(product => product.productId) }
+  );
+  const costs = new Map(data.adminProductCosts.map(row => [row.productId, row.costPricePaise]));
+  return products.map(product => {
+    const cost = costs.get(product.productId);
+    if (cost === undefined) throw new Error("Could not load the product's cost price. Please refresh before editing.");
+    return { ...product, costPricePaise: cost };
+  });
+}
 
 const CATEGORIES_QUERY = `query Categories { searchCategory(search: {}) { categoryId name exchangeEligible } }`;
 const PRODUCTS_QUERY = `query SearchProductsList($search: SearchProduct!) {
@@ -71,16 +87,16 @@ export async function fetchProductsList(params: {
   if (params.moodId) search.moodId = params.moodId;
 
   const variables = { search: Object.keys(search).length ? search : { limit: "50" } };
-  const data = await gqlAdmin<{ searchProduct?: ProductListRowWithVariantStock[] }>(
+  const data = await gqlAdmin<{ searchProduct?: CatalogProductListRowWithVariantStock[] }>(
     PRODUCTS_QUERY,
     variables
   );
   const raw = data?.searchProduct ?? [];
-  return raw.map(normalizeProductImages);
+  return withAdminCosts(raw.map(normalizeProductImages));
 }
 
 /** Ensure each product's images have url/imageId/thumbnailUrl in a consistent shape (camelCase). */
-function normalizeProductImages(p: ProductListRowWithVariantStock): ProductListRowWithVariantStock {
+function normalizeProductImages(p: CatalogProductListRowWithVariantStock): CatalogProductListRowWithVariantStock {
   const rawImages = p.images;
   if (!rawImages?.length) return p;
   const images: ProductImageListItem[] = rawImages.map((img: unknown) => {
@@ -94,17 +110,17 @@ function normalizeProductImages(p: ProductListRowWithVariantStock): ProductListR
   return { ...p, images };
 }
 
-/** Fetch a single product by id with variant stock (for storefront detail when no session). */
+/** Fetch a single product for the admin editor, including its private cost. */
 export async function fetchProductById(
   productId: string
 ): Promise<ProductListRowWithVariantStock | null> {
-  const data = await gqlAdmin<{ searchProduct?: ProductListRowWithVariantStock[] }>(
+  const data = await gqlAdmin<{ searchProduct?: CatalogProductListRowWithVariantStock[] }>(
     PRODUCT_BY_ID_QUERY,
     { search: { productId, limit: "1" } }
   );
   const list = data?.searchProduct ?? [];
   const first = list[0];
-  return first ? normalizeProductImages(first) as ProductListRowWithVariantStock : null;
+  return first ? (await withAdminCosts([normalizeProductImages(first)]))[0] : null;
 }
 
 /** Delete a product by ID. Returns remaining products (backend returns deleted product in list). */

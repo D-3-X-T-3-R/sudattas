@@ -578,13 +578,10 @@ where
         .iter()
         .map(|l| {
             let name = l.title.as_deref().unwrap_or("Item").to_string();
-            let sku = l
-                .sku
-                .as_deref()
-                .map(str::trim)
-                .filter(|s| !s.is_empty())
-                .map(str::to_string)
-                .unwrap_or_else(|| format!("OD-{}", l.order_detail_id));
+            let sku = crate::product_sku::public_reference(
+                l.sku.as_deref(),
+                &format!("OD-{}", l.order_detail_id),
+            );
             let units = l.quantity.max(1);
             let rupees = (l.unit_price_minor as f64) / 100.0;
             json!({
@@ -899,13 +896,10 @@ where
     let return_order_ref = format!("{order_ref}-RTN{exchange_id}");
     let order_date = chrono::Utc::now().format("%Y-%m-%d %H:%M").to_string();
 
-    let sku = detail
-        .sku
-        .as_deref()
-        .map(str::trim)
-        .filter(|s| !s.is_empty())
-        .map(str::to_string)
-        .unwrap_or_else(|| format!("OD-{}", detail.order_detail_id));
+    let sku = crate::product_sku::public_reference(
+        detail.sku.as_deref(),
+        &format!("OD-{}", detail.order_detail_id),
+    );
     let item_name = detail.title.as_deref().unwrap_or("Item").to_string();
     let qty = exchange.quantity.max(1);
     let unit_price_rupees = (detail.unit_price_minor as f64) / 100.0;

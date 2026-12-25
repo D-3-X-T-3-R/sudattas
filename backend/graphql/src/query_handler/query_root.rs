@@ -233,9 +233,19 @@ impl QueryRoot {
     /// always forced to the "active" product status, regardless of what they pass — this
     /// is the only place draft/archived products are kept off the live storefront, so it
     /// must not be bypassable by a caller-supplied product_status_id.
+    async fn admin_product_costs(
+        context: &Context,
+        product_ids: Vec<String>,
+    ) -> FieldResult<Vec<product::schema::AdminProductCost>> {
+        require_admin(context)?;
+        product::handlers::admin_product_costs(product_ids)
+            .await
+            .map_err(|e| e.into_field_error())
+    }
+
     #[instrument(skip_all, err(Debug))]
     async fn search_product(context: &Context, search: SearchProduct) -> FieldResult<Vec<Product>> {
-        let restrict_to_status_code = if context.is_admin() {
+        let restrict_to_status_code = if context.is_admin() && !context.account_deactivated() {
             None
         } else {
             Some("active")

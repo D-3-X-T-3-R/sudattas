@@ -1,10 +1,13 @@
 import { z } from "zod";
+import { MAX_SKU_COST_PAISE, PRODUCT_CODE_PATTERN } from "@/lib/product-sku";
+import { rupeesInputToPaise } from "@/lib/money";
 import {
   BACKEND_MAX_META_DESCRIPTION_LEN,
   BACKEND_MAX_META_TITLE_LEN,
   BACKEND_MAX_QUANTITY_PER_ITEM,
   BACKEND_MAX_SKU_SLUG_LEN,
   rupeesInputSchema,
+  costPriceInputSchema,
 } from "@/lib/validation-schemas";
 
 export const productSchema = z.object({
@@ -88,15 +91,11 @@ export const adminProductFormSchema = z.object({
   name: z.string().trim().min(1, "Name is required"),
   description: z.string(),
   priceRupees: rupeesInputSchema,
+  costPriceRupees: costPriceInputSchema,
   categoryId: z.string().min(1, "Please select a category"),
-  sku: z
-    .string()
-    .trim()
-    .min(1, "SKU is required")
-    .regex(
-      new RegExp(`^[A-Za-z0-9_-]{1,${BACKEND_MAX_SKU_SLUG_LEN}}$`),
-      "SKU may only contain letters, numbers, hyphen and underscore"
-    ),
+  // Populated only for an existing product; new products use the manual product code.
+  sku: z.string().trim().optional(),
+  productCode: z.string().trim().optional(),
   slug: z
     .string()
     .trim()
@@ -124,6 +123,14 @@ export const adminProductFormSchema = z.object({
       `SEO description must not exceed ${BACKEND_MAX_META_DESCRIPTION_LEN} characters`
     )
     .optional(),
+}).superRefine((form, context) => {
+  if (form.sku) return;
+  const code = form.productCode ?? "";
+  if (!code) context.addIssue({ code: "custom", path: ["productCode"], message: "Product code is required" });
+  else if (!PRODUCT_CODE_PATTERN.test(code)) context.addIssue({ code: "custom", path: ["productCode"], message: "Use only letters and numbers, up to 64 characters" });
+  if (rupeesInputToPaise(form.costPriceRupees) > MAX_SKU_COST_PAISE) {
+    context.addIssue({ code: "custom", path: ["costPriceRupees"], message: "A four-digit SKU cost code supports a cost price up to ₹99,990" });
+  }
 });
 export const adminNewCategorySchema = z.object({ name: z.string().min(1) });
 export type AdminProductForm = z.infer<typeof adminProductFormSchema>;

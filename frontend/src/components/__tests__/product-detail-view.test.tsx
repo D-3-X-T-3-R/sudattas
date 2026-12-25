@@ -45,6 +45,26 @@ const product: Product = {
 };
 
 describe("ProductDetailView", () => {
+  it.each([true, false, null])("uses the blouse-piece flag (%s) for the package contents", (included) => {
+    render(<ProductDetailView product={{ ...product, hasBlousePiece: included }}
+      wished={false} onToggleWish={vi.fn()} onAddToCart={vi.fn()} />);
+    expect(screen.getByRole("heading", { name: "In the box" })).toBeVisible();
+    if (included) {
+      expect(screen.getByText("A blouse piece comes with the saree")).toBeVisible();
+      expect(screen.getByText("Saree only")).toBeVisible();
+    } else {
+      expect(screen.getByText("Saree only")).toBeVisible();
+      expect(screen.queryByText("Comes with")).not.toBeInTheDocument();
+    }
+  });
+
+  it("uses the actual category for non-saree package contents", () => {
+    render(<ProductDetailView product={{ ...product, collection: "Jewellery", hasBlousePiece: false }}
+      wished={false} onToggleWish={vi.fn()} onAddToCart={vi.fn()} />);
+    expect(screen.getByText("Jewellery", { selector: "p" })).toBeVisible();
+    expect(screen.queryByText("Saree only")).not.toBeInTheDocument();
+    expect(screen.queryByText("Comes with")).not.toBeInTheDocument();
+  });
   it("shows the selected blouse size price and only product-specific sizes", async () => {
     const user = userEvent.setup();
     render(<ProductDetailView product={{ ...product, variantStock: [

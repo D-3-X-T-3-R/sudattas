@@ -2348,3 +2348,66 @@ async fn business_settings_require_admin_access() {
         );
     }
 }
+
+#[tokio::test]
+async fn product_costs_are_admin_only_and_absent_from_public_product_fields() {
+    for auth in [
+        None,
+        Some(AuthSource::Session("guest".into())),
+        Some(AuthSource::Jwt("customer".into())),
+        Some(AuthSource::InternalCustomer("1".into())),
+    ] {
+        let ctx = Context {
+            jwks: JWKSet { keys: vec![] },
+            redis_url: None,
+            auth,
+            request_id: None,
+            idempotency_key: None,
+            client_action: None,
+            guest_session_id: None,
+            jwt_subject: None,
+            admin_authorized: Some(false),
+            admin_resolution_source: None,
+            account_status: None,
+        };
+        let (_, errors) = juniper::execute(
+            r#"{ adminProductCosts(productIds: ["1"]) { productId costPricePaise } }"#,
+            None,
+            &schema(),
+            &juniper::Variables::new(),
+            &ctx,
+        )
+        .await
+        .unwrap();
+        assert!(!errors.is_empty());
+        assert!(format!("{:?}", errors[0]).contains("Admin authorization required"));
+        let (_, errors) = juniper::execute(
+            r#"{ searchProduct(search: { nameOrSku: "SDB_C003_0056_A1042" }) { productId sku } }"#,
+            None,
+            &schema(),
+            &juniper::Variables::new(),
+            &ctx,
+        )
+        .await
+        .unwrap();
+        assert!(!errors.is_empty());
+        assert!(format!("{:?}", errors[0]).contains("Search by SKU is available only to admins"));
+        let (fields, errors) = juniper::execute_sync(
+            r#"{ __type(name: "Product") { fields { name } } }"#,
+            None,
+            &schema(),
+            &juniper::Variables::new(),
+            &ctx,
+        )
+        .unwrap();
+        assert!(errors.is_empty());
+        let json = to_json(&fields);
+        let fields = json["__type"]["fields"].as_array().unwrap();
+        assert!(!fields.is_empty());
+        assert!(fields.iter().all(|field| !field["name"]
+            .as_str()
+            .unwrap()
+            .to_lowercase()
+            .contains("cost")));
+    }
+}

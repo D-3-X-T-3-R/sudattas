@@ -181,6 +181,7 @@ const ADMIN_ROUTES = [
       "updateCategory",
       "deleteCategory",
       "searchProduct",
+      "adminProductCosts",
       "createProduct",
       "updateProduct",
       "deleteProduct",

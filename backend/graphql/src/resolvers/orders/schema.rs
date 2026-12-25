@@ -28,7 +28,7 @@ pub struct Order {
     pub invoice_available: bool,
 }
 
-#[graphql_object]
+#[graphql_object(context = crate::Context)]
 #[graphql(description = "Order Data")]
 impl Order {
     async fn user_id(&self) -> &String {

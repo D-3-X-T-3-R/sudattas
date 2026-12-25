@@ -13,7 +13,7 @@ pub struct ProductImage {
     pub thumbnail_url: Option<String>,
 }
 
-#[graphql_object]
+#[graphql_object(context = crate::Context)]
 #[graphql(description = "ProductImage Data")]
 impl ProductImage {
     async fn image_id(&self) -> &String {

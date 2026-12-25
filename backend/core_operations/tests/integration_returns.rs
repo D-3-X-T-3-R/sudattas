@@ -303,6 +303,7 @@ async fn place_order_fixture(
     .expect("insert category");
 
     let product = core_db_entities::entity::products::ActiveModel {
+        cost_price_paise: sea_orm::ActiveValue::Set(0),
         product_id: ActiveValue::NotSet,
         sku: ActiveValue::Set(None),
         name: ActiveValue::Set("Return test product".to_string()),

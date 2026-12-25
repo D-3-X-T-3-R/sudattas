@@ -381,6 +381,7 @@ async fn run_atomicity_scenario(db: &DatabaseConnection, payment_mode: &str) -> 
 
     for (idx, (title, qty)) in product_titles.iter().zip(quantities.iter()).enumerate() {
         let product = products::ActiveModel {
+            cost_price_paise: sea_orm::ActiveValue::Set(0),
             product_id: ActiveValue::NotSet,
             sku: ActiveValue::Set(None),
             name: ActiveValue::Set(title.clone()),

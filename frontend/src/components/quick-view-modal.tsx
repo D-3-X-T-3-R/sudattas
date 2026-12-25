@@ -8,6 +8,7 @@ import { Truck } from "lucide-react";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Accordion } from "@/components/ui/accordion";
+import { ProductInTheBox } from "@/components/product-in-the-box";
 import { formatProductPrice } from "@/lib/money";
 import type { Product } from "@/lib/schemas";
 import { cn } from "@/lib/utils";
@@ -140,6 +141,8 @@ function QuickViewActions({
         <Button variant="outline" onClick={() => onToggleWish(product)} className="w-full rounded-full border-[var(--color-line)]">{wished ? "Wishlisted" : "Add to wishlist"}</Button>
       </div>
       <div className="mt-4 flex items-center gap-2 text-sm text-[var(--color-muted)]"><Truck className="h-4 w-4 shrink-0" /><span>Delivery timeline is confirmed during checkout for your pincode and selected items.</span></div>
+
+      <ProductInTheBox product={product} />
 
       <div className="mt-8">
         <Accordion title="Product Details" defaultOpen>

@@ -22,18 +22,17 @@ use crate::validation::{
     validate_sku_slug, MAX_META_DESCRIPTION_LEN, MAX_META_TITLE_LEN,
 };
 
-#[instrument]
+#[instrument(skip_all)]
 pub(crate) async fn create_product(product: NewProduct) -> Result<Vec<Product>, GqlError> {
     let mut client = connect_grpc_client().await?;
 
     let name = product.name;
     let price_paise = parse_i64(&product.price_paise, "price_paise")?;
     validate_amount_paise(price_paise, "price_paise")?;
+    let cost_price_paise = parse_i64(&product.cost_price_paise, "cost_price_paise")?;
+    validate_non_negative_amount_paise(cost_price_paise, "cost_price_paise")?;
     let description = product.description;
     let category_id = parse_i64(&product.category_id, "category id")?;
-    if let Some(ref sku) = product.sku {
-        validate_sku_slug(sku, "sku")?;
-    }
     if let Some(ref slug) = product.slug {
         validate_sku_slug(slug, "slug")?;
     }
@@ -104,10 +103,11 @@ pub(crate) async fn create_product(product: NewProduct) -> Result<Vec<Product>, 
     let response = client
         .create_product(CreateProductRequest {
             name,
+            product_code: Some(product.product_code),
             description: Some(description),
             price_paise,
             category_id,
-            sku: product.sku,
+            sku: None,
             slug: product.slug,
             fabric: product.fabric,
             weave: product.weave,
@@ -118,6 +118,7 @@ pub(crate) async fn create_product(product: NewProduct) -> Result<Vec<Product>, 
             meta_title: product.meta_title,
             meta_description: product.meta_description,
             details,
+            cost_price_paise: Some(cost_price_paise),
         })
         .await?;
 
@@ -137,6 +138,12 @@ pub(crate) async fn search_product(
     search: SearchProduct,
     restrict_to_status_code: Option<&str>,
 ) -> Result<Vec<Product>, GqlError> {
+    if restrict_to_status_code.is_some() && search.name_or_sku.is_some() {
+        return Err(GqlError::new(
+            "Search by SKU is available only to admins",
+            crate::resolvers::error::Code::PermissionDenied,
+        ));
+    }
     let mut client = connect_grpc_client().await?;
 
     let starting_price_paise = match search.starting_price_paise.as_ref() {
@@ -276,14 +283,13 @@ pub(crate) async fn permanently_delete_product(
     })
 }
 
-#[instrument]
+#[instrument(skip_all)]
 pub(crate) async fn update_product(product: ProductMutation) -> Result<Vec<Product>, GqlError> {
     let mut client = connect_grpc_client().await?;
     let price_paise = parse_i64(&product.price_paise, "price_paise")?;
     validate_amount_paise(price_paise, "price_paise")?;
-    if let Some(ref sku) = product.sku {
-        validate_sku_slug(sku, "sku")?;
-    }
+    let cost_price_paise = parse_i64(&product.cost_price_paise, "cost_price_paise")?;
+    validate_non_negative_amount_paise(cost_price_paise, "cost_price_paise")?;
     if let Some(ref slug) = product.slug {
         validate_sku_slug(slug, "slug")?;
     }
@@ -306,11 +312,13 @@ pub(crate) async fn update_product(product: ProductMutation) -> Result<Vec<Produ
     let response = client
         .update_product(UpdateProductRequest {
             name: product.name,
+            product_code: product.product_code,
             description: Some(product.description),
             price_paise,
+            cost_price_paise: Some(cost_price_paise),
             category_id: parse_i64(&product.category_id, "category id")?,
             product_id: to_i64(product.product_id),
-            sku: product.sku,
+            sku: None,
             slug: product.slug,
             fabric: product.fabric,
             weave: product.weave,
@@ -512,6 +520,31 @@ pub(crate) async fn get_variant_stock_for_product(
     }
 
     Ok(out)
+}
+
+/// Called only by the admin-authorized GraphQL query.
+pub(crate) async fn admin_product_costs(
+    product_ids: Vec<String>,
+) -> Result<Vec<super::schema::AdminProductCost>, GqlError> {
+    let ids = product_ids
+        .iter()
+        .map(|id| parse_i64(id, "product id"))
+        .collect::<Result<Vec<_>, _>>()?;
+    let mut client = connect_grpc_client().await?;
+    let rows = client
+        .get_admin_product_costs(proto::proto::core::GetAdminProductCostsRequest {
+            product_ids: ids,
+        })
+        .await?
+        .into_inner()
+        .items;
+    Ok(rows
+        .into_iter()
+        .map(|row| super::schema::AdminProductCost {
+            product_id: row.product_id.to_string(),
+            cost_price_paise: row.cost_price_paise.to_string(),
+        })
+        .collect())
 }
 
 #[cfg(test)]

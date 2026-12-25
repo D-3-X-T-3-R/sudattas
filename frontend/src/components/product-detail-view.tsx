@@ -11,6 +11,7 @@ import { Accordion } from "@/components/ui/accordion";
 import { ScrollCarousel } from "@/components/ui/carousel";
 import { Kicker, SectionHeading } from "@/components/ui/typography";
 import { ProductCard } from "@/components/product-card";
+import { ProductInTheBox } from "@/components/product-in-the-box";
 // Reviews/ratings are disabled in the frontend for now (backend + component kept intact —
 // see product-rating-widget.tsx — re-enable by uncommenting this import and its usage below).
 // import { ProductRatingWidget } from "@/components/product-rating-widget";
@@ -311,6 +312,8 @@ export function ProductDetailView({
             {wished ? "Wishlisted" : "Add to Wishlist"}
           </Button>
         </div>
+
+        <ProductInTheBox product={product} />
 
         <ul className="mt-6 grid gap-3">
           {TRUST_POINTS.map(({ icon: Icon, text }) => (

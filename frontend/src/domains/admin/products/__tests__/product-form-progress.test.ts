@@ -2,7 +2,7 @@ import { PRODUCT_FORM_SECTIONS, productErrorTarget, productSectionCompletion, va
 import type { AdminProductForm, AdminProductVariantRow } from "@/lib/schemas";
 
 const form: AdminProductForm = {
-  name: "Saree", description: "", priceRupees: "1500", categoryId: "1", sku: "SKU_1", slug: "saree",
+  name: "Saree", description: "", priceRupees: "1500", costPriceRupees: "0", categoryId: "1", sku: "SKU_1", slug: "saree",
   careInstructions: "Hand Wash",
 };
 const variant: AdminProductVariantRow = {
@@ -26,7 +26,7 @@ it("does not mark invalid or duplicate variants complete", () => {
 it("maps structured and server-side errors to the correct fields and sections", () => {
   expect(productErrorTarget(Object.assign(new Error("Invalid input"), { fieldErrors: { category_id: "Select a category" } })))
     .toMatchObject({ section: "basics", field: "categoryId", selector: '[name="categoryId"]' });
-  expect(productErrorTarget(new Error("SKU already exists. Enter a unique SKU."))).toMatchObject({ section: "details", field: "sku" });
+  expect(productErrorTarget(new Error("SKU already exists. Enter a unique SKU."))).toMatchObject({ section: "details", field: "productCode" });
   expect(productErrorTarget(new Error("Image upload failed"))).toMatchObject({ section: "photos" });
   expect(productErrorTarget(new Error("Stock and reorder level must be non-negative"))).toMatchObject({ section: "stock" });
   expect(productErrorTarget(new Error("Network unavailable"))).toBeNull();

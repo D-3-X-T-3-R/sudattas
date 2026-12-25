@@ -76,8 +76,12 @@ impl Product {
         &self.category_id
     }
 
-    async fn sku(&self) -> &Option<String> {
-        &self.sku
+    async fn sku(&self, context: &crate::Context) -> Option<&str> {
+        if context.is_admin() && !context.account_deactivated() {
+            self.sku.as_deref()
+        } else {
+            None
+        }
     }
 
     async fn slug(&self) -> &Option<String> {
@@ -181,6 +185,8 @@ impl ProductVariantStock {
 #[derive(GraphQLInputObject, Default, Debug)]
 #[graphql(description = "New Product Data")]
 pub struct NewProduct {
+    pub product_code: String,
+    pub cost_price_paise: String,
     pub name: String,
     pub description: String,
     /// Price in paise (e.g. 49900 = ₹499.00)
@@ -188,7 +194,6 @@ pub struct NewProduct {
     /// Legacy product-level stock; now managed via variants. Optional to avoid forcing clients to send it.
     pub stock_quantity: Option<String>,
     pub category_id: String,
-    pub sku: Option<String>,
     pub slug: Option<String>,
     pub fabric: Option<String>,
     pub weave: Option<String>,
@@ -252,6 +257,8 @@ pub struct GetRelatedProducts {
 
 #[derive(Default, Debug, Clone, GraphQLInputObject)]
 pub struct ProductMutation {
+    pub product_code: Option<String>,
+    pub cost_price_paise: String,
     pub product_id: String,
     pub name: String,
     pub description: String,
@@ -259,7 +266,6 @@ pub struct ProductMutation {
     /// Legacy product-level stock; now managed via variants. Optional to avoid forcing clients to send it.
     pub stock_quantity: Option<String>,
     pub category_id: String,
-    pub sku: Option<String>,
     pub slug: Option<String>,
     pub fabric: Option<String>,
     pub weave: Option<String>,
@@ -269,6 +275,12 @@ pub struct ProductMutation {
     pub product_status_id: Option<String>,
     pub meta_title: Option<String>,
     pub meta_description: Option<String>,
+}
+
+#[derive(juniper::GraphQLObject)]
+pub struct AdminProductCost {
+    pub product_id: String,
+    pub cost_price_paise: String,
 }
 
 /// Result of permanentlyDeleteProduct — distinct from the returned `Product` shape of
@@ -301,5 +313,47 @@ impl PermanentlyDeleteProductResult {
     }
     async fn images_purge_failed(&self) -> &String {
         &self.images_purge_failed
+    }
+}
+
+#[cfg(test)]
+mod sku_privacy_tests {
+    use super::*;
+    use crate::{AuthSource, Context, JWKSet};
+
+    #[tokio::test]
+    async fn sku_with_internal_cost_is_visible_only_to_admins() {
+        let product = Product {
+            sku: Some("SDB_C003_0056_A1042".into()),
+            ..Default::default()
+        };
+        let mut context = Context {
+            jwks: JWKSet { keys: vec![] },
+            redis_url: None,
+            auth: None,
+            request_id: None,
+            idempotency_key: None,
+            client_action: None,
+            guest_session_id: None,
+            jwt_subject: None,
+            admin_authorized: Some(false),
+            admin_resolution_source: None,
+            account_status: None,
+        };
+        for auth in [
+            None,
+            Some(AuthSource::Session("guest".into())),
+            Some(AuthSource::Jwt("customer".into())),
+            Some(AuthSource::InternalCustomer("1".into())),
+            Some(AuthSource::InternalService),
+        ] {
+            context.auth = auth;
+            assert_eq!(product.sku(&context).await, None);
+        }
+        context.auth = Some(AuthSource::Jwt("admin".into()));
+        context.admin_authorized = Some(true);
+        assert_eq!(product.sku(&context).await, Some("SDB_C003_0056_A1042"));
+        context.account_status = Some("suspended".into());
+        assert_eq!(product.sku(&context).await, None);
     }
 }

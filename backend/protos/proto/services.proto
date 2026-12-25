@@ -25,6 +25,7 @@ service GRPCServices {
     // Product
     rpc CreateProduct(CreateProductRequest) returns (ProductsResponse);
     rpc SearchProduct(SearchProductRequest) returns (ProductsResponse);
+    rpc GetAdminProductCosts(GetAdminProductCostsRequest) returns (AdminProductCostsResponse);
     rpc UpdateProduct(UpdateProductRequest) returns (ProductsResponse);
     rpc DeleteProduct(DeleteProductRequest) returns (ProductsResponse);
     rpc ArchiveProduct(ArchiveProductRequest) returns (ProductsResponse);

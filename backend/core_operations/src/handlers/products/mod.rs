@@ -1,4 +1,5 @@
 pub mod create_product;
+pub mod product_costs;
 pub use create_product::*;
 
 pub mod search_product;

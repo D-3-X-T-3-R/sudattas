@@ -15,7 +15,7 @@ pub(crate) const NEW_PRODUCT_IMAGE_PREFIX: &str = "product/new/";
 
 /// Generate a presigned upload URL for a product image.
 /// The R2 object key follows:
-/// `product/<category_name>/<product_id>_<sku>_<index>_<unique>.<extension>`
+/// `product/<category_name>/<product_id>_<public_ref>_<index>_<unique>.<extension>`
 /// The `<unique>` suffix (8 hex chars) avoids collisions when two uploads get the same index (e.g. concurrent requests).
 pub async fn get_presigned_upload_url(
     db: &DatabaseConnection,
@@ -69,11 +69,11 @@ pub async fn get_presigned_upload_url(
         .map(|c| if c.is_ascii_alphanumeric() { c } else { '_' })
         .collect();
 
-    // Derive a safe SKU segment for the filename.
-    let raw_sku = product
-        .sku
-        .clone()
-        .unwrap_or_else(|| format!("p{}", product.product_id));
+    // New SKUs contain manufacturing cost and must never appear in public image URLs.
+    let raw_sku = crate::product_sku::public_reference(
+        product.sku.as_deref(),
+        &format!("p{}", product.product_id),
+    );
     let safe_sku: String = raw_sku
         .chars()
         .map(|c| if c.is_ascii_alphanumeric() { c } else { '_' })

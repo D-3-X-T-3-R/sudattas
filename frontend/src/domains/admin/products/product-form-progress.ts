@@ -4,9 +4,9 @@ import { MAX_MONEY_PAISE, optionalRupeesInputToPaise, rupeesInputToPaise } from 
 export type ProductFormSection = "photos" | "basics" | "stock" | "details" | "moods";
 export const PRODUCT_FORM_SECTIONS: { id: ProductFormSection; label: string; fields: (keyof AdminProductForm)[] }[] = [
   { id: "photos", label: "Photos", fields: [] },
-  { id: "basics", label: "Basic", fields: ["name", "description", "priceRupees", "categoryId"] },
+  { id: "basics", label: "Basic", fields: ["name", "description", "priceRupees", "costPriceRupees", "categoryId"] },
   { id: "stock", label: "Size & stock", fields: [] },
-  { id: "details", label: "Details", fields: ["sku", "slug", "fabric", "weave", "occasion", "careInstructions", "productStatusId", "metaTitle", "metaDescription"] },
+  { id: "details", label: "Details", fields: ["productCode", "slug", "fabric", "weave", "occasion", "careInstructions", "productStatusId", "metaTitle", "metaDescription"] },
   { id: "moods", label: "Moods", fields: [] },
 ];
 
@@ -65,6 +65,8 @@ export function productSectionCompletion(form: AdminProductForm, variants: Admin
 }
 
 const fieldAliases: Record<string, keyof AdminProductForm> = {
+  product_code: "productCode", sku: "productCode",
+  cost_price_paise: "costPriceRupees", costPricePaise: "costPriceRupees", cost: "costPriceRupees",
   price: "priceRupees", price_paise: "priceRupees", pricePaise: "priceRupees", category_id: "categoryId",
   care_instructions: "careInstructions", meta_title: "metaTitle", meta_description: "metaDescription", product_status_id: "productStatusId",
 };
@@ -90,7 +92,8 @@ export function productErrorTarget(error: Error & { fieldErrors?: Record<string,
   }
   const message = error.message;
   for (const [pattern, field] of [
-    [/\bsku\b/i, "sku"], [/\bslug\b/i, "slug"], [/meta[_ ]?title|seo title/i, "metaTitle"],
+    [/cost[_ ]?price|cost_price_paise/i, "costPriceRupees"],
+    [/\bsku\b|product[_ ]?code/i, "productCode"], [/\bslug\b/i, "slug"], [/meta[_ ]?title|seo title/i, "metaTitle"],
     [/meta[_ ]?description|seo description/i, "metaDescription"], [/care[_ ]?instructions/i, "careInstructions"],
     [/\bcategory\b/i, "categoryId"], [/\bfabric\b/i, "fabric"], [/\bweave\b/i, "weave"], [/\boccasion\b/i, "occasion"],
     [/\bname\b/i, "name"], [/\bdescription\b/i, "description"],

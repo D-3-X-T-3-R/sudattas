@@ -1,4 +1,5 @@
 "use client";
+import { previewProductSku, MAX_PRODUCT_CODE_LENGTH } from "@/lib/product-sku";
 /* eslint-disable max-lines */
 /* eslint-disable max-lines-per-function */
 
@@ -100,9 +101,11 @@ type ProductFormState = {
   name: string;
   description: string;
   priceRupees: string;
+  costPriceRupees: string;
   stockQuantity: string;
   categoryId: string;
   sku: string;
+  productCode: string;
   slug: string;
   fabric: string;
   weave: string;
@@ -328,9 +331,11 @@ export default function AdminProductsPage() {
     name: "",
     description: "",
     priceRupees: "",
+    costPriceRupees: "",
     stockQuantity: "0",
     categoryId: categories[0]?.categoryId ?? "",
     sku: "",
+    productCode: "",
     slug: "",
     fabric: "",
     weave: "",
@@ -435,6 +440,8 @@ export default function AdminProductsPage() {
       setForm((prev) => ({
         ...prev,
         ...parsed,
+        sku: "",
+        productCode: parsed.productCode ?? "",
         hasBlousePiece: parsed.hasBlousePiece ?? prev.hasBlousePiece,
       }));
     } catch {
@@ -455,9 +462,10 @@ export default function AdminProductsPage() {
       name: string;
       description: string;
       pricePaise: number;
+      costPricePaise: number;
       stockQuantity: string;
       categoryId: string;
-      sku?: string;
+      productCode?: string;
       slug?: string;
       fabric?: string;
       weave?: string;
@@ -472,10 +480,11 @@ export default function AdminProductsPage() {
         name: payload.name,
         description: payload.description,
         pricePaise: String(payload.pricePaise),
+        costPricePaise: String(payload.costPricePaise),
         stockQuantity: payload.stockQuantity,
         categoryId: payload.categoryId,
       };
-      if (payload.sku?.trim()) product.sku = payload.sku.trim();
+      if (payload.productCode?.trim()) product.productCode = payload.productCode.trim().toUpperCase();
       if (payload.slug?.trim()) product.slug = payload.slug.trim();
       if (payload.fabric?.trim()) product.fabric = payload.fabric.trim();
       if (payload.weave?.trim()) product.weave = payload.weave.trim();
@@ -521,9 +530,11 @@ export default function AdminProductsPage() {
         name: "",
         description: "",
         priceRupees: "",
+        costPriceRupees: "",
         stockQuantity: "0",
         categoryId: prev.categoryId,
         sku: "",
+        productCode: "",
         slug: "",
         fabric: "",
         weave: "",
@@ -548,8 +559,9 @@ export default function AdminProductsPage() {
       name: string;
       description: string;
       pricePaise: number;
+      costPricePaise: number;
       categoryId: string;
-      sku?: string;
+      productCode?: string;
       slug?: string;
       fabric?: string;
       weave?: string;
@@ -572,9 +584,10 @@ export default function AdminProductsPage() {
         name: payload.name,
         description: payload.description,
         pricePaise: String(payload.pricePaise),
+        costPricePaise: String(payload.costPricePaise),
         categoryId: payload.categoryId,
       };
-      if (payload.sku?.trim()) product.sku = payload.sku.trim();
+      if (payload.productCode?.trim()) product.productCode = payload.productCode.trim().toUpperCase();
       if (payload.slug?.trim()) product.slug = payload.slug.trim();
       if (payload.fabric?.trim()) product.fabric = payload.fabric.trim();
       if (payload.weave?.trim()) product.weave = payload.weave.trim();
@@ -941,8 +954,9 @@ export default function AdminProductsPage() {
       name,
       description,
       priceRupees,
+      costPriceRupees,
       categoryId,
-      sku,
+      productCode,
       slug,
       fabric,
       weave,
@@ -954,6 +968,7 @@ export default function AdminProductsPage() {
       metaDescription,
     } = parsed.data;
     const pricePaise = rupeesInputToPaise(priceRupees || "0");
+    const costPricePaise = rupeesInputToPaise(costPriceRupees);
     if (!categories.some((category) => category.categoryId === categoryId)) {
       setFieldErrors({ categoryId: "Please select an available category." });
       revealField("basics", '[name="categoryId"]');
@@ -994,8 +1009,9 @@ export default function AdminProductsPage() {
         name,
         description: description || "",
         pricePaise,
+        costPricePaise,
         categoryId,
-        sku: sku || undefined,
+        productCode: form.sku ? undefined : productCode || undefined,
         slug: slug || undefined,
         fabric: normalizeCatalogLabel(fabric) || undefined,
         weave: normalizeCatalogLabel(weave) || undefined,
@@ -1016,9 +1032,10 @@ export default function AdminProductsPage() {
         name,
         description: description || "",
         pricePaise,
+        costPricePaise,
         stockQuantity: form.stockQuantity ?? "0",
         categoryId,
-        sku: sku || undefined,
+        productCode: form.sku ? undefined : productCode || undefined,
         slug: slug || undefined,
         fabric: normalizeCatalogLabel(fabric) || undefined,
         weave: normalizeCatalogLabel(weave) || undefined,
@@ -1200,9 +1217,11 @@ export default function AdminProductsPage() {
       name: product.name ?? "",
       description: product.description ?? "",
       priceRupees: paiseToRupeesInput(product.amountPaise),
+      costPriceRupees: paiseToRupeesInput(product.costPricePaise),
       stockQuantity: product.stockQuantity ?? "",
       categoryId: product.categoryId ?? prev.categoryId ?? "",
       sku: product.sku ?? "",
+      productCode: "",
       slug: product.slug ?? "",
       fabric: product.fabric ?? "",
       weave: product.weave ?? "",
@@ -1285,8 +1304,10 @@ export default function AdminProductsPage() {
               name: "",
               description: "",
               priceRupees: "",
+              costPriceRupees: "",
               stockQuantity: "0",
               sku: "",
+              productCode: "",
               slug: "",
               fabric: "",
               weave: "",
@@ -1587,6 +1608,18 @@ export default function AdminProductsPage() {
                     </p>
                   ) : null}
                 </div>
+                <div>
+                  <label htmlFor="admin-product-cost-price" className="mb-1.5 block text-[15px] font-medium text-[var(--color-ink)]">
+                    Cost price (₹) *
+                  </label>
+                  <Input id="admin-product-cost-price" type="text" inputMode="decimal" name="costPriceRupees"
+                    value={form.costPriceRupees} onChange={handleChange} placeholder="e.g. 550.00" required
+                    className={cn("rounded-lg text-[15px]", fieldErrors.costPriceRupees && "border-rose-400 focus:ring-rose-200")}
+                    aria-invalid={Boolean(fieldErrors.costPriceRupees)}
+                    aria-describedby={fieldErrors.costPriceRupees ? "admin-product-cost-price-error" : "admin-product-cost-price-help"} />
+                  {fieldErrors.costPriceRupees ? <p id="admin-product-cost-price-error" className="mt-1.5 text-sm text-rose-600" role="alert">{fieldErrors.costPriceRupees}</p> : null}
+                  <p id="admin-product-cost-price-help" className="mt-1.5 text-xs text-[var(--color-muted)]">Internal manufacturing cost. Visible only to admins.</p>
+                </div>
               </div>
               <div>
                 <label htmlFor="admin-product-category" className="mb-1.5 block text-[15px] font-medium text-[var(--color-ink)]">
@@ -1625,20 +1658,21 @@ export default function AdminProductsPage() {
               <div data-product-section="details" className={cn(activeSection === "details" ? "block space-y-4" : "hidden")}>
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div>
-                  <label htmlFor="admin-product-sku" className="mb-1.5 block text-[15px] font-medium text-[var(--color-ink)]">SKU <span aria-hidden="true">*</span></label>
-                  <Input
-                    id="admin-product-sku"
-                    type="text"
-                    name="sku"
-                    value={form.sku}
-                    onChange={handleChange}
-                    placeholder="Enter a unique SKU"
-                    className={cn("rounded-lg text-[15px]", fieldErrors.sku && "border-rose-400 focus:ring-rose-200")}
-                    aria-invalid={Boolean(fieldErrors.sku)}
-                    aria-required="true"
-                    aria-describedby={fieldErrors.sku ? "admin-product-sku-error" : undefined}
-                  />
-                  {fieldErrors.sku ? <p id="admin-product-sku-error" className="mt-1.5 text-sm text-rose-600" role="alert">{fieldErrors.sku}</p> : null}
+                  {!form.sku && <>
+                    <label htmlFor="admin-product-code" className="mb-1.5 block text-[15px] font-medium text-[var(--color-ink)]">Product code <span aria-hidden="true">*</span></label>
+                    <Input id="admin-product-code" type="text" name="productCode" value={form.productCode} onChange={handleChange}
+                      maxLength={MAX_PRODUCT_CODE_LENGTH} placeholder="e.g. A1042" autoCapitalize="characters" spellCheck={false}
+                      className={cn("rounded-lg text-[15px]", fieldErrors.productCode && "border-rose-400 focus:ring-rose-200")}
+                      aria-invalid={Boolean(fieldErrors.productCode)} aria-required="true"
+                      aria-describedby={fieldErrors.productCode ? "admin-product-code-error" : "admin-product-code-help"} />
+                    {fieldErrors.productCode && <p id="admin-product-code-error" className="mt-1.5 text-sm text-rose-600" role="alert">{fieldErrors.productCode}</p>}
+                    <p id="admin-product-code-help" className="mt-1.5 text-xs text-[var(--color-muted)]">Enter your product&apos;s specific code using letters and numbers.</p>
+                  </>}
+                  <label htmlFor="admin-product-sku" className="mb-1.5 mt-3 block text-[15px] font-medium text-[var(--color-ink)]">{form.sku ? "SKU" : "Generated SKU"}</label>
+                  <Input id="admin-product-sku" type="text" readOnly
+                    value={form.sku || previewProductSku(form.categoryId, form.costPriceRupees, form.productCode) || ""}
+                    placeholder="Select a category and enter the cost and product code" className="rounded-lg text-[15px]" />
+                  <p className="mt-1.5 text-xs text-[var(--color-muted)]">{form.sku ? "Saved SKU stays unchanged when category or cost changes." : "Cost code rounds up to the next ten rupees. The exact cost is kept separately."}</p>
                 </div>
                 <div>
                   <label htmlFor="admin-product-slug" className="mb-1.5 block text-[15px] font-medium text-[var(--color-ink)]">Slug</label>
@@ -1916,7 +1950,9 @@ export default function AdminProductsPage() {
                         name: "",
                         description: "",
                         priceRupees: "",
+                        costPriceRupees: "",
                         sku: "",
+                        productCode: "",
                         slug: "",
                         fabric: "",
                         weave: "",

@@ -68,7 +68,9 @@ pub fn map_product_db_error_to_status(db_error: DbErr) -> Status {
         if message.contains("duplicate entry") || message.contains("1062") {
             let key = message.split("for key").last().unwrap_or(&message);
             if key.contains("sku") {
-                return Status::already_exists("SKU already exists. Enter a unique SKU.");
+                return Status::already_exists(
+                    "SKU already exists. Enter a different product code.",
+                );
             }
             if key.contains("slug") {
                 return Status::already_exists("Slug already exists. Enter a unique slug.");

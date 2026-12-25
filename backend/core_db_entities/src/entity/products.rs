@@ -17,6 +17,7 @@ pub struct Model {
     #[sea_orm(column_name = "Description", column_type = "Text", nullable)]
     pub description: Option<String>,
     pub price_paise: i32,
+    pub cost_price_paise: i32,
     #[sea_orm(column_name = "CategoryID")]
     pub category_id: i64,
     pub fabric: Option<String>,

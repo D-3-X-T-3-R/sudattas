@@ -116,6 +116,7 @@ async fn ensure_pending_and_place_order_setup(
     .expect("insert ProductCategories");
 
     let prod = products::ActiveModel {
+        cost_price_paise: sea_orm::ActiveValue::Set(0),
         product_id: ActiveValue::NotSet,
         sku: ActiveValue::Set(None),
         name: ActiveValue::Set("Coupon Test Product".to_string()),

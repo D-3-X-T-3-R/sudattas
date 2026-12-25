@@ -16,6 +16,16 @@ pub async fn create_product(
     request: Request<CreateProductRequest>,
 ) -> Result<Response<ProductsResponse>, Status> {
     let req = request.into_inner();
+    let cost_price_paise = super::product_costs::required_cost(req.cost_price_paise)
+        .map_err(Status::invalid_argument)?;
+    let sku = crate::product_sku::generate(
+        req.category_id,
+        i64::from(cost_price_paise),
+        req.product_code
+            .as_deref()
+            .ok_or_else(|| Status::invalid_argument("Product code is required"))?,
+    )
+    .map_err(Status::invalid_argument)?;
     if let Some(details) = &req.details {
         verify_uploaded_images(txn, details).await?;
     }
@@ -24,15 +34,13 @@ pub async fn create_product(
         name: ActiveValue::Set(req.name),
         description: ActiveValue::Set(req.description),
         category_id: ActiveValue::Set(req.category_id),
-        sku: req
-            .sku
-            .map(|s| ActiveValue::Set(Some(s)))
-            .unwrap_or(ActiveValue::NotSet),
+        sku: ActiveValue::Set(Some(sku)),
         slug: req
             .slug
             .map(|s| ActiveValue::Set(Some(s)))
             .unwrap_or(ActiveValue::NotSet),
         price_paise: ActiveValue::Set(req.price_paise as i32),
+        cost_price_paise: ActiveValue::Set(cost_price_paise),
         fabric: req
             .fabric
             .map(|s| ActiveValue::Set(Some(crate::catalog_labels::normalize_label(&s))))
