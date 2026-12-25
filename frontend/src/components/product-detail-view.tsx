@@ -5,13 +5,15 @@ import Image from "next/image";
 import { bypassProductImageOptimization } from "@/lib/product-image-policy";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ShieldCheck, Truck, Undo2 } from "lucide-react";
+import { Heart, ShieldCheck, Truck, Undo2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Accordion } from "@/components/ui/accordion";
 import { ScrollCarousel } from "@/components/ui/carousel";
 import { Kicker, SectionHeading } from "@/components/ui/typography";
 import { ProductCard } from "@/components/product-card";
 import { ProductInTheBox } from "@/components/product-in-the-box";
+import { ProductPurchaseActions } from "@/components/product-purchase-actions";
+import { ProductPhotoViewer } from "@/components/product-photo-viewer";
 import { SwipePhotoGallery } from "@/components/swipe-photo-gallery";
 // Reviews/ratings are disabled in the frontend for now (backend + component kept intact —
 // see product-rating-widget.tsx — re-enable by uncommenting this import and its usage below).
@@ -55,9 +57,10 @@ function ProductGallery({
   selectedImageIndex: number;
   setSelectedImageIndex: (value: number) => void;
 }) {
+  const [viewerOpen, setViewerOpen] = useState(false);
   return (
     <div className="grid grid-cols-1 gap-3 md:sticky md:top-[calc(var(--site-header-h)+1rem)] md:grid-cols-[88px_minmax(0,1fr)] md:gap-4">
-      <div className="order-2 flex gap-2.5 overflow-x-auto pb-1 md:order-1 md:flex-col md:overflow-visible">
+      <div className="order-2 hidden gap-2.5 overflow-x-auto pb-1 md:order-1 md:flex md:flex-col md:overflow-visible">
         {images.map((src, i) => (
           <button
             key={i}
@@ -83,10 +86,25 @@ function ProductGallery({
         ))}
       </div>
 
+      <div className="order-2 min-w-0" style={{ display: "flex", flexDirection: "column", gap: "0.5rem" }}>
       <SwipePhotoGallery id="pdp-main-image" images={images} selectedIndex={selectedImageIndex} onSelect={setSelectedImageIndex}
-        className="order-1 aspect-[2/3] rounded-[var(--radius-md)] border border-[var(--color-line)] bg-[var(--color-surface-soft)] shadow-[var(--shadow-soft)] md:order-2"
-        renderImage={(src, active) => <Image src={src} alt={productName} fill priority={active} loading="eager" draggable={false}
-          className="object-cover" sizes="(max-width: 768px) 100vw, 50vw" unoptimized={bypassProductImageOptimization(src)} />} />
+        className="pdp-photo-viewport aspect-[2/3] rounded-[var(--radius-md)] border border-[var(--color-line)] bg-[var(--color-surface-soft)] shadow-[var(--shadow-soft)]"
+        renderImage={(src, active, index) => <button type="button" tabIndex={active ? 0 : -1}
+          aria-label={`Enlarge photo ${index + 1} of ${productName}`} onClick={() => setViewerOpen(true)}
+          className="relative block h-full w-full cursor-zoom-in focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-[var(--color-green)]">
+          <Image src={src} alt={productName} fill priority={active} loading="eager" draggable={false}
+            className="object-contain md:object-cover" sizes="(max-width: 768px) 100vw, 50vw" unoptimized={bypassProductImageOptimization(src)} />
+        </button>} />
+      {images.length > 1 && <div className="flex justify-center gap-1 md:hidden" aria-label="Choose product photo">
+        {images.map((_, index) => <button key={index} type="button" aria-label={`Show photo ${index + 1}`}
+          aria-pressed={selectedImageIndex === index} onClick={() => setSelectedImageIndex(index)}
+          className="flex h-7 w-7 items-center justify-center rounded-full">
+          <span className={cn("h-1.5 w-1.5 rounded-full", selectedImageIndex === index ? "bg-[var(--color-green)]" : "bg-[var(--color-line-strong)]")} />
+        </button>)}
+      </div>}
+      </div>
+      <ProductPhotoViewer images={images} selectedIndex={selectedImageIndex} onSelect={setSelectedImageIndex}
+        name={productName} open={viewerOpen} onOpenChange={setViewerOpen} />
     </div>
   );
 }
@@ -202,7 +220,7 @@ export function ProductDetailView({
 
   return (
     <>
-    <section className="grid gap-8 md:grid-cols-[3fr_2fr] md:items-start md:gap-10 lg:gap-14">
+    <section className="grid gap-4 md:grid-cols-[3fr_2fr] md:items-start md:gap-10 lg:gap-14">
       <ProductGallery
         images={images}
         productName={product.imageAlt || product.name}
@@ -213,13 +231,13 @@ export function ProductDetailView({
       <div className="md:sticky md:top-[calc(var(--site-header-h)+1rem)]">
         <div className="border-b border-[var(--color-line)] pb-6">
           <Kicker tone="accent">{product.collection}</Kicker>
-          <h1 className="mt-2 font-sans text-[2.1rem] font-normal leading-[1.12] tracking-[-0.01em] text-[var(--color-green)] sm:text-[2.5rem]">
+          <h1 className="mt-2 font-sans text-[1.65rem] font-normal leading-[1.12] tracking-[-0.01em] text-[var(--color-green)] sm:text-[2.5rem]">
             {product.name}
           </h1>
-          <p className="mt-3 text-sm leading-relaxed text-[var(--color-muted)]">{product.description}</p>
-          <p className="mt-4 font-sans text-2xl font-semibold text-[var(--color-green)] md:text-[1.75rem]">
+          <p className="mt-2 font-sans text-2xl font-semibold text-[var(--color-green)] md:mt-4 md:text-[1.75rem]">
             {formatProductPrice(pricedProduct)}
           </p>
+          <p className="mt-3 text-sm leading-relaxed text-[var(--color-muted)]">{product.description}</p>
           {/* Reviews/ratings disabled in the frontend for now — see the import comment above. */}
           {/* <div className="mt-4">
             <ProductRatingWidget
@@ -290,18 +308,21 @@ export function ProductDetailView({
           </div>
         </div>
 
-        <div className="product-purchase-actions grid gap-2.5 pt-6">
+        <ProductPurchaseActions>
+          <Button variant="outline" size="icon" onClick={() => onToggleWish(product)} className="product-wishlist-action h-11 w-11" aria-pressed={wished}
+            style={{ gridColumn: 1, gridRow: 1, justifySelf: "start", width: "2.75rem", height: "2.75rem", margin: 0, borderRadius: "50%", padding: 0 }}>
+            <Heart className={cn(wished && "fill-current")} style={{ width: "1.25rem", height: "1.25rem" }} aria-hidden="true" />
+            <span className="sr-only">{wished ? "Wishlisted" : "Add to Wishlist"}</span>
+          </Button>
           <Button
             onClick={() => onAddToCart(product, safeQuantity, selectedSize)}
             disabled={maxQuantity < 1}
-            className="w-full"
+            className="product-bag-action w-full"
+            style={{ gridColumn: 2, gridRow: 1, minWidth: 0, width: "100%", height: "2.75rem" }}
           >
             ADD TO BAG
           </Button>
-          <Button variant="outline" onClick={() => onToggleWish(product)} className="w-full">
-            {wished ? "Wishlisted" : "Add to Wishlist"}
-          </Button>
-        </div>
+        </ProductPurchaseActions>
 
         <ProductInTheBox product={product} />
 
@@ -339,7 +360,7 @@ export function ProductDetailView({
         </ScrollCarousel>
       </div>
     ) : null}
-    <div aria-hidden="true" className="h-24 md:hidden" />
+    <div aria-hidden="true" className="h-[calc(5rem+env(safe-area-inset-bottom))] md:hidden" />
     </>
   );
 }

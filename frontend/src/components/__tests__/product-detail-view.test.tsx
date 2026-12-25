@@ -46,6 +46,28 @@ const product: Product = {
 };
 
 describe("ProductDetailView", () => {
+  it("opens the selected photo in the viewer and restores focus on close", async () => {
+    const user = userEvent.setup();
+    render(<ProductDetailView product={{ ...product, images: ["/first.jpg", "/second.jpg"] }}
+      wished={false} onToggleWish={vi.fn()} onAddToCart={vi.fn()} />);
+    await user.click(screen.getByRole("button", { name: "Show photo 2" }));
+    const opener = screen.getByRole("button", { name: "Enlarge photo 2 of Test Saree" });
+    await user.click(opener);
+    expect(within(screen.getByRole("dialog")).getByRole("img")).toHaveAttribute("src", "/second.jpg");
+    await user.click(screen.getByRole("button", { name: "Close photo viewer" }));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(opener).toHaveFocus();
+  });
+  it("does not open the viewer when a photo drag generates a click", () => {
+    render(<ProductDetailView product={{ ...product, images: ["/first.jpg", "/second.jpg"] }}
+      wished={false} onToggleWish={vi.fn()} onAddToCart={vi.fn()} />);
+    const gallery = screen.getByRole("group", { name: "Product photos" });
+    fireEvent.touchStart(gallery, { touches: [{ clientX: 200, clientY: 100 }], changedTouches: [{ clientX: 200, clientY: 100 }] });
+    fireEvent.touchMove(gallery, { touches: [{ clientX: 175, clientY: 100 }], changedTouches: [{ clientX: 175, clientY: 100 }] });
+    fireEvent.touchEnd(gallery, { touches: [], changedTouches: [{ clientX: 175, clientY: 100 }] });
+    fireEvent.click(screen.getByRole("button", { name: "Enlarge photo 1 of Test Saree" }));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
   it("moves during a short drag and animates back without changing the photo", async () => {
     render(<ProductDetailView product={{ ...product, images: ["/first.jpg", "/second.jpg"] }}
       wished={false} onToggleWish={vi.fn()} onAddToCart={vi.fn()} />);

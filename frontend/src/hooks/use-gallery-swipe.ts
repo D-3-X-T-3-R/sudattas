@@ -9,6 +9,7 @@ export function useGallerySwipe(count: number, selectedIndex: number, onSelect: 
   const start = useRef<Gesture | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const offset = useRef(0);
+  const dragged = useRef(false);
   const [motion, setMotion] = useState({ index: selectedIndex, count, offset: 0, animated: false, duration: SETTLE_MS });
 
   useEffect(() => {
@@ -54,7 +55,14 @@ export function useGallerySwipe(count: number, selectedIndex: number, onSelect: 
       "data-gallery-swipe": true,
       "data-no-back-swipe": true,
       style: { touchAction: "pan-y pinch-zoom" as const },
+      onClickCapture(event: React.MouseEvent<HTMLElement>) {
+        if (!dragged.current) return;
+        dragged.current = false;
+        event.preventDefault();
+        event.stopPropagation();
+      },
       onTouchStart(event: TouchEvent<HTMLElement>) {
+        dragged.current = false;
         if (timer.current) return;
         start.current = null;
         if (count < 2 || event.touches.length > 1) return;
@@ -72,6 +80,7 @@ export function useGallerySwipe(count: number, selectedIndex: number, onSelect: 
         if (!origin || !touch) return;
         const dx = touch.clientX - origin.x;
         const dy = touch.clientY - origin.y;
+        if (Math.max(Math.abs(dx), Math.abs(dy)) > 8) dragged.current = true;
         if (!origin.axis && Math.max(Math.abs(dx), Math.abs(dy)) > 6) {
           if (Math.abs(dx) > Math.abs(dy) * 1.25) origin.axis = "x";
           else if (Math.abs(dy) > Math.abs(dx) * 1.25) origin.axis = "y";

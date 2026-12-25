@@ -68,7 +68,8 @@ export function SiteHeader() {
     }
 
     document.documentElement.classList.add(className);
-    return () => document.documentElement.classList.remove(className);
+    document.documentElement.classList.toggle("storefront-product-page", pathname.startsWith("/product/"));
+    return () => document.documentElement.classList.remove(className, "storefront-product-page");
   }, [pathname]);
 
   const firstName = useMemo(() => {

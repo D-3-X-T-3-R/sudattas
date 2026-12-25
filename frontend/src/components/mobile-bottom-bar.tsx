@@ -24,6 +24,7 @@ export function MobileBottomBar({
   onSearchOpen,
 }: MobileBottomBarProps) {
   const pathname = usePathname();
+  if (pathname?.startsWith("/product/")) return null;
   const current = pathname === "/" || pathname === "/wishlist" ||
     pathname === "/bag" || (authenticated && pathname === "/profile") ? pathname : undefined;
   const itemClass =

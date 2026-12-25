@@ -36,11 +36,11 @@ export function ProductPageClient({ product, sizes, relatedProducts }: ProductPa
 
   return (
     <div className={`bg-[var(--background)] text-[var(--color-ink)] transition-opacity duration-300 lg:min-h-screen ${leaving ? "opacity-0" : "animate-pdp-page-enter opacity-100"}`}>
-      <div className="mx-auto min-w-0 max-w-[var(--container-max)] px-[var(--gutter-mobile)] py-6 md:px-[var(--gutter-tablet)] md:py-8">
+      <div className="mx-auto min-w-0 max-w-[var(--container-max)] px-[var(--gutter-mobile)] py-3 md:px-[var(--gutter-tablet)] md:py-8">
         <Button
           variant="ghost"
           size="sm"
-          className="mb-4 -ml-1 text-[var(--color-muted)] hover:text-[var(--color-green)]"
+          className="mb-2 -ml-1 text-[var(--color-muted)] hover:text-[var(--color-green)] md:mb-4"
           onClick={goBack}
         >
           <ArrowLeft className="h-4 w-4" />
