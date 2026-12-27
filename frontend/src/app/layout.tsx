@@ -15,6 +15,7 @@ import { STOREFRONT_GATE_HEADER } from "@/lib/storefront-readiness";
 import { safeJsonLd } from "@/lib/json-ld";
 import { BRAND_LOGO_IMAGE } from "@/lib/brand-logo";
 import { pageMetadata } from "@/lib/page-metadata";
+import { includesOrganizationSchema, NONCE_HEADER, PATH_HEADER } from "@/lib/document-security";
 
 /** Headings: Playfair Display */
 const playfair = Playfair_Display({
@@ -48,6 +49,8 @@ export default async function RootLayout({
   children: React.ReactNode;
 }>) {
   const requestHeaders = await headers();
+  const nonce = requestHeaders.get(NONCE_HEADER) ?? undefined;
+  const showOrganization = includesOrganizationSchema(requestHeaders.get(PATH_HEADER) ?? "/");
   const storefrontGated = requestHeaders.get(STOREFRONT_GATE_HEADER) === "1";
   const base = siteUrl();
   const organizationJsonLd = {
@@ -63,10 +66,11 @@ export default async function RootLayout({
   return (
     <html lang="en">
       <head>
-        <script
+        {showOrganization && <script
+          nonce={nonce}
           type="application/ld+json"
           dangerouslySetInnerHTML={{ __html: safeJsonLd(organizationJsonLd) }}
-        />
+        />}
       </head>
       <body
         className={`${playfair.variable} ${sans.variable} ${allura.variable} font-sans antialiased bg-[var(--background)] text-[var(--foreground)] [--storefront-max-width:1920px] min-[1920px]:has-[[data-storefront-header]]:[--storefront-gutter:calc((100%-var(--storefront-max-width))/2)]`}

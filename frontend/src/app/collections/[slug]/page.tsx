@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { headers } from "next/headers";
 import { productPath } from "@/lib/product-url";
 import { notFound } from "next/navigation";
 import { StorefrontCollectionPageContent } from "@/components/storefront-collection-page-content";
@@ -70,10 +71,12 @@ export default async function CollectionSlugPage({
   return (
     <>
       <script
+        nonce={(await headers()).get("x-document-nonce") ?? undefined}
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: safeJsonLd(breadcrumbJsonLd) }}
       />
       <script
+        nonce={(await headers()).get("x-document-nonce") ?? undefined}
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: safeJsonLd(collectionJsonLd) }}
       />

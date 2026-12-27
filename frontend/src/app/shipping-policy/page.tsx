@@ -21,9 +21,9 @@ export default async function ShippingPolicyPage() {
           ],
         },
         {
-          heading: "Delivery charges",
+          heading: "Courier charges",
           body: [
-            "Your delivery charge is worked out live at checkout, based on your address and the courier available for your pin code.",
+            "Checkout calculates the charge for your address using the couriers available for your pin code.",
             "The price you see at checkout is what you pay. We won't switch to a different, pricier courier afterward. If we can't get a valid delivery quote, checkout won't let you proceed.",
           ],
         },
@@ -31,7 +31,7 @@ export default async function ShippingPolicyPage() {
           heading: "Tracking your order",
           body: [
             "Once your order ships, track it under Profile > Orders. You'll see live courier updates there.",
-            "If your delivery is delayed, contact support and we'll help you understand what's happening and when to expect it.",
+            "If a parcel is delayed, contact support for help understanding its current status and expected arrival.",
           ],
         },
       ]}

@@ -1,5 +1,6 @@
 import { cache } from "react";
 import type { Metadata } from "next";
+import { headers } from "next/headers";
 import { notFound, permanentRedirect } from "next/navigation";
 import { ProductPageClient } from "@/components/product-page-client";
 import type { Product } from "@/lib/schemas";
@@ -231,10 +232,12 @@ export default async function ProductPage({
   return (
     <>
       <script
+        nonce={(await headers()).get("x-document-nonce") ?? undefined}
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: safeJsonLd(productJsonLd) }}
       />
       <script
+        nonce={(await headers()).get("x-document-nonce") ?? undefined}
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: safeJsonLd(breadcrumbJsonLd) }}
       />

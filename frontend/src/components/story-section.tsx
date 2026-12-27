@@ -8,6 +8,7 @@ import { subscribeToNewsletter, NewsletterSignupError } from "@/lib/newsletter-a
 
 export function StorySection() {
   const [email, setEmail] = useState("");
+  const [website, setWebsite] = useState("");
   const [status, setStatus] = useState<"idle" | "submitting" | "done">("idle");
   const [error, setError] = useState("");
 
@@ -17,7 +18,7 @@ export function StorySection() {
     setError("");
     setStatus("submitting");
     try {
-      await subscribeToNewsletter(email);
+      await subscribeToNewsletter(email, website);
       setStatus("done");
       setEmail("");
     } catch (err) {
@@ -47,14 +48,19 @@ export function StorySection() {
             <form
               onSubmit={handleSubmit}
               className="mx-auto mt-8 flex max-w-md flex-col gap-3 sm:flex-row"
-              noValidate
             >
+              <div className="absolute -left-[10000px]" aria-hidden="true">
+                <label htmlFor="newsletter-website">Website</label>
+                <input id="newsletter-website" name="website" tabIndex={-1} autoComplete="off" value={website} onChange={event => setWebsite(event.target.value)} />
+              </div>
               <label htmlFor="newsletter-email" className="sr-only">
                 Email address
               </label>
               <input
                 id="newsletter-email"
                 type="email"
+                name="email"
+                maxLength={254}
                 autoComplete="email"
                 required
                 placeholder="you@example.com"

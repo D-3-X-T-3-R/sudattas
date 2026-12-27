@@ -1,6 +1,6 @@
 "use client";
 import { encodeOccasions, occasionValues, productOccasions } from "@/lib/product-occasions";
-import { previewProductSku, MAX_PRODUCT_CODE_LENGTH } from "@/lib/product-sku";
+import { generateProductCode, previewProductSku, productCodeFromSku, MAX_PRODUCT_CODE_LENGTH } from "@/lib/product-sku";
 /* eslint-disable max-lines */
 /* eslint-disable max-lines-per-function */
 
@@ -88,7 +88,7 @@ import { cn } from "@/lib/utils";
 import { useToast } from "@/components/ui/toast";
 import { Spinner } from "@/components/ui/loading";
 import { AdminTabButton, AdminTabStrip } from "@/components/admin/admin-tab-strip";
-import { CheckCircle2, Pencil, Package, Plus } from "lucide-react";
+import { CheckCircle2, Pencil, Package, Plus, RefreshCw } from "lucide-react";
 import {
   MAX_MONEY_PAISE,
   formatInrDisplay,
@@ -130,6 +130,16 @@ function slugify(name: string): string {
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-+|-+$/g, "")
     .slice(0, 100);
+}
+
+function defaultSeoTitle(name: string): string {
+  const cleanName = name.trim();
+  return cleanName ? `${cleanName} | Sudatta's Designer Boutique`.slice(0, BACKEND_MAX_META_TITLE_LEN) : "";
+}
+
+function defaultSeoDescription(name: string, description: string): string {
+  return (description.trim() || (name.trim() ? `Buy ${name.trim()} online from Sudatta's.` : ""))
+    .slice(0, BACKEND_MAX_META_DESCRIPTION_LEN);
 }
 
 /** Get first non-empty URL from an image (supports camelCase and snake_case from API). */
@@ -348,6 +358,43 @@ export default function AdminProductsPage() {
     metaDescription: "",
   });
   const [variants, setVariants] = useState<AdminProductVariantRow[]>([]);
+  const [codeGenerationError, setCodeGenerationError] = useState("");
+  const [isRegeneratingCode, setIsRegeneratingCode] = useState(false);
+  const [hasRefreshedSku, setHasRefreshedSku] = useState(false);
+  const hasRegeneratedCode = Boolean(form.sku && form.productCode && form.productCode !== productCodeFromSku(form.sku));
+  const shouldRegenerateSku = hasRegeneratedCode || Boolean(editingProductId && hasRefreshedSku);
+
+  const regenerateIdentifiers = async () => {
+    setIsRegeneratingCode(true);
+    setCodeGenerationError("");
+    try {
+      const code = await generateProductCode(form.name, form.description);
+      setForm(previous => previous.sku === form.sku && previous.name === form.name && previous.description === form.description
+        ? { ...previous, productCode: code } : previous);
+    } catch (error) {
+      setCodeGenerationError(error instanceof Error ? error.message : "Could not regenerate the product code. Please try again.");
+    } finally {
+      setIsRegeneratingCode(false);
+    }
+  };
+
+  useEffect(() => {
+    // Saved identifiers only change through explicit regeneration.
+    if (form.sku) { setCodeGenerationError(""); return; }
+    let current = true;
+    setCodeGenerationError("");
+    setForm(previous => previous.productCode ? { ...previous, productCode: "" } : previous);
+    if (!form.name.trim()) return;
+    const timeout = window.setTimeout(async () => {
+      try {
+        const code = await generateProductCode(form.name, form.description);
+        if (current) setForm(previous => ({ ...previous, productCode: code }));
+      } catch (error) {
+        if (current) setCodeGenerationError(error instanceof Error ? error.message : "Could not generate the product code. Please try editing the name again.");
+      }
+    }, 250);
+    return () => { current = false; window.clearTimeout(timeout); };
+  }, [form.name, form.description, form.sku]);
   const [selectedMoodIds, setSelectedMoodIds] = useState<string[]>([]);
   const [newMoodName, setNewMoodName] = useState("");
   const [moodCreateError, setMoodCreateError] = useState("");
@@ -869,9 +916,9 @@ export default function AdminProductsPage() {
   };
 
   const setFormField = (name: string, value: string, fieldValue: string | boolean = value) => {
-    if (name === "slug") setSlugTouched(true);
-    if (name === "metaTitle") setMetaTitleTouched(true);
-    if (name === "metaDescription") setMetaDescriptionTouched(true);
+    if (name === "slug") setSlugTouched(value.trim() !== "");
+    if (name === "metaTitle") setMetaTitleTouched(value.trim() !== "");
+    if (name === "metaDescription") setMetaDescriptionTouched(value.trim() !== "");
     setForm((prev) => {
       const next = { ...prev, [name]: fieldValue };
       if (name === "categoryId") {
@@ -884,17 +931,10 @@ export default function AdminProductsPage() {
       // when they're left blank — gives the admin real, editable text instead of a blank field
       // plus a placeholder. Stops following once the admin edits the SEO field itself.
       if (name === "name" && !metaTitleTouched) {
-        next.metaTitle = value
-          ? `${value} | Sudatta's Designer Boutique`.slice(0, BACKEND_MAX_META_TITLE_LEN)
-          : "";
+        next.metaTitle = defaultSeoTitle(value);
       }
       if ((name === "name" || name === "description") && !metaDescriptionTouched) {
-        const baseDescription = next.description.trim();
-        next.metaDescription = baseDescription
-          ? baseDescription.slice(0, BACKEND_MAX_META_DESCRIPTION_LEN)
-          : next.name
-            ? `Buy ${next.name} online from Sudatta's.`.slice(0, BACKEND_MAX_META_DESCRIPTION_LEN)
-            : "";
+        next.metaDescription = defaultSeoDescription(next.name, next.description);
       }
       // Draft persistence is only for an in-progress new product — while editing an existing
       // one, `next` is that product's own real data, and there's no successful-edit hook that
@@ -917,6 +957,7 @@ export default function AdminProductsPage() {
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    if (isRegeneratingCode) return;
     setError("");
     setMessage("");
     setImageError("");
@@ -1012,7 +1053,7 @@ export default function AdminProductsPage() {
         pricePaise,
         costPricePaise,
         categoryId,
-        productCode: form.sku ? undefined : productCode || undefined,
+        productCode: !form.sku || shouldRegenerateSku ? productCode || undefined : undefined,
         slug: slug || undefined,
         fabric: normalizeCatalogLabel(fabric) || undefined,
         weave: normalizeCatalogLabel(weave) || undefined,
@@ -1191,14 +1232,17 @@ export default function AdminProductsPage() {
   };
 
   const beginEditProduct = async (p: ProductListRow) => {
+    setHasRefreshedSku(false);
     setActiveTab("add");
     setEditingProductId(p.productId);
     setError("");
     setFieldErrors({});
     setActiveSection("basics");
-    setSlugTouched(true);
-    setMetaTitleTouched(true);
-    setMetaDescriptionTouched(true);
+    // Opening an existing product should behave like creation: follow name edits
+    // until the admin explicitly changes the slug in this editing session.
+    setSlugTouched(false);
+    setMetaTitleTouched(false);
+    setMetaDescriptionTouched(false);
     setMessage(`Loading product…`);
     let product: ProductListRow = p;
     let moodIds: string[] = [];
@@ -1222,16 +1266,16 @@ export default function AdminProductsPage() {
       stockQuantity: product.stockQuantity ?? "",
       categoryId: product.categoryId ?? prev.categoryId ?? "",
       sku: product.sku ?? "",
-      productCode: "",
-      slug: product.slug ?? "",
+      productCode: productCodeFromSku(product.sku),
+      slug: slugify(product.name ?? ""),
       fabric: product.fabric ?? "",
       weave: product.weave ?? "",
       occasion: encodeOccasions(productOccasions(product)),
       hasBlousePiece: product.hasBlousePiece ?? true,
       careInstructions: product.careInstructions ?? "",
       productStatusId: product.productStatusId ?? "",
-      metaTitle: product.metaTitle ?? "",
-      metaDescription: product.metaDescription ?? "",
+      metaTitle: defaultSeoTitle(product.name ?? ""),
+      metaDescription: defaultSeoDescription(product.name ?? "", product.description ?? ""),
     }));
     const variantRows = (product as ProductListRowWithVariantStock).variantStock ?? [];
     setVariants(
@@ -1659,21 +1703,33 @@ export default function AdminProductsPage() {
               <div data-product-section="details" className={cn(activeSection === "details" ? "block space-y-4" : "hidden")}>
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div>
-                  {!form.sku && <>
-                    <label htmlFor="admin-product-code" className="mb-1.5 block text-[15px] font-medium text-[var(--color-ink)]">Product code <span aria-hidden="true">*</span></label>
+                  <>
+                    <div className="mb-1.5 flex items-center justify-between gap-2">
+                    <label htmlFor="admin-product-code" className="block text-[15px] font-medium text-[var(--color-ink)]">Product code {!editingProductId && <span aria-hidden="true">*</span>}</label>
+                    {editingProductId && <Button type="button" variant="ghost" size="icon" aria-label="Regenerate product code" title="Regenerate product code" disabled={isRegeneratingCode || !form.name.trim() || updateProductMutation.isPending} onClick={regenerateIdentifiers}>
+                      <RefreshCw aria-hidden="true" className={cn("h-4 w-4", isRegeneratingCode && "animate-spin")} />
+                    </Button>}
+                    </div>
                     <Input id="admin-product-code" type="text" name="productCode" value={form.productCode} onChange={handleChange}
-                      maxLength={MAX_PRODUCT_CODE_LENGTH} placeholder="e.g. A1042" autoCapitalize="characters" spellCheck={false}
+                      disabled
+                      maxLength={MAX_PRODUCT_CODE_LENGTH} placeholder={form.sku ? "Not available" : "Generated from name and description"} autoCapitalize="characters" spellCheck={false}
                       className={cn("rounded-lg text-[15px]", fieldErrors.productCode && "border-rose-400 focus:ring-rose-200")}
-                      aria-invalid={Boolean(fieldErrors.productCode)} aria-required="true"
+                      aria-invalid={Boolean(fieldErrors.productCode)} aria-required={!editingProductId && !form.sku}
                       aria-describedby={fieldErrors.productCode ? "admin-product-code-error" : "admin-product-code-help"} />
                     {fieldErrors.productCode && <p id="admin-product-code-error" className="mt-1.5 text-sm text-rose-600" role="alert">{fieldErrors.productCode}</p>}
-                    <p id="admin-product-code-help" className="mt-1.5 text-xs text-[var(--color-muted)]">Enter your product&apos;s specific code using letters and numbers.</p>
-                  </>}
-                  <label htmlFor="admin-product-sku" className="mb-1.5 mt-3 block text-[15px] font-medium text-[var(--color-ink)]">{form.sku ? "SKU" : "Generated SKU"}</label>
-                  <Input id="admin-product-sku" type="text" readOnly
-                    value={form.sku || previewProductSku(form.categoryId, form.costPriceRupees, form.productCode) || ""}
-                    placeholder="Select a category and enter the cost and product code" className="rounded-lg text-[15px]" />
-                  <p className="mt-1.5 text-xs text-[var(--color-muted)]">{form.sku ? "Saved SKU stays unchanged when category or cost changes." : "Cost code rounds up to the next ten rupees. The exact cost is kept separately."}</p>
+                    <p id="admin-product-code-help" className="mt-1.5 text-xs text-[var(--color-muted)]">{hasRegeneratedCode ? "New code will also be included in the SKU when you click Update." : form.sku ? "Refresh to generate a new code from the name, description and current IST timestamp." : "Generated from the name initials and a six-character hash of the description and current IST timestamp."}</p>
+                    {codeGenerationError && <p className="mt-1.5 text-sm text-rose-600" role="alert">{codeGenerationError}</p>}
+                  </>
+                  <div className="mb-1.5 mt-3 flex items-center justify-between gap-2">
+                  <label htmlFor="admin-product-sku" className="block text-[15px] font-medium text-[var(--color-ink)]">{form.sku ? "SKU" : "Generated SKU"}</label>
+                  {editingProductId && <Button type="button" variant="ghost" size="icon" aria-label="Regenerate SKU" title="Regenerate SKU using the current product code, category and cost" disabled={isRegeneratingCode || updateProductMutation.isPending || !previewProductSku(form.categoryId, form.costPriceRupees, form.productCode)} onClick={() => setHasRefreshedSku(true)}>
+                    <RefreshCw aria-hidden="true" className="h-4 w-4" />
+                  </Button>}
+                  </div>
+                  <Input id="admin-product-sku" type="text" readOnly disabled
+                    value={(shouldRegenerateSku ? previewProductSku(form.categoryId, form.costPriceRupees, form.productCode) : form.sku || previewProductSku(form.categoryId, form.costPriceRupees, form.productCode)) || ""}
+                    placeholder="Generated when category, cost and product code are available" className="rounded-lg text-[15px]" />
+                  <p className="mt-1.5 text-xs text-[var(--color-muted)]">{form.sku && !shouldRegenerateSku ? "Refresh to rebuild using the current product code, category and cost. Product code stays unchanged." : "Cost code rounds up to the next ten rupees. The exact cost is kept separately."}</p>
                 </div>
                 <div>
                   <label htmlFor="admin-product-slug" className="mb-1.5 block text-[15px] font-medium text-[var(--color-ink)]">Slug</label>
@@ -1929,7 +1985,7 @@ export default function AdminProductsPage() {
               <div className="sticky bottom-4 z-10 mt-6 flex min-w-0 flex-wrap items-center gap-2 rounded-xl border border-[var(--color-line)] bg-white/95 p-3 shadow-[0_8px_24px_rgba(45,42,38,0.12)] backdrop-blur [&>button]:h-auto [&>button]:min-h-11 [&>button]:min-w-0 [&>button]:flex-1 [&>button]:whitespace-normal sm:[&>button]:flex-none">
                 <Button
                   type="submit"
-                  disabled={createProductMutation.isPending || updateProductMutation.isPending || isUpdateReflecting}
+                  disabled={createProductMutation.isPending || updateProductMutation.isPending || isUpdateReflecting || isRegeneratingCode}
                   className="rounded-lg bg-[var(--color-accent-brown)] hover:bg-[var(--color-accent-brown)]/90"
                 >
                   {editingProductId

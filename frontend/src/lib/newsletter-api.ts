@@ -5,8 +5,8 @@
  */
 import { gql, GraphqlRequestError } from "@/lib/graphqlClient";
 
-const SUBSCRIBE_NEWSLETTER_MUTATION = `mutation SubscribeNewsletter($email: String!) {
-  subscribeNewsletter(email: $email)
+const SUBSCRIBE_NEWSLETTER_MUTATION = `mutation SubscribeNewsletter($email: String!, $website: String) {
+  subscribeNewsletter(email: $email, website: $website)
 }`;
 
 const UNSUBSCRIBE_NEWSLETTER_MUTATION = `mutation UnsubscribeNewsletter($input: UnsubscribeNewsletterInput!) {
@@ -21,10 +21,13 @@ export class NewsletterSignupError extends Error {}
  * `NewsletterSignupError` carrying a user-facing message (e.g. already subscribed,
  * invalid address) on failure.
  */
-export async function subscribeToNewsletter(email: string): Promise<void> {
+export async function subscribeToNewsletter(email: string, website = ""): Promise<void> {
   try {
-    await gql<{ subscribeNewsletter: boolean }>(SUBSCRIBE_NEWSLETTER_MUTATION, { email });
+    await gql<{ subscribeNewsletter: boolean }>(SUBSCRIBE_NEWSLETTER_MUTATION, { email, website });
   } catch (err) {
+    if (err instanceof GraphqlRequestError && err.code === "ResourceExhausted") {
+      throw new NewsletterSignupError("Too many signup attempts. Please try again later.");
+    }
     if (err instanceof GraphqlRequestError && err.code === "AlreadyExists") {
       throw new NewsletterSignupError("You're already on the list with that email.");
     }

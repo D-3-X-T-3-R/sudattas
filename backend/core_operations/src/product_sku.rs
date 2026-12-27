@@ -19,8 +19,15 @@ pub fn normalize_product_code(code: &str) -> Result<String, &'static str> {
     if code.is_empty() {
         return Err("Product code is required");
     }
-    if code.len() > MAX_PRODUCT_CODE_LEN || !code.bytes().all(|c| c.is_ascii_alphanumeric()) {
-        return Err("Product code must contain only letters and numbers, up to 64 characters");
+    let legacy = code.bytes().all(|c| c.is_ascii_alphanumeric());
+    let generated = code.split_once('_').is_some_and(|(initials, hash)| {
+        !initials.is_empty()
+            && initials.bytes().all(|c| c.is_ascii_alphabetic())
+            && hash.len() == 6
+            && hash.bytes().all(|c| c.is_ascii_alphanumeric())
+    });
+    if code.len() > MAX_PRODUCT_CODE_LEN || !(legacy || generated) {
+        return Err("Product code must be alphanumeric or INITIALS_HASH with a six-character hash, up to 64 characters");
     }
     Ok(code.to_ascii_uppercase())
 }
@@ -38,8 +45,8 @@ pub fn generate(category_id: i64, cost_paise: i64, code: &str) -> Result<String,
     Ok(format!("SDB_C{category_id:03}_{cost_code:04}_{code}"))
 }
 
-/// Existing identifiers are immutable, including legacy SKUs. Only a product without
-/// a SKU can receive one through an update; category/cost edits do not rewrite it.
+/// An explicitly supplied product code regenerates the SKU. Ordinary category/cost
+/// edits omit the code and preserve the saved identifier.
 pub async fn for_update<C: ConnectionTrait>(
     db: &C,
     product_id: i64,
@@ -50,21 +57,12 @@ pub async fn for_update<C: ConnectionTrait>(
     let Some(code) = code else {
         return Ok(ActiveValue::NotSet);
     };
-    let product = products::Entity::find_by_id(product_id)
+    products::Entity::find_by_id(product_id)
         .lock_exclusive()
         .one(db)
         .await
         .map_err(crate::handlers::db_errors::map_db_error_to_status)?
         .ok_or_else(|| Status::not_found("Product not found"))?;
-    if product
-        .sku
-        .as_ref()
-        .is_some_and(|sku| !sku.trim().is_empty())
-    {
-        return Err(Status::invalid_argument(
-            "An existing SKU cannot be changed",
-        ));
-    }
     Ok(ActiveValue::Set(Some(
         generate(category_id, cost_paise, code).map_err(Status::invalid_argument)?,
     )))
@@ -84,6 +82,10 @@ mod tests {
     }
     #[test]
     fn generates_category_cost_and_uppercase_manual_code() {
+        assert_eq!(
+            generate(3, 55000, "isk_ab12cd").unwrap(),
+            "SDB_C003_0055_ISK_AB12CD"
+        );
         assert_eq!(
             generate(3, 55000, " a1042 ").unwrap(),
             "SDB_C003_0055_A1042"

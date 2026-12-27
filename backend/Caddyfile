@@ -25,14 +25,17 @@
 	}
 	handle @anonymous_public {
 		reverse_proxy {$FRONTEND_UPSTREAM:host.docker.internal:3000} {
+			header_down Cache-Control "(.+)" "$1, no-transform"
 			@cacheable {
 				status 200
 				header Content-Type text/html*
 				header !Set-Cookie
+				# Nonce-bearing documents must keep their fresh CSP/body pairing.
+				header !Content-Security-Policy
 			}
 			handle_response @cacheable {
 				header {
-					>Cache-Control "private, max-age=30, must-revalidate"
+					>Cache-Control "private, max-age=30, must-revalidate, no-transform"
 					+Vary "Cookie, Authorization"
 				}
 				copy_response
@@ -50,6 +53,8 @@
 	}
 
 	handle {
-		reverse_proxy {$FRONTEND_UPSTREAM:host.docker.internal:3000}
+		reverse_proxy {$FRONTEND_UPSTREAM:host.docker.internal:3000} {
+			header_down Cache-Control "(.+)" "$1, no-transform"
+		}
 	}
 }

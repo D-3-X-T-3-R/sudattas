@@ -5,8 +5,13 @@ import type { Dispatch, SetStateAction } from "react";
 import AdminProductsPage from "@/app/imtheboss/products/page";
 import { gqlAdmin } from "@/lib/graphqlAdmin";
 import { fetchProductsList, fetchProductById, fetchOccasions } from "@/lib/admin-queries";
+import { generateProductCode } from "@/lib/product-sku";
 
 const toast = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/product-sku", async (original) => ({
+  ...await original<typeof import("@/lib/product-sku")>(),
+  generateProductCode: vi.fn(async (name: string) => `${(name.match(/[A-Za-z]+/g) ?? []).map(word => word[0]).join("").toUpperCase()}_A1B2C3`),
+}));
 vi.mock("@/components/ui/toast", () => ({ useToast: () => ({ showToast: toast }) }));
 vi.mock("@/lib/graphqlAdmin", () => ({ gqlAdmin: vi.fn() }));
 vi.mock("@/lib/admin-queries", async (original) => ({
@@ -32,6 +37,7 @@ beforeEach(() => {
   vi.mocked(fetchProductsList).mockResolvedValue([]);
   vi.mocked(fetchProductById).mockReset();
   vi.mocked(fetchOccasions).mockResolvedValue([]);
+  vi.mocked(generateProductCode).mockClear();
   URL.createObjectURL = vi.fn(() => "blob:test-photo");
   URL.revokeObjectURL = vi.fn();
 });
@@ -45,6 +51,155 @@ function productAction() {
   const buttons = screen.getAllByRole("button", { name: "Add product", exact: true });
   return buttons.find((button) => button.getAttribute("type") === "submit") ?? buttons[0];
 }
+
+it.each([undefined, "", "   "])("autofills a missing edit slug (%s), follows name edits, and respects a manual override", async (slug) => {
+  const user = userEvent.setup();
+  const product = { productId: "6", name: "kurti_5", slug, formatted: "1,000.00", amountPaise: "100000", costPricePaise: "55000", categoryId: "1", sku: "KURTI_5" };
+  vi.mocked(fetchProductsList).mockResolvedValue([product]);
+  vi.mocked(fetchProductById).mockResolvedValue(product);
+  renderPage();
+  await user.click(await screen.findByRole("button", { name: "Edit kurti_5" }));
+  await waitFor(() => expect(screen.getByLabelText("Name *")).toHaveValue("kurti_5"));
+  await user.click(screen.getByRole("tab", { name: /Details/ }));
+  expect(screen.getByLabelText("Slug")).toHaveValue("kurti-5");
+  await user.click(screen.getByRole("tab", { name: /Basic/ }));
+  const name = screen.getByLabelText("Name *");
+  await user.clear(name);
+  await user.type(name, "Cotton Kurti");
+  await user.click(screen.getByRole("tab", { name: /Details/ }));
+  const slugInput = screen.getByLabelText("Slug");
+  expect(slugInput).toHaveValue("cotton-kurti");
+  await user.clear(slugInput);
+  await user.type(slugInput, "custom-kurti");
+  await user.click(screen.getByRole("tab", { name: /Basic/ }));
+  await user.type(name, " Blue");
+  await user.click(screen.getByRole("tab", { name: /Details/ }));
+  expect(slugInput).toHaveValue("custom-kurti");
+});
+
+it("regenerates a saved slug when opening edit, then follows name changes", async () => {
+  const user = userEvent.setup();
+  const product = { productId: "6", name: "kurti_5", slug: "existing-kurti", formatted: "1,000.00", amountPaise: "100000", costPricePaise: "55000", categoryId: "1", sku: "KURTI_5" };
+  vi.mocked(fetchProductsList).mockResolvedValue([product]);
+  vi.mocked(fetchProductById).mockResolvedValue(product);
+  renderPage();
+  await user.click(await screen.findByRole("button", { name: "Edit kurti_5" }));
+  await waitFor(() => expect(screen.getByLabelText("Name *")).toHaveValue("kurti_5"));
+  await user.click(screen.getByRole("tab", { name: /Details/ }));
+  expect(screen.getByLabelText("Slug")).toHaveValue("kurti-5");
+  await user.click(screen.getByRole("tab", { name: /Basic/ }));
+  await user.clear(screen.getByLabelText("Name *"));
+  await user.type(screen.getByLabelText("Name *"), "Renamed Kurti");
+  await user.click(screen.getByRole("tab", { name: /Details/ }));
+  expect(screen.getByLabelText("Slug")).toHaveValue("renamed-kurti");
+});
+
+it("corrects Emerald Blossom's stale slug immediately on edit without changing its name", async () => {
+  const user = userEvent.setup();
+  const product = { productId: "366", name: "Emerald Blossom", slug: "4-emerald-blossom", formatted: "1,000.00", amountPaise: "100000", costPricePaise: "55000", categoryId: "1", sku: "EMERALD" };
+  vi.mocked(fetchProductsList).mockResolvedValue([product]);
+  vi.mocked(fetchProductById).mockResolvedValue(product);
+  renderPage();
+  await user.click(await screen.findByRole("button", { name: "Edit Emerald Blossom" }));
+  await waitFor(() => expect(screen.getByLabelText("Name *")).toHaveValue("Emerald Blossom"));
+  await user.click(screen.getByRole("tab", { name: /Details/ }));
+  expect(screen.getByLabelText("Slug")).toHaveValue("emerald-blossom");
+  expect(gqlAdmin).not.toHaveBeenCalledWith(expect.stringContaining("mutation UpdateProduct"), expect.anything());
+});
+
+it.each([undefined, "", "   "])("autofills missing edit SEO fields (%s) from the product name and description", async (metadata) => {
+  const user = userEvent.setup();
+  const product = { productId: "6", name: "kurti_5", description: "Soft cotton with a relaxed silhouette.", metaTitle: metadata, metaDescription: metadata, formatted: "1,000.00", amountPaise: "100000", costPricePaise: "55000", categoryId: "1", sku: "KURTI_5" };
+  vi.mocked(fetchProductsList).mockResolvedValue([product]);
+  vi.mocked(fetchProductById).mockResolvedValue(product);
+  renderPage();
+  await user.click(await screen.findByRole("button", { name: "Edit kurti_5" }));
+  await waitFor(() => expect(screen.getByLabelText("Name *")).toHaveValue("kurti_5"));
+  await user.click(screen.getByRole("tab", { name: /Details/ }));
+  expect(screen.getByLabelText("SEO title")).toHaveValue("kurti_5 | Sudatta's Designer Boutique");
+  expect(screen.getByLabelText("SEO description")).toHaveValue(product.description);
+});
+
+it("replaces stale saved SEO fields on opening edit while preserving manual overrides in the session", async () => {
+  const user = userEvent.setup();
+  const product = { productId: "6", name: "kurti_5", description: "", metaTitle: "Saved title", metaDescription: "Saved description", formatted: "1,000.00", amountPaise: "100000", costPricePaise: "55000", categoryId: "1", sku: "KURTI_5" };
+  vi.mocked(fetchProductsList).mockResolvedValue([product]);
+  vi.mocked(fetchProductById).mockResolvedValue(product);
+  renderPage();
+  await user.click(await screen.findByRole("button", { name: "Edit kurti_5" }));
+  await waitFor(() => expect(screen.getByLabelText("Name *")).toHaveValue("kurti_5"));
+  await user.click(screen.getByRole("tab", { name: /Details/ }));
+  expect(screen.getByLabelText("SEO title")).toHaveValue("kurti_5 | Sudatta's Designer Boutique");
+  expect(screen.getByLabelText("SEO description")).toHaveValue("Buy kurti_5 online from Sudatta's.");
+  await user.click(screen.getByRole("tab", { name: /Basic/ }));
+  await user.clear(screen.getByLabelText("Name *"));
+  await user.type(screen.getByLabelText("Name *"), "Cotton Kurti");
+  await user.click(screen.getByRole("tab", { name: /Details/ }));
+  expect(screen.getByLabelText("SEO title")).toHaveValue("Cotton Kurti | Sudatta's Designer Boutique");
+  expect(screen.getByLabelText("SEO description")).toHaveValue("Buy Cotton Kurti online from Sudatta's.");
+  await user.clear(screen.getByLabelText("SEO title"));
+  await user.type(screen.getByLabelText("SEO title"), "My custom title");
+  await user.click(screen.getByRole("tab", { name: /Basic/ }));
+  await user.type(screen.getByLabelText("Name *"), " Blue");
+  await user.type(screen.getByLabelText("Description"), "Updated cotton details.");
+  await user.click(screen.getByRole("tab", { name: /Details/ }));
+  expect(screen.getByLabelText("SEO title")).toHaveValue("My custom title");
+  expect(screen.getByLabelText("SEO description")).toHaveValue("Updated cotton details.");
+  await user.clear(screen.getByLabelText("SEO description"));
+  await user.type(screen.getByLabelText("SEO description"), "My custom description");
+  await user.click(screen.getByRole("tab", { name: /Basic/ }));
+  await user.type(screen.getByLabelText("Description"), " More details.");
+  await user.click(screen.getByRole("tab", { name: /Details/ }));
+  expect(screen.getByLabelText("SEO description")).toHaveValue("My custom description");
+});
+
+it("corrects Emerald Blossom's stale SEO metadata from its current name and description on edit", async () => {
+  const user = userEvent.setup();
+  const product = { productId: "366", name: "Emerald Blossom", description: "Cotton kurti with floral details.", metaTitle: "4.Emerald Blossom | Old title", metaDescription: "Outdated product description.", formatted: "1,000.00", amountPaise: "100000", costPricePaise: "55000", categoryId: "1", sku: "EMERALD" };
+  vi.mocked(fetchProductsList).mockResolvedValue([product]);
+  vi.mocked(fetchProductById).mockResolvedValue(product);
+  renderPage();
+  await user.click(await screen.findByRole("button", { name: "Edit Emerald Blossom" }));
+  await waitFor(() => expect(screen.getByLabelText("Name *")).toHaveValue("Emerald Blossom"));
+  await user.click(screen.getByRole("tab", { name: /Details/ }));
+  expect(screen.getByLabelText("SEO title")).toHaveValue("Emerald Blossom | Sudatta's Designer Boutique");
+  expect(screen.getByLabelText("SEO description")).toHaveValue(product.description);
+  expect(gqlAdmin).not.toHaveBeenCalledWith(expect.stringContaining("mutation UpdateProduct"), expect.anything());
+});
+
+it("generates a disabled product code from the name and description when adding", async () => {
+  const user = userEvent.setup();
+  renderPage();
+  await user.click(productAction());
+  await user.click(screen.getByRole("tab", { name: /Basic/ }));
+  await user.type(screen.getByLabelText("Name *"), "Ivory Silk Kurti");
+  await user.type(screen.getByLabelText("Description"), "Soft cotton.");
+  await user.click(screen.getByRole("tab", { name: /Details/ }));
+  expect(screen.getByLabelText(/Product code/)).toBeDisabled();
+  await waitFor(() => expect(screen.getByLabelText(/Product code/)).toHaveValue("ISK_A1B2C3"));
+  expect(generateProductCode).toHaveBeenLastCalledWith("Ivory Silk Kurti", "Soft cotton.");
+  expect(screen.getByLabelText("Generated SKU")).toBeDisabled();
+});
+
+it("shows the stored product code disabled in edit mode and preserves the SKU", async () => {
+  const user = userEvent.setup();
+  const product = { productId: "6", name: "kurti_5", formatted: "1,000.00", amountPaise: "100000", costPricePaise: "55000", categoryId: "1", sku: "SDB_C001_0055_K_AB12CD" };
+  vi.mocked(fetchProductsList).mockResolvedValue([product]);
+  vi.mocked(fetchProductById).mockResolvedValue(product);
+  renderPage();
+  await user.click(await screen.findByRole("button", { name: "Edit kurti_5" }));
+  await waitFor(() => expect(screen.getByLabelText("Name *")).toHaveValue("kurti_5"));
+  await user.click(screen.getByRole("tab", { name: /Details/ }));
+  expect(screen.getByLabelText(/Product code/)).toHaveValue("K_AB12CD");
+  expect(screen.getByLabelText(/Product code/)).toBeDisabled();
+  expect(screen.getByLabelText("SKU")).toHaveValue(product.sku);
+  expect(screen.getByLabelText("SKU")).toBeDisabled();
+  await user.click(screen.getByRole("tab", { name: /Basic/ }));
+  await user.type(screen.getByLabelText("Name *"), " Blue");
+  await user.click(screen.getByRole("tab", { name: /Details/ }));
+  expect(screen.getByLabelText(/Product code/)).toHaveValue("K_AB12CD");
+  expect(screen.getByLabelText("SKU")).toHaveValue(product.sku);
+});
 
 it("sends the product search term as a name-or-SKU query", async () => {
   const user = userEvent.setup();
@@ -73,9 +228,8 @@ it("starts with photos, indicates completion and focuses invalid inputs in step 
   await waitFor(() => expect(screen.getByRole("button", { name: "+ Add variant" })).toHaveFocus());
 });
 
-it("shows blouse-piece only for sarees and sends a duplicate SKU back to its field", async () => {
+it("shows blouse-piece only for sarees and submits the generated code during creation", async () => {
   const user = userEvent.setup();
-  vi.mocked(gqlAdmin).mockRejectedValue(new Error("SKU already exists. Enter a unique SKU."));
   renderPage();
   await user.click(productAction());
   await user.click(screen.getByRole("button", { name: "Choose photos" }));
@@ -92,24 +246,21 @@ it("shows blouse-piece only for sarees and sends a duplicate SKU back to its fie
   await user.click(screen.getByRole("tab", { name: "Details", exact: true }));
   expect(screen.getByRole("checkbox", { name: "Has blouse piece" })).toBeVisible();
   const sku = screen.getByLabelText(/Product code/);
-  await user.type(sku, "DUPLICATE1");
-  expect(screen.getByLabelText("Generated SKU")).toHaveValue("SDB_C001_0055_DUPLICATE1");
+  expect(sku).toBeDisabled();
+  await waitFor(() => expect(sku).toHaveValue("TP_A1B2C3"));
+  expect(screen.getByLabelText("Generated SKU")).toHaveValue("SDB_C001_0055_TP_A1B2C3");
   await user.selectOptions(screen.getByLabelText(/Care instructions/), "Hand Wash");
   await user.click(screen.getByRole("tab", { name: "Size & stock", exact: true }));
   await user.click(screen.getByRole("button", { name: "+ Add variant" }));
   await user.selectOptions(screen.getByLabelText("Variant 1 size"), "free");
   await user.type(screen.getByLabelText("Variant 1 quantity"), "3");
   await user.click(productAction());
-  await waitFor(() => expect(sku).toHaveFocus());
-  expect(sku).toHaveAttribute("aria-invalid", "true");
-  expect(gqlAdmin).toHaveBeenCalledWith(expect.stringContaining("mutation CreateProduct"), expect.objectContaining({ product: expect.objectContaining({ costPricePaise: "55000", productCode: "DUPLICATE1" }) }));
-  const createVariables = vi.mocked(gqlAdmin).mock.calls.find(([query]) => query.includes("mutation CreateProduct"))?.[1];
-  expect(createVariables?.product).not.toHaveProperty("sku");
+  await waitFor(() => expect(gqlAdmin).toHaveBeenCalledWith(expect.stringContaining("mutation CreateProduct"), expect.objectContaining({ product: expect.objectContaining({ productCode: "TP_A1B2C3" }) })));
 });
 
-it("loads the saved private cost while editing and submits the new rupee amount as paise", async () => {
+it.each(["none", "code", "sku"])("updates cost and only replaces saved identifiers after explicit regeneration (%s)", async (regenerate) => {
   const user = userEvent.setup();
-  const product = { productId: "1", name: "Existing saree", occasion: "Wedding", occasions: ["Wedding"], formatted: "1,000.00", amountPaise: "100000", costPricePaise: "55000", categoryId: "1", sku: "SAREE_1", careInstructions: "Hand Wash", productStatusId: "2", images: [{ imageId: "1", url: "photo.jpg" }], variantStock: [{ variantId: "1", sizeId: "free", sizeName: "Free Size", colorId: null, additionalPricePaise: "0", quantity: 3 }] };
+  const product = { productId: "1", name: "Existing saree", occasion: "Wedding", occasions: ["Wedding"], formatted: "1,000.00", amountPaise: "100000", costPricePaise: "55000", categoryId: "1", sku: "SDB_C001_0055_ES_OLD123", careInstructions: "Hand Wash", productStatusId: "2", images: [{ imageId: "1", url: "photo.jpg" }], variantStock: [{ variantId: "1", sizeId: "free", sizeName: "Free Size", colorId: null, additionalPricePaise: "0", quantity: 3 }] };
   vi.mocked(fetchOccasions).mockResolvedValue([{ occasionId: "1", occasionName: "Wedding" }, { occasionId: "2", occasionName: "Casual" }]);
   vi.mocked(fetchProductsList).mockResolvedValue([product]);
   vi.mocked(fetchProductById).mockResolvedValue(product);
@@ -122,14 +273,25 @@ it("loads the saved private cost while editing and submits the new rupee amount 
   await user.click(await screen.findByRole("tab", { name: /Basic/ }));
   const cost = screen.getByLabelText(/Cost price/);
   expect(cost).toHaveValue("550.00");
-  expect(screen.getByLabelText("SKU")).toHaveValue("SAREE_1");
+  expect(screen.getByLabelText("SKU")).toHaveValue(product.sku);
   expect(screen.getByLabelText("SKU")).toHaveAttribute("readonly");
   await user.clear(cost);
   await user.type(cost, "1250.50");
-  expect(screen.getByLabelText("SKU")).toHaveValue("SAREE_1");
+  expect(screen.getByLabelText("SKU")).toHaveValue(product.sku);
   await user.click(screen.getByRole("tab", { name: /Details/ }));
   expect(screen.getByRole("checkbox", { name: "Wedding" })).toBeChecked();
   await user.click(screen.getByRole("checkbox", { name: "Casual" }));
+  if (regenerate !== "none") {
+    const code = regenerate === "code" ? "ES_A1B2C3" : "ES_OLD123";
+    vi.mocked(generateProductCode).mockClear();
+    await user.click(screen.getByRole("button", { name: regenerate === "code" ? "Regenerate product code" : "Regenerate SKU", exact: true }));
+    await waitFor(() => expect(screen.getByLabelText(/^Product code/)).toHaveValue(code));
+    expect(screen.getByLabelText(/^Product code/)).toBeDisabled();
+    expect(screen.getByLabelText("SKU")).toBeDisabled();
+    expect(screen.getByLabelText("SKU")).toHaveValue(`SDB_C001_0126_${code}`);
+    if (regenerate === "sku") expect(generateProductCode).not.toHaveBeenCalled();
+    expect(gqlAdmin).not.toHaveBeenCalledWith(expect.stringContaining("mutation UpdateProduct"), expect.anything());
+  }
   // Existing variant loading uses a separate endpoint; create a valid row if none was returned.
   await user.click(screen.getByRole("tab", { name: /Size & stock/ }));
   if (!screen.queryByLabelText("Variant 1 size")) {
@@ -139,4 +301,8 @@ it("loads the saved private cost while editing and submits the new rupee amount 
   }
   await user.click(screen.getByRole("button", { name: "Update", exact: true }));
   await waitFor(() => expect(gqlAdmin).toHaveBeenCalledWith(expect.stringContaining("mutation UpdateProduct"), expect.objectContaining({ product: expect.objectContaining({ costPricePaise: "125050", occasion: '["Wedding","Casual"]' }) })));
+  const update = vi.mocked(gqlAdmin).mock.calls.find(([query]) => query.includes("mutation UpdateProduct"));
+  const payload = update?.[1] as { product: { productCode?: string } };
+  if (regenerate !== "none") expect(payload.product.productCode).toBe(regenerate === "code" ? "ES_A1B2C3" : "ES_OLD123");
+  else expect(payload.product).not.toHaveProperty("productCode");
 });

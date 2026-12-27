@@ -1,6 +1,6 @@
-import { NextResponse } from "next/server";
-import type { NextRequest } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 import { getToken } from "next-auth/jwt";
+import { documentCsp, NONCE_HEADER, PATH_HEADER } from "@/lib/document-security";
 import {
   STOREFRONT_COMING_SOON_PATH,
   STOREFRONT_GATE_HEADER,
@@ -130,7 +130,7 @@ function comingSoonUrl(request: NextRequest, reason: StorefrontGateReason): URL 
   return url;
 }
 
-export async function middleware(request: NextRequest) {
+async function handleRequest(request: NextRequest) {
   const { pathname } = request.nextUrl;
   const storefrontReady = isStorefrontReady();
 
@@ -207,3 +207,24 @@ export async function middleware(request: NextRequest) {
 export const config = {
   matcher: ["/((?!api|_next/static|_next/image|favicon.ico|.*\\..*).*)"],
 };
+
+export async function middleware(request: NextRequest) {
+  const nonce = btoa(crypto.randomUUID());
+  const csp = documentCsp(nonce);
+  const headers = new Headers(request.headers);
+  headers.set(NONCE_HEADER, nonce);
+  headers.set(PATH_HEADER, request.nextUrl.pathname);
+  headers.set("Content-Security-Policy", csp);
+  const securedRequest = new NextRequest(request, { headers });
+  const response = await handleRequest(securedRequest);
+  // Gate rewrites already carry all secured request headers. Normal responses need overrides.
+  if (!response.headers.has("x-middleware-override-headers")) {
+    const overrides = NextResponse.next({ request: { headers } });
+    overrides.headers.forEach((value, key) => {
+      if (key.startsWith("x-middleware-request-") || key === "x-middleware-override-headers") response.headers.set(key, value);
+    });
+  }
+  response.headers.set("Content-Security-Policy", csp);
+  response.headers.set("Cache-Control", "private, no-store, no-transform");
+  return response;
+}

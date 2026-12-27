@@ -5,6 +5,7 @@ pub mod graphql_limits;
 pub mod health;
 pub mod idempotency;
 pub mod metrics;
+pub mod newsletter_guard;
 pub mod query_handler;
 pub mod resolvers;
 pub mod security;

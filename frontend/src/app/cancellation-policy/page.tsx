@@ -10,19 +10,19 @@ export default async function CancellationPolicyPage() {
     <PolicyPageShell
       eyebrow="Cancellation Policy"
       title={`You can cancel your order within ${cancelWindowHours} hours of placing it.`}
-      intro="We keep our cancellation window simple, and your order page always shows whether cancellation is still available."
+      intro="Your purchase details show whether cancellation is still available and let you follow any refund through to completion."
       sections={[
         {
           heading: `Cancelling within ${cancelWindowHours} hours`,
           body: [
-            `You can cancel your order yourself, free of charge, within ${cancelWindowHours} hours of placing it. Just use the cancel option on your order page.`,
-            "Once you cancel, we stop the order before it ships and start your refund right away.",
+            `Use the cancellation option in your account within ${cancelWindowHours} hours of purchase. There is no cancellation fee.`,
+            "We stop dispatch and begin your refund as soon as the cancellation is confirmed.",
           ],
         },
         {
           heading: `After the ${cancelWindowHours}-hour window`,
           body: [
-            "Once the window closes and your order is on its way, you can no longer cancel it yourself.",
+            "After the window closes and dispatch begins, self-service cancellation is no longer available.",
             "If you still don't want the order, you can refuse it at delivery, or contact support once it arrives. See our Returns & Exchanges page for what happens next.",
           ],
         },
@@ -30,7 +30,7 @@ export default async function CancellationPolicyPage() {
           heading: "Refunds for prepaid orders",
           body: [
             "If you paid online, your refund goes back to your original payment method once your cancellation is processed.",
-            "You'll see your refund status right on your order page as soon as it's confirmed.",
+            "Follow progress in your account once the refund is confirmed.",
           ],
         },
       ]}

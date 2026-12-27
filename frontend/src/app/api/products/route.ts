@@ -11,11 +11,10 @@ import {
   withRecoveredGuestSession,
 } from "@/lib/server-guest-session";
 import { forwardedIpHeadersFromRequest } from "@/lib/forwarded-ip";
+import { publicJsonResponse } from "@/lib/public-json-response";
 
 type ProductsApiPayload = { products: Product[]; error: string | null };
 type CacheEntry = { ts: number; payload: ProductsApiPayload };
-
-const CATALOG_CACHE_HEADERS = { "Cache-Control": "public, s-maxage=60, stale-while-revalidate=30" };
 
 const CACHE_TTL_MS = 60_000; // 60 s — products don't change per-request
 const cache = new Map<string, CacheEntry>();
@@ -90,13 +89,13 @@ export async function GET(request: Request) {
   const now = Date.now();
   const cached = cache.get(cacheKey);
   if (cached && now - cached.ts < CACHE_TTL_MS) {
-    return NextResponse.json(cached.payload, { headers: CATALOG_CACHE_HEADERS });
+    return publicJsonResponse(cached.payload, request);
   }
 
   const pending = inflight.get(cacheKey);
   if (pending) {
     const payload = await pending;
-    return NextResponse.json(payload, { headers: payload.error ? {} : CATALOG_CACHE_HEADERS });
+    return payload.error ? NextResponse.json(payload, { headers: { "Cache-Control": "no-store" } }) : publicJsonResponse(payload, request);
   }
 
   const loader = (async (): Promise<ProductsApiPayload> => {
@@ -149,7 +148,7 @@ export async function GET(request: Request) {
   inflight.set(cacheKey, loader);
   const payload = await loader;
   if (payload.error == null) {
-    return NextResponse.json(payload, { headers: CATALOG_CACHE_HEADERS });
+    return publicJsonResponse(payload, request);
   }
-  return NextResponse.json(payload, { status: 200 });
+  return NextResponse.json(payload, { status: 200, headers: { "Cache-Control": "no-store" } });
 }

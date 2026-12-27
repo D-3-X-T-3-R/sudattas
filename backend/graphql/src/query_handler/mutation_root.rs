@@ -1292,14 +1292,28 @@ impl MutationRoot {
     /// A duplicate email surfaces as the DB's existing unique-constraint error
     /// (`AlreadyExists`); the frontend maps that to a friendly "already subscribed" message.
     #[instrument(skip_all, err(Debug))]
-    async fn subscribe_newsletter(_context: &Context, email: String) -> FieldResult<bool> {
+    async fn subscribe_newsletter(
+        context: &Context,
+        email: String,
+        website: Option<String>,
+    ) -> FieldResult<bool> {
+        // A filled honeypot receives a generic success without storing anything.
+        if website
+            .as_deref()
+            .is_some_and(|value| !value.trim().is_empty())
+        {
+            return Ok(true);
+        }
         let trimmed = email.trim();
-        if trimmed.is_empty() || !trimmed.contains('@') {
+        if trimmed.chars().any(char::is_whitespace) || trimmed.matches('@').count() != 1 {
             return Err(juniper::FieldError::new(
                 "A valid email address is required",
                 juniper::Value::null(),
             ));
         }
+        crate::validation::validate_email(trimmed).map_err(|error| error.into_field_error())?;
+        crate::newsletter_guard::check_signup(trimmed, context.guest_session_id())
+            .map_err(|error| error.into_field_error())?;
         newsletter_subscribers::handlers::create_newsletter_subscriber(NewNewsletterSubscriber {
             email: trimmed.to_string(),
         })

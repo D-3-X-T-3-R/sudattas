@@ -130,7 +130,7 @@ export const adminProductFormSchema = z.object({
   if (form.sku) return;
   const code = form.productCode ?? "";
   if (!code) context.addIssue({ code: "custom", path: ["productCode"], message: "Product code is required" });
-  else if (!PRODUCT_CODE_PATTERN.test(code)) context.addIssue({ code: "custom", path: ["productCode"], message: "Use only letters and numbers, up to 64 characters" });
+  else if (!PRODUCT_CODE_PATTERN.test(code)) context.addIssue({ code: "custom", path: ["productCode"], message: "Use an alphanumeric code or INITIALS followed by an underscore and a six-character hash, up to 64 characters" });
   if (rupeesInputToPaise(form.costPriceRupees) > MAX_SKU_COST_PAISE) {
     context.addIssue({ code: "custom", path: ["costPriceRupees"], message: "A four-digit SKU cost code supports a cost price up to ₹99,990" });
   }
