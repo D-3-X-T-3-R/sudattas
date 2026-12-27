@@ -15,21 +15,21 @@ export default async function CancellationPolicyPage() {
         {
           heading: `Cancelling within ${cancelWindowHours} hours`,
           body: [
-            `Use the cancellation option in your account within ${cancelWindowHours} hours of purchase. There is no cancellation fee.`,
-            "We stop dispatch and begin your refund as soon as the cancellation is confirmed.",
+            `Use the cancel option in your account within ${cancelWindowHours} hours of purchase. There is no fee.`,
+            "Once confirmed, we stop dispatch and begin your refund.",
           ],
         },
         {
           heading: `After the ${cancelWindowHours}-hour window`,
           body: [
-            "After the window closes and dispatch begins, self-service cancellation is no longer available.",
+            "After the window closes and dispatch begins, you can no longer cancel through your account.",
             "If you still don't want the order, you can refuse it at delivery, or contact support once it arrives. See our Returns & Exchanges page for what happens next.",
           ],
         },
         {
           heading: "Refunds for prepaid orders",
           body: [
-            "If you paid online, your refund goes back to your original payment method once your cancellation is processed.",
+            "If you paid online, your refund goes back to the original payment method once the request is processed.",
             "Follow progress in your account once the refund is confirmed.",
           ],
         },

@@ -23,6 +23,7 @@ describe("document security", () => {
     expect(first.headers.get("Content-Security-Policy")).toContain(`'nonce-${nonce}'`);
     expect(first.headers.get("x-middleware-request-x-document-path")).toBe("/imtheboss/login");
     expect(first.headers.get("Cache-Control")).toContain("no-store");
+    expect(first.headers.get("Cache-Control")).not.toContain("no-transform");
   });
   it("omits Organization markup on private paths without hiding public product schema", () => {
     for (const path of ["/bag", "/profile", "/profile/orders", "/wishlist", "/checkout/address", "/imtheboss/products"]) expect(includesOrganizationSchema(path)).toBe(false);

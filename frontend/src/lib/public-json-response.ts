@@ -7,7 +7,7 @@ export function publicJsonResponse(payload: unknown, request: Request): NextResp
   const etag = `W/"${createHash("sha256").update(body).digest("hex")}"`;
   const headers = {
     "ETag": etag,
-    "Cache-Control": "public, max-age=0, s-maxage=60, stale-while-revalidate=30, no-transform",
+    "Cache-Control": "public, max-age=0, s-maxage=60, stale-while-revalidate=30",
     "Content-Type": "application/json; charset=utf-8",
   };
   const candidates = request.headers.get("if-none-match")?.split(",").map(value => value.trim().replace(/^W\//, "")) ?? [];

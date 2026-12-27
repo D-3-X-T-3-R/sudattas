@@ -12,7 +12,7 @@ import type {
   ProductRatingSummary,
 } from "./graphql-types";
 
-const CATEGORIES_QUERY = `query Categories { searchCategory(search: {}) { categoryId name } }`;
+const CATEGORIES_QUERY = `query Categories { searchCategory(search: {}) { categoryId name exchangeEligible } }`;
 
 const OCCASIONS_MUTATION = `mutation Occasions { searchOccasion(input: { occasionId: "0" }) { occasionId occasionName } }`;
 /** Moods tied to the newest products (see backend ShopHighlightMoods). */

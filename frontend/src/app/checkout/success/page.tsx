@@ -135,7 +135,7 @@ export default async function CheckoutSuccessPage({
                 Continue Shopping
               </Link>
               <Link
-                href="/contact-support"
+                href="/contact"
                 data-button-press
                 className="inline-flex h-11 items-center justify-center rounded-md border border-[var(--color-gold)] bg-[var(--color-surface-soft)] px-5 text-[11px] font-semibold uppercase tracking-[0.16em] text-[var(--color-green)]"
               >

@@ -13,6 +13,6 @@ describe("public catalog validators", () => {
     const changed = publicJsonResponse({ products: [2] }, request);
     expect(changed.status).toBe(200);
     expect(changed.headers.get("etag")).not.toBe(etag);
-    expect(changed.headers.get("cache-control")).toContain("no-transform");
+    expect(changed.headers.get("cache-control")).not.toContain("no-transform");
   });
 });

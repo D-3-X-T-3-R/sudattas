@@ -9,7 +9,7 @@ describe("app not-found page", () => {
     expect(screen.getByRole("link", { name: /continue shopping/i })).toHaveAttribute("href", "/");
     expect(screen.getByRole("link", { name: /contact support/i })).toHaveAttribute(
       "href",
-      "/contact-support"
+      "/contact"
     );
   });
 });

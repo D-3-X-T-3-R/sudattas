@@ -21,13 +21,13 @@ export default function TermsAndConditionsPage() {
           heading: "Cancellations and returns",
           body: [
             "You can cancel your order within the cancellation window shown on your order page. After that, cancellation may not be possible. See our Cancellation Policy and Returns & Exchanges pages for full details.",
-            "In rare cases, a cancellation may take a little time to confirm with our courier partner. We'll keep your order updated throughout.",
+            "In rare cases, a cancellation may take a little time to confirm with our courier partner. Follow its progress in your account.",
           ],
         },
         {
           heading: "Support and resolution",
           body: [
-            "For any support request, please have your order number ready. We may ask for photos, courier updates, or payment details to help resolve things quickly.",
+            "For support, please have your purchase reference ready. We may ask for photos, courier updates, or payment details to help resolve things quickly.",
           ],
         },
         {

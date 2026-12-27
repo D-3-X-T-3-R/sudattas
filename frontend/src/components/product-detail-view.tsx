@@ -6,13 +6,14 @@ import Image from "next/image";
 import { bypassProductImageOptimization } from "@/lib/product-image-policy";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Heart, ShieldCheck, Truck, Undo2 } from "lucide-react";
+import { Heart, ShieldCheck, Truck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Accordion } from "@/components/ui/accordion";
 import { ScrollCarousel } from "@/components/ui/carousel";
 import { Kicker, SectionHeading } from "@/components/ui/typography";
 import { ProductCard } from "@/components/product-card";
 import { ProductInTheBox } from "@/components/product-in-the-box";
+import { ProductExchangePolicy } from "@/components/product-exchange-policy";
 import { ProductPurchaseActions } from "@/components/product-purchase-actions";
 import { ProductPhotoViewer } from "@/components/product-photo-viewer";
 import { SwipePhotoGallery } from "@/components/swipe-photo-gallery";
@@ -29,7 +30,6 @@ const FALLBACK_SIZE_NAMES = ["Free Size", "XS", "S", "M", "L", "XL", "XXL", "3XL
 const TRUST_POINTS = [
   { icon: ShieldCheck, text: "Secure checkout and protected payments." },
   { icon: Truck, text: "Delivery timelines confirmed at checkout for your pincode." },
-  { icon: Undo2, text: "Easy return support available from your order dashboard." },
 ] as const;
 
 type VariantStockRow = { sizeName: string; quantity: number };
@@ -78,8 +78,9 @@ function ProductGallery({
             <Image
               src={src}
               alt={`${productName} view ${i + 1}`}
-              fill
-              className="object-cover"
+              width={88}
+              height={132}
+              className="absolute inset-0 h-full w-full object-cover"
               sizes="88px"
               unoptimized={bypassProductImageOptimization(src)}
             />
@@ -93,8 +94,8 @@ function ProductGallery({
         renderImage={(src, active, index) => <button type="button" tabIndex={active ? 0 : -1}
           aria-label={`Enlarge photo ${index + 1} of ${productName}`} onClick={() => setViewerOpen(true)}
           className="relative block h-full w-full cursor-zoom-in focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-[var(--color-green)]">
-          <Image src={src} alt={productName} fill priority={active} loading="eager" draggable={false}
-            className="object-contain md:object-cover" sizes="(max-width: 768px) 100vw, 50vw" unoptimized={bypassProductImageOptimization(src)} />
+          <Image src={src} alt={productName} width={800} height={1200} priority={active} loading={active ? "eager" : "lazy"} draggable={false}
+            className="absolute inset-0 h-full w-full object-contain md:object-cover" sizes="(max-width: 768px) 100vw, 50vw" unoptimized={bypassProductImageOptimization(src)} />
         </button>} />
       {images.length > 1 && <div className="flex justify-center gap-1 md:hidden" aria-label="Choose product photo">
         {images.map((_, index) => <button key={index} type="button" aria-label={`Show photo ${index + 1}`}
@@ -124,7 +125,6 @@ function ProductDetails({ product }: { product: Product }) {
             <span className="min-w-0 break-words text-right text-[var(--color-ink)]">{product.occasion || "N/A"}</span>
           </div>
         </div>
-        {product.description ? <p className="mt-3 leading-relaxed">{product.description}</p> : null}
       </Accordion>
 
       <Accordion title="Delivery & Returns">
@@ -150,7 +150,7 @@ function ProductDetails({ product }: { product: Product }) {
       <Accordion title="Need Help?">
         <p className="leading-relaxed">
           Have a question about this piece? Our{" "}
-          <Link href="/contact-support" className="font-semibold text-[var(--color-ink)] underline">
+          <Link href="/contact" className="font-semibold text-[var(--color-ink)] underline">
             Customer Support
           </Link>{" "}
           team is happy to help.
@@ -326,6 +326,7 @@ export function ProductDetailView({
         </ProductPurchaseActions>
 
         <ProductInTheBox product={product} />
+        <ProductExchangePolicy exchangeEligible={product.exchangeEligible} />
 
         <ul className="mt-6 grid gap-3">
           {TRUST_POINTS.map(({ icon: Icon, text }) => (

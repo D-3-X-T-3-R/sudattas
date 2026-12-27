@@ -4,7 +4,7 @@ import { headers } from "next/headers";
 import { notFound, permanentRedirect } from "next/navigation";
 import { ProductPageClient } from "@/components/product-page-client";
 import type { Product } from "@/lib/schemas";
-import type { ProductListRowWithVariantStock } from "@/lib/graphql-types";
+import type { CategoryRow, ProductListRowWithVariantStock } from "@/lib/graphql-types";
 import { parsePaise, paiseToRupeesNumber } from "@/lib/money";
 import {
   fetchProductByUrlKeyWithVariantStock,
@@ -27,6 +27,7 @@ import { safeJsonLd } from "@/lib/json-ld";
 import { pageMetadata } from "@/lib/page-metadata";
 import { productPath } from "@/lib/product-url";
 import { commercePolicies } from "@/lib/commerce-policies";
+import { productKnownStock } from "@/lib/product-stock";
 
 interface ProductPageData {
   product: Product;
@@ -42,7 +43,7 @@ function absoluteImageUrl(base: string, image: string | undefined): string {
 
 function mapToStorefrontProduct(
   row: ProductListRowWithVariantStock,
-  categoryNameById: Record<string, string>,
+  categoryById: Record<string, CategoryRow>,
   ratingSummary?: ProductRatingSummary
 ): Product {
   const pricePaise = parsePaise(row.amountPaise);
@@ -61,7 +62,8 @@ function mapToStorefrontProduct(
     slug: row.slug ?? undefined,
     name: row.name,
     collection:
-      (row.categoryId && categoryNameById[row.categoryId]) || "Collection",
+      (row.categoryId && categoryById[row.categoryId]?.name) || "Collection",
+    exchangeEligible: row.categoryId ? categoryById[row.categoryId]?.exchangeEligible : undefined,
     price: priceRupees,
     pricePaise,
     priceFormatted,
@@ -117,16 +119,27 @@ const getProductPageData = cache(async (id: string): Promise<ProductPageData | n
 
   const row = recovered.value.row;
   if (!row) return null;
-  const categoryNameById: Record<string, string> = {};
+  const categoryById: Record<string, CategoryRow> = {};
   for (const c of recovered.value.categories) {
-    categoryNameById[c.categoryId] = c.name;
+    categoryById[c.categoryId] = c;
   }
   const relatedProducts = recovered.value.relatedRows
     .filter((r) => r.productId !== row.productId)
     .slice(0, 6)
-    .map((r) => mapToStorefrontProduct(r, categoryNameById));
+    .map((r) => {
+      const product = mapToStorefrontProduct(r, categoryById);
+      // Cards link to the full PDP; don't serialize unused descriptions, full galleries,
+      // SEO fields and variant rows for every related item into the page payload.
+      return {
+        id: product.id, slug: product.slug, name: product.name, collection: product.collection,
+        price: product.price, pricePaise: product.pricePaise, priceFormatted: product.priceFormatted,
+        image: product.image, hoverImage: product.hoverImage, imageAlt: product.imageAlt,
+        stockQuantity: productKnownStock(product)?.toString(),
+        rating: 0, reviews: 0, fabric: "", occasion: "", description: "",
+      } satisfies Product;
+    });
   return {
-    product: mapToStorefrontProduct(row, categoryNameById, recovered.value.ratingSummary),
+    product: mapToStorefrontProduct(row, categoryById, recovered.value.ratingSummary),
     sizes: recovered.value.sizes,
     relatedProducts,
   };

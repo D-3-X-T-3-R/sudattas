@@ -54,7 +54,7 @@ export function Footer({ goTo }: FooterProps) {
               )}
             </li>
             <li>
-              <Link href="/contact-support" className="hover:text-[var(--color-on-deep)]">
+              <Link href="/contact" className="hover:text-[var(--color-on-deep)]">
                 Support
               </Link>
             </li>

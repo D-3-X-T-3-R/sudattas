@@ -81,7 +81,7 @@ export function DesktopNavDropdown({ kind, navigate }: {
         transition={{ duration: reduceMotion ? 0 : 0.4, ease: [0.22, 1, 0.36, 1] }}
         className={`absolute inset-x-0 top-full z-50 overflow-hidden bg-[var(--color-green-nav)] ${open ? "" : "pointer-events-none"}`}
       >
-        <motion.div animate={{ y: open ? 0 : -12 }} transition={{ duration: reduceMotion ? 0 : 0.4 }} className="px-6 pb-4">
+        {(open || filters.data) && <motion.div animate={{ y: open ? 0 : -12 }} transition={{ duration: reduceMotion ? 0 : 0.4 }} className="px-6 pb-4">
           <div aria-hidden="true" className="mx-3 h-px bg-[var(--color-gold)]/60" />
           <div className="flex max-h-[60vh] items-start gap-8 overflow-y-auto pt-3">
         <ul aria-label={label} className="flex min-w-0 flex-1 flex-wrap items-center gap-x-7 gap-y-2">
@@ -94,7 +94,7 @@ export function DesktopNavDropdown({ kind, navigate }: {
         </ul>
           <button type="button" className={`${itemClass} ml-auto shrink-0 font-semibold`} onClick={() => { close(); navigate(kind === "categories" ? "category-collections" : "collections"); }}><span className="inline-flex items-center gap-2">View all {kind}<ArrowRight aria-hidden="true" size={16} /></span></button>
           </div>
-        </motion.div>
+        </motion.div>}
       </motion.div>
     </div>
   );

@@ -71,9 +71,10 @@ export function ProductCard({
           <Image
             src={product.image || PLACEHOLDER_IMAGE}
             alt={product.imageAlt || product.name}
-            fill
+            width={800}
+            height={1200}
             className={cn(
-              "object-cover transition-[transform,opacity] duration-500 ease-out",
+              "absolute inset-0 h-full w-full object-cover transition-[transform,opacity] duration-500 ease-out",
               hasHoverImage ? "group-hover:opacity-0" : "group-hover:scale-[1.04]"
             )}
             sizes="(max-width: 1023px) 50vw, (max-width: 1449px) 33vw, 480px"
@@ -83,8 +84,9 @@ export function ProductCard({
             <Image
               src={product.hoverImage!}
               alt={product.imageAlt || product.name}
-              fill
-              className="object-cover opacity-0 transition-opacity duration-500 ease-out group-hover:opacity-100"
+              width={800}
+              height={1200}
+              className="absolute inset-0 h-full w-full object-cover opacity-0 transition-opacity duration-500 ease-out group-hover:opacity-100"
               sizes="(max-width: 1023px) 50vw, (max-width: 1449px) 33vw, 480px"
               unoptimized={bypassProductImageOptimization(product.hoverImage)}
             />

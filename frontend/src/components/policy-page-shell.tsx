@@ -15,7 +15,7 @@ export function PolicyPageShell({
   title,
   intro,
   sections,
-  supportHref = "/contact-support",
+  supportHref = "/contact",
   supportLabel = "Contact Support",
 }: PolicyPageShellProps) {
   return (
@@ -45,7 +45,7 @@ export function PolicyPageShell({
         <Link href="/returns-exchanges">Returns and exchanges</Link>
         <Link href="/payment-guide">Payment options</Link>
         <Link href="/cancellation-policy">Cancellation policy</Link>
-        <Link href="/journal">Our journal</Link>
+        {/* <Link href="/journal">Our journal</Link> */}
         </p>
         <p className="mt-4 text-sm leading-7 text-[var(--color-muted)]">Before ordering, review our <Link className="underline" href="/privacy-policy">privacy policy</Link> and <Link className="underline" href="/terms-conditions">terms and conditions</Link>. For help choosing a piece, use the <Link className="underline" href="/size-fit-guide">size and fit guide</Link>.</p>
       </section>

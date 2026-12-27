@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import "./profile.css";
 import { pageMetadata } from "@/lib/page-metadata";
 
 export const metadata: Metadata = {

@@ -20,14 +20,14 @@ export default function SizeFitGuidePage() {
         {
           heading: "Kurtis: measurements and cut",
           body: [
-            "The same labelled size can feel different depending on the cut and fabric structure.",
-            "Review available size options and choose based on your comfortable bust/waist/hip preferences rather than label familiarity alone.",
+            "The same label can fit differently depending on the cut and fabric structure.",
+            "Compare available measurements with a comfortable garment, paying attention to the bust, waist and hips.",
           ],
         },
         {
-          heading: "When size options are limited",
+          heading: "Limited availability",
           body: [
-            "Some products may have limited or free-size style availability depending on stock and design.",
+            "Available sizes vary by product, stock and design.",
             "Ask us about the style and measurements before buying if you are unsure which option to choose.",
           ],
         },

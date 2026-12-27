@@ -4,7 +4,7 @@ import { getPublicCatalog } from "@/lib/public-catalog-server";
 import { isPublicCatalogName, slugifyCategoryName } from "@/lib/storefront-collection-page";
 import { productPath } from "@/lib/product-url";
 
-const PUBLIC_ROUTES = ["/", "/collections", "/journal", "/shipping-policy", "/returns-exchanges", "/privacy-policy", "/terms-conditions", "/contact-support", "/about", "/cancellation-policy", "/payment-guide", "/size-fit-guide"];
+const PUBLIC_ROUTES = ["/", "/collections", "/shipping-policy", "/returns-exchanges", "/privacy-policy", "/terms-conditions", "/contact", "/about", "/cancellation-policy", "/payment-guide", "/size-fit-guide"];
 
 // Catalog availability is a runtime concern, never a prerequisite for compiling the app.
 export const dynamic = "force-dynamic";

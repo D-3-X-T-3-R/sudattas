@@ -30,7 +30,7 @@ export default function GlobalError({
               Continue Shopping
             </Link>
             <Link
-              href="/contact-support"
+              href="/contact"
               className="inline-flex h-11 items-center justify-center rounded-md border border-[#D8B2A7] bg-[#FFF5EF] px-6 text-[11px] font-semibold uppercase tracking-[0.16em] text-[#7A5348]"
             >
               Contact Support

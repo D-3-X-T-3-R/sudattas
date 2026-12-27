@@ -46,6 +46,23 @@ const product: Product = {
 };
 
 describe("ProductDetailView", () => {
+  it.each([true, false, undefined])("shows category-based exchange eligibility (%s) beside the box contents", (exchangeEligible) => {
+    render(<ProductDetailView product={{ ...product, exchangeEligible }}
+      wished={false} onToggleWish={vi.fn()} onAddToCart={vi.fn()} />);
+    const section = screen.getByRole("region", { name: "Exchanges" });
+    expect(section.previousElementSibling).toHaveAttribute("aria-label", "In the box");
+    expect(within(section).getByText(exchangeEligible === true ? "Eligible for size exchange" : exchangeEligible === false ? "Not eligible for exchange or return" : "Contact us to confirm exchange eligibility")).toBeVisible();
+    expect(within(section).getByRole("link")).toHaveAttribute("href", exchangeEligible === undefined ? "/contact" : "/returns-exchanges");
+  });
+  it("renders the description once and supplies dimensions for every gallery image", () => {
+    const { container } = render(<ProductDetailView product={product}
+      wished={false} onToggleWish={vi.fn()} onAddToCart={vi.fn()} />);
+    expect(screen.getAllByText(product.description)).toHaveLength(1);
+    for (const image of container.querySelectorAll("img")) {
+      expect(Number(image.getAttribute("width"))).toBeGreaterThan(0);
+      expect(Number(image.getAttribute("height"))).toBeGreaterThan(0);
+    }
+  });
   it("opens the selected photo in the viewer and restores focus on close", async () => {
     const user = userEvent.setup();
     render(<ProductDetailView product={{ ...product, images: ["/first.jpg", "/second.jpg"] }}

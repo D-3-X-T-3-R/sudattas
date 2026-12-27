@@ -27,6 +27,8 @@ export const productSchema = z.object({
   occasion: z.string(),
   occasions: z.array(z.string()).optional(),
   hasBlousePiece: z.boolean().nullable().optional(),
+  /** Inherited from the product's category; not a product-level override. */
+  exchangeEligible: z.boolean().optional(),
   stockQuantity: z.string().nullable().optional(),
   description: z.string(),
   careInstructions: z.string().optional(),

@@ -86,7 +86,8 @@ describe("sitemap", () => {
     expect(urls).toContain("https://launch.sudattas.com/product/amber-saree");
     expect(urls).toContain("https://launch.sudattas.com/product/6");
     expect(urls).not.toContain("https://launch.sudattas.com/product/368");
-    expect(urls).toContain("https://launch.sudattas.com/journal");
+    expect(urls).not.toContain("https://launch.sudattas.com/journal");
+    expect(urls).toContain("https://launch.sudattas.com/contact");
     expect(urls).toContain("https://launch.sudattas.com/collections/sarees");
 
     expect(urls).not.toContain("https://launch.sudattas.com/bag");

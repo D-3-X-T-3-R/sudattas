@@ -62,7 +62,7 @@ export function ProductPageClient({ product, sizes, relatedProducts }: ProductPa
           <h2 className="font-display text-xl">Delivery, exchanges and shopping help</h2>
           <p>We ship within India, with delivery options and charges quoted for your address at checkout. Read our <Link className="underline" href="/shipping-policy">shipping policy</Link> before ordering.</p>
           <p>General returns are not offered. Eligible size exchanges and damaged or incorrect items are covered by our <Link className="underline" href="/returns-exchanges">returns and exchanges policy</Link>.</p>
-          <p>Check the <Link className="underline" href="/size-fit-guide">size and fit guide</Link>, explore <Link className="underline" href="/collections">other collections</Link>, or <Link className="underline" href="/contact-support">contact support</Link> for help.</p>
+          <p>Check the <Link className="underline" href="/size-fit-guide">size and fit guide</Link>, explore <Link className="underline" href="/collections">other collections</Link>, or <Link className="underline" href="/contact">contact support</Link> for help.</p>
         </section>
       </div>
     </main>

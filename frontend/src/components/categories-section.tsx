@@ -56,8 +56,9 @@ function CategoryCard({
         <Image
           src={imgSrc}
           alt={item.key}
-          fill
-          className="object-cover transition duration-500 ease-out group-hover:scale-[1.03]"
+          width={800}
+          height={1200}
+          className="absolute inset-0 h-full w-full object-cover transition duration-500 ease-out group-hover:scale-[1.03]"
           sizes="(max-width: 1023px) 50vw, 33vw"
           loading="lazy"
         />

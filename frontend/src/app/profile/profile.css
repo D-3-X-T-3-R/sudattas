@@ -1,0 +1,44 @@
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/utilities.css" layer(utilities) source(none);
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --font-sans: var(--font-sans);
+  --font-display: var(--font-display);
+  --font-allura: var(--font-allura-heading);
+}
+@source "./";
+@source "../../domains/profile";
+@source not "./__tests__";
+@source not "../../domains/profile/**/__tests__/**";
+
+@media (max-width: 1023px) {
+  .profile-mobile-content {
+    --profile-tab-panel: rgba(251, 249, 244, 0.74);
+  }
+
+  .account-mobile-tabs {
+    align-items: center;
+  }
+
+  .profile-mobile-content {
+    background: var(--profile-tab-panel);
+    border-radius: 1.25rem;
+    padding: 0.75rem 1rem 1rem;
+  }
+
+  .profile-mobile-tab {
+    height: 3.5rem;
+    margin-top: 0;
+    position: relative;
+    z-index: 1;
+  }
+
+  .profile-mobile-tab[aria-current="page"] {
+    align-items: center;
+    height: 3.5rem;
+    margin-top: 0;
+    padding-top: 0;
+    transform: none;
+  }
+}

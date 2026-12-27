@@ -17,7 +17,7 @@ export default function NotFound() {
               Continue Shopping
             </Link>
             <Link
-              href="/contact-support"
+              href="/contact"
               data-button-press
               className="inline-flex h-11 items-center justify-center rounded-md border border-[var(--color-line)] bg-white px-6 text-[11px] font-semibold uppercase tracking-[0.16em] text-[var(--color-ink)]"
             >

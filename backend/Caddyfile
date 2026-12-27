@@ -17,7 +17,7 @@
 	# cache session-bearing requests, RSC payloads, errors or responses setting cookies.
 	@anonymous_public {
 		method GET HEAD
-		path / /about /journal /collections /collections/* /product/* /shipping-policy /returns-exchanges /privacy-policy /terms-conditions /contact-support /cancellation-policy /payment-guide /size-fit-guide
+		path / /about /collections /collections/* /product/* /shipping-policy /returns-exchanges /privacy-policy /terms-conditions /contact /contact-support /cancellation-policy /payment-guide /size-fit-guide
 		not header Cookie *
 		not header Authorization *
 		not header RSC *
@@ -25,7 +25,6 @@
 	}
 	handle @anonymous_public {
 		reverse_proxy {$FRONTEND_UPSTREAM:host.docker.internal:3000} {
-			header_down Cache-Control "(.+)" "$1, no-transform"
 			@cacheable {
 				status 200
 				header Content-Type text/html*
@@ -35,7 +34,7 @@
 			}
 			handle_response @cacheable {
 				header {
-					>Cache-Control "private, max-age=30, must-revalidate, no-transform"
+					>Cache-Control "private, max-age=30, must-revalidate"
 					+Vary "Cookie, Authorization"
 				}
 				copy_response
@@ -53,8 +52,6 @@
 	}
 
 	handle {
-		reverse_proxy {$FRONTEND_UPSTREAM:host.docker.internal:3000} {
-			header_down Cache-Control "(.+)" "$1, no-transform"
-		}
+		reverse_proxy {$FRONTEND_UPSTREAM:host.docker.internal:3000}
 	}
 }

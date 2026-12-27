@@ -559,8 +559,9 @@ function CollectionProductCard({ product }: { product: CollectionCardProduct }) 
         <Image
           src={product.imageUrl || PLACEHOLDER_IMAGE}
           alt={product.name}
-          fill
-          className="object-cover transition-transform duration-500 ease-out group-hover:scale-[1.04]"
+          width={800}
+          height={1200}
+          className="absolute inset-0 h-full w-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.04]"
           sizes="(max-width: 768px) 50vw, 25vw"
           unoptimized={bypassProductImageOptimization(product.imageUrl)}
         />

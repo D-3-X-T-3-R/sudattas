@@ -24,7 +24,7 @@ export default async function ReturnsAndExchangesPage() {
           body: [
             `If an item is eligible for exchange, you'll see a "Request exchange" button on that order. You can use it within ${returnWindowDays} days of delivery to swap for a different size of the same item for free. Only one exchange request is allowed per item.`,
             `The item should be unused, unworn, and still have its original tags and packaging. It should be in the same condition it arrived in. Exchanges are only available on certain products, and only if the size you want is in stock. If you don't see the "Request exchange" button on an order, that item either isn't eligible, or the ${returnWindowDays}-day window has passed.`,
-            "Once your request is approved, a courier will pick up the item from you, and we'll send your replacement as soon as we receive it back. You can follow every step right on your order page.",
+            "Once approved, a courier will collect the item, and we'll send your replacement as soon as it reaches us. Follow every step in your account.",
           ],
         },
         {
@@ -38,7 +38,7 @@ export default async function ReturnsAndExchangesPage() {
           heading: "If you refuse delivery, or a parcel can't be delivered",
           body: [
             "If you refuse a delivery, or the courier is unable to deliver your order, your refund will be processed once it's back with us.",
-            "You can track the courier's return progress and your refund status right on your order page.",
+            "Track the parcel's return journey and refund progress in your account.",
           ],
         },
       ]}

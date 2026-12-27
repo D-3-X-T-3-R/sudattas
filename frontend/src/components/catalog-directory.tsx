@@ -18,6 +18,6 @@ export async function CatalogDirectory({ allProducts = false }: { allProducts?: 
       {(allProducts ? catalog.products : catalog.products.slice(0, 8)).map(product =>
         <li key={product.productId}><Link href={productPath({ id: product.productId, slug: product.slug })}>{product.name}</Link></li>)}
     </ul>
-    <p className="mt-6 text-sm leading-7">Explore <Link href="/collections" className="underline">all collections</Link>, read <Link href="/journal" className="underline">our journal</Link>, or learn <Link href="/about" className="underline">about Sudatta&apos;s</Link>. For help choosing a piece, see our <Link href="/size-fit-guide" className="underline">size guide</Link> and <Link href="/contact-support" className="underline">contact support</Link>.</p>
+    <p className="mt-6 text-sm leading-7">Explore <Link href="/collections" className="underline">all collections</Link>{/* , read <Link href="/journal" className="underline">our journal</Link> */}, or learn <Link href="/about" className="underline">about Sudatta&apos;s</Link>. For help choosing a piece, see our <Link href="/size-fit-guide" className="underline">size guide</Link> and <Link href="/contact" className="underline">contact support</Link>.</p>
   </section>;
 }

@@ -225,6 +225,6 @@ export async function middleware(request: NextRequest) {
     });
   }
   response.headers.set("Content-Security-Policy", csp);
-  response.headers.set("Cache-Control", "private, no-store, no-transform");
+  response.headers.set("Cache-Control", "private, no-store");
   return response;
 }

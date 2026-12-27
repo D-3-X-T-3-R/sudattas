@@ -58,9 +58,10 @@ export function HeroSection() {
             <Image
               src="/hero/hero_new.png"
               alt="Four models wearing Sudatta's handcrafted sarees in silk, cotton, and block-print weaves"
-              fill
+              width={1600}
+              height={1200}
               priority
-              className={`${styles.photo} object-cover [object-position:center_117%]`}
+              className={`${styles.photo} absolute inset-0 h-full w-full object-cover [object-position:center_117%]`}
               sizes="(max-width: 1023px) 100vw, (max-width: 1920px) 70vw, 1344px"
             />
           </div>

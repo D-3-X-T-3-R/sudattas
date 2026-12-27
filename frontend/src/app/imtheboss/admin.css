@@ -10,6 +10,7 @@
 @source "../../domains/admin";
 @source "../../components/admin";
 @source "../../components/admin-shell.tsx";
+@source "../../components/dashboard-*.tsx";
 
 /* Admin-only overrides belong to this route, not every storefront document. */
 .admin-root {

@@ -57,7 +57,7 @@ export default async function CheckoutFailedPage({
                 Back To Bag
               </Link>
               <Link
-                href="/contact-support"
+                href="/contact"
                 data-button-press
                 className="inline-flex h-11 items-center justify-center rounded-md border border-[#D8B2A7] bg-[#FFF5EF] px-5 text-[11px] font-semibold uppercase tracking-[0.16em] text-[#7A5348]"
               >
