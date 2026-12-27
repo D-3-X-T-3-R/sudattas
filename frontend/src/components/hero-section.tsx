@@ -14,7 +14,7 @@ export function HeroSection() {
   return (
     <motion.section
       className="pt-4 md:pt-6"
-      initial={{ opacity: 0, y: reduce ? 0 : 16 }}
+      initial={false}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: reduce ? 0 : 0.8, ease: [0.22, 1, 0.36, 1] }}
     >

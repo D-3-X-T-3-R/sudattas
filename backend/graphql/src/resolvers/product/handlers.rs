@@ -144,6 +144,31 @@ pub(crate) async fn search_product(
             crate::resolvers::error::Code::PermissionDenied,
         ));
     }
+    // Invalid IDs must never silently remove the ID filter.
+    let product_id = search
+        .product_id
+        .as_deref()
+        .map(|value| parse_i64(value, "product id"))
+        .transpose()?;
+    if product_id.is_some_and(|id| id <= 0) {
+        return Err(GqlError::new(
+            "Invalid product id",
+            crate::resolvers::error::Code::InvalidArgument,
+        ));
+    }
+    if let Some(key) = search.url_key.as_deref() {
+        if key.is_empty()
+            || key.len() > 255
+            || !key
+                .bytes()
+                .all(|c| c.is_ascii_alphanumeric() || c == b'-' || c == b'_')
+        {
+            return Err(GqlError::new(
+                "Invalid product URL",
+                crate::resolvers::error::Code::InvalidArgument,
+            ));
+        }
+    }
     let mut client = connect_grpc_client().await?;
 
     let starting_price_paise = match search.starting_price_paise.as_ref() {
@@ -180,7 +205,8 @@ pub(crate) async fn search_product(
             starting_price_paise,
             ending_price_paise,
             category_id: to_option_i64(search.category_id),
-            product_id: to_option_i64(search.product_id),
+            product_id,
+            url_key: search.url_key,
             limit,
             offset: to_option_i64(search.offset),
             fabric: search.fabric,
@@ -550,6 +576,30 @@ pub(crate) async fn admin_product_costs(
 #[cfg(test)]
 mod variant_stock_tests {
     use super::*;
+
+    #[tokio::test]
+    async fn invalid_ids_cannot_turn_into_unfiltered_searches() {
+        for id in [
+            "folk-fusion",
+            "",
+            "0",
+            "-1",
+            "99999999999999999999999999999",
+        ] {
+            let result = search_product(
+                SearchProduct {
+                    product_id: Some(id.into()),
+                    ..Default::default()
+                },
+                Some("active"),
+            )
+            .await;
+            assert!(
+                result.is_err(),
+                "{id} must be rejected before opening a connection"
+            );
+        }
+    }
 
     fn variants() -> Vec<ProductVariantResponse> {
         vec![

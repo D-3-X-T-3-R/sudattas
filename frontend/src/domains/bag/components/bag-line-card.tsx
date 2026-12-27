@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { productPath } from "@/lib/product-url";
 import { motion } from "framer-motion";
 import type { CartLine, Product } from "@/lib/schemas";
 import { cn } from "@/lib/utils";
@@ -59,7 +60,7 @@ export function BagLineCard({
     >
       <div className="grid grid-cols-[5.5rem_minmax(0,1fr)] gap-3 md:grid-cols-[140px_minmax(0,1fr)] md:gap-4 md:pr-8">
         <Link
-          href={`/product/${product.id}`}
+          href={productPath(product)}
           className="block aspect-[2/3] w-full overflow-hidden rounded-[var(--radius-md)] border border-[var(--color-line)] bg-[var(--color-surface-soft)]"
         >
           {product.image ? (
@@ -73,7 +74,7 @@ export function BagLineCard({
         <div className="min-w-0">
           <div className="md:flex md:items-start md:justify-between md:gap-3">
             <div className="min-w-0">
-              <Link href={`/product/${product.id}`}>
+              <Link href={productPath(product)}>
                 <p className="line-clamp-2 font-sans font-normal text-[1.08rem] leading-[1.12] text-[var(--color-green)] md:text-2xl">
                   {product.name}
                 </p>

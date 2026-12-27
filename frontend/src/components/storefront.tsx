@@ -43,7 +43,7 @@ const Footer = dynamic(() => import("@/components/footer").then((m) => m.Footer)
   ),
 });
 
-export function Storefront() {
+export function Storefront({ discovery }: { discovery?: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
   const reduceMotion = !!useReducedMotion();
@@ -194,6 +194,7 @@ export function Storefront() {
 
       {/* <JournalTeaserSection /> */}
       <StorySection />
+      {discovery}
       <Footer goTo={goToWithMotion} />
 
 

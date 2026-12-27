@@ -1,9 +1,11 @@
 import type { Metadata } from "next";
+import { productPath } from "@/lib/product-url";
 import { notFound } from "next/navigation";
 import { StorefrontCollectionPageContent } from "@/components/storefront-collection-page-content";
 import { siteUrl } from "@/lib/site-url";
 import { loadCollectionByCategorySlug } from "@/lib/storefront-collection-page";
 import { safeJsonLd } from "@/lib/json-ld";
+import { pageMetadata } from "@/lib/page-metadata";
 
 export const dynamic = "force-dynamic";
 
@@ -20,19 +22,11 @@ export async function generateMetadata({
       description: "The requested collection is unavailable.",
     };
   }
-  return {
-    title: `${data.categoryName} Collection | Sudatta's Designer Boutique`,
-    description: `Shop the ${data.categoryName} collection at Sudatta's.`,
-    alternates: {
-      canonical: `${siteUrl()}/collections/${encodeURIComponent(data.categorySlug)}`,
-    },
-    openGraph: {
-      title: `${data.categoryName} Collection | Sudatta's Designer Boutique`,
-      description: `Shop the ${data.categoryName} collection at Sudatta's.`,
-      type: "website",
-      url: `${siteUrl()}/collections/${encodeURIComponent(data.categorySlug)}`,
-    },
-  };
+  return pageMetadata(
+    `${data.categoryName} Collection | Sudatta's Boutique`,
+    `Explore ${data.categoryName.toLowerCase()} at Sudatta's Designer Boutique. Browse available pieces, compare product details and find your next wardrobe addition.`,
+    `/collections/${encodeURIComponent(data.categorySlug)}`,
+  );
 }
 
 export default async function CollectionSlugPage({
@@ -58,6 +52,8 @@ export default async function CollectionSlugPage({
   const collectionJsonLd = {
     "@context": "https://schema.org",
     "@type": "CollectionPage",
+    "@id": `${collectionUrl}#collection`,
+    publisher: { "@id": `${base}/#organization` },
     name: `${data.categoryName} Collection`,
     url: collectionUrl,
     mainEntity: {
@@ -65,7 +61,7 @@ export default async function CollectionSlugPage({
       itemListElement: data.products.map((product, index) => ({
         "@type": "ListItem",
         position: index + 1,
-        url: `${base}/product/${encodeURIComponent(product.id)}`,
+        url: `${base}${productPath(product)}`,
         name: product.name,
       })),
     },

@@ -1,4 +1,7 @@
 import { PolicyPageShell } from "@/components/policy-page-shell";
+import { pageMetadata } from "@/lib/page-metadata";
+
+export const metadata = pageMetadata("About Sudatta's | Sarees & Indian Occasion Wear", "Meet Sudatta's Designer Boutique and learn how we curate sarees, kurtis and Indian occasion wear, with clear product details and helpful order support.", "/about");
 
 export default function AboutPage() {
   return (

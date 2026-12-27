@@ -233,7 +233,7 @@ export function FullBleedVideoSection({
           )}
         >
           {kicker ? <Kicker tone="inverse">{kicker}</Kicker> : null}
-          <HeroHeading
+          <HeroHeading as="h2"
             inverse
             size="sm"
             typeface="allura"

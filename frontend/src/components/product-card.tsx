@@ -1,4 +1,5 @@
 "use client";
+import { productPath } from "@/lib/product-url";
 
 import Image from "next/image";
 import { bypassProductImageOptimization } from "@/lib/product-image-policy";
@@ -48,7 +49,7 @@ export function ProductCard({
       <div className="relative overflow-hidden rounded-[var(--radius-md)] border border-[var(--color-line)] bg-[var(--color-surface-soft)]">
         <ProductStatusRibbon soldOut={soldOut} id={soldOut ? stockLabelId : undefined} />
         <Link
-          href={`/product/${product.id}`}
+          href={productPath(product)}
           data-product-transition-key={transitionKey}
           onClick={(event) => {
             // Desktop uses the Link's normal route navigation. The shared-image

@@ -1,4 +1,5 @@
 "use client";
+import { productPath } from "@/lib/product-url";
 import { productOccasions } from "@/lib/product-occasions";
 
 import { useMemo, useState } from "react";
@@ -550,7 +551,7 @@ function CollectionProductCard({ product }: { product: CollectionCardProduct }) 
   const soldOut = productKnownStock(product) === 0;
   return (
     <Link
-      href={`/product/${encodeURIComponent(product.id)}`}
+      href={productPath(product)}
       className="group flex flex-col"
     >
       <div className="relative aspect-[2/3] overflow-hidden rounded-[var(--radius-md)] border border-[var(--color-line)] bg-[var(--color-surface-soft)]">
@@ -627,6 +628,7 @@ export function StorefrontCollectionPageContent({
     <div className="bg-[var(--background)] text-[var(--foreground)]">
       <PageShell wide containerClassName="py-8 md:py-10">
         <SectionHeader
+          headingAs="h1"
           label="Collection"
           title={data.categoryName}
           description="Thoughtfully designed pieces with premium fabrics and timeless silhouettes."

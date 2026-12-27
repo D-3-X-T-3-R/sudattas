@@ -1,4 +1,5 @@
 "use client";
+import { productPath } from "@/lib/product-url";
 
 import type { Product } from "@/lib/schemas";
 import type { ProductTransitionOrigin } from "@/components/product-card";
@@ -133,7 +134,7 @@ export function navigateToProductWithTransition(
 ): void {
   if (desktopViewport()) {
     clearTransitionState();
-    router.push(`/product/${product.id}`);
+    router.push(productPath(product));
     return;
   }
 
@@ -148,7 +149,7 @@ export function navigateToProductWithTransition(
   } catch { /* navigation still works without session storage */ }
 
   if (reducedMotion()) {
-    router.push(`/product/${product.id}`);
+    router.push(productPath(product));
     return;
   }
 
@@ -164,7 +165,7 @@ export function navigateToProductWithTransition(
   })), 720);
   // Finish covering the listing before routing so the intermediate loading UI never shows.
   void animate(backdrop, [{ opacity: 0 }, { opacity: 1 }], 220).then(() => {
-    router.push(`/product/${product.id}`);
+    router.push(productPath(product));
   });
 }
 

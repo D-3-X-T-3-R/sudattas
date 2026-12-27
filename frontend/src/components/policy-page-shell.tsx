@@ -20,7 +20,7 @@ export function PolicyPageShell({
 }: PolicyPageShellProps) {
   return (
     <PageShell containerClassName="py-8 md:py-10">
-      <SectionHeader label={eyebrow} title={title} description={intro} className="max-w-4xl" />
+      <SectionHeader headingAs="h1" label={eyebrow} title={title} description={intro} className="max-w-4xl" />
 
       <div className="mt-8 divide-y divide-[var(--color-line)]">
         {sections.map((section) => (
@@ -37,6 +37,18 @@ export function PolicyPageShell({
         ))}
       </div>
 
+      <section aria-label="Shopping guidance" className="my-8">
+        <h2 className="font-display text-xl">Plan your purchase</h2>
+        <p className="mt-3 flex flex-wrap gap-x-6 gap-y-3 text-sm underline underline-offset-4">
+        <Link href="/collections">Browse collections</Link>
+        <Link href="/shipping-policy">Shipping and delivery</Link>
+        <Link href="/returns-exchanges">Returns and exchanges</Link>
+        <Link href="/payment-guide">Payment options</Link>
+        <Link href="/cancellation-policy">Cancellation policy</Link>
+        <Link href="/journal">Our journal</Link>
+        </p>
+        <p className="mt-4 text-sm leading-7 text-[var(--color-muted)]">Before ordering, review our <Link className="underline" href="/privacy-policy">privacy policy</Link> and <Link className="underline" href="/terms-conditions">terms and conditions</Link>. For help choosing a piece, use the <Link className="underline" href="/size-fit-guide">size and fit guide</Link>.</p>
+      </section>
       <div className="flex flex-col gap-3 border-t border-[var(--color-line)] pt-8 sm:flex-row">
         <Link
           href={supportHref}

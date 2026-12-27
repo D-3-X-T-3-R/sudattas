@@ -1,5 +1,8 @@
 import { getStorefrontSettings } from "@/lib/storefront-settings-server";
 import { PolicyPageShell } from "@/components/policy-page-shell";
+import { pageMetadata } from "@/lib/page-metadata";
+
+export const metadata = pageMetadata("Returns & Exchanges | Sudatta's Designer Boutique", "Read the returns and exchanges policy at Sudatta's Designer Boutique. Find guidance on eligibility, order support and the steps for requesting assistance.", "/returns-exchanges");
 
 export default async function ReturnsAndExchangesPage() {
   const { cancelWindowHours, returnWindowDays } = await getStorefrontSettings();

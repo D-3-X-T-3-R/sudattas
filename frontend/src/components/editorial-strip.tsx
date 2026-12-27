@@ -17,7 +17,7 @@ export function EditorialStrip() {
           }}
         />
         <div className="relative mx-auto max-w-4xl px-6 text-center">
-          <HeroHeading
+          <HeroHeading as="h2"
             inverse
             size="sm"
             className="text-2xl sm:text-4xl md:text-5xl md:leading-[1.2] text-white/95"

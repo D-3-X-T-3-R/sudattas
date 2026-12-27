@@ -50,6 +50,7 @@ function mapToStorefrontProduct(
 
   return {
     id: row.productId,
+    slug: row.slug ?? undefined,
     name: row.name,
     collection:
       (row.categoryId && categoryNameById[row.categoryId]) || "Collection",

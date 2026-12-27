@@ -1,5 +1,8 @@
 import { getStorefrontSettings } from "@/lib/storefront-settings-server";
 import { PolicyPageShell } from "@/components/policy-page-shell";
+import { pageMetadata } from "@/lib/page-metadata";
+
+export const metadata = pageMetadata("Cancellation Policy | Sudatta's Designer Boutique", "Read Sudatta's cancellation policy before placing an order. Learn how order status affects cancellation eligibility and where to request help with your purchase.", "/cancellation-policy");
 
 export default async function CancellationPolicyPage() {
   const { cancelWindowHours } = await getStorefrontSettings();

@@ -32,9 +32,12 @@ const heroHeadingVariants = cva(
 
 export interface HeroHeadingProps
   extends React.HTMLAttributes<HTMLHeadingElement>,
-    VariantProps<typeof heroHeadingVariants> {}
+    VariantProps<typeof heroHeadingVariants> {
+  as?: "h1" | "h2";
+}
 
 export function HeroHeading({
+  as: Tag = "h1",
   className,
   size,
   inverse,
@@ -42,7 +45,7 @@ export function HeroHeading({
   ...props
 }: HeroHeadingProps) {
   return (
-    <h1
+    <Tag
       className={cn(heroHeadingVariants({ size, inverse, typeface }), "leading-[1.08]", className)}
       {...props}
     />
@@ -71,16 +74,19 @@ const sectionHeadingVariants = cva(
 
 export interface SectionHeadingProps
   extends React.HTMLAttributes<HTMLHeadingElement>,
-    VariantProps<typeof sectionHeadingVariants> {}
+    VariantProps<typeof sectionHeadingVariants> {
+  as?: "h1" | "h2";
+}
 
 export function SectionHeading({
+  as: Tag = "h2",
   className,
   size,
   inverse,
   ...props
 }: SectionHeadingProps) {
   return (
-    <h2
+    <Tag
       className={cn(sectionHeadingVariants({ size, inverse }), "leading-[1.12]", className)}
       {...props}
     />

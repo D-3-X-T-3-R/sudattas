@@ -1,4 +1,7 @@
 import { PolicyPageShell } from "@/components/policy-page-shell";
+import { pageMetadata } from "@/lib/page-metadata";
+
+export const metadata = pageMetadata("Terms & Conditions | Sudatta's Designer Boutique", "Review the terms and conditions for shopping at Sudatta's Designer Boutique, including account use, orders, payments and the policies that apply to purchases.", "/terms-conditions");
 
 export default function TermsAndConditionsPage() {
   return (

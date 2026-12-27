@@ -1,4 +1,7 @@
 import Link from "next/link";
+import { pageMetadata } from "@/lib/page-metadata";
+
+export const metadata = pageMetadata("Contact & Order Support | Sudatta's Boutique", "Contact Sudatta's Designer Boutique for styling questions and order assistance. Find help with delivery, cancellations, refunds and your shopping experience.", "/contact-support");
 import { PageShell, SectionHeader } from "@/components/ui/page-shell";
 
 const SUPPORT_CARDS = [
@@ -23,7 +26,7 @@ const SUPPORT_CARDS = [
 export default function ContactSupportPage() {
   return (
     <PageShell containerClassName="py-8 md:py-10">
-      <SectionHeader
+      <SectionHeader headingAs="h1"
         label="Contact Support"
         title="Order help with a real support path."
         description="For delivery updates, cancellation questions, refund status, or styling assistance, start with the order detail page in your profile. That gives our team the exact order context immediately."

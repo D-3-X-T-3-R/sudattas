@@ -18,11 +18,11 @@ export function CatalogSectionSkeleton({ id, label = "Loading products", categor
 }
 
 export function StorePageSkeleton() {
-  return <PageShell containerClassName="py-6 md:py-10"><FormSkeleton label="Loading page" /><RowsSkeleton rows={3} /></PageShell>;
+  return <PageShell as="div" containerClassName="py-6 md:py-10"><FormSkeleton label="Loading page" /><RowsSkeleton rows={3} /></PageShell>;
 }
 
 export function ProductPageSkeleton() {
-  return <PageShell containerClassName="py-6 md:py-10"><SkeletonRegion label="Loading product">
+  return <PageShell as="div" containerClassName="py-6 md:py-10"><SkeletonRegion label="Loading product">
     <Skeleton className="mb-6 h-3 w-40" /><div className="grid items-start gap-6 lg:grid-cols-2 lg:gap-12">
       <Skeleton className="aspect-[2/3] w-full" /><div className="space-y-6">
         <Skeleton className="h-10 w-4/5" /><Skeleton className="h-6 w-28" /><Skeleton className="h-24 w-full" />

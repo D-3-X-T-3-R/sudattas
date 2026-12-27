@@ -13,6 +13,7 @@ import {
 
 export const productSchema = z.object({
   id: z.string(),
+  slug: z.string().optional(),
   name: z.string(),
   collection: z.string(),
   price: z.number(),

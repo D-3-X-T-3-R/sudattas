@@ -1,4 +1,5 @@
 "use client";
+import { productPath } from "@/lib/product-url";
 
 import { useMemo, useState } from "react";
 import Image from "next/image";
@@ -354,7 +355,7 @@ export function ProductDetailView({
               product={related}
               wished={!!relatedWishlist[related.id]}
               onToggleWish={onToggleWish}
-              onQuickView={(p) => router.push(`/product/${p.id}`)}
+              onQuickView={(p) => router.push(productPath(p))}
             />
           ))}
         </ScrollCarousel>

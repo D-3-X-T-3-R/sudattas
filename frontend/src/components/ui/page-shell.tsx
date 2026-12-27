@@ -9,6 +9,7 @@ type PageShellProps = {
   className?: string;
   containerClassName?: string;
   wide?: boolean;
+  as?: "main" | "div";
 };
 
 export function PageShell({
@@ -16,10 +17,11 @@ export function PageShell({
   className,
   containerClassName,
   wide = false,
+  as: Tag = "main",
 }: PageShellProps) {
   return (
     <div className={cn("w-full min-w-0 bg-[var(--background)] text-[var(--foreground)] lg:min-h-screen", className)}>
-      <main
+      <Tag
         className={cn(
           "mx-auto w-full px-[var(--gutter-mobile)] md:px-[var(--gutter-tablet)]",
           wide ? "max-w-[1440px]" : "max-w-[var(--container-max)]",
@@ -27,7 +29,7 @@ export function PageShell({
         )}
       >
         {children}
-      </main>
+      </Tag>
     </div>
   );
 }
@@ -39,6 +41,7 @@ type SectionHeaderProps = {
   action?: ReactNode;
   className?: string;
   centered?: boolean;
+  headingAs?: "h1" | "h2";
 };
 
 export function SectionHeader({
@@ -48,11 +51,12 @@ export function SectionHeader({
   action,
   className,
   centered = false,
+  headingAs = "h2",
 }: SectionHeaderProps) {
   if (centered) {
     return (
       <header className={cn("border-b border-[var(--color-line)] pb-6 md:pb-8", className)}>
-        <SectionHeading className="text-center">{title}</SectionHeading>
+        <SectionHeading as={headingAs} className="text-center">{title}</SectionHeading>
         {action ? <div className="mt-3 flex justify-end">{action}</div> : null}
       </header>
     );
@@ -67,7 +71,7 @@ export function SectionHeader({
     >
       <div className="max-w-2xl">
         {label ? <Kicker tone="accent">{label}</Kicker> : null}
-        <SectionHeading className="mt-2">{title}</SectionHeading>
+        <SectionHeading as={headingAs} className="mt-2">{title}</SectionHeading>
         {description ? (
           <p className="mt-3 text-[0.95rem] leading-relaxed text-[var(--color-muted)] md:text-base">{description}</p>
         ) : null}
@@ -106,7 +110,7 @@ type EmptyStateProps = {
 export function EmptyState({ title, description, action, className }: EmptyStateProps) {
   return (
     <section className={cn("rounded-lg border border-dashed border-[var(--color-line-strong)] bg-[var(--color-surface-soft)] p-8 text-center", className)}>
-      <h3 className="font-display text-2xl text-[var(--color-ink)]">{title}</h3>
+      <h2 className="font-display text-2xl text-[var(--color-ink)]">{title}</h2>
       <p className="mt-2 text-sm text-[var(--color-muted)]">{description}</p>
       {action ? <div className="mt-5">{action}</div> : null}
     </section>
@@ -124,7 +128,7 @@ export function ErrorState({ title, message, action, className }: ErrorStateProp
   return (
     <section className={cn("rounded-lg border border-[#D7B6A8] bg-[#FFF5EF] p-6", className)}>
       <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[#9F4A35]">Issue</p>
-      <h3 className="mt-2 font-display text-2xl text-[var(--color-ink)]">{title}</h3>
+      <h2 className="mt-2 font-display text-2xl text-[var(--color-ink)]">{title}</h2>
       <p className="mt-2 text-sm text-[#7A5348]">{message}</p>
       {action ? <div className="mt-4">{action}</div> : null}
     </section>

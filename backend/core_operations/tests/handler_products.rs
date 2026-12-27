@@ -254,6 +254,7 @@ async fn search_product_filters_by_multiple_fields_and_pagination() {
 
     let req = Request::new(SearchProductRequest {
         name_or_sku: None,
+        url_key: None,
         product_id: Some(4),
         name: Some("Festive".to_string()),
         description: Some("Red".to_string()),
@@ -312,6 +313,7 @@ async fn search_product_filters_by_product_id_only() {
 
     let req = Request::new(SearchProductRequest {
         name_or_sku: None,
+        url_key: None,
         product_id: Some(20),
         name: None,
         description: None,
@@ -368,6 +370,7 @@ async fn search_product_filters_by_name_only() {
 
     let req = Request::new(SearchProductRequest {
         name_or_sku: None,
+        url_key: None,
         product_id: None,
         name: Some("Dress".to_string()),
         description: None,
@@ -423,6 +426,7 @@ async fn search_product_filters_by_category_only() {
 
     let req = Request::new(SearchProductRequest {
         name_or_sku: None,
+        url_key: None,
         product_id: None,
         name: None,
         description: None,
@@ -478,6 +482,7 @@ async fn search_product_filters_by_price_range_only() {
 
     let req = Request::new(SearchProductRequest {
         name_or_sku: None,
+        url_key: None,
         product_id: None,
         name: None,
         description: None,

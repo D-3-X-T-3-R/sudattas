@@ -1,4 +1,5 @@
 "use client";
+import { productPath } from "@/lib/product-url";
 
 import Image from "next/image";
 import { bypassProductImageOptimization } from "@/lib/product-image-policy";
@@ -147,7 +148,7 @@ function WishlistCard({
   return (
     <article className="group flex flex-col">
       <div className="relative aspect-[2/3] overflow-hidden rounded-[var(--radius-md)] border border-[var(--color-line)] bg-[var(--color-surface-soft)]">
-        <Link href={`/product/${p.id}`} className="block h-full w-full" aria-label={`View ${p.name}`}>
+        <Link href={productPath(p)} className="block h-full w-full" aria-label={`View ${p.name}`}>
           <Image
             src={p.image || PLACEHOLDER_IMAGE}
             alt={p.imageAlt || p.name}
@@ -168,7 +169,7 @@ function WishlistCard({
       </div>
 
       <div className="mt-3 flex items-start justify-between gap-3 sm:mt-4">
-        <Link href={`/product/${p.id}`} className="min-w-0">
+        <Link href={productPath(p)} className="min-w-0">
           <h3 className="line-clamp-2 break-words font-sans font-normal text-[1.05rem] leading-snug text-[var(--color-green)] sm:text-xl">{p.name}</h3>
         </Link>
         <p className="whitespace-nowrap pt-0.5 font-sans text-sm font-semibold text-[var(--color-green)] sm:text-base">{priceLabel}</p>

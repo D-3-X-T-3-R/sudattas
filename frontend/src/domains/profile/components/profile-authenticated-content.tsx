@@ -1146,7 +1146,7 @@ export function ProfileAuthenticatedContent({
           </Button>
         </aside>
 
-        <main className="profile-mobile-content min-w-0">
+        <div className="profile-mobile-content min-w-0">
           <p className="pb-3 text-sm font-semibold text-[var(--color-ink)] lg:hidden">{activeNavLabel}</p>
           {activeNav === "orders" ? (
             <div className="flex flex-col gap-6">
@@ -2045,7 +2045,7 @@ export function ProfileAuthenticatedContent({
         )}
             </div>
           )}
-        </main>
+        </div>
       </div>
     </div>
   );

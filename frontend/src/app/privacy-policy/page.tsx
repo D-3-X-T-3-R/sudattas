@@ -1,4 +1,7 @@
 import { PolicyPageShell } from "@/components/policy-page-shell";
+import { pageMetadata } from "@/lib/page-metadata";
+
+export const metadata = pageMetadata("Privacy Policy | Sudatta's Designer Boutique", "Learn how Sudatta's Designer Boutique handles account information, orders, payments and cookies, and how customer data supports delivery and order assistance.", "/privacy-policy");
 
 export default function PrivacyPolicyPage() {
   return (

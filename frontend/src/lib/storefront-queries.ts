@@ -24,7 +24,7 @@ const SHOP_HIGHLIGHT_MOODS_QUERY = `query ShopHighlightMoods($recentProductLimit
 
 const PRODUCTS_QUERY = `query SearchProductsList($search: SearchProduct!) {
   searchProduct(search: $search) {
-    productId name description amountPaise formatted stockQuantity categoryId
+    productId slug name description amountPaise formatted stockQuantity categoryId
     fabric weave occasion occasions hasBlousePiece
     images { thumbnailUrl url }
     variantStock { variantId sizeId sizeName colorId additionalPricePaise quantity }
@@ -33,7 +33,7 @@ const PRODUCTS_QUERY = `query SearchProductsList($search: SearchProduct!) {
 
 const PRODUCT_BY_ID_QUERY = `query ProductById($search: SearchProduct!) {
   searchProduct(search: $search) {
-    productId name description amountPaise formatted stockQuantity categoryId
+    productId slug name description amountPaise formatted stockQuantity categoryId
     fabric occasion occasions hasBlousePiece careInstructions metaTitle metaDescription
     images { thumbnailUrl url }
     variantStock { variantId sizeId sizeName colorId additionalPricePaise quantity }
@@ -155,6 +155,7 @@ export async function fetchProductByIdWithVariantStock(
   productId: string,
   extraHeaders: Record<string, string> = {}
 ): Promise<ProductListRowWithVariantStock | null> {
+  if (!/^[1-9]\d*$/.test(productId)) return null;
   const data = await gqlWithSession<{
     searchProduct?: ProductListRowWithVariantStock[];
   }>(
@@ -166,7 +167,24 @@ export async function fetchProductByIdWithVariantStock(
     extraHeaders
   );
   const list = data?.searchProduct ?? [];
-  return list[0] ?? null;
+  return list.find((product) => product.productId === productId) ?? null;
+}
+
+/** Exact slug lookup. Numeric IDs are supported only as legacy aliases. */
+export async function fetchProductByUrlKeyWithVariantStock(
+  sessionId: string,
+  key: string,
+  extraHeaders: Record<string, string> = {},
+): Promise<ProductListRowWithVariantStock | null> {
+  if (!/^[A-Za-z0-9_-]{1,255}$/.test(key)) return null;
+  const data = await gqlWithSession<{ searchProduct?: ProductListRowWithVariantStock[] }>(
+    sessionId, PRODUCT_BY_ID_QUERY, { search: { urlKey: key, limit: "2" } }, extraHeaders,
+  );
+  const matches = (data?.searchProduct ?? []).filter((product) =>
+    product.slug?.toLowerCase() === key.toLowerCase());
+  if (matches.length === 1) return matches[0];
+  if (matches.length > 1) return null;
+  return /^[1-9]\d*$/.test(key) ? fetchProductByIdWithVariantStock(sessionId, key, extraHeaders) : null;
 }
 
 /**

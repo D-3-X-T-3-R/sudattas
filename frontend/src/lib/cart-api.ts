@@ -22,6 +22,7 @@ export interface CartItemGql {
 
 export interface CartProductDetail {
   productId: string;
+  slug?: string | null;
   name: string;
   description?: string | null;
   amountPaise: string;
@@ -41,6 +42,7 @@ function mapCartProductToProduct(d: CartProductDetail, categoryName?: string): P
   const allUrls = imageList.map((i) => i?.url || i?.thumbnailUrl || "").filter(Boolean);
   return {
     id: d.productId,
+    slug: d.slug ?? undefined,
     name: d.name,
     collection: categoryName ?? "Collection",
     price: priceRupees,
@@ -83,7 +85,7 @@ const GET_CART_ITEMS = `query GetCartItems($userId: String, $sessionId: String) 
     variantId
     quantity
     productDetails {
-      productId
+      productId slug
       name
       description
       amountPaise
@@ -104,7 +106,7 @@ const ADD_CART_ITEM = `mutation AddCartItem($input: NewCart!) {
     variantId
     quantity
     productDetails {
-      productId
+      productId slug
       name
       description
       amountPaise
@@ -125,7 +127,7 @@ const UPDATE_CART_ITEM = `mutation UpdateCartItem($input: CartMutation!) {
     variantId
     quantity
     productDetails {
-      productId
+      productId slug
       name
       description
       amountPaise
@@ -146,7 +148,7 @@ const DELETE_CART_ITEM = `mutation DeleteCartItem($input: DeleteCartItem!) {
     variantId
     quantity
     productDetails {
-      productId
+      productId slug
       name
       description
       amountPaise

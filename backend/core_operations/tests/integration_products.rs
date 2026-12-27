@@ -337,6 +337,7 @@ async fn integration_create_product_search_by_name_and_category_returns_product(
         &txn,
         Request::new(SearchProductRequest {
             name_or_sku: None,
+            url_key: None,
             name: Some(product_name.clone()),
             description: None,
             starting_price_paise: None,

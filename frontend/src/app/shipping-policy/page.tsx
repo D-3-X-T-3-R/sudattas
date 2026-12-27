@@ -1,5 +1,8 @@
 import { getStorefrontSettings } from "@/lib/storefront-settings-server";
 import { PolicyPageShell } from "@/components/policy-page-shell";
+import { pageMetadata } from "@/lib/page-metadata";
+
+export const metadata = pageMetadata("Shipping & Delivery | Sudatta's Designer Boutique", "Explore Sudatta's shipping and delivery policy, including order processing, shipment tracking and where to get assistance with delivery questions after purchase.", "/shipping-policy");
 
 export default async function ShippingPolicyPage() {
   const { pickupDelayHours: normalizedPickupDelayHours, cancelWindowHours } = await getStorefrontSettings();

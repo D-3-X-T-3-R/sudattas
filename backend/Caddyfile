@@ -13,6 +13,33 @@
 {$SITE_ADDRESS::80} {
 	encode zstd gzip
 
+	# Brief browser-only caching for anonymous public HTML. Never share HTML at a CDN,
+	# cache session-bearing requests, RSC payloads, errors or responses setting cookies.
+	@anonymous_public {
+		method GET HEAD
+		path / /about /journal /collections /collections/* /product/* /shipping-policy /returns-exchanges /privacy-policy /terms-conditions /contact-support /cancellation-policy /payment-guide /size-fit-guide
+		not header Cookie *
+		not header Authorization *
+		not header RSC *
+		not header Next-Router-Prefetch *
+	}
+	handle @anonymous_public {
+		reverse_proxy {$FRONTEND_UPSTREAM:host.docker.internal:3000} {
+			@cacheable {
+				status 200
+				header Content-Type text/html*
+				header !Set-Cookie
+			}
+			handle_response @cacheable {
+				header {
+					>Cache-Control "private, max-age=30, must-revalidate"
+					+Vary "Cookie, Authorization"
+				}
+				copy_response
+			}
+		}
+	}
+
 	# Only the backend paths the public needs. /metrics and /ready stay internal.
 	@backend path /v2 /v2/* /session/* /auth/phone-otp/* /invoices/* /wheresthemoney/* /blastoff/*
 	handle @backend {

@@ -273,6 +273,9 @@ pub struct SearchProductRequest {
     /// Match either product name or SKU; combined with the other filters using AND.
     #[prost(string, optional, tag = "15")]
     pub name_or_sku: ::core::option::Option<::prost::alloc::string::String>,
+    /// Exact product slug; never treated as a general search.
+    #[prost(string, optional, tag = "16")]
+    pub url_key: ::core::option::Option<::prost::alloc::string::String>,
 }
 #[derive(serde::Serialize, serde::Deserialize)]
 #[derive(Clone, PartialEq, ::prost::Message)]

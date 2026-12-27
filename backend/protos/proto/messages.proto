@@ -161,6 +161,8 @@ message SearchProductRequest {
     optional string product_status_code = 14;
     // Match either product name or SKU; combined with the other filters using AND.
     optional string name_or_sku = 15;
+    // Exact product slug; never treated as a general search.
+    optional string url_key = 16;
 }
 
 message GetProductsByIdRequest {

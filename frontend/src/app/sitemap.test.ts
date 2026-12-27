@@ -1,5 +1,12 @@
 // @vitest-environment node
 
+vi.mock("@/lib/public-catalog-server", () => ({
+  getPublicCatalog: vi.fn().mockResolvedValue({
+    categories: [{ categoryId: "1", name: "Sarees" }, { categoryId: "2", name: "test_hidden" }],
+    products: [{ productId: "368", name: "Amber Saree", slug: "amber-saree" }, { productId: "6", name: "Kurti", slug: null }],
+  }),
+}));
+
 vi.mock("@/lib/server-guest-session", () => ({
   mintGuestSessionIdSingleFlight: vi.fn().mockResolvedValue("guest-session"),
   withRecoveredGuestSession: vi.fn(async (sessionId: string, _headers: unknown, operation: (id: string) => unknown) => ({
@@ -77,6 +84,8 @@ describe("sitemap", () => {
     expect(urls).toContain("https://launch.sudattas.com/payment-guide");
     expect(urls).toContain("https://launch.sudattas.com/size-fit-guide");
     expect(urls).toContain("https://launch.sudattas.com/product/amber-saree");
+    expect(urls).toContain("https://launch.sudattas.com/product/6");
+    expect(urls).not.toContain("https://launch.sudattas.com/product/368");
     expect(urls).toContain("https://launch.sudattas.com/journal");
     expect(urls).toContain("https://launch.sudattas.com/collections/sarees");
 

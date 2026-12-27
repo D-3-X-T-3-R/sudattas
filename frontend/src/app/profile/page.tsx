@@ -121,7 +121,7 @@ function UnauthenticatedProfile({ openLogin }: { openLogin: (returnTo?: string) 
       <span className="inline-block rounded-md border border-[var(--color-line)] bg-[var(--color-surface-soft)] px-3 py-1.5 text-[10px] font-semibold uppercase tracking-[0.18em] text-[var(--color-muted)]">
         Account
       </span>
-      <h1 className="mt-4 font-display text-3xl font-semibold text-[var(--color-ink)] sm:text-4xl">Your Profile</h1>
+      <h2 className="mt-4 font-display text-3xl font-semibold text-[var(--color-ink)] sm:text-4xl">Your Profile</h2>
       <p className="mt-3 max-w-md text-sm leading-relaxed text-[var(--color-muted)]">
         Sign in to see your account, saved addresses, and order history in the premium Sudatta&apos;s dashboard.
       </p>
@@ -615,6 +615,7 @@ export default function ProfilePage() {
   return (
     <div className="w-full min-w-0 bg-[var(--background)] text-[var(--foreground)]">
       <PageShell wide className="max-lg:bg-[#EAF4F1]" containerClassName="pt-4 pb-10 max-lg:px-0 max-lg:pt-0 md:pt-6">
+        <h1 className="sr-only">Your Profile</h1>
         {loadingSession ? (
           <FormSkeleton label="Loading profile" />
         ) : !authenticated ? (

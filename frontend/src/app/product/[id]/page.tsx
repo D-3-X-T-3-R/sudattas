@@ -1,12 +1,12 @@
 import { cache } from "react";
 import type { Metadata } from "next";
-import { notFound } from "next/navigation";
+import { notFound, permanentRedirect } from "next/navigation";
 import { ProductPageClient } from "@/components/product-page-client";
 import type { Product } from "@/lib/schemas";
 import type { ProductListRowWithVariantStock } from "@/lib/graphql-types";
 import { parsePaise, paiseToRupeesNumber } from "@/lib/money";
 import {
-  fetchProductByIdWithVariantStock,
+  fetchProductByUrlKeyWithVariantStock,
   fetchCategoriesWithSession,
   fetchSizesWithSession,
   fetchProductsListWithSession,
@@ -23,6 +23,9 @@ import {
 import { forwardedIpHeadersFromCurrentRequest } from "@/lib/forwarded-ip";
 import { siteUrl } from "@/lib/site-url";
 import { safeJsonLd } from "@/lib/json-ld";
+import { pageMetadata } from "@/lib/page-metadata";
+import { productPath } from "@/lib/product-url";
+import { commercePolicies } from "@/lib/commerce-policies";
 
 interface ProductPageData {
   product: Product;
@@ -54,6 +57,7 @@ function mapToStorefrontProduct(
 
   return {
     id: row.productId,
+    slug: row.slug ?? undefined,
     name: row.name,
     collection:
       (row.categoryId && categoryNameById[row.categoryId]) || "Collection",
@@ -90,7 +94,7 @@ const getProductPageData = cache(async (id: string): Promise<ProductPageData | n
     forwardedHeaders,
     async (activeSessionId) => {
       const [row, categories, sizes] = await Promise.all([
-        fetchProductByIdWithVariantStock(activeSessionId, id, forwardedHeaders),
+        fetchProductByUrlKeyWithVariantStock(activeSessionId, id, forwardedHeaders),
         fetchCategoriesWithSession(activeSessionId, forwardedHeaders),
         fetchSizesWithSession(activeSessionId, forwardedHeaders),
       ]);
@@ -135,34 +139,19 @@ export async function generateMetadata({
   const { id } = await params;
   const data = await getProductPageData(id);
   if (!data) {
-    return {
-      title: "Product Not Found | Sudatta's Designer Boutique",
-      description: "The product you are looking for does not exist.",
-    };
+    notFound();
   }
 
   const { product } = data;
   const base = siteUrl();
-  const canonical = `${base}/product/${encodeURIComponent(product.id)}`;
   const image = absoluteImageUrl(base, product.image);
   const title = product.metaTitle?.trim() || `${product.name} | Sudatta's Designer Boutique`;
-  const description =
-    product.metaDescription?.trim() ||
-    product.description ||
-    `Buy ${product.name} online from Sudatta's.`;
+  const suppliedDescription = product.metaDescription?.trim() || product.description?.trim();
+  const description = suppliedDescription && suppliedDescription.length >= 120
+    ? suppliedDescription
+    : `Discover ${product.name} from the ${product.collection} collection at Sudatta's Designer Boutique. Explore photos, fabric details, available sizes and care information.`;
 
-  return {
-    title,
-    description,
-    alternates: { canonical },
-    openGraph: {
-      title,
-      description,
-      type: "website",
-      url: canonical,
-      images: [{ url: image, alt: product.imageAlt || product.name }],
-    },
-  };
+  return pageMetadata(title, description, productPath(product), image);
 }
 
 export default async function ProductPage({
@@ -177,14 +166,16 @@ export default async function ProductPage({
   }
 
   const { product, sizes, relatedProducts } = data;
+  if (id !== (product.slug || product.id)) permanentRedirect(productPath(product));
   const base = siteUrl();
-  const productUrl = `${base}/product/${encodeURIComponent(product.id)}`;
+  const productUrl = `${base}${productPath(product)}`;
   const image = absoluteImageUrl(base, product.image);
   const priceValue =
     product.pricePaise != null ? Number(product.pricePaise) / 100 : Number(product.price);
   const productJsonLd = {
     "@context": "https://schema.org",
     "@type": "Product",
+    "@id": `${productUrl}#product`,
     name: product.name,
     description: product.description,
     image: [image],
@@ -196,6 +187,8 @@ export default async function ProductPage({
     },
     offers: {
       "@type": "Offer",
+      ...commercePolicies(base),
+      seller: { "@id": `${base}/#organization` },
       priceCurrency: "INR",
       price: Number(priceValue.toFixed(2)),
       availability: "https://schema.org/InStock",

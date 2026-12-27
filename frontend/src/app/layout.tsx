@@ -14,6 +14,7 @@ import { siteUrl } from "@/lib/site-url";
 import { STOREFRONT_GATE_HEADER } from "@/lib/storefront-readiness";
 import { safeJsonLd } from "@/lib/json-ld";
 import { BRAND_LOGO_IMAGE } from "@/lib/brand-logo";
+import { pageMetadata } from "@/lib/page-metadata";
 
 /** Headings: Playfair Display */
 const playfair = Playfair_Display({
@@ -37,8 +38,8 @@ const allura = Allura({
 });
 
 export const metadata: Metadata = {
-  title: "Sudatta's Designer Boutique",
-  description: "Minimal luxury storefront for Sudatta's sarees.",
+  metadataBase: new URL(siteUrl()),
+  ...pageMetadata("Sarees & Kurtis | Sudatta's Designer Boutique", "Discover sarees, kurtis and Indian occasion wear at Sudatta's Designer Boutique. Explore our collections, product details and styling options online.", "/"),
 };
 
 export default async function RootLayout({
@@ -52,6 +53,7 @@ export default async function RootLayout({
   const organizationJsonLd = {
     "@context": "https://schema.org",
     "@type": "Organization",
+    "@id": `${base}/#organization`,
     name: "Sudatta's Designer Boutique",
     url: base,
     logo: `${base}${BRAND_LOGO_IMAGE.src}`,

@@ -1,4 +1,7 @@
 import { PolicyPageShell } from "@/components/policy-page-shell";
+import { pageMetadata } from "@/lib/page-metadata";
+
+export const metadata = pageMetadata("COD & Prepaid Payment Guide | Sudatta's Boutique", "Compare prepaid and cash on delivery options at Sudatta's Designer Boutique. Learn how payments work and choose the payment method that suits your order.", "/payment-guide");
 
 export default function PaymentGuidePage() {
   return (

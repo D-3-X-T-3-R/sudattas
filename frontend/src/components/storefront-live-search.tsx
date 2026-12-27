@@ -1,4 +1,5 @@
 "use client";
+import { productPath } from "@/lib/product-url";
 
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
@@ -48,7 +49,7 @@ export function StorefrontLiveSearch({ query, setQuery, onSelect }: {
           <ul className="mt-1 max-h-[45dvh] overflow-y-auto overscroll-contain">
             {matches.map((product) => (
               <li key={product.id}>
-                <Link href={`/product/${encodeURIComponent(product.id)}`} onClick={onSelect}
+                <Link href={productPath(product)} onClick={onSelect}
                   className="flex min-w-0 items-center justify-between gap-3 rounded px-2 py-2 text-sm text-[var(--color-ink)] hover:bg-[var(--color-surface-soft)] focus-visible:outline-2 focus-visible:outline-[var(--color-green)]">
                   <span className="min-w-0 break-words">{product.name}
                     <span className="block text-xs text-[var(--color-muted)]">{product.collection}</span>

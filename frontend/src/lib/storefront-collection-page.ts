@@ -14,6 +14,7 @@ import {
 
 export interface CollectionCardProduct {
   id: string;
+  slug?: string;
   name: string;
   priceLabel: string;
   pricePaise: number;
@@ -100,6 +101,7 @@ async function loadCollectionByCategoryId(categoryId: string): Promise<Storefron
     categorySlug: slugifyCategoryName(category.name),
     products: recovered.value.products.map((row) => ({
       id: row.productId,
+      slug: row.slug ?? undefined,
       name: row.name,
       priceLabel: mapPriceLabel(row.amountPaise, row.formatted),
       pricePaise: parsePaise(row.amountPaise),

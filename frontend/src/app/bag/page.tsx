@@ -399,6 +399,7 @@ export default function BagPage() {
           cartLines.length > 0 && "max-lg:pb-[calc(7rem+env(safe-area-inset-bottom))]"
         )}
       >
+        <h1 className="sr-only">Your Shopping Bag</h1>
         {cartLoading && cartLines.length === 0 ? <BagSkeleton /> : cartLines.length === 0 ? (
           <BagEmptyState />
         ) : (

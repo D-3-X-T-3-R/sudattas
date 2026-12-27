@@ -51,6 +51,10 @@ const contentSecurityPolicy = [
 ].join("; ");
 
 const nextConfig: NextConfig = {
+  // Allow verification builds without replacing a running server's output.
+  distDir: process.env.NEXT_BUILD_OUTPUT_DIR || ".next",
+  // Resolve metadata before sending HTML, including to non-JavaScript crawlers.
+  htmlLimitedBots: /.*/,
   // `next dev` blocks /_next/* dev assets requested from non-localhost origins. Allow quick
   // Cloudflare tunnels (cloudflared -> Caddy -> here, see docs/WEBHOOK_SETUP.md). Dev-only.
   allowedDevOrigins: [

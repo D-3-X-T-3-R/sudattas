@@ -11,7 +11,7 @@ import { CatalogSectionSkeleton } from "@/components/page-skeletons";
 import { useToast } from "@/components/ui/toast";
 import { finishProductReturnTransition, navigateToProductWithTransition } from "@/lib/product-page-transition";
 
-export function StorefrontExploreListingPage() {
+export function StorefrontExploreListingPage({ discovery }: { discovery?: React.ReactNode }) {
   const router = useRouter();
   const { wishlist, toggleWish } = useStorefront();
   const { showToast } = useToast();
@@ -27,6 +27,7 @@ export function StorefrontExploreListingPage() {
 
   return (
     <div className="bg-[var(--background)] text-[var(--foreground)] lg:min-h-screen">
+      <h1 className="sr-only">Explore Sudatta&apos;s Collections</h1>
       {catalog.productsError && !catalog.productsBannerDismissed ? (
         <div className="border-b border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
           <div className="mx-auto flex max-w-[var(--container-max)] items-start justify-between gap-3 px-[var(--gutter-mobile)] md:px-[var(--gutter-tablet)]">
@@ -57,6 +58,7 @@ export function StorefrontExploreListingPage() {
         />
       )}
 
+      {discovery}
       <Footer />
     </div>
   );

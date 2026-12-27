@@ -237,6 +237,7 @@ pub struct ProductCreationVariantInput {
 
 #[derive(Default, Debug, Clone, GraphQLInputObject)]
 pub struct SearchProduct {
+    pub url_key: Option<String>,
     pub product_id: Option<String>,
     pub name: Option<String>,
     pub name_or_sku: Option<String>,

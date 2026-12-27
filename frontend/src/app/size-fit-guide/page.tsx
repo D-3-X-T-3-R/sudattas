@@ -1,4 +1,7 @@
 import { PolicyPageShell } from "@/components/policy-page-shell";
+import { pageMetadata } from "@/lib/page-metadata";
+
+export const metadata = pageMetadata("Size & Fit Guide | Sudatta's Designer Boutique", "Find sizing and fit guidance for sarees, kurtis and occasion wear at Sudatta's Designer Boutique, with tips for checking measurements and choosing your fit.", "/size-fit-guide");
 
 export default function SizeFitGuidePage() {
   return (

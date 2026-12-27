@@ -14,6 +14,17 @@ pub async fn search_product(
     let req = request.into_inner();
 
     let mut query = products::Entity::find();
+    if let Some(key) = req.url_key.as_deref() {
+        if key.is_empty()
+            || key.len() > 255
+            || !key
+                .bytes()
+                .all(|c| c.is_ascii_alphanumeric() || c == b'-' || c == b'_')
+        {
+            return Err(Status::invalid_argument("Invalid product URL"));
+        }
+        query = query.filter(products::Column::Slug.eq(key));
+    }
     if let Some(term) = req
         .name_or_sku
         .as_deref()
