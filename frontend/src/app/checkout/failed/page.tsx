@@ -13,17 +13,17 @@ export default async function CheckoutFailedPage({
   const reason = params.reason?.trim() ?? "";
 
   return (
-    <main className="bg-[var(--background)] px-4 py-8 text-[var(--foreground)] sm:px-6 lg:min-h-screen">
+    <main className="bg-[var(--background)] px-4 py-8 text-[var(--foreground)] lg:px-6 lg:min-h-screen">
       <section className="mx-auto w-full max-w-[1280px] space-y-6">
         <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_380px]">
-          <article className="rounded-lg border border-[var(--color-line)] bg-[var(--color-surface)] p-5 shadow-[var(--shadow-subtle)] md:p-6">
+          <article className="rounded-lg border border-[var(--color-line)] bg-[var(--color-surface)] p-5 shadow-[var(--shadow-subtle)] lg:p-6">
             <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full border border-[#B95A40] bg-[#B95A40] text-white">
               <XCircle className="h-6 w-6" />
             </div>
             <p className="mt-4 text-center text-[10px] font-semibold uppercase tracking-[0.2em] text-[#9F4A35]">
               Payment Failed
             </p>
-            <h1 className="mt-2 text-center font-display text-[2rem] leading-[1.2] text-[var(--color-ink)] md:text-[2.4rem]">
+            <h1 className="mt-2 text-center font-display text-[2rem] leading-[1.2] text-[var(--color-ink)] lg:text-[2.4rem]">
               We could not complete your payment.
             </h1>
             <p className="mt-3 text-center text-sm text-[var(--color-muted)]">
@@ -41,7 +41,7 @@ export default async function CheckoutFailedPage({
               </p>
             ) : null}
 
-            <div className="mt-6 grid gap-2 sm:grid-cols-2">
+            <div className="mt-6 grid gap-2 lg:grid-cols-2">
               <Link
                 href="/bag"
                 data-button-press
@@ -66,7 +66,7 @@ export default async function CheckoutFailedPage({
             </div>
           </article>
 
-          <aside className="rounded-lg border border-[var(--color-line)] bg-[var(--color-surface)] p-5 shadow-[var(--shadow-subtle)] md:p-6">
+          <aside className="rounded-lg border border-[var(--color-line)] bg-[var(--color-surface)] p-5 shadow-[var(--shadow-subtle)] lg:p-6">
             <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[var(--color-muted)]">What Happens Next</p>
             <div className="mt-4">
               <StatusTimeline

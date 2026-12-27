@@ -8,7 +8,7 @@ export default function NotFound() {
         title="Page not found"
         description="The link may be outdated or the page may have moved. Continue browsing collections or contact support for help."
         action={
-          <div className="flex flex-col gap-2 sm:flex-row sm:justify-center">
+          <div className="flex flex-col gap-2 lg:flex-row lg:justify-center">
             <Link
               href="/"
               data-button-press

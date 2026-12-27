@@ -13,8 +13,10 @@ vi.mock("next/image", () => ({
   },
 }));
 
-it("passes the clicked image geometry into the PDP route transition", async () => {
-  Object.defineProperty(window, "innerWidth", { configurable: true, value: 390 });
+it.each([390, 853, 1023])("passes image geometry into the compact PDP transition at %ipx", async (width) => {
+  Object.defineProperty(window, "innerWidth", { configurable: true, value: width });
+  const original = window.matchMedia;
+  vi.spyOn(window, "matchMedia").mockImplementation(query => ({ ...original(query), matches: query.includes("width >= 64rem") && width >= 1024 }));
   const user = userEvent.setup();
   const product = {
     id: "animated-product",
@@ -39,4 +41,5 @@ it("passes the clicked image geometry into the PDP route transition", async () =
     transitionKey: "products:animated-product",
     rect: { top: 0, left: 0, width: 0, height: 0 },
   });
+  vi.restoreAllMocks();
 });

@@ -325,7 +325,7 @@ function customerOrderStatusHeadline(
 function OrderTrackingPanel({ fulfillmentState }: { fulfillmentState: string | undefined }) {
   const steps = fulfillmentTrackingSteps(fulfillmentState);
   return (
-    <div className="shrink-0 rounded-lg border border-[var(--color-line)] bg-[var(--color-surface)] px-4 py-4 shadow-[var(--shadow-subtle)] sm:min-w-[140px]">
+    <div className="shrink-0 rounded-lg border border-[var(--color-line)] bg-[var(--color-surface)] px-4 py-4 shadow-[var(--shadow-subtle)] lg:min-w-[140px]">
       <Kicker tone="accent">Tracking</Kicker>
       <ul className="mt-4 space-y-0">
         {steps.map((s, i) => {
@@ -365,7 +365,7 @@ function FulfillmentTrackingPanel({
   if (courierSteps.length > 0) {
     const delivered = courierSteps.some((x) => x.label.toLowerCase().includes("deliver"));
     return (
-      <div className="shrink-0 rounded-lg border border-[var(--color-line)] bg-[var(--color-surface)] px-4 py-4 shadow-[var(--shadow-subtle)] sm:min-w-[180px] sm:max-w-[220px]">
+      <div className="shrink-0 rounded-lg border border-[var(--color-line)] bg-[var(--color-surface)] px-4 py-4 shadow-[var(--shadow-subtle)] lg:min-w-[180px] lg:max-w-[220px]">
         <Kicker tone="accent">Delivery updates</Kicker>
         {awbCode?.trim() ? (
           <p className="mt-1.5 font-mono text-[11px] text-[var(--color-muted)]">AWB {awbCode.trim()}</p>
@@ -415,7 +415,7 @@ function RefundTrackingPanel({ state }: { state: RefundTrackingState }) {
         ? "Refund failed at payment gateway. Please contact support."
         : "Refund has been requested and is being processed by Razorpay.";
   return (
-    <div className="shrink-0 rounded-lg border border-[var(--color-line)] bg-[var(--color-surface)] px-4 py-4 shadow-[var(--shadow-subtle)] sm:min-w-[180px] sm:max-w-[240px]">
+    <div className="shrink-0 rounded-lg border border-[var(--color-line)] bg-[var(--color-surface)] px-4 py-4 shadow-[var(--shadow-subtle)] lg:min-w-[180px] lg:max-w-[240px]">
       <Kicker tone="accent">Track refund</Kicker>
       <p className="mt-2 text-sm font-semibold text-[var(--color-ink)]">{label}</p>
       <p className="mt-1 text-xs leading-relaxed text-[var(--color-muted)]">{detail}</p>
@@ -761,7 +761,7 @@ function AccountCard({ children, className }: { children: ReactNode; className?:
   return (
     <div
       className={cn(
-        "rounded-lg border border-[var(--color-line)] bg-[var(--color-surface)] p-6 shadow-[var(--shadow-subtle)] sm:p-8",
+        "rounded-lg border border-[var(--color-line)] bg-[var(--color-surface)] p-6 shadow-[var(--shadow-subtle)] lg:p-8",
         className
       )}
     >
@@ -1093,7 +1093,7 @@ export function ProfileAuthenticatedContent({
     : navItems.find((item) => item.id === activeNav)?.label;
 
   const mainShell = (
-    <div className="mx-auto w-full max-w-[1440px] px-[var(--gutter-mobile)] pb-16 pt-4 md:px-[var(--gutter-tablet)] lg:pt-6">
+    <div className="mx-auto w-full max-w-[1440px] px-[var(--gutter-mobile)] pb-16 pt-4 lg:px-[var(--gutter-tablet)] lg:pt-6">
       <div className="grid gap-4 lg:grid-cols-[260px_minmax(0,1fr)] lg:items-start lg:gap-8">
         <aside className="lg:sticky lg:top-[calc(var(--site-header-h)+1rem)]">
           <div className="flex flex-col items-center justify-center rounded-2xl px-4 pb-2 pt-1 text-center lg:min-h-[196px] lg:items-start lg:rounded-lg lg:bg-[var(--color-green)] lg:p-6 lg:text-left">
@@ -1105,7 +1105,7 @@ export function ProfileAuthenticatedContent({
                     src={profileImage}
                     alt={`${displayName}'s profile photo`}
                     fill
-                    sizes="(max-width: 1023px) 96px, 64px"
+                    sizes="(width < 64rem) 96px, 64px"
                     className="object-cover"
                   />
                 ) : (
@@ -1283,25 +1283,25 @@ export function ProfileAuthenticatedContent({
                       return (
                         <article
                           key={key}
-                          className="group grid grid-cols-[6rem_minmax(0,1fr)] items-start gap-4 rounded-lg border border-[var(--color-line)] bg-[var(--color-surface)] p-4 shadow-[var(--shadow-subtle)] sm:flex sm:items-stretch sm:gap-6 sm:p-6"
+                          className="group grid grid-cols-[6rem_minmax(0,1fr)] items-start gap-4 rounded-lg border border-[var(--color-line)] bg-[var(--color-surface)] p-4 shadow-[var(--shadow-subtle)] lg:flex lg:items-stretch lg:gap-6 lg:p-6"
                         >
-                          <div className="relative aspect-[2/3] w-24 shrink-0 overflow-hidden rounded-md bg-[var(--color-surface-soft)] sm:aspect-auto sm:h-auto sm:min-h-[7rem]">
+                          <div className="relative aspect-[2/3] w-24 shrink-0 overflow-hidden rounded-md bg-[var(--color-surface-soft)] lg:aspect-auto lg:h-auto lg:min-h-[7rem]">
                             {thumbUrl ? (
                               <Image
                                 src={thumbUrl}
                                 alt={pres.title}
                                 fill
                                 className="object-cover transition duration-500 ease-out group-hover:scale-[1.03]"
-                                sizes="(max-width: 640px) 100vw, 96px"
+                                sizes="96px"
                                 unoptimized={isExternalProductImage(thumbUrl)}
                               />
                             ) : null}
                           </div>
                           <div className="min-w-0 flex-1">
-                            <h2 className="font-sans text-xl font-normal text-[var(--color-ink)] sm:text-2xl">{pres.title}</h2>
+                            <h2 className="font-sans text-xl font-normal text-[var(--color-ink)] lg:text-2xl">{pres.title}</h2>
                             <p className="mt-2 text-sm text-[var(--color-muted)]">{pres.orderLabel}</p>
                             <p className="mt-2 text-sm leading-relaxed text-[var(--color-muted)]">{pres.detailLine}</p>
-                            <p className="mt-3 font-sans text-xl font-semibold text-[var(--color-green)] md:text-2xl">{pres.price}</p>
+                            <p className="mt-3 font-sans text-xl font-semibold text-[var(--color-green)] lg:text-2xl">{pres.price}</p>
                             {o.statusName ? (
                               <p className="mt-2 text-xs font-medium uppercase tracking-[0.12em] text-[var(--color-muted)]">
                                 {customerOrderStatusHeadline(o.statusName, detail)}
@@ -1442,7 +1442,7 @@ export function ProfileAuthenticatedContent({
                               </p>
                             ) : null}
                           </div>
-                          <div className="col-span-2 flex shrink-0 flex-col items-stretch gap-2 sm:min-w-[180px]">
+                          <div className="col-span-2 flex shrink-0 flex-col items-stretch gap-2 lg:min-w-[180px]">
                             {showRefundTracking ? (
                               <RefundTrackingPanel state={refundTrackingState} />
                             ) : (
@@ -1611,7 +1611,7 @@ export function ProfileAuthenticatedContent({
             ) : addresses.length === 0 ? (
               <p className="text-sm text-[var(--color-muted)]">No addresses saved yet.</p>
             ) : (
-              <ul className="grid gap-4 sm:grid-cols-2">
+              <ul className="grid gap-4 lg:grid-cols-2">
                 {addresses.map((a) => (
                   <li
                     key={a.shippingAddressId}
@@ -1683,11 +1683,11 @@ export function ProfileAuthenticatedContent({
             )}
 
             <AccountCard>
-              <h3 className="font-display text-lg font-semibold text-[var(--color-ink)] sm:text-xl">
+              <h3 className="font-display text-lg font-semibold text-[var(--color-ink)] lg:text-xl">
                 {editingAddressId ? "Edit address" : "Add a new address"}
               </h3>
 
-              <div className="mt-5 grid gap-x-6 gap-y-5 sm:grid-cols-2">
+              <div className="mt-5 grid gap-x-6 gap-y-5 lg:grid-cols-2">
                 <div>
                   <label htmlFor="profile-recipient-name" className="mb-1 block text-xs text-[var(--color-muted)]">
                     Recipient name
@@ -1842,7 +1842,7 @@ export function ProfileAuthenticatedContent({
               <p className="text-sm text-[var(--color-muted)]">
                 Signed in as <span className="font-medium text-[var(--color-ink)]">{displayEmail}</span> via {loginMethodLabel}.
               </p>
-              <Button type="button" onClick={onSignOut} className="mt-6 w-full sm:w-auto">
+              <Button type="button" onClick={onSignOut} className="mt-6 w-full lg:w-auto">
                 Sign Out of All Devices
               </Button>
             </AccountCard>
@@ -1979,7 +1979,7 @@ export function ProfileAuthenticatedContent({
 
               <section className="rounded-lg border border-[var(--color-line)] bg-[var(--color-surface)] p-6 shadow-[var(--shadow-subtle)]">
                 <Kicker>Raise a request</Kicker>
-                <div className="mt-3 grid gap-2 sm:grid-cols-2">
+                <div className="mt-3 grid gap-2 lg:grid-cols-2">
                   <select
                     value={supportCategory}
                     onChange={(e) => setSupportCategory(e.target.value as SupportCategory)}
@@ -2065,17 +2065,17 @@ export function ProfileAuthenticatedContent({
         <DialogContent
           title=""
           className="max-w-lg border border-[var(--color-line)] bg-[var(--color-surface)] shadow-[var(--shadow-soft)] [&>div:first-of-type]:border-0 [&>div:first-of-type]:p-4 [&>div:first-of-type]:pb-0"
-          contentClassName="space-y-6 px-6 pb-8 pt-2 sm:px-8"
+          contentClassName="space-y-6 px-6 pb-8 pt-2 lg:px-8"
         >
-          <h2 className="text-center font-display text-2xl font-semibold leading-tight tracking-tight text-[var(--color-ink)] sm:text-[1.65rem]">
+          <h2 className="text-center font-display text-2xl font-semibold leading-tight tracking-tight text-[var(--color-ink)] lg:text-[1.65rem]">
             Wait! We&apos;re sad to see you go.
           </h2>
-          <p className="text-center text-sm leading-[1.7] text-[var(--color-muted)] sm:text-[0.9375rem]">
+          <p className="text-center text-sm leading-[1.7] text-[var(--color-muted)] lg:text-[0.9375rem]">
             {cancelDialogItem
               ? "Only this item will be cancelled. Shipping will not be refunded unless all items in this order are cancelled."
               : `Each piece at Sudatta's is carefully prepared to ensure it reaches you in perfect condition. If there's a specific reason for your cancellation, such as a change in size or a delivery timing concern, please let us know. We'd love the chance to make it right before we halt the process.`}
           </p>
-          <div className="flex flex-col gap-3 sm:flex-row sm:gap-4">
+          <div className="flex flex-col gap-3 lg:flex-row lg:gap-4">
             <Button
               type="button"
               className="h-auto min-h-11 min-w-0 flex-1 whitespace-normal py-3 text-center leading-snug"
@@ -2169,7 +2169,7 @@ export function ProfileAuthenticatedContent({
                       className="mt-1 w-full rounded-md border border-[var(--color-line)] bg-white px-3 py-2 text-sm text-[var(--color-ink)]"
                     />
                   </label>
-                  <div className="flex flex-col gap-3 sm:flex-row sm:gap-4">
+                  <div className="flex flex-col gap-3 lg:flex-row lg:gap-4">
                     <Button
                       type="button"
                       variant="outline"

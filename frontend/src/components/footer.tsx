@@ -10,8 +10,8 @@ interface FooterProps {
 
 export function Footer({ goTo }: FooterProps) {
   return (
-    <footer className="bg-deep-feature py-14 md:py-20">
-      <div className="mx-auto grid w-full max-w-[var(--container-max)] gap-10 px-[var(--gutter-mobile)] md:grid-cols-4 md:px-[var(--gutter-tablet)]">
+    <footer className="bg-deep-feature py-14 lg:py-20">
+      <div className="mx-auto grid w-full max-w-[var(--container-max)] gap-10 px-[var(--gutter-mobile)] lg:grid-cols-4 lg:px-[var(--gutter-tablet)]">
         <div>
           <BrandLogo footer className="block w-fit max-w-full" />
           <p className="mt-5 max-w-xs text-sm leading-relaxed text-[var(--color-on-deep-muted)]">

@@ -28,12 +28,12 @@ export function ShopSection({
   if (preview.length === 0) return null;
 
   return (
-    <Section id="shop" compact className="relative z-0 bg-[var(--background)] pt-4 pb-10 md:pt-6 md:pb-14">
+    <Section id="shop" compact className="relative z-0 bg-[var(--background)] pt-4 pb-10 lg:pt-6 lg:pb-14">
       <ScrollReveal>
         <SectionHeader
           title="Thoughtfully Designed , Beautifully Crafted"
           centered
-          className="pb-4 md:pb-5"
+          className="pb-4 lg:pb-5"
           action={
             <button
               type="button"

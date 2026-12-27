@@ -2,9 +2,9 @@
 
 import { useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
-import { BELOW_LG } from "@/lib/breakpoints";
+import { COMPACT_VIEWPORT } from "@/lib/breakpoints";
 
-const MOBILE_LAYOUT = BELOW_LG;
+const MOBILE_LAYOUT = COMPACT_VIEWPORT;
 const MOBILE_MOTION = `${MOBILE_LAYOUT} and (prefers-reduced-motion: no-preference)`;
 const REFRESH_THRESHOLD = 115;
 const REFRESH_FEEDBACK_MS = 300;

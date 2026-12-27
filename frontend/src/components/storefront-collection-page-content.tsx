@@ -552,7 +552,7 @@ function CollectionProductCard({ product }: { product: CollectionCardProduct }) 
   return (
     <Link
       href={productPath(product)}
-      className="group flex flex-col"
+      className="group flex flex-col [container-type:inline-size]"
     >
       <div className="relative aspect-[2/3] overflow-hidden rounded-[var(--radius-md)] border border-[var(--color-line)] bg-[var(--color-surface-soft)]">
         <ProductStatusRibbon soldOut={soldOut} />
@@ -562,7 +562,7 @@ function CollectionProductCard({ product }: { product: CollectionCardProduct }) 
           width={800}
           height={1200}
           className="absolute inset-0 h-full w-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.04]"
-          sizes="(max-width: 768px) 50vw, 25vw"
+          sizes="(width < 64rem) 50vw, 33vw"
           unoptimized={bypassProductImageOptimization(product.imageUrl)}
         />
         {/* Extension point: once CollectionCardProduct carries hoverImage/description, swap this for the full ProductCard Quick Add overlay. */}
@@ -570,11 +570,11 @@ function CollectionProductCard({ product }: { product: CollectionCardProduct }) 
           View Details
         </span>
       </div>
-      <div className="mt-3 flex items-start justify-between gap-3 sm:mt-4">
-        <h2 className="line-clamp-2 break-words font-sans font-normal text-[1.05rem] leading-snug text-[var(--color-green)] sm:text-xl">
+      <div className="mt-3 flex items-start justify-between gap-3 lg:mt-4">
+        <h2 className="min-w-0 flex-1 line-clamp-2 break-words font-sans font-normal text-[clamp(1rem,calc(0.375rem_+_6cqi),1.25rem)] leading-snug text-[var(--color-green)]">
           {product.name}
         </h2>
-        <p className="whitespace-nowrap pt-0.5 font-sans text-sm font-semibold text-[var(--color-green)] sm:text-base">
+        <p className="shrink-0 whitespace-nowrap pt-0.5 font-sans text-[clamp(0.875rem,calc(0.375rem_+_4cqi),1rem)] font-semibold text-[var(--color-green)]">
           {product.priceLabel}
         </p>
       </div>
@@ -584,7 +584,7 @@ function CollectionProductCard({ product }: { product: CollectionCardProduct }) 
 
 function ProductGrid({ products }: { products: CollectionCardProduct[] }) {
   return (
-    <div className="grid grid-cols-2 gap-4 md:gap-5 lg:grid-cols-3">
+    <div className="grid grid-cols-2 gap-4 lg:gap-5 lg:grid-cols-3">
       {products.map((product) => (
         <CollectionProductCard key={product.id} product={product} />
       ))}
@@ -627,7 +627,7 @@ export function StorefrontCollectionPageContent({
 
   return (
     <div className="bg-[var(--background)] text-[var(--foreground)]">
-      <PageShell wide containerClassName="py-8 md:py-10">
+      <PageShell wide containerClassName="py-8 lg:py-10">
         <SectionHeader
           headingAs="h1"
           label="Collection"
@@ -656,7 +656,7 @@ export function StorefrontCollectionPageContent({
           </div>
         ) : (
           <>
-            <div className="mt-6 md:hidden">
+            <div className="mt-6 lg:hidden">
               <details className="overflow-hidden rounded-lg border border-[var(--color-line)] bg-[var(--color-surface)] shadow-[var(--shadow-subtle)]">
                 <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between px-4 text-[11px] font-semibold uppercase tracking-[0.16em] text-[var(--color-green)] marker:hidden">
                   <span>Filters</span>
@@ -674,8 +674,8 @@ export function StorefrontCollectionPageContent({
               </details>
             </div>
 
-            <section className="mt-8 grid items-start gap-6 md:grid-cols-[260px_minmax(0,1fr)]">
-              <aside className="hidden md:block">
+            <section className="mt-8 grid items-start gap-6 lg:grid-cols-[260px_minmax(0,1fr)]">
+              <aside className="hidden lg:block">
                 <CollectionFiltersPanel
                   controls={controls}
                   idPrefix="collection-desktop"

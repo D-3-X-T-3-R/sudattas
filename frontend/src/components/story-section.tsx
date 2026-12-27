@@ -30,14 +30,14 @@ export function StorySection() {
   };
 
   return (
-    <Section id="story" fullWidth className="bg-deep-feature py-16 md:py-24">
+    <Section id="story" fullWidth className="bg-deep-feature py-16 lg:py-24">
       <ScrollReveal>
-        <div className="mx-auto max-w-2xl px-[var(--gutter-mobile)] text-center md:px-[var(--gutter-tablet)]">
+        <div className="mx-auto max-w-2xl px-[var(--gutter-mobile)] text-center lg:px-[var(--gutter-tablet)]">
           <Kicker tone="inverse">Stay in the loop</Kicker>
           <HeroHeading as="h2" inverse size="sm" typeface="allura" className="mt-4 whitespace-nowrap" style={{ fontSize: "clamp(1rem, 5vw, 3rem)" }}>
             Get the next drop first.
           </HeroHeading>
-          <p className="mt-6 text-sm leading-relaxed text-[var(--color-on-deep-muted)] sm:text-base">
+          <p className="mt-6 text-sm leading-relaxed text-[var(--color-on-deep-muted)] lg:text-base">
             Weekly releases. No spam. Unsubscribe anytime.
           </p>
           {status === "done" ? (
@@ -47,7 +47,7 @@ export function StorySection() {
           ) : (
             <form
               onSubmit={handleSubmit}
-              className="mx-auto mt-8 flex max-w-md flex-col gap-3 sm:flex-row"
+              className="mx-auto mt-8 flex max-w-md flex-col gap-3 lg:flex-row"
             >
               <div className="absolute -left-[10000px]" aria-hidden="true">
                 <label htmlFor="newsletter-website">Website</label>

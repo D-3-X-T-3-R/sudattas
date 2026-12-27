@@ -7,14 +7,14 @@ import { productPath } from "@/lib/product-url";
 export async function CatalogDirectory({ allProducts = false }: { allProducts?: boolean }) {
   const catalog = await getPublicCatalog().catch(() => null);
   if (!catalog) return null;
-  return <section className="mx-auto max-w-[var(--container-max)] px-[var(--gutter-mobile)] py-10 md:px-[var(--gutter-tablet)]">
+  return <section className="mx-auto max-w-[var(--container-max)] px-[var(--gutter-mobile)] py-10 lg:px-[var(--gutter-tablet)]">
     <h2 className="font-display text-2xl text-[var(--color-green)]">Browse our collections</h2>
     <ul className="mt-4 flex flex-wrap gap-x-6 gap-y-3 text-sm underline underline-offset-4">
       {catalog.categories.filter(category => isPublicCatalogName(category.name)).map(category =>
         <li key={category.categoryId}><Link href={`/collections/${slugifyCategoryName(category.name)}`}>{category.name}</Link></li>)}
     </ul>
     <h2 className="mt-8 font-display text-2xl text-[var(--color-green)]">{allProducts ? "All available pieces" : "Discover our pieces"}</h2>
-    <ul className="mt-4 grid gap-3 text-sm underline underline-offset-4 sm:grid-cols-2 lg:grid-cols-3">
+    <ul className="mt-4 grid gap-3 text-sm underline underline-offset-4 lg:grid-cols-3">
       {(allProducts ? catalog.products : catalog.products.slice(0, 8)).map(product =>
         <li key={product.productId}><Link href={productPath({ id: product.productId, slug: product.slug })}>{product.name}</Link></li>)}
     </ul>

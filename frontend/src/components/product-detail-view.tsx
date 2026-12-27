@@ -60,8 +60,8 @@ function ProductGallery({
 }) {
   const [viewerOpen, setViewerOpen] = useState(false);
   return (
-    <div className="grid grid-cols-1 gap-3 md:sticky md:top-[calc(var(--site-header-h)+1rem)] md:grid-cols-[88px_minmax(0,1fr)] md:gap-4">
-      <div className="order-2 hidden gap-2.5 overflow-x-auto pb-1 md:order-1 md:flex md:flex-col md:overflow-visible">
+    <div className="grid grid-cols-1 gap-3 lg:sticky lg:top-[calc(var(--site-header-h)+1rem)] lg:grid-cols-[88px_minmax(0,1fr)] lg:gap-4">
+      <div className="order-2 hidden gap-2.5 overflow-x-auto pb-1 lg:order-1 lg:flex lg:flex-col lg:overflow-visible">
         {images.map((src, i) => (
           <button
             key={i}
@@ -69,7 +69,7 @@ function ProductGallery({
             onClick={() => setSelectedImageIndex(i)}
             aria-label={`View image ${i + 1} of ${images.length} for ${productName}`}
             className={cn(
-              "relative aspect-[2/3] w-16 shrink-0 overflow-hidden rounded-[var(--radius-md)] border bg-[var(--color-surface-soft)] md:w-full",
+              "relative aspect-[2/3] w-16 shrink-0 overflow-hidden rounded-[var(--radius-md)] border bg-[var(--color-surface-soft)] lg:w-full",
               selectedImageIndex === i
                 ? "border-[var(--color-green)]"
                 : "border-[var(--color-line)] hover:border-[var(--color-gold)]"
@@ -95,9 +95,9 @@ function ProductGallery({
           aria-label={`Enlarge photo ${index + 1} of ${productName}`} onClick={() => setViewerOpen(true)}
           className="relative block h-full w-full cursor-zoom-in focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-[var(--color-green)]">
           <Image src={src} alt={productName} width={800} height={1200} priority={active} loading={active ? "eager" : "lazy"} draggable={false}
-            className="absolute inset-0 h-full w-full object-contain md:object-cover" sizes="(max-width: 768px) 100vw, 50vw" unoptimized={bypassProductImageOptimization(src)} />
+            className="absolute inset-0 h-full w-full object-contain lg:object-cover" sizes="(width < 64rem) 100vw, 50vw" unoptimized={bypassProductImageOptimization(src)} />
         </button>} />
-      {images.length > 1 && <div className="flex justify-center gap-1 md:hidden" aria-label="Choose product photo">
+      {images.length > 1 && <div className="flex justify-center gap-1 lg:hidden" aria-label="Choose product photo">
         {images.map((_, index) => <button key={index} type="button" aria-label={`Show photo ${index + 1}`}
           aria-pressed={selectedImageIndex === index} onClick={() => setSelectedImageIndex(index)}
           className="flex h-7 w-7 items-center justify-center rounded-full">
@@ -221,7 +221,7 @@ export function ProductDetailView({
 
   return (
     <>
-    <section className="grid gap-4 md:grid-cols-[3fr_2fr] md:items-start md:gap-10 lg:gap-14">
+    <section className="grid gap-4 lg:grid-cols-[3fr_2fr] lg:items-start lg:gap-14">
       <ProductGallery
         images={images}
         productName={product.imageAlt || product.name}
@@ -229,13 +229,13 @@ export function ProductDetailView({
         setSelectedImageIndex={setSelectedImageIndex}
       />
 
-      <div className="md:sticky md:top-[calc(var(--site-header-h)+1rem)]">
+      <div className="lg:sticky lg:top-[calc(var(--site-header-h)+1rem)]">
         <div className="border-b border-[var(--color-line)] pb-6">
           <Kicker tone="accent">{product.collection}</Kicker>
-          <h1 className="mt-2 font-sans text-[1.65rem] font-normal leading-[1.12] tracking-[-0.01em] text-[var(--color-green)] sm:text-[2.5rem]">
+          <h1 className="mt-2 font-sans text-[clamp(1.65rem,calc(1.39rem_+_1.16vw),2.5rem)] font-normal leading-[1.12] tracking-[-0.01em] text-[var(--color-green)]">
             {product.name}
           </h1>
-          <p className="mt-2 font-sans text-2xl font-semibold text-[var(--color-green)] md:mt-4 md:text-[1.75rem]">
+          <p className="mt-2 font-sans text-[clamp(1.5rem,calc(1.423rem_+_0.341vw),1.75rem)] font-semibold text-[var(--color-green)] lg:mt-4">
             {formatProductPrice(pricedProduct)}
           </p>
           <p className="mt-3 text-sm leading-relaxed text-[var(--color-muted)]">{product.description}</p>
@@ -344,7 +344,7 @@ export function ProductDetailView({
     </section>
 
     {relatedProducts.length > 0 ? (
-      <div className="mt-16 border-t border-[var(--color-line)] pt-12 md:mt-24 md:pt-16">
+      <div className="mt-16 border-t border-[var(--color-line)] pt-12 lg:mt-24 lg:pt-16">
         <Kicker tone="accent">Complete the Look</Kicker>
         <SectionHeading size="lg" className="mt-2">
           Pair It With
@@ -362,7 +362,7 @@ export function ProductDetailView({
         </ScrollCarousel>
       </div>
     ) : null}
-    <div aria-hidden="true" className="h-[calc(5rem+env(safe-area-inset-bottom))] md:hidden" />
+    <div aria-hidden="true" className="h-[calc(5rem+env(safe-area-inset-bottom))] lg:hidden" />
     </>
   );
 }

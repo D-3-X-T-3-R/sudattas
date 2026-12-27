@@ -395,7 +395,7 @@ export default function BagPage() {
     <div className="w-full min-w-0 bg-[var(--background)] text-[var(--foreground)] lg:min-h-screen">
       <main
         className={cn(
-          "mx-auto w-full max-w-[1600px] px-[var(--gutter-mobile)] pt-3 md:px-[var(--gutter-tablet)] md:pt-4 lg:pb-14",
+          "mx-auto w-full max-w-[1600px] px-[var(--gutter-mobile)] pt-3 lg:px-[var(--gutter-tablet)] lg:pt-4 lg:pb-14",
           cartLines.length > 0 && "max-lg:pb-[calc(7rem+env(safe-area-inset-bottom))]"
         )}
       >
@@ -404,16 +404,16 @@ export default function BagPage() {
           <BagEmptyState />
         ) : (
           <>
-            <SectionHeader title="Review Your Selection" className="pb-4 md:pb-5" />
+            <SectionHeader title="Review Your Selection" className="pb-4 lg:pb-5" />
 
-            <div className="mt-6 grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_400px]">
+            <div className="mt-6 grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_400px]">
               <div className="space-y-4">
-                <section className="rounded-lg border border-[var(--color-line)] bg-[var(--color-surface)] p-4 shadow-[var(--shadow-subtle)] md:p-6">
+                <section className="rounded-lg border border-[var(--color-line)] bg-[var(--color-surface)] p-4 shadow-[var(--shadow-subtle)] lg:p-6">
                   <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[var(--color-muted)]">
                     Delivery & Payment
                   </p>
 
-                  <div className="mt-3 flex flex-col gap-3 border-b border-[var(--color-line)] pb-4 sm:flex-row sm:items-start sm:justify-between">
+                  <div className="mt-3 flex flex-col gap-3 border-b border-[var(--color-line)] pb-4 lg:flex-row lg:items-start lg:justify-between">
                     <div className="min-w-0 flex-1">
                       {status === "loading" || (addressesLoading && addresses.length === 0) ? <RowsSkeleton label="Loading delivery address" rows={1} /> : <>
                       <p className="text-sm leading-relaxed text-[var(--color-ink)] lg:hidden">
@@ -467,14 +467,14 @@ export default function BagPage() {
                     <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-[var(--color-muted)]">
                       Payment Mode
                     </p>
-                    <div className="mt-2 inline-flex w-full gap-1 rounded-full border border-[var(--color-line)] bg-[var(--color-surface-soft)] p-1 sm:w-auto">
+                    <div className="mt-2 inline-flex w-full gap-1 rounded-full border border-[var(--color-line)] bg-[var(--color-surface-soft)] p-1 lg:w-auto">
                       <button
                         type="button"
                         disabled={paymentLoading}
                         onClick={() => setPaymentMode("prepaid")}
                         aria-pressed={paymentMode === "prepaid"}
                         className={cn(
-                          "flex-1 rounded-full px-4 py-2 text-[11px] font-semibold uppercase tracking-[0.14em] transition-colors disabled:opacity-50 sm:flex-none",
+                          "flex-1 rounded-full px-4 py-2 text-[11px] font-semibold uppercase tracking-[0.14em] transition-colors disabled:opacity-50 lg:flex-none",
                           paymentMode === "prepaid"
                             ? "bg-[var(--color-green)] text-white shadow-[var(--shadow-subtle)]"
                             : "text-[var(--color-muted)] hover:text-[var(--color-ink)]"
@@ -488,7 +488,7 @@ export default function BagPage() {
                         onClick={() => setPaymentMode("cod")}
                         aria-pressed={paymentMode === "cod"}
                         className={cn(
-                          "flex-1 rounded-full px-4 py-2 text-[11px] font-semibold uppercase tracking-[0.14em] transition-colors disabled:opacity-50 sm:flex-none",
+                          "flex-1 rounded-full px-4 py-2 text-[11px] font-semibold uppercase tracking-[0.14em] transition-colors disabled:opacity-50 lg:flex-none",
                           paymentMode === "cod"
                             ? "bg-[var(--color-green)] text-white shadow-[var(--shadow-subtle)]"
                             : "text-[var(--color-muted)] hover:text-[var(--color-ink)]"
@@ -634,8 +634,8 @@ export default function BagPage() {
               void handleSaveAddress();
             }}
           >
-            <div className="grid gap-3 sm:grid-cols-2">
-              <div className="sm:col-span-2">
+            <div className="grid gap-3 lg:grid-cols-2">
+              <div className="lg:col-span-2">
                 <label htmlFor="bag-address-recipient-name" className="mb-1 block text-xs font-medium text-[#615A50]">
                   Full name
                 </label>
@@ -651,7 +651,7 @@ export default function BagPage() {
                   className="h-10 w-full rounded-lg border border-[var(--color-green)]/20 px-3 text-sm"
                 />
               </div>
-              <div className="sm:col-span-2">
+              <div className="lg:col-span-2">
                 <label htmlFor="bag-address-phone" className="mb-1 block text-xs font-medium text-[#615A50]">
                   Phone
                 </label>
@@ -667,7 +667,7 @@ export default function BagPage() {
                   className="h-10 w-full rounded-lg border border-[var(--color-green)]/20 px-3 text-sm"
                 />
               </div>
-              <div className="sm:col-span-2">
+              <div className="lg:col-span-2">
                 <label htmlFor="bag-address-line1" className="mb-1 block text-xs font-medium text-[#615A50]">
                   Address line
                 </label>
@@ -682,7 +682,7 @@ export default function BagPage() {
                   className="h-10 w-full rounded-lg border border-[var(--color-green)]/20 px-3 text-sm"
                 />
               </div>
-              <div className="sm:col-span-2">
+              <div className="lg:col-span-2">
                 <label htmlFor="bag-address-line2" className="mb-1 block text-xs font-medium text-[#615A50]">
                   Apartment / house (optional)
                 </label>

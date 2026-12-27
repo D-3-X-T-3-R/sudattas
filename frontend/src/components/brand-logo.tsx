@@ -3,18 +3,19 @@
 import Image from "next/image";
 import Link from "next/link";
 import { BRAND_LOGO_IMAGE } from "@/lib/brand-logo";
+import { cn } from "@/lib/utils";
 
 const logoMask = `url("${BRAND_LOGO_IMAGE.src}") center / 100% 100% no-repeat`;
 
 export function BrandLogo({ className, footer = false }: { className?: string; footer?: boolean }) {
   return (
-    <Link href="/" aria-label="Sudatta's home" className={className}>
+    <Link href="/" aria-label="Sudatta's home" className={footer ? className : cn("inline-flex min-h-11 items-center", className)}>
       <span className={footer ? "metallic-logo relative block w-72 max-w-full" : "metallic-logo relative block w-fit"}>
       <Image
         {...BRAND_LOGO_IMAGE}
         alt="Sudatta's Designer Boutique"
         unoptimized
-        className={footer ? "h-auto w-full object-contain" : "h-12 w-auto object-contain lg:h-16"}
+        className={footer ? "h-auto w-full object-contain" : "h-[var(--header-logo-height,3rem)] w-auto object-contain"}
       />
         <span aria-hidden="true" className="brand-logo-shimmer"
           style={{

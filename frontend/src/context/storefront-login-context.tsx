@@ -57,9 +57,9 @@ function StorefrontLoginDialog({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
-        className="max-w-sm max-md:!border-[var(--color-gold)] max-md:!bg-[var(--color-green)]"
-        contentClassName="flex flex-col items-center px-8 py-10 text-center sm:px-10"
-        headerClassName="max-md:hidden"
+        className="max-w-sm max-lg:!border-[var(--color-gold)] max-lg:!bg-[var(--color-green)]"
+        contentClassName="flex flex-col items-center px-8 py-10 text-center lg:px-10"
+        headerClassName="max-lg:hidden"
         aria-describedby="login-dialog-desc"
       >
         <div className="flex w-full justify-center">
@@ -68,19 +68,19 @@ function StorefrontLoginDialog({
             alt="Sudatta's Designer Boutique"
             priority
             unoptimized
-            className="h-auto w-64 max-w-full object-contain md:w-48"
+            className="h-auto w-64 max-w-full object-contain lg:w-48"
           />
         </div>
 
         <Kicker tone="accent" className="mt-7">
           Welcome
         </Kicker>
-        <SectionHeading className="mt-2 text-[1.6rem] leading-tight max-md:text-[#F6F3EA] md:text-[1.85rem]">
+        <SectionHeading className="mt-2 text-[1.6rem] leading-tight max-lg:text-[#F6F3EA] lg:text-[1.85rem]">
           Sign in to continue
         </SectionHeading>
         <p
           id="login-dialog-desc"
-          className="mt-3 max-w-[26rem] text-sm leading-relaxed text-[var(--color-muted)] max-md:text-[#F6F3EA]/80"
+          className="mt-3 max-w-[26rem] text-sm leading-relaxed text-[var(--color-muted)] max-lg:text-[#F6F3EA]/80"
         >
           Sign in with Google to track orders, save your wishlist, and check out faster.
         </p>
@@ -97,7 +97,7 @@ function StorefrontLoginDialog({
           Continue with Google
         </Button>
 
-        <p className="mt-6 text-xs leading-relaxed text-[var(--color-muted)] max-md:text-[#F6F3EA]/70">
+        <p className="mt-6 text-xs leading-relaxed text-[var(--color-muted)] max-lg:text-[#F6F3EA]/70">
           By continuing, you agree to Sudatta&apos;s Terms and Privacy Policy.
         </p>
       </DialogContent>

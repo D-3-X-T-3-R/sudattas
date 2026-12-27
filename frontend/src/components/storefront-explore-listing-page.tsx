@@ -30,7 +30,7 @@ export function StorefrontExploreListingPage({ discovery }: { discovery?: React.
       <h1 className="sr-only">Explore Sudatta&apos;s Collections</h1>
       {catalog.productsError && !catalog.productsBannerDismissed ? (
         <div className="border-b border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
-          <div className="mx-auto flex max-w-[var(--container-max)] items-start justify-between gap-3 px-[var(--gutter-mobile)] md:px-[var(--gutter-tablet)]">
+          <div className="mx-auto flex max-w-[var(--container-max)] items-start justify-between gap-3 px-[var(--gutter-mobile)] lg:px-[var(--gutter-tablet)]">
             <p className="min-w-0">
               <strong>Catalog temporarily unavailable.</strong> We could not load products right
               now. {catalog.productsError}

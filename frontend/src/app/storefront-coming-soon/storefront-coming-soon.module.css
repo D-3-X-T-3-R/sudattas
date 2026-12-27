@@ -13,7 +13,7 @@
 .page::after {
   content: "";
   position: absolute;
-  inset: clamp(1rem, 3vw, 2.5rem);
+  inset: clamp(0.75rem, 3vw, 2.5rem);
   z-index: 3;
   border: 1px solid rgba(var(--color-gold-rgb), 0.35);
   pointer-events: none;
@@ -44,7 +44,7 @@
   margin-top: 0.6rem;
   color: var(--color-on-deep);
   font-family: var(--font-display), serif;
-  font-size: 3.1rem;
+  font-size: clamp(3.1rem, 8vw, 4.85rem);
   font-weight: 500;
   letter-spacing: 0;
   line-height: 0.96;
@@ -94,34 +94,13 @@
   }
 }
 
-@media (max-width: 640px) {
-  .page::after {
-    inset: 0.75rem;
-  }
-
-  .content {
-    padding-inline: 0.8rem;
-  }
-
-}
-
-@media (min-width: 768px) {
+@media (min-width: 64rem) {
   .heading {
-    font-size: 4.85rem;
+    font-size: clamp(4.85rem, 6vw, 6.25rem);
   }
 
   .body {
-    font-size: 1.08rem;
-  }
-}
-
-@media (min-width: 1180px) {
-  .heading {
-    font-size: 6.25rem;
-  }
-
-  .body {
-    font-size: 1.15rem;
+    font-size: clamp(1.08rem, 1.2vw, 1.15rem);
   }
 }
 

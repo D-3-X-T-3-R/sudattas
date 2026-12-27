@@ -28,9 +28,9 @@ export function Section({
     <section
       id={id}
       className={cn(
-        compact ? "pt-6 md:pt-10" : "pt-10 md:pt-16",
-        !fullWidth && "mx-auto w-full max-w-[var(--container-max)] px-[var(--gutter-mobile)] md:px-[var(--gutter-tablet)]",
-        soft && "rounded-lg border border-[var(--color-line)] bg-[var(--color-surface)] p-4 md:p-6",
+        compact ? "pt-6 lg:pt-10" : "pt-10 lg:pt-16",
+        !fullWidth && "mx-auto w-full max-w-[var(--container-max)] px-[var(--gutter-mobile)] lg:px-[var(--gutter-tablet)]",
+        soft && "rounded-lg border border-[var(--color-line)] bg-[var(--color-surface)] p-4 lg:p-6",
         className
       )}
     >

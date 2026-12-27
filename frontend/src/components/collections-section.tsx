@@ -1,6 +1,5 @@
 "use client";
 
-import { useState } from "react";
 import { ResponsiveCardRow } from "@/components/ui/responsive-card-row";
 import Image from "next/image";
 import { AnimatePresence, motion } from "framer-motion";
@@ -32,18 +31,18 @@ type MoodCardVariant = "sm" | "md" | "feature";
 const moodCard = {
   sm: {
     media: "aspect-[2/3]",
-    panel: "p-3.5 md:p-4",
-    title: "text-[1.08rem] md:text-[1.3rem]",
+    panel: "p-3.5 lg:p-4",
+    title: "text-[clamp(0.875rem,calc(0.25rem_+_7cqi),1.3rem)]",
   },
   md: {
     media: "aspect-[2/3]",
-    panel: "p-3.5 md:p-4",
-    title: "text-[1.1rem] md:text-[1.45rem]",
+    panel: "p-3.5 lg:p-4",
+    title: "text-[clamp(0.875rem,calc(0.25rem_+_7cqi),1.45rem)]",
   },
   feature: {
     media: "aspect-[2/3]",
-    panel: "p-3.5 md:p-5",
-    title: "text-[1.1rem] md:text-[1.55rem]",
+    panel: "p-3.5 lg:p-5",
+    title: "text-[clamp(0.875rem,calc(0.25rem_+_7cqi),1.55rem)]",
   },
 } as const;
 
@@ -78,7 +77,7 @@ export function CollectionCard({
         goTo("shop", reduceMotion);
       }}
       className={cn(
-        "group h-full w-full overflow-hidden rounded-lg border border-[var(--color-line)] bg-[var(--color-surface)] text-left shadow-[var(--shadow-subtle)]",
+        "group h-full w-full [container-type:inline-size] overflow-hidden rounded-lg border border-[var(--color-line)] bg-[var(--color-surface)] text-left shadow-[var(--shadow-subtle)]",
         variant === "feature" && "border-[var(--color-line-strong)] shadow-[var(--shadow-soft)]"
       )}
     >
@@ -89,14 +88,14 @@ export function CollectionCard({
           width={800}
           height={1200}
           className="absolute inset-0 h-full w-full object-cover transition duration-500 ease-out group-hover:scale-[1.03]"
-          sizes="(max-width: 1023px) 50vw, 33vw"
+          sizes="(width < 64rem) 50vw, 33vw"
           loading="lazy"
         />
       </div>
       <div className={cn("border-t border-[var(--color-line)]", tone.panel)}>
         <p
           className={cn(
-            "overflow-hidden font-display leading-[1.15] text-[var(--color-ink)]",
+            "min-h-[2.3em] overflow-hidden break-words font-display leading-[1.15] text-[var(--color-ink)]",
             tone.title
           )}
           style={{ display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical" }}
@@ -114,8 +113,6 @@ export function CollectionsSection({
   onPickMood,
   reduceMotion = false,
 }: CollectionsSectionProps) {
-  const [showAll, setShowAll] = useState(false);
-
   const allMoodItems: DisplayCollection[] = moods.map((m) => ({
     key: m.moodName,
     blurb: m.moodName,
@@ -135,23 +132,12 @@ export function CollectionsSection({
   if (displayCollections.length === 0) return null;
 
   return (
-    <Section id="collections" compact className="relative z-0 bg-[var(--background)] pt-4 md:pt-6">
+    <Section id="collections" compact className="relative z-0 bg-[var(--background)] pt-4 lg:pt-6">
       <ScrollReveal>
         <SectionHeader
           title="Signature Moods & Collections"
           centered
-          className="pb-4 md:pb-5"
-          action={
-            moods.length > 6 ? (
-              <button
-                type="button"
-                onClick={() => setShowAll((v) => !v)}
-                className="hidden text-[11px] font-semibold uppercase tracking-[0.16em] text-[var(--color-green)] hover:text-[var(--color-gold)] md:max-lg:inline-flex"
-              >
-                {showAll ? "Show Less" : "View All"}
-              </button>
-            ) : null
-          }
+          className="pb-4 lg:pb-5"
         />
       </ScrollReveal>
 
@@ -164,7 +150,7 @@ export function CollectionsSection({
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: 10 }}
               transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
-              className={`h-full min-w-0 shrink-0 basis-[calc((100%-0.75rem)/2)] snap-start md:basis-auto ${idx >= 6 && (!showAll || moods.length === 0) ? "md:max-lg:hidden" : ""}`}
+              className="h-full"
             >
               <CollectionCard
                 c={item}

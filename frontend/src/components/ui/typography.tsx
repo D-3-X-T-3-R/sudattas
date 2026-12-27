@@ -12,8 +12,8 @@ const heroHeadingVariants = cva(
         playfair: "font-display font-semibold",
       },
       size: {
-        default: "text-[2.5rem] sm:text-[3.4rem] md:text-[4.5rem] lg:text-[5.25rem]",
-        sm: "text-[2rem] sm:text-[2.6rem] md:text-[3.4rem] lg:text-[3.9rem]",
+        default: "text-[length:var(--fluid-hero,2.5rem)] lg:text-[length:var(--fluid-hero,5.25rem)]",
+        sm: "text-[length:var(--fluid-hero-sm,2rem)] lg:text-[length:var(--fluid-hero-sm,3.9rem)]",
       },
       inverse: {
         true: "text-[var(--color-on-deep)]",
@@ -55,8 +55,8 @@ const sectionHeadingVariants = cva(
   {
     variants: {
       size: {
-        default: "text-[1.9rem] md:text-[2.4rem] lg:text-[2.65rem]",
-        lg: "text-[2.2rem] md:text-[2.75rem] lg:text-[3.25rem]",
+        default: "text-[length:var(--fluid-section,1.9rem)] lg:text-[length:var(--fluid-section,2.65rem)]",
+        lg: "text-[length:var(--fluid-section-lg,2.2rem)] lg:text-[length:var(--fluid-section-lg,3.25rem)]",
       },
       inverse: {
         true: "text-[var(--color-on-deep)]",

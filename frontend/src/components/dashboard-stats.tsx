@@ -80,7 +80,7 @@ export function DashboardStats() {
 
   if (isLoading) {
     return (
-      <StatsSkeleton count={ORDER_STATS_CONFIG.length + EXTRA_STATS_CONFIG.length} className="md:grid-cols-4" />
+      <StatsSkeleton count={ORDER_STATS_CONFIG.length + EXTRA_STATS_CONFIG.length} className="lg:grid-cols-2 xl:grid-cols-4" />
     );
   }
 
@@ -94,7 +94,7 @@ export function DashboardStats() {
   }
 
   return (
-    <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
+    <div className="grid grid-cols-2 gap-4 xl:grid-cols-4">
       {ORDER_STATS_CONFIG.map(({ key, label, icon: Icon, href }) => (
         <StatCard key={key} label={label} value={counts[key]} Icon={Icon} href={href} />
       ))}

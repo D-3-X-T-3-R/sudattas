@@ -103,8 +103,8 @@ export default function WishlistPage() {
   );
 
   return (
-    <PageShell containerClassName="pt-3 md:pt-4 lg:pb-14">
-      <SectionHeader headingAs="h1" title="Saved Favourites" className="pb-3 md:pb-4" />
+    <PageShell containerClassName="pt-3 lg:pt-4 lg:pb-14">
+      <SectionHeader headingAs="h1" title="Saved Favourites" className="pb-3 lg:pb-4" />
 
       <div className="mt-5">
         {loading ? (

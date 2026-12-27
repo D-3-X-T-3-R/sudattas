@@ -32,8 +32,8 @@ function MenuSubmenu({ label, reduceMotion, children }: { label: string; reduceM
   return (
     <div className="border-b border-[var(--color-line)]">
       <button type="button" aria-expanded={expanded} aria-controls={panelId} onClick={() => setExpanded((value) => !value)} className="flex min-h-[3.45rem] w-full items-center justify-between py-3.5 text-left">
-        <span className="font-display text-[1.18rem] leading-tight text-[var(--color-green)]">{label}</span>
-        <ChevronRight aria-hidden="true" className="h-4 w-4 text-[var(--color-gold)] transition-transform duration-300 motion-reduce:transition-none" style={{ transform: expanded ? "rotate(90deg)" : "rotate(0deg)", transitionDuration: reduceMotion ? "0s" : undefined }} />
+        <span className="font-display text-[clamp(1rem,calc(0.5rem_+_2vw),1.375rem)] leading-tight text-[var(--color-green)]">{label}</span>
+        <ChevronRight aria-hidden="true" className="size-[calc(var(--utility-icon-size)*0.75)] shrink-0 text-[var(--color-gold)] transition-transform duration-300 motion-reduce:transition-none" style={{ transform: expanded ? "rotate(90deg)" : "rotate(0deg)", transitionDuration: reduceMotion ? "0s" : undefined }} />
       </button>
       <motion.div id={panelId} initial={false} animate={{ height: expanded ? "auto" : 0, opacity: expanded ? 1 : 0 }} transition={{ duration: reduceMotion ? 0 : 0.26, ease: [0.22, 1, 0.36, 1] }} className="overflow-hidden" inert={!expanded} aria-hidden={!expanded}>
         {children}
@@ -98,7 +98,7 @@ export function MenuDrawer({
       side="left"
       className="w-[86vw] max-w-[21rem] border-[var(--color-line)] bg-[var(--color-surface)] shadow-[18px_0_44px_rgba(45,42,38,0.12)]"
       overlayClassName="z-[45] bg-[var(--color-green)]/18 backdrop-blur-[1px]"
-      bodyClassName="px-5 pb-8 pt-[calc(5.75rem+env(safe-area-inset-top))]"
+      bodyClassName="px-5 pb-8 pt-[calc(var(--site-header-h)_+_clamp(0.5rem,1.5vw,1rem))]"
     >
       <div className="flex h-full flex-col">
         <nav className="border-y border-[var(--color-line)]" aria-label="Mobile menu">
@@ -110,10 +110,10 @@ export function MenuDrawer({
                 onClick={onClose}
                 className="group flex min-h-[3.45rem] w-full items-center justify-between border-b border-[var(--color-line)] py-3.5 text-left last:border-b-0"
               >
-                <span className="font-display text-[1.18rem] leading-tight text-[var(--color-green)]">
+                <span className="font-display text-[clamp(1rem,calc(0.5rem_+_2vw),1.375rem)] leading-tight text-[var(--color-green)]">
                   {x.label}
                 </span>
-                <ChevronRight className="h-4 w-4 text-[var(--color-gold)] opacity-65 transition-transform group-hover:translate-x-0.5 group-hover:opacity-100" />
+                <ChevronRight className="size-[calc(var(--utility-icon-size)*0.75)] shrink-0 text-[var(--color-gold)] opacity-65 transition-transform group-hover:translate-x-0.5 group-hover:opacity-100" />
               </Link>
             ) : x.goToId === "category-collections" || x.goToId === "collections" ? (
               <MenuSubmenu key={x.label} label={x.label} reduceMotion={reduceMotion}>
@@ -148,10 +148,10 @@ export function MenuDrawer({
                 }}
                 className="group flex min-h-[3.45rem] w-full items-center justify-between border-b border-[var(--color-line)] py-3.5 text-left last:border-b-0"
               >
-                <span className="font-display text-[1.18rem] leading-tight text-[var(--color-green)]">
+                <span className="font-display text-[clamp(1rem,calc(0.5rem_+_2vw),1.375rem)] leading-tight text-[var(--color-green)]">
                   {x.label}
                 </span>
-                <ChevronRight className="h-4 w-4 text-[var(--color-gold)] opacity-65 transition-transform group-hover:translate-x-0.5 group-hover:opacity-100" />
+                <ChevronRight className="size-[calc(var(--utility-icon-size)*0.75)] shrink-0 text-[var(--color-gold)] opacity-65 transition-transform group-hover:translate-x-0.5 group-hover:opacity-100" />
               </button>
             )
           )}

@@ -25,7 +25,7 @@ const SUPPORT_CARDS = [
 
 export default function ContactSupportPage() {
   return (
-    <PageShell containerClassName="py-8 md:py-10">
+    <PageShell containerClassName="py-8 lg:py-10">
       <SectionHeader headingAs="h1"
         label="Contact Support"
         title="Contact us for order and styling help."
@@ -33,9 +33,9 @@ export default function ContactSupportPage() {
         className="max-w-4xl"
       />
 
-      <div className="mt-8 grid gap-4 sm:grid-cols-2">
+      <div className="mt-8 grid gap-4 lg:grid-cols-2">
         {SUPPORT_CARDS.map((card) => (
-          <div key={card.heading} className="rounded-[var(--radius-md)] border border-[var(--color-line)] bg-[var(--color-surface-soft)] p-5 md:p-6">
+          <div key={card.heading} className="rounded-[var(--radius-md)] border border-[var(--color-line)] bg-[var(--color-surface-soft)] p-5 lg:p-6">
             <h2 className="text-[11px] font-semibold uppercase tracking-[0.24em] text-[var(--color-accent-gold)]">
               {card.heading}
             </h2>
@@ -44,7 +44,7 @@ export default function ContactSupportPage() {
         ))}
       </div>
 
-      <div className="mt-8 flex flex-col gap-3 border-t border-[var(--color-line)] pt-8 sm:flex-row">
+      <div className="mt-8 flex flex-col gap-3 border-t border-[var(--color-line)] pt-8 lg:flex-row">
         <Link
           href="/profile"
           data-button-press

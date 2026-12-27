@@ -154,7 +154,7 @@ function WishlistCard({
             alt={p.imageAlt || p.name}
             fill
             className="object-cover transition-transform duration-500 ease-out group-hover:scale-[1.04]"
-            sizes="(max-width: 1023px) 50vw, (max-width: 1449px) 33vw, 480px"
+            sizes="(width < 64rem) 50vw, min(33vw, 480px)"
             unoptimized={bypassProductImageOptimization(p.image)}
           />
         </Link>
@@ -168,11 +168,11 @@ function WishlistCard({
         </button>
       </div>
 
-      <div className="mt-3 flex items-start justify-between gap-3 sm:mt-4">
+      <div className="mt-3 flex items-start justify-between gap-3 lg:mt-4">
         <Link href={productPath(p)} className="min-w-0">
-          <h3 className="line-clamp-2 break-words font-sans font-normal text-[1.05rem] leading-snug text-[var(--color-green)] sm:text-xl">{p.name}</h3>
+          <h3 className="line-clamp-2 break-words font-sans font-normal text-[1.05rem] leading-snug text-[var(--color-green)] lg:text-xl">{p.name}</h3>
         </Link>
-        <p className="whitespace-nowrap pt-0.5 font-sans text-sm font-semibold text-[var(--color-green)] sm:text-base">{priceLabel}</p>
+        <p className="whitespace-nowrap pt-0.5 font-sans text-sm font-semibold text-[var(--color-green)] lg:text-base">{priceLabel}</p>
       </div>
 
       <div className="mt-3">
@@ -265,7 +265,7 @@ export function WishlistGrid({
         onConfirm={confirmSizeAndAdd}
       />
 
-      <div className="grid grid-cols-2 gap-4 md:gap-5 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-4 lg:gap-5 lg:grid-cols-4">
         {products.map((p) => (
           <WishlistCard key={p.id} p={p} onRemove={onRemove} onMoveToBag={handleMoveClick} />
         ))}

@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { ProductDetailView } from "@/components/product-detail-view";
 import { useStorefront } from "@/context/storefront-context";
 import { finishProductPageTransition, leaveProductPageWithTransition } from "@/lib/product-page-transition";
+import { isDesktopViewport } from "@/lib/breakpoints";
 
 interface ProductPageClientProps {
   product: import("@/lib/schemas").Product;
@@ -25,7 +26,7 @@ export function ProductPageClient({ product, sizes, relatedProducts }: ProductPa
   }, [product.id]);
 
   const goBack = () => {
-    if (window.innerWidth >= 768) {
+    if (isDesktopViewport()) {
       router.back();
       return;
     }
@@ -37,11 +38,11 @@ export function ProductPageClient({ product, sizes, relatedProducts }: ProductPa
 
   return (
     <main className={`bg-[var(--background)] text-[var(--color-ink)] transition-opacity duration-300 lg:min-h-screen ${leaving ? "opacity-0" : "animate-pdp-page-enter opacity-100"}`}>
-      <div className="mx-auto min-w-0 max-w-[var(--container-max)] px-[var(--gutter-mobile)] py-3 md:px-[var(--gutter-tablet)] md:py-8">
+      <div className="mx-auto min-w-0 max-w-[var(--container-max)] px-[var(--gutter-mobile)] py-3 lg:px-[var(--gutter-tablet)] lg:py-8">
         <Button
           variant="ghost"
           size="sm"
-          className="mb-2 -ml-1 text-[var(--color-muted)] hover:text-[var(--color-green)] md:mb-4"
+          className="mb-2 -ml-1 text-[var(--color-muted)] hover:text-[var(--color-green)] lg:mb-4"
           onClick={goBack}
         >
           <ArrowLeft className="h-4 w-4" />

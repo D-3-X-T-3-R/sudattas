@@ -73,7 +73,7 @@ export default async function RootLayout({
         />}
       </head>
       <body
-        className={`${playfair.variable} ${sans.variable} ${allura.variable} font-sans antialiased bg-[var(--background)] text-[var(--foreground)] [--storefront-max-width:1920px] min-[1920px]:has-[[data-storefront-header]]:[--storefront-gutter:calc((100%-var(--storefront-max-width))/2)]`}
+        className={`${playfair.variable} ${sans.variable} ${allura.variable} font-sans antialiased bg-[var(--background)] text-[var(--foreground)] [--storefront-max-width:1920px] has-[[data-storefront-header]]:[--storefront-gutter:max(0px,calc((100%-var(--storefront-max-width))/2))]`}
       >
         <div className="storefront-root min-h-dvh w-full min-w-0">
           <EdgeSwipeBack />

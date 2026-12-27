@@ -15,7 +15,7 @@ export function BagSelectionHeader({
   onToggleAll,
 }: BagSelectionHeaderProps) {
   return (
-    <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[var(--color-line)] bg-[var(--color-surface)] p-3 shadow-none md:shadow-[var(--shadow-subtle)]">
+    <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[var(--color-line)] bg-[var(--color-surface)] p-3 shadow-none lg:shadow-[var(--shadow-subtle)]">
       <div>
         <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-[var(--color-muted)]">
           Selected Pieces

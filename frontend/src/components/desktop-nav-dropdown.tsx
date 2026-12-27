@@ -71,9 +71,9 @@ export function DesktopNavDropdown({ kind, navigate }: {
             requestAnimationFrame(() => root.current?.querySelector<HTMLElement>("[data-dropdown-panel] a, [data-dropdown-panel] button")?.focus());
           }
         }}
-        className="flex items-center gap-1 whitespace-nowrap px-0.5 py-1 text-[17px] font-semibold uppercase tracking-[0.1em] text-[var(--color-gold)] hover:text-[var(--color-gold-soft)]"
+        className="flex min-h-11 min-w-11 items-center justify-center gap-[0.25em] whitespace-nowrap px-[0.125em] py-[0.25em] text-[length:var(--header-nav-font)] font-semibold uppercase tracking-[0.1em] text-[var(--color-gold)] hover:text-[var(--color-gold-soft)]"
       >
-        {label}<ChevronDown aria-hidden="true" size={14} className={`transition-transform duration-[400ms] ease-in-out motion-reduce:transition-none ${open ? "rotate-180" : "rotate-0"}`} />
+        {label}<ChevronDown aria-hidden="true" className={`size-[calc(var(--header-icon-size)*0.65)] shrink-0 transition-transform duration-[400ms] ease-in-out motion-reduce:transition-none ${open ? "rotate-180" : "rotate-0"}`} />
       </button>
       <motion.div id={panelId} data-dropdown-panel inert={!open} aria-hidden={!open}
         initial={false}
@@ -92,7 +92,7 @@ export function DesktopNavDropdown({ kind, navigate }: {
               .map((item) => <li key={item.categoryId}><Link className={itemClass} onClick={close} href={`/collections/${encodeURIComponent(item.name.trim().toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, ""))}`}>{item.name}</Link></li>)
             : (filters.data?.moods ?? []).map((item) => <li key={item.moodId}><button type="button" className={itemClass} onClick={() => { close(); setPendingHomeMood(item.moodId); navigate("shop"); }}>{item.moodName}</button></li>)}
         </ul>
-          <button type="button" className={`${itemClass} ml-auto shrink-0 font-semibold`} onClick={() => { close(); navigate(kind === "categories" ? "category-collections" : "collections"); }}><span className="inline-flex items-center gap-2">View all {kind}<ArrowRight aria-hidden="true" size={16} /></span></button>
+          <button type="button" className={`${itemClass} ml-auto shrink-0 font-semibold`} onClick={() => { close(); navigate(kind === "categories" ? "category-collections" : "collections"); }}><span className="inline-flex items-center gap-2">View all {kind}<ArrowRight aria-hidden="true" className="size-[calc(var(--header-icon-size)*0.75)] shrink-0" /></span></button>
           </div>
         </motion.div>}
       </motion.div>

@@ -33,43 +33,43 @@ const CHAPTERS = [
 
 export function JournalPageContent() {
   return (
-    <PageShell wide containerClassName="py-10 md:py-16">
+    <PageShell wide containerClassName="py-10 lg:py-16">
       <div className="mx-auto max-w-2xl text-center">
         <Kicker tone="accent">The Journal</Kicker>
         <HeroHeading size="sm" className="mt-4">
           The journey of Sudatta&apos;s
         </HeroHeading>
-        <p className="mt-4 text-sm leading-relaxed text-[var(--color-muted)] sm:text-base">
+        <p className="mt-4 text-sm leading-relaxed text-[var(--color-muted)] lg:text-base">
           A look behind the loom: the people, the process, and the story still being written.
         </p>
       </div>
 
-      <div className="mt-16 flex flex-col gap-16 overflow-x-clip md:mt-24 md:gap-28">
+      <div className="mt-16 flex flex-col gap-16 overflow-x-clip lg:mt-24 lg:gap-28">
         {CHAPTERS.map((chapter, i) => {
           const reverse = i % 2 === 1;
           return (
-            <div key={chapter.title} className="grid items-center gap-8 md:grid-cols-2 md:gap-16">
-              <ScrollReveal direction={reverse ? "right" : "left"} className={cn(reverse && "md:order-2")}>
+            <div key={chapter.title} className="grid items-center gap-8 lg:grid-cols-2 lg:gap-16">
+              <ScrollReveal direction={reverse ? "right" : "left"} className={cn(reverse && "lg:order-2")}>
                 <div className="relative aspect-[4/5] w-full overflow-hidden rounded-lg border border-[var(--color-line)]">
                   <Image
                     src={chapter.image}
                     alt={chapter.alt}
                     fill
                     className="object-cover"
-                    sizes="(max-width: 768px) 100vw, 50vw"
+                    sizes="(width < 64rem) 100vw, 50vw"
                   />
                 </div>
               </ScrollReveal>
               <ScrollReveal
                 direction={reverse ? "left" : "right"}
                 delay={0.1}
-                className={cn(reverse && "md:order-1")}
+                className={cn(reverse && "lg:order-1")}
               >
                 <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[var(--color-gold)]">
                   {chapter.eyebrow}
                 </p>
                 <SectionHeading className="mt-3">{chapter.title}</SectionHeading>
-                <p className="mt-4 max-w-md text-sm leading-relaxed text-[var(--color-muted)] sm:text-base">
+                <p className="mt-4 max-w-md text-sm leading-relaxed text-[var(--color-muted)] lg:text-base">
                   {chapter.body}
                 </p>
               </ScrollReveal>

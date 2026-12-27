@@ -117,7 +117,7 @@ export function OrderSummaryPanel({
         <GoldDivider />
         <div className="mt-4 flex items-center justify-between">
           <span className="text-sm font-semibold uppercase tracking-[0.12em] text-[var(--color-ink)]">Total</span>
-          <span className="font-sans text-xl font-semibold text-[var(--color-green)] md:text-2xl">
+          <span className="font-sans text-xl font-semibold text-[var(--color-green)] lg:text-2xl">
             {INR.format(totalAmount)}
           </span>
         </div>

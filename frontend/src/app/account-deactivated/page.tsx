@@ -39,7 +39,7 @@ export default function AccountDeactivatedPage() {
   }, []);
 
   return (
-    <PageShell containerClassName="py-8 md:py-10">
+    <PageShell containerClassName="py-8 lg:py-10">
       <SectionHeader
         label="Account Status"
         title="This account has been deactivated."
@@ -47,7 +47,7 @@ export default function AccountDeactivatedPage() {
         className="max-w-4xl"
       />
 
-      <div className="mt-8 rounded-[var(--radius-md)] border border-[var(--color-line)] bg-[var(--color-surface-soft)] p-5 md:p-6">
+      <div className="mt-8 rounded-[var(--radius-md)] border border-[var(--color-line)] bg-[var(--color-surface-soft)] p-5 lg:p-6">
         <h2 className="text-[11px] font-semibold uppercase tracking-[0.24em] text-[var(--color-accent-gold)]">
           Contact support
         </h2>
@@ -63,7 +63,7 @@ export default function AccountDeactivatedPage() {
         </p>
       </div>
 
-      <div className="mt-8 flex flex-col gap-3 border-t border-[var(--color-line)] pt-8 sm:flex-row">
+      <div className="mt-8 flex flex-col gap-3 border-t border-[var(--color-line)] pt-8 lg:flex-row">
         <button
           type="button"
           onClick={() => void refreshStatus()}

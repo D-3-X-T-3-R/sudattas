@@ -54,11 +54,11 @@ export function BagLineCard({
       exit={reduceMotion ? { opacity: 0 } : { opacity: 0, y: 8 }}
       transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
       className={cn(
-        "relative rounded-lg border border-[var(--color-line)] bg-[var(--color-surface)] p-2.5 shadow-[var(--shadow-subtle)] md:p-4",
+        "relative rounded-lg border border-[var(--color-line)] bg-[var(--color-surface)] p-2.5 shadow-[var(--shadow-subtle)] lg:p-4",
         isSizeMenuOpen ? "z-20 overflow-visible" : "z-0 overflow-hidden"
       )}
     >
-      <div className="grid grid-cols-[5.5rem_minmax(0,1fr)] gap-3 md:grid-cols-[140px_minmax(0,1fr)] md:gap-4 md:pr-8">
+      <div className="grid grid-cols-[5.5rem_minmax(0,1fr)] gap-3 lg:grid-cols-[140px_minmax(0,1fr)] lg:gap-4 lg:pr-8">
         <Link
           href={productPath(product)}
           className="block aspect-[2/3] w-full overflow-hidden rounded-[var(--radius-md)] border border-[var(--color-line)] bg-[var(--color-surface-soft)]"
@@ -72,25 +72,25 @@ export function BagLineCard({
         </Link>
 
         <div className="min-w-0">
-          <div className="md:flex md:items-start md:justify-between md:gap-3">
+          <div className="lg:flex lg:items-start lg:justify-between lg:gap-3">
             <div className="min-w-0">
               <Link href={productPath(product)}>
-                <p className="line-clamp-2 font-sans font-normal text-[1.08rem] leading-[1.12] text-[var(--color-green)] md:text-2xl">
+                <p className="line-clamp-2 font-sans font-normal text-[clamp(1.08rem,calc(0.951rem_+_0.572vw),1.5rem)] leading-[1.12] text-[var(--color-green)]">
                   {product.name}
                 </p>
               </Link>
               {descriptor ? (
-                <p className="mt-1 line-clamp-1 text-[10px] font-semibold uppercase tracking-[0.16em] text-[var(--color-muted)] md:tracking-[0.18em]">
+                <p className="mt-1 line-clamp-1 text-[10px] font-semibold uppercase tracking-[0.16em] text-[var(--color-muted)] lg:tracking-[0.18em]">
                   {descriptor}
                 </p>
               ) : null}
             </div>
-            <p className="mt-2 font-sans text-base font-semibold leading-tight text-[var(--color-green)] md:mt-0 md:shrink-0 md:text-xl">
+            <p className="mt-2 font-sans text-[clamp(1rem,calc(0.923rem_+_0.342vw),1.25rem)] font-semibold leading-tight text-[var(--color-green)] lg:mt-0 lg:shrink-0">
               {formatInrFromPaise(qty * (product.pricePaise ?? Math.round(product.price * 100)))}
             </p>
           </div>
 
-          <div className="mt-2 flex flex-wrap items-center gap-2 md:mt-4">
+          <div className="mt-2 flex flex-wrap items-center gap-2 lg:mt-4">
             {options.length > 0 ? (
               <BagSizeDropdown
                 options={options}
@@ -106,7 +106,7 @@ export function BagLineCard({
                 type="button"
                 onClick={() => onDec(id)}
                 aria-label={`Decrease quantity for ${product.name}`}
-                className="h-7 w-7 rounded-sm text-base text-[var(--color-ink)] md:h-8 md:w-8 md:text-lg"
+                className="h-7 w-7 rounded-sm text-base text-[var(--color-ink)] lg:h-8 lg:w-8 lg:text-lg"
               >
                 -
               </button>
@@ -115,7 +115,7 @@ export function BagLineCard({
                 type="button"
                 onClick={() => onInc(id)}
                 aria-label={`Increase quantity for ${product.name}`}
-                className="h-7 w-7 rounded-sm text-base text-[var(--color-ink)] md:h-8 md:w-8 md:text-lg"
+                className="h-7 w-7 rounded-sm text-base text-[var(--color-ink)] lg:h-8 lg:w-8 lg:text-lg"
               >
                 +
               </button>
@@ -124,23 +124,23 @@ export function BagLineCard({
         </div>
       </div>
 
-      <div className="mt-3 grid grid-cols-2 divide-x divide-[var(--color-line)] border-t border-[var(--color-line)] pt-2 md:ml-[156px] md:flex md:items-center md:gap-4 md:divide-x-0 md:pt-3">
+      <div className="mt-3 grid grid-cols-2 divide-x divide-[var(--color-line)] border-t border-[var(--color-line)] pt-2 lg:ml-[156px] lg:flex lg:items-center lg:gap-4 lg:divide-x-0 lg:pt-3">
         <button
           type="button"
           onClick={() => onRemove(id)}
           aria-label={`Remove ${product.name} from bag`}
-          className="inline-flex min-h-9 items-center justify-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-[#8A5D52] hover:text-[#73493f] md:min-h-0 md:justify-start md:text-[11px]"
+          className="inline-flex min-h-9 items-center justify-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-[#8A5D52] hover:text-[#73493f] lg:min-h-0 lg:justify-start lg:text-[11px]"
         >
-          <TrashIcon className="h-3.5 w-3.5 md:h-4 md:w-4" />
+          <TrashIcon className="h-3.5 w-3.5 lg:h-4 lg:w-4" />
           Remove
         </button>
         <button
           type="button"
           onClick={() => onMoveToWishlist(line)}
           aria-label={`Move ${product.name} to wishlist`}
-          className="inline-flex min-h-9 items-center justify-center gap-1.5 pl-2 text-[10px] font-semibold uppercase tracking-[0.14em] text-[var(--color-green)] hover:text-[var(--color-green-2)] md:min-h-0 md:justify-start md:pl-0 md:text-[11px]"
+          className="inline-flex min-h-9 items-center justify-center gap-1.5 pl-2 text-[10px] font-semibold uppercase tracking-[0.14em] text-[var(--color-green)] hover:text-[var(--color-green-2)] lg:min-h-0 lg:justify-start lg:pl-0 lg:text-[11px]"
         >
-          <HeartIcon className="h-3.5 w-3.5 md:h-4 md:w-4" />
+          <HeartIcon className="h-3.5 w-3.5 lg:h-4 lg:w-4" />
           Move To Wishlist
         </button>
       </div>
@@ -150,7 +150,7 @@ export function BagLineCard({
         onClick={onSelect}
         aria-label={`Select ${product.name}`}
         className={cn(
-          "absolute left-2 top-2 z-10 flex h-6 w-6 items-center justify-center rounded-[var(--radius-sm)] border shadow-[0_2px_8px_rgba(45,42,38,0.08)] md:left-auto md:right-4 md:top-4",
+          "absolute left-2 top-2 z-10 flex h-6 w-6 items-center justify-center rounded-[var(--radius-sm)] border shadow-[0_2px_8px_rgba(45,42,38,0.08)] lg:left-auto lg:right-4 lg:top-4",
           isSelected
             ? "border-[var(--color-green)] bg-[var(--color-green)] text-white"
             : "border-[var(--color-line-strong)] bg-[var(--color-surface)] text-transparent"

@@ -33,9 +33,9 @@ const StorySection = dynamic(() => import("@/components/story-section").then((m)
 
 const Footer = dynamic(() => import("@/components/footer").then((m) => m.Footer), {
   loading: () => (
-    <footer className="bg-deep-feature py-14 md:py-20">
-      <div className="mx-auto max-w-[var(--container-max)] px-[var(--gutter-mobile)] md:px-[var(--gutter-tablet)]">
-        <SkeletonRegion label="Loading footer"><div className="grid grid-cols-2 gap-6 md:grid-cols-4">
+    <footer className="bg-deep-feature py-14 lg:py-20">
+      <div className="mx-auto max-w-[var(--container-max)] px-[var(--gutter-mobile)] lg:px-[var(--gutter-tablet)]">
+        <SkeletonRegion label="Loading footer"><div className="grid grid-cols-2 gap-6 lg:grid-cols-4">
           {[0, 1, 2, 3].map(i => <div key={i} className="space-y-4"><Skeleton className="h-5 w-3/4 bg-white/20" /><Skeleton className="h-24 w-full bg-white/10" /></div>)}
         </div></SkeletonRegion>
       </div>
@@ -117,7 +117,7 @@ export function Storefront({ discovery }: { discovery?: React.ReactNode }) {
 
       {productsError && !productsBannerDismissed && (
         <div className="border-b border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
-          <div className="mx-auto flex max-w-[var(--container-max)] items-start justify-between gap-3 px-[var(--gutter-mobile)] md:px-[var(--gutter-tablet)]">
+          <div className="mx-auto flex max-w-[var(--container-max)] items-start justify-between gap-3 px-[var(--gutter-mobile)] lg:px-[var(--gutter-tablet)]">
             <p className="min-w-0">
               <strong>Catalog temporarily unavailable.</strong> We could not load products right now. {productsError}
             </p>

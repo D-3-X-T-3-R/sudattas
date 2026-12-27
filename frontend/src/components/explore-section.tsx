@@ -246,7 +246,7 @@ function ProductResults({
   }
 
   return (
-    <div className="grid grid-cols-2 gap-4 md:gap-5 lg:grid-cols-3">
+    <div className="grid grid-cols-2 gap-4 lg:gap-5 lg:grid-cols-3">
       {products.map((product, index) => (
         <ScrollReveal key={product.id} delay={index * 0.03}>
           <ProductCard
@@ -302,23 +302,23 @@ export function ExploreSection({
   };
   return (
     <Dialog open={filtersOpen} onOpenChange={changeFiltersOpen}>
-    <Section id="explore" className="pb-10 md:pb-16">
+    <Section id="explore" className="pb-10 lg:pb-16">
       <ScrollReveal>
-        <header className="border-b border-[var(--color-line)] pb-6 md:pb-8">
-          <div className="flex flex-col gap-4 md:flex-row md:items-center">
-            <div className="hidden flex-1 md:block" />
-            <h2 className={cn(alluraHeadingClass, "text-[2rem] leading-tight text-[var(--color-green)] md:text-center md:text-[2.5rem]")}>
+        <header className="border-b border-[var(--color-line)] pb-6 lg:pb-8">
+          <div className="flex flex-col gap-4 lg:flex-row lg:items-center">
+            <div className="hidden flex-1 lg:block" />
+            <h2 className={cn(alluraHeadingClass, "text-[length:var(--fluid-section,2rem)] leading-tight text-[var(--color-green)] lg:text-center")}>
               Explore
             </h2>
-            <div className="flex items-center justify-between gap-3 md:flex-1 md:items-end md:justify-end">
-              <div className="flex w-full items-center justify-between gap-2 md:w-auto">
+            <div className="flex items-center justify-between gap-3 lg:flex-1 lg:items-end lg:justify-end">
+              <div className="flex w-full items-center justify-between gap-2 lg:w-auto">
 
                 <DialogTrigger asChild>
                 <button
                   type="button"
                   aria-label="Filters"
                   className={cn(
-                    "inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-md border border-[var(--color-line)] bg-[var(--color-surface)] text-[var(--color-green)] md:hidden",
+                    "inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-md border border-[var(--color-line)] bg-[var(--color-surface)] text-[var(--color-green)] lg:hidden",
                     (filtersOpen || catalog.hasActiveFilters) && "border-[var(--color-green)] bg-[var(--color-surface-soft)]"
                   )}
                 >
@@ -328,7 +328,7 @@ export function ExploreSection({
                 <SortSelect
                 value={catalog.sort}
                 onChange={catalog.setSort}
-                className="min-w-[9.5rem] md:min-w-[12rem]"
+                className="min-w-[9.5rem] lg:min-w-[12rem]"
                 />
               </div>
             </div>
@@ -352,8 +352,8 @@ export function ExploreSection({
         <FiltersPanel catalog={draft} idPrefix="explore-mobile" flat />
       </FilterDialog>
 
-      <div className="mt-8 grid items-start gap-6 md:grid-cols-[260px_minmax(0,1fr)]">
-        <aside className="hidden md:block">
+      <div className="mt-8 grid items-start gap-6 lg:grid-cols-[260px_minmax(0,1fr)]">
+        <aside className="hidden lg:block">
           <FiltersPanel catalog={catalog} idPrefix="explore-desktop" />
         </aside>
         <div>

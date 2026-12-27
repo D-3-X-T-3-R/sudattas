@@ -5,9 +5,9 @@ import { useReducedMotion } from "framer-motion";
 import { Button } from "@/components/ui/button";
 import { HeroHeading, Kicker } from "@/components/ui/typography";
 import { cn } from "@/lib/utils";
-import { BELOW_MD } from "@/lib/breakpoints";
+import { COMPACT_VIEWPORT } from "@/lib/breakpoints";
 
-const MOBILE_VIDEO_QUERY = BELOW_MD;
+const MOBILE_VIDEO_QUERY = COMPACT_VIEWPORT;
 
 function subscribeToMobileViewport(onChange: () => void) {
   const query = window.matchMedia(MOBILE_VIDEO_QUERY);
@@ -227,9 +227,9 @@ export function FullBleedVideoSection({
         </button>
         <div
           className={cn(
-            "absolute inset-x-0 bottom-0 px-6 pt-8 text-center sm:px-12 sm:pt-12 lg:pb-12",
+            "absolute inset-x-0 bottom-0 px-6 pt-8 text-center lg:px-12 lg:pt-12 lg:pb-12",
             "pb-[calc(var(--mobile-dock-offset)+0.5rem)]",
-            isRight ? "md:text-right" : "md:text-left"
+            isRight ? "lg:text-right" : "lg:text-left"
           )}
         >
           {kicker ? <Kicker tone="inverse">{kicker}</Kicker> : null}
@@ -237,15 +237,15 @@ export function FullBleedVideoSection({
             inverse
             size="sm"
             typeface="allura"
-            className={cn("mx-auto max-w-xl", kicker && "mt-3", isRight ? "md:ml-auto md:mr-0" : "md:mx-0")}
+            className={cn("mx-auto max-w-xl", kicker && "mt-3", isRight ? "lg:ml-auto lg:mr-0" : "lg:mx-0")}
           >
             {heading}
           </HeroHeading>
           {body ? (
             <p
               className={cn(
-                "mx-auto mt-4 max-w-md text-sm leading-relaxed text-[var(--color-on-deep-muted)] sm:text-base",
-                isRight ? "md:ml-auto md:mr-0" : "md:mx-0"
+                "mx-auto mt-4 max-w-md text-sm leading-relaxed text-[var(--color-on-deep-muted)] lg:text-base",
+                isRight ? "lg:ml-auto lg:mr-0" : "lg:mx-0"
               )}
             >
               {body}

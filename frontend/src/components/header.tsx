@@ -46,15 +46,15 @@ function WishlistLink({ wishCount, desktop = false }: { wishCount: number; deskt
       href="/wishlist"
       data-button-press
       className={cn(
-        "relative inline-flex h-10 w-10 items-center justify-center rounded-md text-[var(--color-gold)] transition-colors hover:text-[var(--color-gold-soft)]",
+        "relative inline-flex size-[var(--header-control-size)] shrink-0 items-center justify-center rounded-md text-[var(--color-gold)] transition-colors hover:text-[var(--color-gold-soft)]",
         desktop && "border border-transparent hover:border-[var(--color-line)]",
         wishCount > 0 && "text-[var(--color-gold)]"
       )}
       aria-label="Wishlist"
     >
-      <Heart size={desktop ? 20 : 18} />
+      <Heart className="size-[var(--header-icon-size)]" />
       {wishCount > 0 && (
-        <span className="absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-sm bg-[var(--color-gold)] px-1 text-[10px] font-semibold text-white">
+        <span className="absolute right-[calc(var(--utility-badge-size)*-0.2)] top-[calc(var(--utility-badge-size)*-0.2)] flex h-[var(--utility-badge-size)] min-w-[var(--utility-badge-size)] items-center justify-center rounded-sm bg-[var(--color-gold)] px-[calc(var(--utility-badge-size)*0.2)] text-[length:var(--utility-badge-font)] font-semibold leading-none text-white">
           {wishCount}
         </span>
       )}
@@ -72,19 +72,19 @@ function AnnouncementBanner() {
 
   return (
     <div
-      className="relative overflow-hidden bg-[var(--color-green)] py-1.5"
+      className="relative flex min-h-[clamp(2.75rem,calc(2.25rem_+_1.25vw),3rem)] items-center overflow-hidden bg-[var(--color-green)] py-[clamp(0.25rem,calc(0.125rem_+_0.5vw),0.5rem)]"
     >
       <span className="sr-only">{BANNER_TEXT}</span>
       <div className="announcement-marquee flex whitespace-nowrap" aria-hidden="true" data-paused={paused}>
-        <span className="shrink-0 text-[13px] leading-[20.5px] font-semibold uppercase tracking-[0.22em] text-[var(--color-on-deep)]">
+        <span className="shrink-0 text-[length:var(--header-banner-font)] leading-normal font-semibold uppercase tracking-[0.22em] text-[var(--color-on-deep)]">
           {segment}
         </span>
-        <span className="shrink-0 text-[13px] leading-[20.5px] font-semibold uppercase tracking-[0.22em] text-[var(--color-on-deep)]" aria-hidden>
+        <span className="shrink-0 text-[length:var(--header-banner-font)] leading-normal font-semibold uppercase tracking-[0.22em] text-[var(--color-on-deep)]" aria-hidden>
           {segment}
         </span>
       </div>
       <button type="button" onClick={() => setPaused((value) => !value)}
-        className="absolute inset-y-0 right-0 bg-[var(--color-green)] px-2 text-sm text-white motion-reduce:hidden"
+        className="absolute inset-y-0 right-0 min-h-11 w-[var(--header-control-size)] bg-[var(--color-green)] text-[length:var(--header-banner-font)] text-white motion-reduce:hidden"
         aria-label={paused ? "Resume announcements" : "Pause announcements"}>
         {paused ? "▶" : "Ⅱ"}
       </button>
@@ -139,34 +139,34 @@ export function Header({
 
       {/* Mobile */}
       <div className="pt-[env(safe-area-inset-top)] lg:hidden">
-        <div className="relative mx-auto flex h-14 w-full max-w-[var(--container-max)] items-center justify-between px-[var(--gutter-mobile)]">
+        <div className="relative mx-auto flex h-[calc(var(--header-logo-height)_+_clamp(0.5rem,calc(0.25rem_+_1vw),1rem))] min-h-11 w-full max-w-[var(--container-max)] items-center justify-between px-[var(--header-gutter)]">
           <button
             type="button"
             id="mobile-menu-toggle"
             onClick={() => setMenuOpen(!menuOpen)}
             aria-label={menuOpen ? "Close menu" : "Open menu"}
             aria-expanded={menuOpen}
-            className="inline-flex h-11 w-11 items-center justify-center text-[var(--color-gold)] transition-colors hover:text-[var(--color-gold-soft)]"
+            className="inline-flex size-[var(--header-control-size)] shrink-0 items-center justify-center text-[var(--color-gold)] transition-colors hover:text-[var(--color-gold-soft)]"
           >
-            <span aria-hidden="true" className="relative h-5 w-5">
-              <span className={cn("absolute left-0 top-[3px] h-0.5 w-5 rounded-full bg-current transition-transform duration-200 motion-reduce:transition-none", menuOpen && "translate-y-[6px] rotate-45")} />
-              <span className={cn("absolute left-0 top-[9px] h-0.5 w-5 rounded-full bg-current transition-opacity duration-200 motion-reduce:transition-none", menuOpen && "opacity-0")} />
-              <span className={cn("absolute left-0 top-[15px] h-0.5 w-5 rounded-full bg-current transition-transform duration-200 motion-reduce:transition-none", menuOpen && "-translate-y-[6px] -rotate-45")} />
+            <span aria-hidden="true" className="relative size-[var(--header-icon-size)]">
+              <span className={cn("absolute left-0 top-[15%] h-0.5 w-full rounded-full bg-current transition-transform duration-200 motion-reduce:transition-none", menuOpen && "translate-y-[calc(var(--header-icon-size)*0.3)] rotate-45")} />
+              <span className={cn("absolute left-0 top-[45%] h-0.5 w-full rounded-full bg-current transition-opacity duration-200 motion-reduce:transition-none", menuOpen && "opacity-0")} />
+              <span className={cn("absolute left-0 top-[75%] h-0.5 w-full rounded-full bg-current transition-transform duration-200 motion-reduce:transition-none", menuOpen && "-translate-y-[calc(var(--header-icon-size)*0.3)] -rotate-45")} />
             </span>
           </button>
 
           <BrandLogo className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2" />
 
-          <span className="h-11 w-11" aria-hidden />
+          <span className="size-[var(--header-control-size)] shrink-0" aria-hidden />
         </div>
       </div>
 
       {/* Desktop: single row */}
       <div className="hidden lg:block">
-        <div className="relative mx-auto w-full max-w-[var(--container-max)] px-[var(--gutter-tablet)]">
-          <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-x-4 gap-y-1 py-0.5">
+        <div className="relative mx-auto w-full max-w-[var(--container-max)] px-[var(--header-gutter)]">
+          <div className="grid grid-cols-[auto_auto] items-center justify-center gap-[var(--header-group-gap)] py-[var(--header-row-padding)]">
             <nav
-              className="relative col-span-3 row-start-1 flex min-w-0 items-center justify-center gap-3 2xl:col-span-1 2xl:col-start-2 2xl:gap-5"
+              className="relative flex min-w-0 items-center justify-center gap-[var(--header-nav-gap)]"
               aria-label="Primary"
             >
               {NAV_LINKS.map((link) => (
@@ -178,7 +178,7 @@ export function Header({
                   <Link
                     key={link.href}
                     href={link.href}
-                    className="group relative whitespace-nowrap px-0.5 py-1 text-[17px] font-semibold uppercase tracking-[0.1em] text-[var(--color-gold)] transition-colors hover:text-[var(--color-gold-soft)]"
+                    className="group relative inline-flex min-h-11 min-w-11 items-center justify-center whitespace-nowrap px-[0.125em] py-[0.25em] text-[length:var(--header-nav-font)] font-semibold uppercase tracking-[0.1em] text-[var(--color-gold)] transition-colors hover:text-[var(--color-gold-soft)]"
                   >
                     {link.label}
                     <span className="absolute -bottom-1 left-0 h-px w-0 bg-[var(--color-gold)] transition-all group-hover:w-full" />
@@ -190,7 +190,7 @@ export function Header({
                     key={link.id}
                     type="button"
                     onClick={() => navigate(link.id)}
-                    className="group relative whitespace-nowrap px-0.5 py-1 text-[17px] font-semibold uppercase tracking-[0.1em] text-[var(--color-gold)] transition-colors hover:text-[var(--color-gold-soft)]"
+                    className="group relative inline-flex min-h-11 min-w-11 items-center justify-center whitespace-nowrap px-[0.125em] py-[0.25em] text-[length:var(--header-nav-font)] font-semibold uppercase tracking-[0.1em] text-[var(--color-gold)] transition-colors hover:text-[var(--color-gold-soft)]"
                   >
                     {link.label}
                     <span className="absolute -bottom-1 left-0 h-px w-0 bg-[var(--color-gold)] transition-all group-hover:w-full" />
@@ -200,7 +200,7 @@ export function Header({
               ))}
             </nav>
 
-            <div className="col-start-3 row-start-2 flex items-center justify-self-end gap-2 2xl:row-start-1">
+            <div className="flex shrink-0 items-center justify-self-end gap-[var(--header-action-gap)]">
               {authEnabled && authButtons ? (
                 <div className="flex items-center">{authButtons}</div>
               ) : null}
@@ -208,24 +208,24 @@ export function Header({
                 type="button"
                 onClick={() => setSearchOpen(!searchOpen)}
                 data-site-search
-                className="inline-flex h-10 w-10 items-center justify-center rounded-md border border-transparent text-[var(--color-gold)] transition-colors hover:border-[var(--color-line)] hover:text-[var(--color-gold-soft)]"
+                className="inline-flex size-[var(--header-control-size)] shrink-0 items-center justify-center rounded-md border border-transparent text-[var(--color-gold)] transition-colors hover:border-[var(--color-line)] hover:text-[var(--color-gold-soft)]"
                 aria-label="Search"
               >
-                <Search size={20} />
+                <Search className="size-[var(--header-icon-size)]" />
               </button>
               <WishlistLink wishCount={wishCount} desktop />
               <Link
                 href="/bag"
                 data-button-press
                 className={cn(
-                  "relative inline-flex h-10 w-10 items-center justify-center rounded-md border border-transparent text-[var(--color-gold)] transition-colors hover:border-[var(--color-line)] hover:text-[var(--color-gold-soft)]",
+                  "relative inline-flex size-[var(--header-control-size)] shrink-0 items-center justify-center rounded-md border border-transparent text-[var(--color-gold)] transition-colors hover:border-[var(--color-line)] hover:text-[var(--color-gold-soft)]",
                   cartCount > 0 && "text-[var(--color-gold)]"
                 )}
                 aria-label="Bag"
               >
-                <ShoppingBag size={20} />
+                <ShoppingBag className="size-[var(--header-icon-size)]" />
                 {cartCount > 0 && (
-                  <span className="absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-sm bg-[var(--color-gold)] px-1 text-[10px] font-semibold text-white">
+                  <span className="absolute right-[calc(var(--utility-badge-size)*-0.2)] top-[calc(var(--utility-badge-size)*-0.2)] flex h-[var(--utility-badge-size)] min-w-[var(--utility-badge-size)] items-center justify-center rounded-sm bg-[var(--color-gold)] px-[calc(var(--utility-badge-size)*0.2)] text-[length:var(--utility-badge-font)] font-semibold leading-none text-white">
                     {cartCount}
                   </span>
                 )}
@@ -234,7 +234,7 @@ export function Header({
           </div>
 
           {searchOpen ? (
-            <div data-site-search className="absolute left-auto right-[var(--gutter-tablet)] top-full z-50 mt-2 w-[420px] rounded-lg border border-[var(--color-line)] bg-[var(--color-surface)] p-2 shadow-[var(--shadow-soft)]">
+            <div data-site-search className="absolute left-auto right-[var(--header-gutter)] top-full z-50 mt-2 w-[420px] rounded-lg border border-[var(--color-line)] bg-[var(--color-surface)] p-2 shadow-[var(--shadow-soft)]">
               <StorefrontLiveSearch query={query} setQuery={setQuery} onSelect={() => setSearchOpen(false)} />
             </div>
           ) : null}

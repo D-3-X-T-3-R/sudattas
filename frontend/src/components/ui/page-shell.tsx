@@ -21,7 +21,7 @@ export function PageShell({
     <div className={cn("w-full min-w-0 bg-[var(--background)] text-[var(--foreground)] lg:min-h-screen", className)}>
       <Tag
         className={cn(
-          "mx-auto w-full px-[var(--gutter-mobile)] md:px-[var(--gutter-tablet)]",
+          "mx-auto w-full px-[var(--gutter-mobile)] lg:px-[var(--gutter-tablet)]",
           wide ? "max-w-[1440px]" : "max-w-[var(--container-max)]",
           containerClassName
         )}
@@ -53,7 +53,7 @@ export function SectionHeader({
 }: SectionHeaderProps) {
   if (centered) {
     return (
-      <header className={cn("border-b border-[var(--color-line)] pb-6 md:pb-8", className)}>
+      <header className={cn("border-b border-[var(--color-line)] pb-6 lg:pb-8", className)}>
         <SectionHeading as={headingAs} className="text-center">{title}</SectionHeading>
         {action ? <div className="mt-3 flex justify-end">{action}</div> : null}
       </header>
@@ -63,7 +63,7 @@ export function SectionHeader({
   return (
     <header
       className={cn(
-        "flex flex-col gap-4 border-b border-[var(--color-line)] pb-6 md:flex-row md:items-end md:justify-between md:gap-6 md:pb-8",
+        "flex flex-col gap-4 border-b border-[var(--color-line)] pb-6 lg:flex-row lg:items-end lg:justify-between lg:gap-6 lg:pb-8",
         className
       )}
     >
@@ -71,7 +71,7 @@ export function SectionHeader({
         {label ? <Kicker tone="accent">{label}</Kicker> : null}
         <SectionHeading as={headingAs} className="mt-2">{title}</SectionHeading>
         {description ? (
-          <p className="mt-3 text-[0.95rem] leading-relaxed text-[var(--color-muted)] md:text-base">{description}</p>
+          <p className="mt-3 text-[length:var(--fluid-intro,0.95rem)] leading-relaxed text-[var(--color-muted)] lg:text-[length:var(--fluid-intro,1rem)]">{description}</p>
         ) : null}
       </div>
       {action ? <div className="shrink-0">{action}</div> : null}
@@ -88,7 +88,7 @@ type SummaryCardProps = {
 
 export function SummaryCard({ title, subtitle, children, className }: SummaryCardProps) {
   return (
-    <section className={cn("rounded-lg border border-[var(--color-line)] bg-[var(--color-surface)] p-4 shadow-[var(--shadow-subtle)] md:p-5", className)}>
+    <section className={cn("rounded-lg border border-[var(--color-line)] bg-[var(--color-surface)] p-4 shadow-[var(--shadow-subtle)] lg:p-5", className)}>
       <div className="border-b border-[var(--color-line)] pb-3">
         <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[var(--color-muted)]">{title}</p>
         {subtitle ? <p className="mt-1 text-sm text-[var(--color-muted)]">{subtitle}</p> : null}

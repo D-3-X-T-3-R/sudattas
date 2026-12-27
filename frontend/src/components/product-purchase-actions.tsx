@@ -2,15 +2,15 @@
 
 import { useSyncExternalStore, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { BELOW_MD } from "@/lib/breakpoints";
+import { COMPACT_VIEWPORT } from "@/lib/breakpoints";
 
 function subscribe(onChange: () => void) {
-  const media = window.matchMedia(BELOW_MD);
+  const media = window.matchMedia(COMPACT_VIEWPORT);
   media.addEventListener("change", onChange);
   return () => media.removeEventListener("change", onChange);
 }
 
-const isMobile = () => window.matchMedia(BELOW_MD).matches;
+const isMobile = () => window.matchMedia(COMPACT_VIEWPORT).matches;
 const serverSnapshot = () => false;
 
 export function ProductPurchaseActions({ children }: { children: ReactNode }) {

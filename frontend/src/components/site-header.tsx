@@ -13,7 +13,7 @@ import { useStorefront } from "@/context/storefront-context";
 import { useStorefrontLogin } from "@/context/storefront-login-context";
 import { useLockBodyScroll } from "@/hooks/use-lock-body-scroll";
 import { useHeaderHeight } from "@/hooks/use-header-height";
-import { DESKTOP_NAV } from "@/lib/breakpoints";
+import { DESKTOP_VIEWPORT } from "@/lib/breakpoints";
 import { goTo } from "@/hooks/use-scroll-to";
 
 /** Global storefront header. Admin routes opt out in this component. */
@@ -32,7 +32,7 @@ export function SiteHeader() {
   useHeaderHeight(!pathname.startsWith("/imtheboss"));
 
   useEffect(() => {
-    const desktop = matchMedia(DESKTOP_NAV);
+    const desktop = matchMedia(DESKTOP_VIEWPORT);
     const closeOnDesktop = () => {
       if (!desktop.matches) return;
       setMenuOpen(false);
@@ -103,20 +103,20 @@ export function SiteHeader() {
             <Link
               href="/profile"
               data-button-press
-              className="inline-flex h-9 items-center gap-2 rounded-md border border-[var(--color-gold)]/40 bg-transparent px-3 text-[11px] font-semibold uppercase tracking-[0.14em] text-[var(--color-gold)] transition-colors hover:border-[var(--color-gold)] hover:text-[var(--color-gold-soft)]"
+              className="inline-flex h-[var(--header-control-size)] min-h-11 shrink-0 items-center gap-[var(--utility-gap)] whitespace-nowrap rounded-md border border-[var(--color-gold)]/40 bg-transparent px-[var(--header-auth-padding)] text-[length:var(--header-auth-font)] font-semibold uppercase tracking-[0.14em] text-[var(--color-gold)] transition-colors hover:border-[var(--color-gold)] hover:text-[var(--color-gold-soft)]"
               aria-label="Open profile"
             >
-              <User size={14} />
-              {firstName}
+              <User className="size-[var(--header-icon-size)] shrink-0" />
+              <span className="max-w-[var(--header-profile-width)] truncate">{firstName}</span>
             </Link>
           ) : (
             <button
               type="button"
               onClick={() => openLogin(pathname || "/")}
-              className="inline-flex h-9 items-center gap-2 rounded-md border border-[var(--color-gold)]/40 bg-transparent px-3 text-[11px] font-semibold uppercase tracking-[0.14em] text-[var(--color-gold)] transition-colors hover:border-[var(--color-gold)] hover:text-[var(--color-gold-soft)]"
+              className="inline-flex h-[var(--header-control-size)] min-h-11 shrink-0 items-center gap-[var(--utility-gap)] whitespace-nowrap rounded-md border border-[var(--color-gold)]/40 bg-transparent px-[var(--header-auth-padding)] text-[length:var(--header-auth-font)] font-semibold uppercase tracking-[0.14em] text-[var(--color-gold)] transition-colors hover:border-[var(--color-gold)] hover:text-[var(--color-gold-soft)]"
               aria-label="Sign in"
             >
-              <User size={14} />
+              <User className="size-[var(--header-icon-size)] shrink-0" />
               Sign In
             </button>
           )

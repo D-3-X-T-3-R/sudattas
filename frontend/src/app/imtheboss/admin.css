@@ -13,6 +13,30 @@
 @source "../../components/dashboard-*.tsx";
 
 /* Admin-only overrides belong to this route, not every storefront document. */
+/* Preserve the admin heading scale when shared typography uses storefront modes. */
+@media (min-width: 40rem) {
+  body:has(.admin-root) {
+    --fluid-hero: 3.4rem;
+    --fluid-hero-sm: 2.6rem;
+  }
+}
+@media (min-width: 48rem) {
+  body:has(.admin-root) {
+    --fluid-hero: 4.5rem;
+    --fluid-hero-sm: 3.4rem;
+    --fluid-section: 2.4rem;
+    --fluid-section-lg: 2.75rem;
+  }
+}
+@media (min-width: 64rem) {
+  body:has(.admin-root) {
+    --fluid-hero: 5.25rem;
+    --fluid-hero-sm: 3.9rem;
+    --fluid-section: 2.65rem;
+    --fluid-section-lg: 3.25rem;
+  }
+}
+
 .admin-root {
   --background: var(--admin-surface);
   --foreground: var(--color-ink);

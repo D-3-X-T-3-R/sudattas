@@ -37,10 +37,10 @@ function isExternalImage(src: string | undefined): boolean {
 
 function QuickViewGallery({ product, images, selectedImageIndex, setSelectedImageIndex }: { product: Product; images: string[]; selectedImageIndex: number; setSelectedImageIndex: (idx: number) => void; }) {
   return (
-    <div className="flex gap-3 bg-white p-4 md:p-6">
+    <div className="flex gap-3 bg-white p-4 lg:p-6">
       <div className="flex flex-col gap-2">
         {images.map((src, i) => (
-          <button key={i} type="button" onClick={() => setSelectedImageIndex(i)} aria-label={`View image ${i + 1} of ${images.length}`} className={cn("relative h-14 w-14 shrink-0 overflow-hidden rounded border-2 transition-colors md:h-16 md:w-16", selectedImageIndex === i ? "border-[var(--color-ink)]" : "border-transparent hover:border-[var(--color-line)]")}>
+          <button key={i} type="button" onClick={() => setSelectedImageIndex(i)} aria-label={`View image ${i + 1} of ${images.length}`} className={cn("relative h-14 w-14 shrink-0 overflow-hidden rounded border-2 transition-colors lg:h-16 lg:w-16", selectedImageIndex === i ? "border-[var(--color-ink)]" : "border-transparent hover:border-[var(--color-line)]")}>
             <Image src={src} alt={`${product.name} view ${i + 1}`} fill className="object-cover" sizes="64px" unoptimized={isExternalImage(src)} />
           </button>
         ))}
@@ -48,7 +48,7 @@ function QuickViewGallery({ product, images, selectedImageIndex, setSelectedImag
       <SwipePhotoGallery images={images} selectedIndex={selectedImageIndex} onSelect={setSelectedImageIndex}
         className="min-h-0 flex-1 aspect-[2/3]"
         renderImage={(src) => <Image src={src} alt={product.imageAlt || product.name} fill loading="eager" draggable={false}
-          className="object-cover" sizes="(max-width: 768px) 100vw, 50vw" unoptimized={isExternalImage(src)} />} />
+          className="object-cover" sizes="(width < 64rem) 100vw, 50vw" unoptimized={isExternalImage(src)} />} />
     </div>
   );
 }
@@ -84,9 +84,9 @@ function QuickViewActions({
   const safeQuantity = maxQuantity < 1 ? 1 : Math.min(Math.max(1, quantity), maxQuantity);
 
   return (
-    <div className="flex flex-col p-4 md:p-6 md:pr-8">
+    <div className="flex flex-col p-4 lg:p-6 lg:pr-8">
       <div className="text-[11px] font-semibold tracking-[0.24em] text-[var(--color-muted)]">{product.collection.toUpperCase()}</div>
-      <h2 className="mt-2 font-sans text-xl font-normal tracking-tight text-[var(--color-ink)] md:text-2xl">{product.name}</h2>
+      <h2 className="mt-2 font-sans text-xl font-normal tracking-tight text-[var(--color-ink)] lg:text-2xl">{product.name}</h2>
       <p className="mt-4 text-sm leading-relaxed text-[var(--color-muted)]">
         {descriptionExpanded || !hasMoreDesc ? product.description : `${descShort}${hasMoreDesc ? "..." : ""}`}
         {hasMoreDesc && <button type="button" onClick={() => setDescriptionExpanded(true)} className="ml-1 font-semibold text-[var(--color-ink)] underline">Read more</button>}
@@ -185,7 +185,7 @@ export function QuickViewModal({ product, open, onClose, wished, onToggleWish, o
   return (
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
       <DialogContent title="" showClose onPointerDownOutside={onClose} onEscapeKeyDown={onClose} className="max-w-5xl overflow-hidden p-0" contentClassName="p-0">
-          <div className="grid gap-8 pb-24 md:grid-cols-2 md:pb-0">
+          <div className="grid gap-8 pb-24 lg:grid-cols-2 lg:pb-0">
             <QuickViewGallery product={product} images={images} selectedImageIndex={selectedImageIndex} setSelectedImageIndex={setSelectedImageIndex} />
             <QuickViewActions key={product.id} product={product} wished={wished} onToggleWish={onToggleWish} onAddToCart={onAddToCart} />
           </div>

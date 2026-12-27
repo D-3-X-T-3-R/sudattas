@@ -9,12 +9,12 @@ export function AnnouncementBar() {
     <div
       className="relative border-b border-[var(--color-line)] text-[11px] text-[var(--color-muted)]"
     >
-      <div className="mx-auto flex max-w-[2000px] items-center justify-between px-4 py-2.5 pl-6 sm:pl-4">
+      <div className="mx-auto flex max-w-[2000px] items-center justify-between px-4 py-2.5 pl-6 lg:pl-4">
         <span className="flex items-center gap-2">
           <span className="absolute left-0 top-0 bottom-0 w-1 bg-[var(--color-accent-gold)]" />
           {settings.freeShippingThresholdMinor === 0 ? "Complimentary shipping" : <>Complimentary shipping above <span className="font-sans">{INR.format(settings.freeShippingThresholdMinor / 100)}</span></>} • {settings.returnWindowDays}-day returns
         </span>
-        <span className="hidden sm:block">
+        <span className="hidden lg:block">
           Support: WhatsApp-style chat (replace)
         </span>
       </div>

@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { FullBleedVideoSection } from "@/components/full-bleed-video-section";
-import { BELOW_MD } from "@/lib/breakpoints";
+import { COMPACT_VIEWPORT } from "@/lib/breakpoints";
 
 let enterViewport: () => void;
 let mobile: boolean;
@@ -10,7 +10,7 @@ beforeEach(() => {
   const matchMedia = window.matchMedia;
   vi.spyOn(window, "matchMedia").mockImplementation((query) => ({
     ...matchMedia(query),
-    matches: query === BELOW_MD && mobile,
+    matches: query === COMPACT_VIEWPORT && mobile,
   }));
   vi.stubGlobal("IntersectionObserver", class {
     constructor(callback: (entries: { isIntersecting: boolean }[]) => void) {

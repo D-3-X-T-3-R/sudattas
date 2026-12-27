@@ -19,13 +19,13 @@ export function PolicyPageShell({
   supportLabel = "Contact Support",
 }: PolicyPageShellProps) {
   return (
-    <PageShell containerClassName="py-8 md:py-10">
+    <PageShell containerClassName="py-8 lg:py-10">
       <SectionHeader headingAs="h1" label={eyebrow} title={title} description={intro} className="max-w-4xl" />
 
       <div className="mt-8 divide-y divide-[var(--color-line)]">
         {sections.map((section) => (
-          <section key={section.heading} className="py-6 md:py-8">
-            <h2 className="font-display text-xl text-[var(--color-ink)] md:text-2xl">
+          <section key={section.heading} className="py-6 lg:py-8">
+            <h2 className="font-display text-xl text-[var(--color-ink)] lg:text-2xl">
               {section.heading}
             </h2>
             <div className="mt-3 max-w-3xl space-y-3 text-sm leading-7 text-[var(--color-muted)]">
@@ -49,7 +49,7 @@ export function PolicyPageShell({
         </p>
         <p className="mt-4 text-sm leading-7 text-[var(--color-muted)]">Before ordering, review our <Link className="underline" href="/privacy-policy">privacy policy</Link> and <Link className="underline" href="/terms-conditions">terms and conditions</Link>. For help choosing a piece, use the <Link className="underline" href="/size-fit-guide">size and fit guide</Link>.</p>
       </section>
-      <div className="flex flex-col gap-3 border-t border-[var(--color-line)] pt-8 sm:flex-row">
+      <div className="flex flex-col gap-3 border-t border-[var(--color-line)] pt-8 lg:flex-row">
         <Link
           href={supportHref}
           data-button-press

@@ -6,6 +6,7 @@ import { cn } from "@/lib/utils";
 
 const EDGE_TOLERANCE = 1;
 
+/** Match the header's lg desktop switch; compact layouts stay consistent across phones and foldables. */
 export function ResponsiveCardRow({
   children,
   className,
@@ -93,8 +94,8 @@ export function ResponsiveCardRow({
           role="group"
           aria-label={label}
           className={cn(
-            "min-w-0 overscroll-x-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden md:grid md:snap-none md:grid-cols-2 md:gap-5 md:overflow-visible md:pb-0 lg:auto-cols-[calc((100%-2.5rem)/3)] lg:snap-x lg:snap-mandatory lg:grid-flow-col lg:grid-cols-none lg:grid-rows-1 lg:overflow-x-auto lg:overflow-y-hidden lg:pb-3",
-            mobileGrid ? "grid grid-cols-2 gap-4" : "flex snap-x snap-mandatory gap-3 overflow-x-auto pb-3",
+            "min-w-0 overscroll-x-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden [&>*]:min-w-0 [&>*]:snap-start lg:grid lg:auto-cols-[calc((100%-2.5rem)/3)] lg:gap-5 lg:snap-x lg:snap-mandatory lg:grid-flow-col lg:grid-cols-none lg:grid-rows-1 lg:overflow-x-auto lg:overflow-y-hidden lg:pb-3",
+            mobileGrid ? "grid grid-cols-2 gap-4" : "flex snap-x snap-mandatory gap-3 overflow-x-auto pb-3 [&>*]:shrink-0 [&>*]:basis-[calc((100%-0.75rem)/2)] lg:[&>*]:basis-auto",
           )}
         >
           {children}
@@ -107,7 +108,7 @@ export function ResponsiveCardRow({
         )}
       </div>
       {!mobileGrid && offsets.length > 1 && (
-        <nav aria-label={`${label} carousel navigation`} className="flex flex-wrap justify-center md:hidden">
+        <nav aria-label={`${label} carousel navigation`} className="flex flex-wrap justify-center lg:hidden">
           {offsets.map((offset, index) => (
             <button
               key={index}

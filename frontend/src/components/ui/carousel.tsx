@@ -26,13 +26,13 @@ export function ScrollCarousel({ children, className, itemClassName }: ScrollCar
         className="flex snap-x snap-mandatory gap-4 overflow-x-auto scroll-smooth motion-reduce:scroll-auto pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
       >
         {Children.map(children, (child) => (
-          <div className={cn("w-[68%] shrink-0 snap-start sm:w-[42%] lg:w-[24%]", itemClassName)}>
+          <div className={cn("w-[68%] shrink-0 snap-start lg:w-[24%]", itemClassName)}>
             {child}
           </div>
         ))}
       </div>
 
-      <div className="mt-4 hidden justify-end gap-2 md:flex">
+      <div className="mt-4 hidden justify-end gap-2 lg:flex">
         <button
           type="button"
           onClick={() => scrollByPage(-1)}

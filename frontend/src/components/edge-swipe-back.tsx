@@ -2,7 +2,7 @@
 
 import { useEffect, useRef } from "react";
 import { usePathname, useRouter } from "next/navigation";
-import { BELOW_LG } from "@/lib/breakpoints";
+import { COMPACT_VIEWPORT } from "@/lib/breakpoints";
 
 type BrowserNavigation = {
   currentEntry?: { index: number };
@@ -44,7 +44,7 @@ export function EdgeSwipeBack() {
 
   useEffect(() => {
     if (pathname?.startsWith("/imtheboss")) return;
-    const mobileTouch = matchMedia(`${BELOW_LG} and (pointer: coarse)`);
+    const mobileTouch = matchMedia(`${COMPACT_VIEWPORT} and (pointer: coarse)`);
     let start: { id: number; x: number; y: number; time: number } | undefined;
     const reset = () => { start = undefined; };
     const onPopState = reset;

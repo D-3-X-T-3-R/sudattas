@@ -13,16 +13,16 @@ export function HeroSection() {
 
   return (
     <motion.section
-      className="pt-4 md:pt-6"
+      className="pt-4 lg:pt-6"
       initial={false}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: reduce ? 0 : 0.8, ease: [0.22, 1, 0.36, 1] }}
     >
-      <div className={`${styles.canvas} mx-auto w-full max-w-[var(--container-max)] px-[var(--gutter-mobile)] md:px-[var(--gutter-tablet)]`}>
+      <div className={`${styles.canvas} mx-auto w-full max-w-[var(--container-max)] px-[var(--gutter-mobile)] lg:px-[var(--gutter-tablet)]`}>
         <div className={`${styles.card} grid overflow-hidden rounded-lg border border-[var(--color-line)] shadow-[var(--shadow-soft)]`}>
 
           {/* Left: forest-green brand panel */}
-          <div className={`${styles.copy} bg-deep-feature relative order-2 flex min-w-0 flex-col justify-center gap-5 px-6 py-8 sm:px-10 sm:py-10 lg:order-1`}>
+          <div className={`${styles.copy} bg-deep-feature relative order-2 flex min-w-0 flex-col justify-center gap-5 px-6 py-8 lg:px-10 lg:py-10 lg:order-1`}>
             <div className={`${styles.rule} ornament-rule ornament-rule--inverse w-28`}>
               <span className={`${styles.dot} h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--color-gold)]`} />
             </div>
@@ -62,7 +62,7 @@ export function HeroSection() {
               height={1200}
               priority
               className={`${styles.photo} absolute inset-0 h-full w-full object-cover [object-position:center_117%]`}
-              sizes="(max-width: 1023px) 100vw, (max-width: 1920px) 70vw, 1344px"
+              sizes="(width < 64rem) 100vw, min(70vw, 1344px)"
             />
           </div>
 

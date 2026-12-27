@@ -77,7 +77,7 @@ const DialogContent = React.forwardRef<
       ) : (
         <DialogPrimitive.Title className="sr-only">Dialog</DialogPrimitive.Title>
       )}
-      <div className={cn("min-h-0 overflow-y-auto overscroll-contain p-4 sm:p-5", contentClassName)}>{children}</div>
+      <div className={cn("min-h-0 overflow-y-auto overscroll-contain p-[clamp(1rem,2vw,1.25rem)]", contentClassName)}>{children}</div>
       {footer && <div className="shrink-0 border-t border-[var(--color-line)] bg-[var(--color-surface)] p-4 pb-[max(1rem,env(safe-area-inset-bottom))]">{footer}</div>}
     </DialogPrimitive.Content>
   </DialogPortal>

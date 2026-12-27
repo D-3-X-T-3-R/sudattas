@@ -1,5 +1,6 @@
 "use client";
 import { productPath } from "@/lib/product-url";
+import { isDesktopViewport } from "@/lib/breakpoints";
 
 import type { Product } from "@/lib/schemas";
 import type { ProductTransitionOrigin } from "@/components/product-card";
@@ -19,7 +20,7 @@ type StoredOrigin = ProductTransitionOrigin & {
 };
 
 function desktopViewport(): boolean {
-  return window.innerWidth >= 768;
+  return isDesktopViewport();
 }
 
 function clearTransitionState(): void {
@@ -62,10 +63,10 @@ function writeOrigin(origin: StoredOrigin): void {
 function estimatedPdpRect(): ProductTransitionOrigin["rect"] {
   const viewportWidth = window.innerWidth;
   const headerBottom = document.querySelector("header")?.getBoundingClientRect().bottom ?? 0;
-  const mobile = viewportWidth < 768;
+  const mobile = !isDesktopViewport();
   const gutter = mobile ? 16 : 16;
   const pageWidth = viewportWidth - gutter * 2;
-  const gridGap = viewportWidth >= 1024 ? 56 : 40;
+  const gridGap = mobile ? 0 : 56;
   const galleryColumn = mobile ? pageWidth : (pageWidth - gridGap) * 0.6;
   const thumbnailRail = mobile ? 0 : 104;
   const width = Math.max(1, galleryColumn - thumbnailRail);
@@ -258,7 +259,7 @@ export function finishProductReturnTransition(): void {
           await animate(image, [
             { top: `${current.top}px`, left: `${current.left}px`, width: `${current.width}px`, height: `${current.height}px` },
             { top: `${origin.rect.top}px`, left: `${origin.rect.left}px`, width: `${origin.rect.width}px`, height: `${origin.rect.height}px` },
-          ], window.innerWidth >= 768 ? 1800 : 1560);
+          ], isDesktopViewport() ? 1800 : 1560);
           image.remove();
         }
         await backdropFade;

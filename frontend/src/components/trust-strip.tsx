@@ -37,18 +37,18 @@ export function TrustStrip({
 }) {
   return (
     <section className={cn("border-t border-[var(--color-line)] py-5", className)}>
-      <ul className="grid grid-cols-3 items-start gap-1 md:flex md:flex-wrap md:justify-center md:gap-x-20 md:gap-y-5">
+      <ul className="grid grid-cols-3 items-start gap-1 lg:flex lg:flex-wrap lg:justify-center lg:gap-x-20 lg:gap-y-5">
         {items.map((item) => {
           const Icon = item.icon ?? BadgeCheck;
           return (
-            <li key={item.title} className="flex min-w-0 items-start justify-center text-center md:justify-start md:gap-2.5 md:text-left">
-              <Icon className="mt-0.5 hidden h-4 w-4 shrink-0 text-[var(--color-gold)] md:block" strokeWidth={1.75} />
+            <li key={item.title} className="flex min-w-0 items-start justify-center text-center lg:justify-start lg:gap-2.5 lg:text-left">
+              <Icon className="mt-0.5 hidden h-4 w-4 shrink-0 text-[var(--color-gold)] lg:block" strokeWidth={1.75} />
               <span className="min-w-0">
-                <span className="flex items-center justify-center gap-1 whitespace-nowrap text-[9px] font-semibold uppercase text-[var(--color-ink)] sm:text-[11px] md:block md:tracking-[0.16em]">
-                  <Icon aria-hidden="true" className="h-2.5 w-2.5 shrink-0 text-[var(--color-gold)] md:hidden" strokeWidth={1.75} />
+                <span className="flex items-center justify-center gap-1 whitespace-nowrap text-[9px] font-semibold uppercase text-[var(--color-ink)] lg:text-[11px] lg:block lg:tracking-[0.16em]">
+                  <Icon aria-hidden="true" className="h-2.5 w-2.5 shrink-0 text-[var(--color-gold)] lg:hidden" strokeWidth={1.75} />
                   {item.title}
                 </span>
-                <span className="mt-1 block whitespace-nowrap text-[8px] leading-snug text-[var(--color-muted)] sm:text-xs">{item.detail}</span>
+                <span className="mt-1 block whitespace-normal text-[8px] leading-snug text-[var(--color-muted)] lg:whitespace-nowrap lg:text-xs">{item.detail}</span>
               </span>
             </li>
           );

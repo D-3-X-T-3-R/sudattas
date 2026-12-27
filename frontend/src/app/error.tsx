@@ -15,7 +15,7 @@ export default function GlobalError({
         title="We could not load this page"
         message="Please try again. If the issue continues, contact support and we will help you complete your order journey."
         action={
-          <div className="flex flex-col gap-2 sm:flex-row">
+          <div className="flex flex-col gap-2 lg:flex-row">
             <button
               type="button"
               onClick={() => reset()}

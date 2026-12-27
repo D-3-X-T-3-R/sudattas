@@ -22,7 +22,7 @@ export function RowsSkeleton({ label = "Loading records", rows = 5, className }:
       {Array.from({ length: rows }, (_, i) => <div key={i} className="flex min-w-0 items-center gap-4 py-4">
         <Skeleton className="h-10 w-10 shrink-0" />
         <div className="min-w-0 flex-1 space-y-2"><Skeleton className="h-4 w-3/4 max-w-64" /><Skeleton className="h-3 w-1/2 max-w-40" /></div>
-        <Skeleton className="hidden h-4 w-1/5 sm:block" /><Skeleton className="h-6 w-14 shrink-0 rounded-full sm:w-20" />
+        <Skeleton className="hidden h-4 w-1/5 lg:block" /><Skeleton className="h-6 w-14 shrink-0 rounded-full lg:w-20" />
       </div>)}
     </div>
   </SkeletonRegion>;
@@ -31,10 +31,10 @@ export function RowsSkeleton({ label = "Loading records", rows = 5, className }:
 export function CardsSkeleton({ label = "Loading products", count = 6, className, imageClassName, actions = false }: {
   label?: string; count?: number; className?: string; imageClassName?: string; actions?: boolean;
 }) {
-  return <SkeletonRegion label={label}><div className={cn("grid grid-cols-2 gap-4 md:gap-5 lg:grid-cols-3", className)}>
+  return <SkeletonRegion label={label}><div className={cn("grid grid-cols-2 gap-4 lg:gap-5 lg:grid-cols-3", className)}>
     {Array.from({ length: count }, (_, i) => <div key={i} className="min-w-0 overflow-hidden rounded-lg border border-[var(--color-line)] bg-[var(--color-surface)]">
       <Skeleton className={cn("aspect-[2/3] w-full rounded-none", imageClassName)} />
-      <div className="space-y-3 p-3 md:p-4"><div className="flex justify-between gap-3"><Skeleton className="h-5 w-3/5" /><Skeleton className="h-4 w-1/4" /></div>
+      <div className="space-y-3 p-3 lg:p-4"><div className="flex justify-between gap-3"><Skeleton className="h-5 w-3/5" /><Skeleton className="h-4 w-1/4" /></div>
         {actions && <><Skeleton className="h-3 w-1/2" /><Skeleton className="h-9 w-full rounded-full" /></>}
       </div>
     </div>)}
@@ -43,7 +43,7 @@ export function CardsSkeleton({ label = "Loading products", count = 6, className
 
 export function FormSkeleton({ label = "Loading details", className }: { label?: string; className?: string }) {
   return <SkeletonRegion label={label} className={cn("py-4", className)}><div className="space-y-5">
-    <Skeleton className="h-6 w-2/3 max-w-80" /><div className="grid gap-5 sm:grid-cols-2">
+    <Skeleton className="h-6 w-2/3 max-w-80" /><div className="grid gap-5 lg:grid-cols-2">
       {Array.from({ length: 4 }, (_, i) => <div key={i} className="space-y-2"><Skeleton className="h-3 w-24" /><Skeleton className="h-11 w-full" /></div>)}
     </div><Skeleton className="h-10 w-32 rounded-full" />
   </div></SkeletonRegion>;

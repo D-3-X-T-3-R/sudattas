@@ -46,8 +46,13 @@ nul
 mcp.json
 *.info
 vps_info.info
+skills-lock.json
+*audit*
 
 # Project todo/scratch files
 **/.todo*
 
 .claude/
+.audit/
+.agents/
+**/.telemetry/

@@ -1,19 +1,18 @@
 @import "tailwindcss";
+/* Storefront layout modes match COMPACT_VIEWPORT/DESKTOP_VIEWPORT. */
+@theme {
+  --breakpoint-lg: 64rem;
+}
 /* Admin utilities are generated in the admin route's stylesheet. */
 @source not "./imtheboss";
 @source not "../domains/admin";
 @source not "../components/admin";
 @source not "../components/admin-shell.tsx";
 @source not "../components/dashboard-*.tsx";
-@source not "./profile";
-@source not "../domains/profile";
-@source not "./checkout";
-@source not "../domains/checkout";
 @source not "../**/__tests__/**";
 @source not "../**/*.test.*";
-@source not "../components/journal-*.tsx";
 
-@media (max-width: 767px) {
+@media (width < 64rem) {
   .product-purchase-actions {
     position: fixed;
     inset-inline: 0;
@@ -192,7 +191,86 @@ html::-webkit-scrollbar {
   --foreground: var(--color-ink);
 }
 
-@media (max-width: 1023px) {
+/* Share one scale across desktop and mobile navigation, including count badges. */
+html.storefront-mobile-utilities,
+[data-storefront-header],
+.mobile-bottom-bar {
+  --utility-icon-size: clamp(1rem, calc(0.25rem + 4vw), 1.5rem);
+  --utility-control-size: clamp(2.75rem, calc(1.5rem + 6vw), 3.5rem);
+  --utility-badge-size: clamp(1rem, calc(0.5rem + 2vw), 1.375rem);
+  --utility-badge-font: clamp(0.5625rem, calc(0.375rem + 0.8vw), 0.75rem);
+  --utility-dock-padding: clamp(0.375rem, 1.5vw, 0.75rem);
+  --utility-dock-bottom: clamp(0.5rem, 2vw, 1rem);
+  --utility-gap: clamp(0.125rem, 0.65vw, 0.375rem);
+}
+
+@media (min-width: 64rem) {
+  html.storefront-mobile-utilities {
+    --utility-icon-size: clamp(1.125rem, calc(0.75rem + 0.78125vw), 1.5rem);
+    --utility-control-size: clamp(2.75rem, calc(2.25rem + 0.75vw), 3rem);
+    --utility-badge-size: clamp(1rem, calc(0.75rem + 0.5vw), 1.375rem);
+    --utility-badge-font: clamp(0.625rem, calc(0.5rem + 0.25vw), 0.75rem);
+  }
+}
+
+/* Keep header proportions fluid while controls retain a 44px minimum target. */
+[data-storefront-header] {
+  --header-logo-height: clamp(2.5rem, calc(0.5rem + 10vw), 4rem);
+  --header-banner-font: clamp(0.6875rem, calc(0.25rem + 2vw), 0.875rem);
+  --header-nav-font: clamp(0.875rem, calc(0.5rem + 0.6vw), 1rem);
+  --header-nav-gap: clamp(0.5rem, calc(-1rem + 2.3vw), 0.875rem);
+  --header-gutter: clamp(1rem, calc(0.5rem + 2vw), 2rem);
+  --header-icon-size: var(--utility-icon-size);
+  --header-control-size: var(--utility-control-size);
+  --header-group-gap: clamp(0.5rem, 1vw, 1rem);
+  --header-action-gap: clamp(0.25rem, 0.5vw, 0.5rem);
+  --header-auth-font: clamp(0.6875rem, calc(0.5rem + 0.3vw), 0.75rem);
+  --header-auth-padding: clamp(0.5rem, 0.8vw, 0.75rem);
+  --header-profile-width: clamp(3rem, 5vw, 5rem);
+  --header-row-padding: 0.125rem;
+}
+
+/* One desktop unit keeps text, artwork and spacing proportional to each other. */
+@media (min-width: 64rem) {
+  [data-storefront-header] {
+    --header-unit: clamp(0.75rem, 1.0416667vw, 1rem);
+    --header-logo-height: calc(var(--header-unit) * 4);
+    --header-banner-font: max(0.6875rem, calc(var(--header-unit) * 0.875));
+    --header-nav-font: var(--header-unit);
+    --header-nav-gap: calc(var(--header-unit) * 0.875);
+    --header-gutter: calc(var(--header-unit) * 2);
+    --header-group-gap: calc(var(--header-unit) * 1.5);
+    --header-action-gap: calc(var(--header-unit) * 0.5);
+    --header-auth-font: max(0.6875rem, calc(var(--header-unit) * 0.875));
+    --header-auth-padding: calc(var(--header-unit) * 0.75);
+    --header-profile-width: calc(var(--header-unit) * 7);
+    --header-row-padding: calc(var(--header-unit) * 0.125);
+    --utility-icon-size: calc(var(--header-unit) * 1.5);
+    --utility-control-size: max(2.75rem, calc(var(--header-unit) * 3));
+    --utility-badge-size: calc(var(--header-unit) * 1.25);
+    --utility-badge-font: calc(var(--header-unit) * 0.75);
+    --utility-gap: calc(var(--header-unit) * 0.375);
+  }
+}
+
+/* Fluid storefront type; rem bounds preserve text zoom and admin keeps its existing scale. */
+body:has([data-storefront-header]) {
+  --fluid-hero: clamp(2.5rem, calc(1.65rem + 3.75vw), 5.25rem);
+  --fluid-hero-sm: clamp(2rem, calc(1.42rem + 2.58vw), 3.9rem);
+  --fluid-section: clamp(1.25rem, calc(0.25rem + 5vw), 2.25rem);
+  --fluid-section-lg: clamp(1.5rem, calc(0.3rem + 6vw), 2.7rem);
+  --fluid-intro: clamp(0.95rem, calc(0.935rem + 0.068vw), 1rem);
+}
+
+/* Use the same fluid formulas throughout each storefront mode. */
+@media (min-width: 64rem) {
+  body:has([data-storefront-header]) {
+    --fluid-section: clamp(2.25rem, calc(1.964rem + 0.715vw), 2.65rem);
+    --fluid-section-lg: clamp(2.7rem, calc(2.513rem + 0.768vw), 3.25rem);
+  }
+}
+
+@media (width < 64rem) {
   html.storefront-mobile-utilities {
     overscroll-behavior-y: none;
     scroll-padding-top: var(--site-header-h);
@@ -203,7 +281,7 @@ html::-webkit-scrollbar {
   }
 }
 
-@media (max-width: 1023px) and (prefers-reduced-motion: no-preference) {
+@media (width < 64rem) and (prefers-reduced-motion: no-preference) {
   html {
     overscroll-behavior-y: none;
   }
@@ -339,7 +417,7 @@ body::before {
   transform: scale(1.03);
 } }
 
-@media (min-width: 48rem) {
+@media (min-width: 64rem) {
   .product-status-ribbon {
     width: 93px;
     height: 93px;
@@ -492,7 +570,7 @@ body::before {
   }
 }
 
-@media (min-width: 768px) {
+@media (min-width: 64rem) {
   :root {
     --gutter-mobile: var(--gutter-tablet);
   }
@@ -523,7 +601,7 @@ body::before {
 }
 :root {
   --site-header-h: calc(5.625rem + env(safe-area-inset-top));
-  --mobile-dock-offset: calc(5rem + env(safe-area-inset-bottom));
+  --mobile-dock-offset: calc(var(--utility-control-size, 3rem) + var(--utility-dock-padding, 0.375rem) * 2 + var(--utility-dock-bottom, 0.75rem) + 0.625rem + env(safe-area-inset-bottom));
   --checkout-bar-height: 0px;
 }
 html.storefront-mobile-utilities { scroll-padding-top: var(--site-header-h); }
