@@ -14,6 +14,9 @@ type OrderSummaryPanelProps = {
   shippingAmount: number;
   shippingLoading: boolean;
   shippingNote?: string | null;
+  shippingError?: boolean;
+  paymentMessage?: string | null;
+  paymentError?: boolean;
   discountAmount?: number;
   couponInput: string;
   onCouponInputChange: (value: string) => void;
@@ -37,6 +40,9 @@ export function OrderSummaryPanel({
   shippingAmount,
   shippingLoading,
   shippingNote,
+  shippingError = false,
+  paymentMessage,
+  paymentError = false,
   discountAmount = 0,
   couponInput,
   onCouponInputChange,
@@ -110,7 +116,8 @@ export function OrderSummaryPanel({
             {shippingLoading ? "Calculating..." : INR.format(shippingAmount)}
           </span>
         </div>
-        {shippingNote ? <p className="text-xs leading-relaxed text-[var(--color-muted)]">{shippingNote}</p> : null}
+        {shippingNote ? <p data-error={shippingError} role={shippingError ? "alert" : "status"} className="text-xs leading-relaxed text-[var(--color-muted)]">{shippingNote}</p> : null}
+        {paymentMessage ? <p data-error={paymentError} role={paymentError ? "alert" : "status"} className="text-xs leading-relaxed text-[var(--color-muted)]">{paymentMessage}</p> : null}
       </div>
 
       <div className="mt-4">

@@ -67,7 +67,7 @@ export default function AdminReturnsPage() {
           <RowsSkeleton label="Loading returns" />
         ) : null}
         {returnsQuery.isError ? (
-          <p className="py-8 text-center text-sm text-rose-700">Could not load return requests.</p>
+          <p data-error="true" className="py-8 text-center text-sm text-[var(--color-error)]">Could not load return requests.</p>
         ) : null}
         {!returnsQuery.isLoading && !returnsQuery.isError && returns.length === 0 ? (
           <p className="py-8 text-center text-sm text-[var(--color-muted)]">No return requests yet.</p>
@@ -157,7 +157,7 @@ export default function AdminReturnsPage() {
                         type="button"
                         size="sm"
                         variant="outline"
-                        className="border-red-200 text-red-600 hover:bg-red-50"
+                        className="border-[var(--color-error)] text-[var(--color-error)] hover:bg-[var(--color-error)]/10"
                         disabled={pending}
                         onClick={() => statusMutation.mutate({ returnId: r.returnId, status: "rejected" })}
                       >
@@ -167,7 +167,7 @@ export default function AdminReturnsPage() {
                         type="button"
                         size="sm"
                         variant="outline"
-                        className="border-red-200 text-red-600 hover:bg-red-50"
+                        className="border-[var(--color-error)] text-[var(--color-error)] hover:bg-[var(--color-error)]/10"
                         disabled={pending}
                         onClick={() => statusMutation.mutate({ returnId: r.returnId, status: "cancelled" })}
                       >
@@ -176,7 +176,7 @@ export default function AdminReturnsPage() {
                     </div>
                   )}
                   {rowError[r.returnId] && (
-                    <p className="mt-2 text-sm text-red-600" role="alert">
+                    <p className="mt-2 text-sm text-[var(--color-error)]" role="alert">
                       {rowError[r.returnId]}
                     </p>
                   )}

@@ -43,6 +43,7 @@ export function useShippingEstimate({
 }: UseShippingEstimateParams) {
   const [shippingAmount, setShippingAmount] = useState(0);
   const [shippingLoading, setShippingLoading] = useState(false);
+  const [shippingError, setShippingError] = useState(false);
   const [shippingNote, setShippingNote] = useState<string | null>(null);
 
   const refreshEstimate = useCallback(
@@ -61,6 +62,7 @@ export function useShippingEstimate({
         return null;
       }
       setShippingLoading(true);
+      setShippingError(false);
       try {
         const row = await fetchApiEnvelope<ShippingEstimate>("/api/checkout/shipping-estimate", {
           method: "POST",
@@ -77,6 +79,7 @@ export function useShippingEstimate({
         // When a coupon is applied, `note` is a rejection reason meant for the coupon field, not
         // the shipping line — keep the shipping note clean in that case.
         setShippingNote(appliedCouponCode ? null : row.note ?? null);
+        setShippingError(!row.quoteAvailable);
         if (appliedCouponCode) {
           setCouponMessage(row.note ?? null);
           const itemSubtotalPaise = Number.parseInt(row.itemSubtotalPaise, 10);
@@ -94,6 +97,7 @@ export function useShippingEstimate({
         setShippingAmount(0);
         setDiscountAmount(0);
         setShippingNote("Unable to fetch live shipping right now.");
+        setShippingError(true);
         return null;
       } finally {
         if (!signal?.aborted) {
@@ -126,5 +130,5 @@ export function useShippingEstimate({
     // it doesn't change selectedLineIds identity.
   }, [refreshEstimate, cartSignature]);
 
-  return { shippingAmount, shippingLoading, shippingNote, refreshEstimate };
+  return { shippingAmount, shippingLoading, shippingNote, shippingError, refreshEstimate };
 }

@@ -59,7 +59,7 @@ export default function AdminCouponsPage() {
           <RowsSkeleton label="Loading coupons" />
         ) : null}
         {couponsQuery.isError ? (
-          <p className="py-8 text-center text-sm text-rose-700">Could not load coupons.</p>
+          <p data-error="true" className="py-8 text-center text-sm text-[var(--color-error)]">Could not load coupons.</p>
         ) : null}
         {!couponsQuery.isLoading && !couponsQuery.isError && coupons.length === 0 ? (
           <p className="py-8 text-center text-sm text-[var(--color-muted)]">No coupons yet. Create one below.</p>
@@ -98,7 +98,7 @@ export default function AdminCouponsPage() {
           </div>
         ) : null}
         {toggleError && (
-          <p className="mt-2 text-sm text-red-600" role="alert">
+          <p data-error="true" className="mt-2 text-sm text-[var(--color-error)]" role="alert">
             {toggleError}
           </p>
         )}

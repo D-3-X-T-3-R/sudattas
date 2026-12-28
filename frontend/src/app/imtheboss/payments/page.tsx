@@ -118,7 +118,7 @@ export default function AdminPaymentsPage() {
           <RowsSkeleton label="Loading payment intents" />
         ) : null}
         {paymentsQuery.isError ? (
-          <p className="py-8 text-center text-sm text-rose-700">Could not load payment intents.</p>
+          <p data-error="true" className="py-8 text-center text-sm text-[var(--color-error)]">Could not load payment intents.</p>
         ) : null}
         {!paymentsQuery.isLoading && !paymentsQuery.isError && payments.length === 0 ? (
           <p className="py-8 text-center text-sm text-[var(--color-muted)]">No payment intents match these filters.</p>

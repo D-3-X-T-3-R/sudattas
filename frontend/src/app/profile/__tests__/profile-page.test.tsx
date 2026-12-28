@@ -205,13 +205,16 @@ describe("ProfilePage", () => {
       expect(screen.getByRole("heading", { name: /saved addresses/i })).toBeInTheDocument();
     });
 
+    expect(screen.queryByLabelText("Recipient name")).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Add address" }));
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+
     fireEvent.input(screen.getByLabelText("Recipient name"), { target: { value: "Test User" } });
     fireEvent.input(screen.getByLabelText("Phone number"), { target: { value: "9876543210" } });
     fireEvent.input(screen.getByLabelText("Road / street"), { target: { value: "MG Road" } });
     fireEvent.input(screen.getByLabelText("Apartment / house (optional)"), { target: { value: "Test Apt" } });
-    fireEvent.input(screen.getByLabelText("City"), { target: { value: "Bengaluru" } });
-    fireEvent.input(screen.getByLabelText("State / region"), { target: { value: "Karnataka" } });
-    fireEvent.input(screen.getByLabelText("Country"), { target: { value: "India" } });
+    await user.selectOptions(screen.getByLabelText("State / region"), "Karnataka");
+    await user.selectOptions(screen.getByLabelText("City"), "Bengaluru");
     fireEvent.input(screen.getByLabelText("Pincode"), { target: { value: "560001" } });
     await user.click(screen.getByRole("button", { name: "Save Address" }));
 

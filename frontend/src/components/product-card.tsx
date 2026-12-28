@@ -94,7 +94,7 @@ export function ProductCard({
           ) : null}
         </Link>
 
-        <Button
+        <Button data-destructive={wished}
           variant="outline"
           size="icon"
           onClick={(e) => {
@@ -108,7 +108,7 @@ export function ProductCard({
           <Heart
             className={cn(
               "h-4 w-4",
-              wished && "fill-[var(--color-gold)] text-[var(--color-gold)]"
+              wished && "fill-[var(--color-error)] text-[var(--color-error)]"
             )}
           />
         </Button>

@@ -147,3 +147,5 @@ Soft and subtle shadows use charcoal at 5–6% opacity. Action and lift shadows 
 ## Maintaining this document
 
 Update this document when shared tokens, font assignments, logo effects, breakpoints, or interaction styles change. Verify against the current code rather than earlier design proposals. Keep component exceptions explicit, and keep `src/lib/theme.ts` aligned with CSS tokens when changing shared colors.
+
+Errors, invalid inputs, failed notifications, and destructive actions use the shared `--color-error` token (`#F23C24`, tomato red).

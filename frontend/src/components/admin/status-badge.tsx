@@ -7,7 +7,7 @@ const TONE_CLASSES: Record<StatusTone, string> = {
   gold: "border-amber-200 bg-amber-50 text-amber-800",
   blue: "border-sky-200 bg-sky-50 text-sky-800",
   muted: "border-[var(--color-line)] bg-[var(--color-surface-soft)] text-[var(--color-muted)]",
-  red: "border-rose-200 bg-rose-50 text-rose-800",
+  red: "border-[var(--color-error)] bg-[var(--color-error)]/10 text-[var(--color-error)]",
 };
 
 const STATUS_TONES: Record<string, StatusTone> = {

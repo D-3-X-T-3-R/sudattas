@@ -1528,24 +1528,24 @@ export default function AdminProductsPage() {
               </div>
             )}
             {categoriesError && (
-              <div className="mb-4 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800">
+              <div className="mb-4 rounded-lg border border-[var(--color-error)] bg-[var(--color-error)]/10 px-3 py-2 text-sm text-[var(--color-error)]">
                 <p className="font-medium">Can&apos;t load categories.</p>
-                <p className="mt-1 text-xs text-red-800/80">
+                <p className="mt-1 text-xs text-[var(--color-error)]/80">
                   {categoriesErrorUi?.message ?? "Please try again."}
                 </p>
                 <button
                   type="button"
                   onClick={() => refetchCategories()}
-                  className="mt-2 inline-flex items-center rounded-md border border-red-300 bg-white px-3 py-1 text-xs font-medium text-red-800 hover:bg-red-50"
+                  className="mt-2 inline-flex items-center rounded-md border border-[var(--color-error)] bg-white px-3 py-1 text-xs font-medium text-[var(--color-error)] hover:bg-[var(--color-error)]/10"
                 >
                   Try again
                 </button>
               </div>
             )}
             {error && (
-              <div
+              <div data-error="true"
                 id="admin-product-form-error"
-                className="mb-4 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800"
+                className="mb-4 rounded-lg border border-[var(--color-error)] bg-[var(--color-error)]/10 px-3 py-2 text-sm text-[var(--color-error)]"
                 role="alert"
               >
                 {error}
@@ -1580,11 +1580,11 @@ export default function AdminProductsPage() {
                           active={isActive}
                           tabId={s.id}
                           onClick={() => setActiveSection(s.id)}
-                          className={cn("flex items-center gap-1.5", hasError && !isActive && "text-rose-600")}
+                          className={cn("flex items-center gap-1.5", hasError && !isActive && "text-[var(--color-error)]")}
                         >
                           {s.label}
                           {isComplete && <><CheckCircle2 className={cn("h-4 w-4", isActive ? "text-white" : "text-emerald-600")} aria-hidden="true" /><span className="sr-only">complete</span></>}
-                          {hasError ? <span className="h-1.5 w-1.5 rounded-full bg-rose-500" aria-hidden="true" /> : null}
+                          {hasError ? <span className="h-1.5 w-1.5 rounded-full bg-[var(--color-error)]" aria-hidden="true" /> : null}
                         </AdminTabButton>
                       );
                     })}
@@ -1602,13 +1602,13 @@ export default function AdminProductsPage() {
                   value={form.name}
                   onChange={handleChange}
                   placeholder="e.g. Ivory Silk Saree"
-                  className={cn("rounded-lg text-[15px]", fieldErrors.name && "border-rose-400 focus:ring-rose-200")}
+                  className={cn("rounded-lg text-[15px]", fieldErrors.name && "border-[var(--color-error)] focus:ring-[var(--color-error)]")}
                   autoFocus
                   aria-invalid={Boolean(fieldErrors.name)}
                   aria-describedby={fieldErrors.name ? "admin-product-name-error" : undefined}
                 />
                 {fieldErrors.name ? (
-                  <p id="admin-product-name-error" className="mt-1.5 text-sm text-rose-600" role="alert">
+                  <p data-error="true" id="admin-product-name-error" className="mt-1.5 text-sm text-[var(--color-error)]" role="alert">
                     {fieldErrors.name}
                   </p>
                 ) : null}
@@ -1643,12 +1643,12 @@ export default function AdminProductsPage() {
                     value={form.priceRupees}
                     onChange={handleChange}
                     placeholder="e.g. 499.00"
-                    className={cn("rounded-lg text-[15px]", fieldErrors.priceRupees && "border-rose-400 focus:ring-rose-200")}
+                    className={cn("rounded-lg text-[15px]", fieldErrors.priceRupees && "border-[var(--color-error)] focus:ring-[var(--color-error)]")}
                     aria-invalid={Boolean(fieldErrors.priceRupees)}
                     aria-describedby={fieldErrors.priceRupees ? "admin-product-price-error" : undefined}
                   />
                   {fieldErrors.priceRupees ? (
-                    <p id="admin-product-price-error" className="mt-1.5 text-sm text-rose-600" role="alert">
+                    <p data-error="true" id="admin-product-price-error" className="mt-1.5 text-sm text-[var(--color-error)]" role="alert">
                       {fieldErrors.priceRupees}
                     </p>
                   ) : null}
@@ -1659,10 +1659,10 @@ export default function AdminProductsPage() {
                   </label>
                   <Input id="admin-product-cost-price" type="text" inputMode="decimal" name="costPriceRupees"
                     value={form.costPriceRupees} onChange={handleChange} placeholder="e.g. 550.00" required
-                    className={cn("rounded-lg text-[15px]", fieldErrors.costPriceRupees && "border-rose-400 focus:ring-rose-200")}
+                    className={cn("rounded-lg text-[15px]", fieldErrors.costPriceRupees && "border-[var(--color-error)] focus:ring-[var(--color-error)]")}
                     aria-invalid={Boolean(fieldErrors.costPriceRupees)}
                     aria-describedby={fieldErrors.costPriceRupees ? "admin-product-cost-price-error" : "admin-product-cost-price-help"} />
-                  {fieldErrors.costPriceRupees ? <p id="admin-product-cost-price-error" className="mt-1.5 text-sm text-rose-600" role="alert">{fieldErrors.costPriceRupees}</p> : null}
+                  {fieldErrors.costPriceRupees ? <p data-error="true" id="admin-product-cost-price-error" className="mt-1.5 text-sm text-[var(--color-error)]" role="alert">{fieldErrors.costPriceRupees}</p> : null}
                   <p id="admin-product-cost-price-help" className="mt-1.5 text-xs text-[var(--color-muted)]">Internal manufacturing cost. Visible only to admins.</p>
                 </div>
               </div>
@@ -1677,7 +1677,7 @@ export default function AdminProductsPage() {
                   onChange={handleChange}
                   className={cn(
                     "w-full rounded-lg border border-[var(--color-line)] bg-white/60 px-4 py-3 text-[15px] outline-none focus:bg-white focus:ring-2 focus:ring-[var(--color-ink)]/20",
-                    fieldErrors.categoryId && "border-rose-400 focus:ring-rose-200"
+                    fieldErrors.categoryId && "border-[var(--color-error)] focus:ring-[var(--color-error)]"
                   )}
                   disabled={categoriesLoading || categoriesError}
                   aria-invalid={Boolean(fieldErrors.categoryId)}
@@ -1693,7 +1693,7 @@ export default function AdminProductsPage() {
                   ))}
                 </select>
                 {fieldErrors.categoryId ? (
-                  <p id="admin-product-category-error" className="mt-1.5 text-sm text-rose-600" role="alert">
+                  <p data-error="true" id="admin-product-category-error" className="mt-1.5 text-sm text-[var(--color-error)]" role="alert">
                     {fieldErrors.categoryId}
                   </p>
                 ) : null}
@@ -1713,12 +1713,12 @@ export default function AdminProductsPage() {
                     <Input id="admin-product-code" type="text" name="productCode" value={form.productCode} onChange={handleChange}
                       disabled
                       maxLength={MAX_PRODUCT_CODE_LENGTH} placeholder={form.sku ? "Not available" : "Generated from name and description"} autoCapitalize="characters" spellCheck={false}
-                      className={cn("rounded-lg text-[15px]", fieldErrors.productCode && "border-rose-400 focus:ring-rose-200")}
+                      className={cn("rounded-lg text-[15px]", fieldErrors.productCode && "border-[var(--color-error)] focus:ring-[var(--color-error)]")}
                       aria-invalid={Boolean(fieldErrors.productCode)} aria-required={!editingProductId && !form.sku}
                       aria-describedby={fieldErrors.productCode ? "admin-product-code-error" : "admin-product-code-help"} />
-                    {fieldErrors.productCode && <p id="admin-product-code-error" className="mt-1.5 text-sm text-rose-600" role="alert">{fieldErrors.productCode}</p>}
+                    {fieldErrors.productCode && <p data-error="true" id="admin-product-code-error" className="mt-1.5 text-sm text-[var(--color-error)]" role="alert">{fieldErrors.productCode}</p>}
                     <p id="admin-product-code-help" className="mt-1.5 text-xs text-[var(--color-muted)]">{hasRegeneratedCode ? "New code will also be included in the SKU when you click Update." : form.sku ? "Refresh to generate a new code from the name, description and current IST timestamp." : "Generated from the name initials and a six-character hash of the description and current IST timestamp."}</p>
-                    {codeGenerationError && <p className="mt-1.5 text-sm text-rose-600" role="alert">{codeGenerationError}</p>}
+                    {codeGenerationError && <p data-error="true" className="mt-1.5 text-sm text-[var(--color-error)]" role="alert">{codeGenerationError}</p>}
                   </>
                   <div className="mb-1.5 mt-3 flex items-center justify-between gap-2">
                   <label htmlFor="admin-product-sku" className="block text-[15px] font-medium text-[var(--color-ink)]">{form.sku ? "SKU" : "Generated SKU"}</label>
@@ -1740,11 +1740,11 @@ export default function AdminProductsPage() {
                     value={form.slug}
                     onChange={handleChange}
                     placeholder="Auto-filled from the name"
-                    className={cn("rounded-lg text-[15px]", fieldErrors.slug && "border-rose-400 focus:ring-rose-200")}
+                    className={cn("rounded-lg text-[15px]", fieldErrors.slug && "border-[var(--color-error)] focus:ring-[var(--color-error)]")}
                     aria-invalid={Boolean(fieldErrors.slug)}
                   />
                   {fieldErrors.slug ? (
-                    <p className="mt-1.5 text-sm text-rose-600" role="alert">{fieldErrors.slug}</p>
+                    <p data-error="true" className="mt-1.5 text-sm text-[var(--color-error)]" role="alert">{fieldErrors.slug}</p>
                   ) : (
                     <p className="mt-1.5 text-sm text-[var(--color-muted)]">Used in the product&apos;s web address.</p>
                   )}
@@ -1807,7 +1807,7 @@ export default function AdminProductsPage() {
                   aria-describedby={fieldErrors.careInstructions ? "admin-product-care-instructions-error" : undefined}
                   className={cn(
                     "w-full rounded-lg border border-[var(--color-line)] bg-white/60 px-4 py-3 text-[15px] outline-none focus:bg-white focus:ring-2 focus:ring-[var(--color-ink)]/20",
-                    fieldErrors.careInstructions && "border-rose-400 focus:ring-rose-200"
+                    fieldErrors.careInstructions && "border-[var(--color-error)] focus:ring-[var(--color-error)]"
                   )}
                 >
                   <option value="">Select care instructions</option>
@@ -1815,7 +1815,7 @@ export default function AdminProductsPage() {
                   <option value="Hand Wash">Hand Wash</option>
                 </select>
                 {fieldErrors.careInstructions && (
-                  <p id="admin-product-care-instructions-error" role="alert" className="mt-1.5 text-sm text-rose-600">{fieldErrors.careInstructions}</p>
+                  <p data-error="true" id="admin-product-care-instructions-error" role="alert" className="mt-1.5 text-sm text-[var(--color-error)]">{fieldErrors.careInstructions}</p>
                 )}
               </div>
               <div className="mt-4">
@@ -1845,11 +1845,11 @@ export default function AdminProductsPage() {
                   onChange={handleChange}
                   placeholder="Optional: overrides the default page title"
                   maxLength={BACKEND_MAX_META_TITLE_LEN}
-                  className={cn("rounded-lg text-[15px]", fieldErrors.metaTitle && "border-rose-400 focus:ring-rose-200")}
+                  className={cn("rounded-lg text-[15px]", fieldErrors.metaTitle && "border-[var(--color-error)] focus:ring-[var(--color-error)]")}
                   aria-invalid={Boolean(fieldErrors.metaTitle)}
                 />
                 {fieldErrors.metaTitle ? (
-                  <p className="mt-1.5 text-sm text-rose-600" role="alert">{fieldErrors.metaTitle}</p>
+                  <p data-error="true" className="mt-1.5 text-sm text-[var(--color-error)]" role="alert">{fieldErrors.metaTitle}</p>
                 ) : (
                   <p className="mt-1.5 text-sm text-[var(--color-muted)]">
                     <AdminNumber value={form.metaTitle.length} />/{BACKEND_MAX_META_TITLE_LEN}. Shown as the page title in search results. Auto-filled from the product name; edit freely, or clear to use the default.
@@ -1868,12 +1868,12 @@ export default function AdminProductsPage() {
                   rows={2}
                   className={cn(
                     "w-full resize-y rounded-lg border border-[var(--color-line)] bg-white/60 px-4 py-3 text-[15px] outline-none focus:bg-white focus:ring-2 focus:ring-[var(--color-ink)]/20",
-                    fieldErrors.metaDescription && "border-rose-400 focus:ring-rose-200"
+                    fieldErrors.metaDescription && "border-[var(--color-error)] focus:ring-[var(--color-error)]"
                   )}
                   aria-invalid={Boolean(fieldErrors.metaDescription)}
                 />
                 {fieldErrors.metaDescription ? (
-                  <p className="mt-1.5 text-sm text-rose-600" role="alert">{fieldErrors.metaDescription}</p>
+                  <p data-error="true" className="mt-1.5 text-sm text-[var(--color-error)]" role="alert">{fieldErrors.metaDescription}</p>
                 ) : (
                   <p className="mt-1.5 text-sm text-[var(--color-muted)]">
                     <AdminNumber value={form.metaDescription.length} />/{BACKEND_MAX_META_DESCRIPTION_LEN}. Auto-filled from the description; edit freely, or clear to use the default.

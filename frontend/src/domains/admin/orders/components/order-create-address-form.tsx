@@ -1,5 +1,8 @@
 "use client";
 
+import { PhoneNumberInput } from "@/components/phone-number-input";
+import { AddressLocationFields } from "@/components/address-location-fields";
+import { addressInputSchema } from "@/lib/validation-schemas";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
@@ -50,9 +53,10 @@ export function OrderCreateAddressForm({
         placeholder="Recipient name"
         className="rounded-lg text-[15px]"
       />
-      <Input
+      <PhoneNumberInput
+        id="admin-order-address-phone"
         value={draft.phoneNumber}
-        onChange={(e) => setDraft((d) => ({ ...d, phoneNumber: e.target.value }))}
+        onChange={(e) => setDraft((d) => ({ ...d, phoneNumber: e.target.value.replace(/[^0-9+()\s-]/g, "").slice(0, 20) }))}
         placeholder="Phone number"
         className="rounded-lg text-[15px]"
       />
@@ -68,41 +72,18 @@ export function OrderCreateAddressForm({
         placeholder="Apartment / building"
         className="rounded-lg text-[15px] sm:col-span-2"
       />
-      <Input
-        value={draft.city}
-        onChange={(e) => setDraft((d) => ({ ...d, city: e.target.value }))}
-        placeholder="City *"
-        className="rounded-lg text-[15px]"
-      />
-      <Input
-        value={draft.stateRegion}
-        onChange={(e) => setDraft((d) => ({ ...d, stateRegion: e.target.value }))}
-        placeholder="State *"
-        className="rounded-lg text-[15px]"
-      />
-      <Input
-        value={draft.postalCode}
-        onChange={(e) => setDraft((d) => ({ ...d, postalCode: e.target.value }))}
-        placeholder="Postal code *"
-        className="rounded-lg text-[15px]"
-      />
-      <Input
-        value={draft.country}
-        onChange={(e) => setDraft((d) => ({ ...d, country: e.target.value }))}
-        placeholder="Country"
-        className="rounded-lg text-[15px]"
-      />
+      <AddressLocationFields value={draft} onChange={setDraft} idPrefix="admin-order-address" />
       <Button
         type="button"
         size="sm"
-        disabled={isPending}
+        disabled={isPending || !addressInputSchema.safeParse(draft).success}
         onClick={onSave}
         className="sm:col-span-2"
       >
         {isPending ? "Saving…" : "Save address"}
       </Button>
       {error && (
-        <p className="text-sm text-red-600 sm:col-span-2" role="alert">
+        <p data-error="true" className="text-sm text-[var(--color-error)] sm:col-span-2" role="alert">
           {error}
         </p>
       )}

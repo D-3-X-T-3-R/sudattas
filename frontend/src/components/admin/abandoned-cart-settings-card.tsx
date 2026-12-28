@@ -50,11 +50,11 @@ function AbandonedCartSettingsForm({ initial }: { initial: AbandonedCartSettings
     mutationFn: (d: DraftFields) => {
       const delayHours = Number(d.delayHours);
       const pollMinutes = Number(d.pollIntervalMinutes);
-      if (!Number.isFinite(delayHours) || delayHours <= 0) {
-        throw new Error("Delay hours must be a positive number.");
+      if (!Number.isInteger(delayHours) || delayHours < 1 || delayHours > 8760) {
+        throw new Error("Delay hours must be a whole number between 1 and 8760.");
       }
-      if (!Number.isFinite(pollMinutes) || pollMinutes <= 0) {
-        throw new Error("Check interval must be a positive number of minutes.");
+      if (!Number.isInteger(pollMinutes) || pollMinutes < 1 || pollMinutes > 525600) {
+        throw new Error("Check interval must be a whole number between 1 and 525600 minutes.");
       }
       return updateAbandonedCartSettings({
         enabled: d.enabled,
@@ -94,7 +94,7 @@ function AbandonedCartSettingsForm({ initial }: { initial: AbandonedCartSettings
             Cart considered abandoned after (hours)
           </label>
           <Input
-            id="abandoned-cart-delay-hours"
+            id="abandoned-cart-delay-hours" type="number" min={1} max={8760} step={1} required
             value={draft.delayHours}
             onChange={(e) => setDraft({ ...draft, delayHours: e.target.value })}
             inputMode="numeric"
@@ -109,7 +109,7 @@ function AbandonedCartSettingsForm({ initial }: { initial: AbandonedCartSettings
             Check for new abandoned carts every (minutes)
           </label>
           <Input
-            id="abandoned-cart-poll-minutes"
+            id="abandoned-cart-poll-minutes" type="number" min={1} max={525600} step={1} required
             value={draft.pollIntervalMinutes}
             onChange={(e) => setDraft({ ...draft, pollIntervalMinutes: e.target.value })}
             inputMode="numeric"
@@ -118,7 +118,7 @@ function AbandonedCartSettingsForm({ initial }: { initial: AbandonedCartSettings
         </div>
       </div>
       {error ? (
-        <p className="text-sm text-red-600" role="alert">
+        <p data-error="true" className="text-sm text-[var(--color-error)]" role="alert">
           {error}
         </p>
       ) : null}
@@ -149,7 +149,7 @@ export function AbandonedCartSettingsCard() {
         <FormSkeleton label="Loading" />
       ) : null}
       {settingsQuery.isError ? (
-        <p className="py-4 text-center text-sm text-rose-700">Could not load settings.</p>
+        <p data-error="true" className="py-4 text-center text-sm text-[var(--color-error)]">Could not load settings.</p>
       ) : null}
       {settingsQuery.data ? (
         <AbandonedCartSettingsForm

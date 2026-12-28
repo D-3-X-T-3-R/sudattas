@@ -1,5 +1,7 @@
 "use client";
 
+import { validatedRupeesToPaise } from "@/lib/admin-form-validation";
+
 import { RowsSkeleton } from "@/components/ui/skeleton";
 
 import { AdminAmount, AdminNumber } from "@/components/admin/admin-number";
@@ -18,7 +20,6 @@ import {
   fetchRefundsAdmin,
   resolveRefundAttemptNeedsReview,
 } from "@/lib/admin-refunds";
-import { rupeesInputToPaise } from "@/lib/money";
 
 function formatDate(raw: string): string {
   if (!raw) return "N/A";
@@ -70,7 +71,7 @@ function useRefundData() {
       createRefundAdmin({
         orderId: newOrderId.trim(),
         gatewayRefundId: newGatewayRefundId.trim(),
-        amountPaise: String(rupeesInputToPaise(newAmountRupees.trim())),
+        amountPaise: String(validatedRupeesToPaise(newAmountRupees)),
       }),
     onSuccess: () => {
       invalidateRefunds();
@@ -147,7 +148,7 @@ function RefundForm({ data }: { data: ReturnType<typeof useRefundData> }) {
         </Button>
       </div>
       {createError && (
-        <p className="mt-2 text-sm text-red-600" role="alert">
+        <p data-error="true" className="mt-2 text-sm text-[var(--color-error)]" role="alert">
           {createError}
         </p>
       )}
@@ -178,7 +179,7 @@ export default function AdminRefundsPage() {
           <RowsSkeleton label="Loading refund attempts" />
         ) : null}
         {attemptsQuery.isError ? (
-          <p className="py-8 text-center text-sm text-rose-700">Could not load refund attempts.</p>
+          <p data-error="true" className="py-8 text-center text-sm text-[var(--color-error)]">Could not load refund attempts.</p>
         ) : null}
         {!attemptsQuery.isLoading && !attemptsQuery.isError && attempts.length === 0 ? (
           <p className="py-8 text-center text-sm text-[var(--color-muted)]">No refund attempts recorded yet.</p>
@@ -210,7 +211,7 @@ export default function AdminRefundsPage() {
                     <td className="py-3 pr-4">
                       <StatusBadge label={a.status} />
                     </td>
-                    <td className="max-w-[14rem] py-3 pr-4 text-xs text-rose-700">
+                    <td className="max-w-[14rem] py-3 pr-4 text-xs text-[var(--color-error)]">
                       {a.providerError ?? "N/A"}
                     </td>
                     <td className="py-3 pr-4 text-[var(--color-muted)]">{formatDate(a.updatedAt)}</td>
@@ -242,7 +243,7 @@ export default function AdminRefundsPage() {
                             </Button>
                           </div>
                           {attemptRowError[a.attemptId] && (
-                            <p className="text-xs text-red-600" role="alert">
+                            <p className="text-xs text-[var(--color-error)]" role="alert">
                               {attemptRowError[a.attemptId]}
                             </p>
                           )}
@@ -268,7 +269,7 @@ export default function AdminRefundsPage() {
           <RowsSkeleton label="Loading refunds" />
         ) : null}
         {refundsQuery.isError ? (
-          <p className="py-8 text-center text-sm text-rose-700">Could not load refunds.</p>
+          <p data-error="true" className="py-8 text-center text-sm text-[var(--color-error)]">Could not load refunds.</p>
         ) : null}
         {!refundsQuery.isLoading && !refundsQuery.isError && refunds.length === 0 ? (
           <p className="py-8 text-center text-sm text-[var(--color-muted)]">No refunds recorded yet.</p>

@@ -54,7 +54,7 @@ export function BagLineCard({
       exit={reduceMotion ? { opacity: 0 } : { opacity: 0, y: 8 }}
       transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
       className={cn(
-        "relative rounded-lg border border-[var(--color-line)] bg-[var(--color-surface)] p-2.5 shadow-[var(--shadow-subtle)] lg:p-4",
+        "relative rounded-lg border border-[var(--color-line)] bg-[var(--color-surface)] p-2.5 pt-14 shadow-[var(--shadow-subtle)] lg:p-4",
         isSizeMenuOpen ? "z-20 overflow-visible" : "z-0 overflow-hidden"
       )}
     >
@@ -125,11 +125,11 @@ export function BagLineCard({
       </div>
 
       <div className="mt-3 grid grid-cols-2 divide-x divide-[var(--color-line)] border-t border-[var(--color-line)] pt-2 lg:ml-[156px] lg:flex lg:items-center lg:gap-4 lg:divide-x-0 lg:pt-3">
-        <button
+        <button data-destructive={true}
           type="button"
           onClick={() => onRemove(id)}
           aria-label={`Remove ${product.name} from bag`}
-          className="inline-flex min-h-11 items-center justify-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-[#8A5D52] hover:text-[#73493f] lg:justify-start lg:text-[11px]"
+          className="inline-flex min-h-11 items-center justify-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-[var(--color-error)] hover:opacity-80 lg:justify-start lg:text-[11px]"
         >
           <TrashIcon className="h-3.5 w-3.5 lg:h-4 lg:w-4" />
           Remove
@@ -151,7 +151,7 @@ export function BagLineCard({
         aria-label={`Select ${product.name}`}
         aria-pressed={isSelected}
         className={cn(
-          "absolute left-2 top-2 z-10 flex h-11 w-11 items-center justify-center rounded-[var(--radius-sm)] border shadow-[0_2px_8px_rgba(45,42,38,0.08)] lg:left-auto lg:right-4 lg:top-4",
+          "absolute right-2 top-2 z-10 flex h-11 w-11 items-center justify-center rounded-[var(--radius-sm)] border shadow-[0_2px_8px_rgba(45,42,38,0.08)] lg:left-auto lg:right-4 lg:top-4",
           isSelected
             ? "border-[var(--color-green)] bg-[var(--color-green)] text-white"
             : "border-[var(--color-line-strong)] bg-[var(--color-surface)] text-transparent"

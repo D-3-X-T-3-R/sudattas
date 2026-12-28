@@ -1,5 +1,6 @@
 "use client";
 
+import { validatedRupeesToPaise, validatedWholeNumber } from "@/lib/admin-form-validation";
 import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
@@ -9,6 +10,7 @@ import { createCouponAdmin } from "@/lib/admin-coupons";
 function toRfc3339FromLocalInput(value: string): string {
   // <input type="datetime-local"> gives "YYYY-MM-DDTHH:mm" in local time, no offset.
   const d = new Date(value);
+  if (!value.trim() || !Number.isFinite(d.getTime())) throw new Error("Enter a valid start and end date.");
   return d.toISOString();
 }
 
@@ -34,11 +36,11 @@ export function CouponCreateForm() {
         discountType,
         discountValue:
           discountType === "fixed_amount"
-            ? Math.round(Number.parseFloat(discountValue) * 100)
-            : Number.parseInt(discountValue, 10),
-        minOrderValuePaise: minOrderValue.trim() ? Math.round(Number.parseFloat(minOrderValue) * 100) : null,
-        usageLimit: usageLimit.trim() ? Number.parseInt(usageLimit, 10) : null,
-        maxUsesPerCustomer: maxUsesPerCustomer.trim() ? Number.parseInt(maxUsesPerCustomer, 10) : null,
+            ? validatedRupeesToPaise(discountValue, "Discount")
+            : validatedWholeNumber(discountValue, "Percentage discount", 1, 100),
+        minOrderValuePaise: minOrderValue.trim() ? validatedRupeesToPaise(minOrderValue, "Minimum order", true) : null,
+        usageLimit: usageLimit.trim() ? validatedWholeNumber(usageLimit, "Usage limit") : null,
+        maxUsesPerCustomer: maxUsesPerCustomer.trim() ? validatedWholeNumber(maxUsesPerCustomer, "Uses per customer") : null,
         startsAt: toRfc3339FromLocalInput(startsAt),
         endsAt: endsAt.trim() ? toRfc3339FromLocalInput(endsAt) : null,
       }),
@@ -62,6 +64,7 @@ export function CouponCreateForm() {
       <p className="mb-2 text-sm font-medium text-[var(--color-muted)]">Create a coupon</p>
       <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
         <Input
+          maxLength={64}
           value={code}
           onChange={(e) => setCode(e.target.value.toUpperCase())}
           placeholder="Code (e.g. WELCOME20)"
@@ -90,10 +93,10 @@ export function CouponCreateForm() {
           className="h-10 rounded-lg text-[15px]"
         />
         <Input
+          inputMode="numeric" maxLength={10}
           value={usageLimit}
           onChange={(e) => setUsageLimit(e.target.value)}
           placeholder="Total usage limit (optional)"
-          inputMode="numeric"
           className="h-10 rounded-lg text-[15px]"
         />
         <Input
@@ -133,7 +136,7 @@ export function CouponCreateForm() {
         {createMutation.isPending ? "Creating…" : "Create coupon"}
       </Button>
       {error && (
-        <p className="mt-2 text-sm text-red-600" role="alert">
+        <p data-error="true" className="mt-2 text-sm text-[var(--color-error)]" role="alert">
           {error}
         </p>
       )}

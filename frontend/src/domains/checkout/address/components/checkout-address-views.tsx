@@ -163,7 +163,7 @@ function AddAddressDialog({
             <input id="checkout-address-postal" value={newAddr.postalCode} onChange={(e) => setNewAddr((p) => ({ ...p, postalCode: e.target.value.replace(/\D/g, "").slice(0, 6) }))} inputMode="numeric" className="h-11 w-full rounded-xl border border-[var(--color-line)] bg-white px-3 text-sm outline-none focus:border-[var(--color-accent-gold)]" aria-invalid={Boolean(saveAddressError)} aria-describedby={pincodeDescribedBy} />
           </div>
         </div>
-        {saveAddressError && <p id="checkout-address-form-error" role="alert" className="mt-3 text-sm text-red-700">{saveAddressError}</p>}
+        {saveAddressError && <p data-error="true" id="checkout-address-form-error" role="alert" className="mt-3 text-sm text-[var(--color-error)]">{saveAddressError}</p>}
         <div className="mt-5 flex flex-wrap items-center gap-3">
           <button type="button" disabled={!newAddrValid || savingAddress} onClick={onSave} className="rounded-full bg-[var(--color-green)] px-6 py-2.5 text-xs font-semibold uppercase tracking-[0.16em] text-[#F6F3EA] transition-opacity hover:opacity-90 disabled:opacity-50">
             {savingAddress ? "Saving..." : "Save address"}

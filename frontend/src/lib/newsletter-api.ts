@@ -3,6 +3,7 @@
  * every campaign email. Both public — no login or guest cart required beyond the guest
  * session `gql()` already establishes for every anonymous visitor.
  */
+import { z } from "zod";
 import { gql, GraphqlRequestError } from "@/lib/graphqlClient";
 
 const SUBSCRIBE_NEWSLETTER_MUTATION = `mutation SubscribeNewsletter($email: String!, $website: String) {
@@ -22,6 +23,8 @@ export class NewsletterSignupError extends Error {}
  * invalid address) on failure.
  */
 export async function subscribeToNewsletter(email: string, website = ""): Promise<void> {
+  if (!z.email().max(254).safeParse(email.trim()).success) throw new NewsletterSignupError("Enter a valid email address.");
+  if (website.length > 500) throw new NewsletterSignupError("Please leave the website field empty.");
   try {
     await gql<{ subscribeNewsletter: boolean }>(SUBSCRIBE_NEWSLETTER_MUTATION, { email, website });
   } catch (err) {

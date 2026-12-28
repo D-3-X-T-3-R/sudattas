@@ -18,8 +18,8 @@ export function ProductVariantDetails({ product, loading, error, onRetry }: {
     <h3 id="preview-variants-title" className="text-base font-semibold text-[var(--color-ink)]">Variants</h3>
     <p className="mt-1 text-sm text-[var(--color-muted)]">Final price includes the product&apos;s base price and the variant&apos;s extra price.</p>
     {loading ? <RowsSkeleton label="Loading variant details" rows={3} /> : error ? (
-      <div role="alert" className="mt-3 rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-800">
-        <p>Could not load current variant details.</p>
+      <div role="alert" className="mt-3 rounded-lg border border-[var(--color-error)] bg-[var(--color-error)]/10 p-4 text-sm text-[var(--color-error)]">
+        <p data-error="true">Could not load current variant details.</p>
         <Button type="button" variant="outline" className="mt-3" onClick={onRetry}>Try again</Button>
       </div>
     ) : variants.length === 0 ? (

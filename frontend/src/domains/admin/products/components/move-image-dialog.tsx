@@ -97,7 +97,7 @@ export function MoveImageDialog({
         </div>
 
         {error && (
-          <p className="mt-2 text-sm text-red-600" role="alert">
+          <p data-error="true" className="mt-2 text-sm text-[var(--color-error)]" role="alert">
             {error}
           </p>
         )}

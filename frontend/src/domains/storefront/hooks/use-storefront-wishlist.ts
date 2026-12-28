@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { fetchApiEnvelope } from "@/lib/api-envelope";
 import type { Product } from "@/lib/schemas";
 
-type ToastArgs = { group?: string; title: string; description: string };
+type ToastArgs = { group?: string; title: string; description: string; variant?: "default" | "success" | "error" };
 
 type UseStorefrontWishlistProps = {
   status: "authenticated" | "loading" | "unauthenticated";
@@ -56,7 +56,7 @@ export function useStorefrontWishlist({
           showToast({
             group: "wishlist",
             title: "Wishlist",
-            description: "Could not sync wishlist right now.",
+            variant: "error", description: "Could not sync wishlist right now.",
           });
         }
       }
@@ -104,7 +104,7 @@ export function useStorefrontWishlist({
             showToast({
               group: "wishlist",
               title: "Wishlist",
-              description: "Could not update wishlist. Please retry.",
+              variant: "error", description: "Could not update wishlist. Please retry.",
             });
             announce("Could not update wishlist. Please retry.", "assertive");
           }

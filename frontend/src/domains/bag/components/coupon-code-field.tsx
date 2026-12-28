@@ -33,10 +33,10 @@ export function CouponCodeField({
           <p className="min-w-0 break-words text-sm font-medium text-[var(--color-green)]">
             &ldquo;{appliedCouponCode}&rdquo; applied
           </p>
-          <button
+          <button data-destructive={true}
             type="button"
             onClick={onRemove}
-            className="inline-flex min-h-11 shrink-0 items-center text-xs font-semibold uppercase tracking-[0.1em] text-[var(--color-muted)] underline hover:text-[var(--color-ink)]"
+            className="inline-flex min-h-11 shrink-0 items-center text-xs font-semibold uppercase tracking-[0.1em] text-[var(--color-error)] underline hover:opacity-80"
           >
             Remove
           </button>
@@ -47,6 +47,8 @@ export function CouponCodeField({
             id={inputId}
             name="couponCode"
             type="text"
+            maxLength={64}
+            aria-invalid={Boolean(message)}
             value={value}
             onChange={(e) => onChange(e.target.value.toUpperCase())}
             onKeyDown={(e) => {
@@ -70,7 +72,7 @@ export function CouponCodeField({
         </div>
       )}
       {message ? (
-        <p className="mt-2 text-xs leading-relaxed text-rose-700" role="alert">
+        <p className="mt-2 text-xs leading-relaxed text-[var(--color-error)]" role="alert">
           {message}
         </p>
       ) : null}

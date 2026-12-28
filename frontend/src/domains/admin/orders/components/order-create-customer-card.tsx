@@ -5,6 +5,7 @@ import { RowsSkeleton } from "@/components/ui/skeleton";
 import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { User } from "lucide-react";
+import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { AdminTableCard } from "@/components/admin/admin-cards";
@@ -187,7 +188,8 @@ export function OrderCreateCustomerCard({
             {showNewAddress ? "Cancel" : "+ Add new address"}
           </Button>
 
-          {showNewAddress && (
+          <Dialog open={showNewAddress} onOpenChange={(open) => { if (!createAddressMutation.isPending) setShowNewAddress(open); }}>
+            <DialogContent title="Add address" className="max-w-xl">
             <OrderCreateAddressForm
               draft={addressDraft}
               setDraft={setAddressDraft}
@@ -195,7 +197,8 @@ export function OrderCreateCustomerCard({
               error={addressError}
               onSave={() => createAddressMutation.mutate()}
             />
-          )}
+            </DialogContent>
+          </Dialog>
         </div>
       )}
     </AdminTableCard>

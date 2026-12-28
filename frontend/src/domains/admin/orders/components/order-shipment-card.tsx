@@ -94,7 +94,7 @@ export function OrderShipmentCard({ orderId }: OrderShipmentCardProps) {
         {shipmentsQuery.isLoading ? (
           <RowsSkeleton label="Loading" />
         ) : shipmentsQuery.isError ? (
-          <p className="text-sm text-rose-700">Could not load shipment.</p>
+          <p data-error="true" className="text-sm text-[var(--color-error)]">Could not load shipment.</p>
         ) : shipments.length === 0 ? (
           <p className="text-sm text-[var(--color-muted)]">No shipment created for this order yet.</p>
         ) : (
@@ -164,7 +164,7 @@ export function OrderShipmentCard({ orderId }: OrderShipmentCardProps) {
             )}
           </div>
           {formError && (
-            <p className="mt-2 text-sm text-red-600" role="alert">
+            <p data-error="true" className="mt-2 text-sm text-[var(--color-error)]" role="alert">
               {formError}
             </p>
           )}

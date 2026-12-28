@@ -79,7 +79,7 @@ export function StorySection() {
             </form>
           )}
           {error ? (
-            <p className="mt-3 text-sm text-red-300" role="alert">
+            <p data-error="true" className="mt-3 text-sm text-[var(--color-error)]" role="alert">
               {error}
             </p>
           ) : null}

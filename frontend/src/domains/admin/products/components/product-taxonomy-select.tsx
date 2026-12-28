@@ -81,7 +81,7 @@ export function ProductTaxonomySelect({ field, value, options, onChange, onAdd, 
                 void add();
               }
             }} disabled={saving} />
-          {error && <p role="alert" className="mt-2 text-sm text-red-700">{error}</p>}
+          {error && <p data-error="true" role="alert" className="mt-2 text-sm text-[var(--color-error)]">{error}</p>}
           <div className="mt-4 flex justify-end gap-2">
             <Button type="button" variant="outline" disabled={saving} onClick={() => setOpen(false)}>Cancel</Button>
             <Button type="button" disabled={saving || !name.trim()} onClick={() => void add()}>{saving ? "Adding…" : "Add"}</Button>

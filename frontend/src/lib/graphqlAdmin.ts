@@ -3,11 +3,13 @@
  * POST /api/admin/graphql
  */
 import { fetchApiEnvelope } from "@/lib/api-envelope";
+import { validateAdminFormVariables } from "@/lib/admin-form-validation";
 
 export async function gqlAdmin<T = unknown>(
   query: string,
   variables: Record<string, unknown> = {}
 ): Promise<T> {
+  validateAdminFormVariables(query, variables);
   return fetchApiEnvelope<T>(resolveAdminRoute(query), {
     method: "POST",
     headers: { "Content-Type": "application/json" },

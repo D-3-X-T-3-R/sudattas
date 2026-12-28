@@ -98,6 +98,7 @@ function deriveCheckoutState(
 // eslint-disable-next-line max-lines-per-function
 export function useRazorpayCheckout() {
   const [paymentMessage, setPaymentMessage] = useState<string | null>(null);
+  const [paymentError, setPaymentError] = useState(false);
   const [paymentLoading, setPaymentLoading] = useState(false);
   const { announce } = useLiveAnnouncer();
   const checkoutInFlightRef = useRef(false);
@@ -110,6 +111,7 @@ export function useRazorpayCheckout() {
   const setPaymentMessageWithAnnounce = useCallback(
     (message: string | null, politeness: "polite" | "assertive" = "polite") => {
       setPaymentMessage(message);
+      setPaymentError(Boolean(message) && politeness === "assertive");
       if (message) announce(message, politeness);
     },
     [announce]
@@ -446,5 +448,5 @@ export function useRazorpayCheckout() {
     setPaymentMessageWithAnnounce("Use checkout flow from /bag.");
   }, [setPaymentMessageWithAnnounce]);
 
-  return { paymentMessage, paymentLoading, runTest, runCheckout };
+  return { paymentMessage, paymentError, paymentLoading, runTest, runCheckout };
 }

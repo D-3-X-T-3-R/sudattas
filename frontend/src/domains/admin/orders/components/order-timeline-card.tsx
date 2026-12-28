@@ -70,7 +70,7 @@ export function OrderTimelineCard({ orderId, events }: OrderTimelineCardProps) {
           <label htmlFor="admin-order-note" className="mb-1.5 block text-sm font-medium text-[var(--color-muted)]">
             Add a note
           </label>
-          <textarea
+          <textarea maxLength={5000}
             id="admin-order-note"
             value={noteDraft}
             onChange={(e) => setNoteDraft(e.target.value)}
@@ -88,7 +88,7 @@ export function OrderTimelineCard({ orderId, events }: OrderTimelineCardProps) {
             {addNoteMutation.isPending ? "Adding…" : "Add note"}
           </Button>
           {addNoteMutation.isError ? (
-            <p className="mt-2 text-sm text-rose-700" role="alert">
+            <p className="mt-2 text-sm text-[var(--color-error)]" role="alert">
               {addNoteMutation.error instanceof Error
                 ? addNoteMutation.error.message
                 : "Could not add note."}

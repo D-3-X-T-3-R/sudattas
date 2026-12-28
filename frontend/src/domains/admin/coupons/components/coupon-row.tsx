@@ -44,14 +44,14 @@ export function CouponRow({ coupon, isToggling, onToggleStatus, onRequestDelete 
       </td>
       <td className="py-3">
         <div className="flex flex-wrap gap-1.5">
-          <Button type="button" size="sm" variant="outline" disabled={isToggling} onClick={onToggleStatus}>
+          <Button data-destructive={coupon.status === "active"} type="button" size="sm" variant="outline" disabled={isToggling} onClick={onToggleStatus}>
             {coupon.status === "active" ? "Deactivate" : "Activate"}
           </Button>
-          <button
+          <button data-destructive={true}
             type="button"
             onClick={onRequestDelete}
             aria-label={`Delete coupon ${coupon.code}`}
-            className="rounded-md p-1.5 text-[var(--color-muted)] hover:bg-red-50 hover:text-red-600"
+            className="rounded-md p-1.5 text-[var(--color-muted)] hover:bg-[var(--color-error)]/10 hover:text-[var(--color-error)]"
           >
             <Trash2 className="h-4 w-4" />
           </button>

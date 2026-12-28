@@ -51,7 +51,7 @@ function AddColorDialog({ row, colors, onAddColor, onSelect, onClose }: {
       <label htmlFor="new-variant-color" className="mb-2 block text-sm font-medium">Color name</label>
       <Input id="new-variant-color" value={name} disabled={saving} onChange={(e) => setName(e.target.value)}
         onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); void add(); } }} />
-      {error && <p role="alert" className="mt-2 text-sm text-red-700">{error}</p>}
+      {error && <p data-error="true" role="alert" className="mt-2 text-sm text-[var(--color-error)]">{error}</p>}
       <div className="mt-4 flex flex-wrap justify-end gap-2">
         <Button type="button" variant="outline" disabled={saving} onClick={onClose}>Cancel</Button>
         <Button type="button" disabled={saving || !name.trim()} onClick={() => void add()}>{saving ? "Adding…" : "Add color"}</Button>
@@ -87,7 +87,7 @@ export function ProductVariantsSection({
             key={idx}
             className={cn(
               "flex flex-wrap items-end gap-2.5 rounded-xl border bg-white/40 p-3.5",
-              isDuplicate ? "border-red-300 bg-red-50/60" : "border-[var(--color-line)]"
+              isDuplicate ? "border-[var(--color-error)] bg-[var(--color-error)]/10" : "border-[var(--color-line)]"
             )}
           >
             <select
@@ -180,16 +180,16 @@ export function ProductVariantsSection({
               className="h-11 w-24 rounded-lg text-[15px]"
               aria-label={`Variant ${idx + 1} reorder level`}
             />
-            <Button
+            <Button data-destructive={true}
               type="button"
               variant="outline"
-              className="text-red-600"
+              className="text-[var(--color-error)]"
               onClick={() => setVariants((prev) => prev.filter((_, i) => i !== idx))}
             >
               Remove
             </Button>
             {isDuplicate && (
-              <p className="w-full text-sm text-red-600" role="alert">
+              <p className="w-full text-sm text-[var(--color-error)]" role="alert">
                 Duplicate size/color. This combination is already used by another row above. Remove one or change its size/color.
               </p>
             )}

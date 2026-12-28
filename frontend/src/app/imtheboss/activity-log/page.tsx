@@ -56,12 +56,12 @@ function UserActivityTable({ rows, onDelete, isDeleting }: {
               <td className="py-2.5 pr-4 text-[var(--color-ink)] capitalize">{row.activityType}</td>
               <td className="py-2.5 pr-4 text-[var(--color-muted)]">{row.activityDetails}</td>
               <td className="py-2.5">
-                <button
+                <button data-destructive={true}
                   type="button"
                   onClick={() => onDelete(row.activityId)}
                   disabled={isDeleting}
                   aria-label="Delete activity entry"
-                  className="rounded-md p-1.5 text-[var(--color-muted)] hover:bg-red-50 hover:text-red-600"
+                  className="rounded-md p-1.5 text-[var(--color-muted)] hover:bg-[var(--color-error)]/10 hover:text-[var(--color-error)]"
                 >
                   <Trash2 className="h-4 w-4" />
                 </button>
@@ -103,12 +103,12 @@ function EventLogTable({ rows, onDelete, isDeleting }: {
               <td className="py-2.5 pr-4 text-[var(--color-ink)] capitalize">{row.eventType}</td>
               <td className="py-2.5 pr-4 text-[var(--color-muted)]">{row.eventDescription}</td>
               <td className="py-2.5">
-                <button
+                <button data-destructive={true}
                   type="button"
                   onClick={() => onDelete(row.logId)}
                   disabled={isDeleting}
                   aria-label="Delete event log entry"
-                  className="rounded-md p-1.5 text-[var(--color-muted)] hover:bg-red-50 hover:text-red-600"
+                  className="rounded-md p-1.5 text-[var(--color-muted)] hover:bg-[var(--color-error)]/10 hover:text-[var(--color-error)]"
                 >
                   <Trash2 className="h-4 w-4" />
                 </button>
@@ -144,7 +144,7 @@ export default function AdminActivityLogPage() {
             <RowsSkeleton label="Loading" />
           ) : null}
           {activitiesQuery.isError ? (
-            <p className="py-6 text-center text-sm text-rose-700">Could not load user activity.</p>
+            <p data-error="true" className="py-6 text-center text-sm text-[var(--color-error)]">Could not load user activity.</p>
           ) : null}
           {!activitiesQuery.isLoading && !activitiesQuery.isError ? (
             <UserActivityTable
@@ -160,7 +160,7 @@ export default function AdminActivityLogPage() {
             <RowsSkeleton label="Loading" />
           ) : null}
           {eventLogsQuery.isError ? (
-            <p className="py-6 text-center text-sm text-rose-700">Could not load event log.</p>
+            <p data-error="true" className="py-6 text-center text-sm text-[var(--color-error)]">Could not load event log.</p>
           ) : null}
           {!eventLogsQuery.isLoading && !eventLogsQuery.isError ? (
             <EventLogTable

@@ -1,6 +1,8 @@
 /* eslint-disable max-lines, max-lines-per-function */
 "use client";
 
+import { PhoneNumberInput } from "@/components/phone-number-input";
+import { AddressLocationFields } from "@/components/address-location-fields";
 import { RowsSkeleton } from "@/components/ui/skeleton";
 import Image from "next/image";
 import Link from "next/link";
@@ -786,8 +788,8 @@ type ProfileAuthenticatedContentProps = {
   setForm: Dispatch<SetStateAction<AddressFormState>>;
   canSaveAddress: boolean;
   adding: boolean;
-  addAddress: () => Promise<void>;
-  updateAddress: (shippingAddressId: string) => Promise<void>;
+  addAddress: () => Promise<boolean | undefined>;
+  updateAddress: (shippingAddressId: string) => Promise<boolean | undefined>;
   deleteAddress: (shippingAddressId: string) => Promise<void>;
   setDefaultAddress: (shippingAddressId: string) => Promise<void>;
   profileForm: ProfileFormState;
@@ -862,11 +864,13 @@ export function ProfileAuthenticatedContent({
   >({});
   const [requestingExchangeLine, setRequestingExchangeLine] = useState<string | null>(null);
   const [refreshingOrderId, setRefreshingOrderId] = useState<string | null>(null);
+  const [addressDialogOpen, setAddressDialogOpen] = useState(false);
   const [editingAddressId, setEditingAddressId] = useState<string | null>(null);
   const [supportCategory, setSupportCategory] = useState<SupportCategory>("order");
   const [supportOrderId, setSupportOrderId] = useState<string>("");
   const [supportMessage, setSupportMessage] = useState<string>("");
   const [supportFiles, setSupportFiles] = useState<File[]>([]);
+  const [supportError, setSupportError] = useState("");
 
   useEffect(() => {
     if (activeNav !== "orders" || orders.length === 0) return;
@@ -1093,9 +1097,9 @@ export function ProfileAuthenticatedContent({
     : navItems.find((item) => item.id === activeNav)?.label;
 
   const mainShell = (
-    <div className="mx-auto w-full max-w-[1440px] px-[var(--gutter-mobile)] pb-16 pt-4 lg:px-[var(--gutter-tablet)] lg:pt-6">
-      <div className="grid gap-4 lg:grid-cols-[260px_minmax(0,1fr)] lg:items-start lg:gap-8">
-        <aside className="lg:sticky lg:top-[calc(var(--site-header-h)+1rem)]">
+    <div className="profile-account-shell mx-auto w-full max-w-[1440px] px-[var(--gutter-mobile)] pb-16 pt-4 lg:px-[var(--gutter-tablet)] lg:pt-6">
+      <div className="profile-account-grid grid gap-4 lg:grid-cols-[260px_minmax(0,1fr)] lg:items-start lg:gap-8">
+        <aside className="profile-account-header lg:sticky lg:top-[calc(var(--site-header-h)+1rem)]">
           <div className="flex flex-col items-center justify-center rounded-2xl px-4 pb-2 pt-1 text-center lg:min-h-[196px] lg:items-start lg:rounded-lg lg:bg-[var(--color-green)] lg:p-6 lg:text-left">
             <Kicker tone="inverse" className="hidden lg:block">Sudatta&apos;s</Kicker>
             <div className="flex w-full max-w-sm flex-row items-center justify-center gap-4 lg:mt-6 lg:max-w-none lg:justify-start">
@@ -1146,7 +1150,7 @@ export function ProfileAuthenticatedContent({
           </Button>
         </aside>
 
-        <div className="profile-mobile-content min-w-0">
+        <div key={activeNav} className="profile-mobile-content min-w-0" data-addresses={activeNav === "addresses"}>
           <p className="pb-3 text-sm font-semibold text-[var(--color-ink)] lg:hidden">{activeNavLabel}</p>
           {activeNav === "orders" ? (
             <div className="flex flex-col gap-6">
@@ -1312,7 +1316,7 @@ export function ProfileAuthenticatedContent({
                               // need to repeat it here too.
                               null
                             ) : showCancel ? (
-                              <button
+                              <button data-destructive={true}
                                 type="button"
                                 onClick={() =>
                                   setCancelDialogItem({
@@ -1321,7 +1325,7 @@ export function ProfileAuthenticatedContent({
                                   })
                                 }
                                 disabled={itemCancelDisabled}
-                                className="mt-3 rounded-full border border-[#A34A4A]/45 px-4 py-2 text-[10px] font-semibold uppercase tracking-[0.2em] text-[#A34A4A] transition hover:bg-[#A34A4A]/10 disabled:cursor-not-allowed disabled:opacity-50"
+                                className="mt-3 rounded-full border border-[var(--color-error)]/45 px-4 py-2 text-[10px] font-semibold uppercase tracking-[0.2em] text-[var(--color-error)] transition hover:bg-[var(--color-error)]/10 disabled:cursor-not-allowed disabled:opacity-50"
                               >
                                 {cancellingItemKey === `${o.orderId}:${line.orderDetailId}`
                                   ? "Cancelling..."
@@ -1389,11 +1393,11 @@ export function ProfileAuthenticatedContent({
                               </button>
                             ) : null}
                             {showFullOrderCancel ? (
-                              <button
+                              <button data-destructive={true}
                                 type="button"
                                 onClick={() => setCancelDialogOrderId(o.orderId)}
                                 disabled={orderCancelDisabled}
-                                className="mt-2 rounded-full border border-[#A34A4A]/45 px-4 py-2 text-[10px] font-semibold uppercase tracking-[0.2em] text-[#A34A4A] transition hover:bg-[#A34A4A]/10 disabled:cursor-not-allowed disabled:opacity-50"
+                                className="mt-2 rounded-full border border-[var(--color-error)]/45 px-4 py-2 text-[10px] font-semibold uppercase tracking-[0.2em] text-[var(--color-error)] transition hover:bg-[var(--color-error)]/10 disabled:cursor-not-allowed disabled:opacity-50"
                               >
                                 {cancellingOrderId === o.orderId ? "Cancelling..." : "Cancel full order"}
                               </button>
@@ -1401,7 +1405,7 @@ export function ProfileAuthenticatedContent({
                             {RETURNS_ENABLED && isFirstForOrder && eligibleLineIdsForOrder.length > 0 ? (
                               <div className="mt-3 rounded-lg border border-[var(--color-gold)]/25 bg-[var(--color-surface-soft)] p-3">
                                 <Kicker tone="accent">Request return</Kicker>
-                                <textarea
+                                <textarea required maxLength={500}
                                   value={returnReason}
                                   onChange={(e) =>
                                     setReturnReasonByOrder((prev) => ({
@@ -1502,7 +1506,7 @@ export function ProfileAuthenticatedContent({
                     First name *
                   </label>
                   <Input
-                    id="profile-first-name"
+                    id="profile-first-name" required maxLength={255}
                     value={profileForm.firstName}
                     onChange={(e) => setProfileForm((p) => ({ ...p, firstName: e.target.value }))}
                     className="!h-12 !rounded-lg !border-0 !bg-transparent px-3 !ring-0 focus:!bg-transparent"
@@ -1513,7 +1517,7 @@ export function ProfileAuthenticatedContent({
                     Last name
                   </label>
                   <Input
-                    id="profile-last-name"
+                    id="profile-last-name" maxLength={255}
                     value={profileForm.lastName}
                     onChange={(e) => setProfileForm((p) => ({ ...p, lastName: e.target.value }))}
                     className="!h-12 !rounded-lg !border-0 !bg-transparent px-3 !ring-0 focus:!bg-transparent"
@@ -1557,10 +1561,10 @@ export function ProfileAuthenticatedContent({
                   <label htmlFor="profile-mobile-number" className="pointer-events-none absolute -top-2 left-3 z-10 bg-[var(--color-surface)] px-1.5 text-[10px] leading-4 text-[var(--color-muted)] max-lg:bg-[#F7FAF6]">
                     Mobile Number *
                   </label>
-                  <Input
+                  <PhoneNumberInput
                     id="profile-mobile-number"
                     value={profileForm.phoneNumber}
-                    onChange={(e) => setProfileForm((p) => ({ ...p, phoneNumber: e.target.value }))}
+                    onChange={(e) => setProfileForm((p) => ({ ...p, phoneNumber: e.target.value.replace(/[^0-9+()\s-]/g, "").slice(0, 20) }))}
                     className="!h-12 !rounded-lg !border-0 !bg-transparent px-3 !ring-0 focus:!bg-transparent"
                   />
                 </div>
@@ -1601,7 +1605,7 @@ export function ProfileAuthenticatedContent({
             </section>
 
             {error && (
-              <p id="profile-form-error" role="alert" className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+              <p data-error="true" id="profile-form-error" role="alert" className="rounded-lg border border-[var(--color-error)] bg-[var(--color-error)]/10 px-4 py-3 text-sm text-[var(--color-error)]">
                 {error}
               </p>
             )}
@@ -1644,6 +1648,7 @@ export function ProfileAuthenticatedContent({
                         className="rounded-full"
                         onClick={() => {
                           setEditingAddressId(a.shippingAddressId);
+                          setAddressDialogOpen(true);
                           setForm({
                             recipientName: a.recipientName ?? "",
                             phoneNumber: a.phoneNumber ?? "",
@@ -1669,10 +1674,10 @@ export function ProfileAuthenticatedContent({
                           Make default
                         </Button>
                       ) : null}
-                      <button
+                      <button data-destructive={true}
                         type="button"
                         onClick={() => void deleteAddress(a.shippingAddressId)}
-                        className="ml-auto rounded-full border border-[#A34A4A]/45 px-4 py-2 text-[10px] font-semibold uppercase tracking-[0.2em] text-[#A34A4A] transition hover:bg-[#A34A4A]/10"
+                        className="ml-auto rounded-full border border-[var(--color-error)]/45 px-4 py-2 text-[10px] font-semibold uppercase tracking-[0.2em] text-[var(--color-error)] transition hover:bg-[var(--color-error)]/10"
                       >
                         Remove
                       </button>
@@ -1682,22 +1687,37 @@ export function ProfileAuthenticatedContent({
               </ul>
             )}
 
-            <AccountCard>
+            <Button className="profile-add-address" type="button" onClick={() => {
+              setEditingAddressId(null);
+              setForm({ recipientName: "", phoneNumber: "", country: "India", stateRegion: "", city: "", postalCode: "", road: "", apartmentNoOrName: "" });
+              setAddressDialogOpen(true);
+            }}>Add address</Button>
+            <Dialog open={addressDialogOpen} onOpenChange={setAddressDialogOpen}>
+            <DialogContent title={editingAddressId ? "Edit address" : "Add address"} className="max-w-xl">
+              {error && <p data-error="true" id="profile-address-form-error" role="alert" className="text-sm text-[var(--color-error)]">{error}</p>}
               <h3 className="font-display text-lg font-semibold text-[var(--color-ink)] lg:text-xl">
                 {editingAddressId ? "Edit address" : "Add a new address"}
               </h3>
 
+              <form onSubmit={(event) => {
+                    event.preventDefault();
+                    if (editingAddressId) {
+                      void updateAddress(editingAddressId).then((saved) => { if (saved) { setEditingAddressId(null); setAddressDialogOpen(false); } });
+                      return;
+                    }
+                    void addAddress().then((saved) => { if (saved) setAddressDialogOpen(false); });
+                  }}>
               <div className="mt-5 grid gap-x-6 gap-y-5 lg:grid-cols-2">
                 <div>
                   <label htmlFor="profile-recipient-name" className="mb-1 block text-xs text-[var(--color-muted)]">
                     Recipient name
                   </label>
                   <Input
-                    id="profile-recipient-name"
+                    id="profile-recipient-name" required maxLength={255}
                     value={form.recipientName}
                     onChange={(e) => setForm((p) => ({ ...p, recipientName: e.target.value }))}
                     aria-invalid={!!error}
-                    aria-describedby={error ? "profile-form-error" : undefined}
+                    aria-describedby={error ? "profile-address-form-error" : undefined}
                     className="h-10"
                   />
                 </div>
@@ -1705,12 +1725,12 @@ export function ProfileAuthenticatedContent({
                   <label htmlFor="profile-phone-number" className="mb-1 block text-xs text-[var(--color-muted)]">
                     Phone number
                   </label>
-                  <Input
-                    id="profile-phone-number"
+                  <PhoneNumberInput
+                    id="profile-phone-number" inputMode="tel" maxLength={20}
                     value={form.phoneNumber}
-                    onChange={(e) => setForm((p) => ({ ...p, phoneNumber: e.target.value }))}
+                    onChange={(e) => setForm((p) => ({ ...p, phoneNumber: e.target.value.replace(/[^0-9+()\s-]/g, "").slice(0, 20) }))}
                     aria-invalid={!!error}
-                    aria-describedby={error ? "profile-form-error" : undefined}
+                    aria-describedby={error ? "profile-address-form-error" : undefined}
                     className="h-10"
                   />
                 </div>
@@ -1719,11 +1739,11 @@ export function ProfileAuthenticatedContent({
                     Road / street
                   </label>
                   <Input
-                    id="profile-road"
+                    id="profile-road" required maxLength={500}
                     value={form.road}
                     onChange={(e) => setForm((p) => ({ ...p, road: e.target.value }))}
                     aria-invalid={!!error}
-                    aria-describedby={error ? "profile-form-error" : undefined}
+                    aria-describedby={error ? "profile-address-form-error" : undefined}
                     className="h-10"
                   />
                 </div>
@@ -1732,104 +1752,33 @@ export function ProfileAuthenticatedContent({
                     Apartment / house (optional)
                   </label>
                   <Input
-                    id="profile-apartment"
+                    id="profile-apartment" maxLength={500}
                     value={form.apartmentNoOrName}
                     onChange={(e) => setForm((p) => ({ ...p, apartmentNoOrName: e.target.value }))}
                     className="h-10"
                   />
                 </div>
-                <div>
-                  <label htmlFor="profile-city" className="mb-1 block text-xs text-[var(--color-muted)]">
-                    City
-                  </label>
-                  <Input
-                    id="profile-city"
-                    value={form.city}
-                    onChange={(e) => setForm((p) => ({ ...p, city: e.target.value }))}
-                    aria-invalid={!!error}
-                    aria-describedby={error ? "profile-form-error" : undefined}
-                    className="h-10"
-                  />
-                </div>
-                <div>
-                  <label htmlFor="profile-state" className="mb-1 block text-xs text-[var(--color-muted)]">
-                    State / region
-                  </label>
-                  <Input
-                    id="profile-state"
-                    value={form.stateRegion}
-                    onChange={(e) => setForm((p) => ({ ...p, stateRegion: e.target.value }))}
-                    aria-invalid={!!error}
-                    aria-describedby={error ? "profile-form-error" : undefined}
-                    className="h-10"
-                  />
-                </div>
-                <div>
-                  <label htmlFor="profile-country" className="mb-1 block text-xs text-[var(--color-muted)]">
-                    Country
-                  </label>
-                  <Input
-                    id="profile-country"
-                    value={form.country}
-                    onChange={(e) => setForm((p) => ({ ...p, country: e.target.value }))}
-                    aria-invalid={!!error}
-                    aria-describedby={error ? "profile-form-error" : undefined}
-                    className="h-10"
-                  />
-                </div>
-                <div>
-                  <label htmlFor="profile-pincode" className="mb-1 block text-xs text-[var(--color-muted)]">
-                    Pincode
-                  </label>
-                  <Input
-                    id="profile-pincode"
-                    value={form.postalCode}
-                    onChange={(e) => setForm((p) => ({ ...p, postalCode: e.target.value.replace(/\D/g, "").slice(0, 6) }))}
-                    inputMode="numeric"
-                    aria-invalid={!!error}
-                    aria-describedby={error ? "profile-form-error" : undefined}
-                    className="h-10"
-                  />
-                </div>
+                <AddressLocationFields value={form} onChange={setForm} idPrefix="profile" />
               </div>
 
               <div className="mt-5 flex flex-wrap items-center gap-3">
                 <Button
-                  type="button"
-                  onClick={() => {
-                    if (editingAddressId) {
-                      void updateAddress(editingAddressId).then(() => setEditingAddressId(null));
-                      return;
-                    }
-                    void addAddress();
-                  }}
+                  type="submit"
                   disabled={!canSaveAddress || adding}
                 >
                   {adding ? "Saving..." : editingAddressId ? "Update Address" : "Save Address"}
                 </Button>
-                {editingAddressId ? (
-                  <Button
+                <Button
                     type="button"
                     variant="outline"
-                    onClick={() => {
-                      setEditingAddressId(null);
-                      setForm({
-                        recipientName: "",
-                        phoneNumber: "",
-                        country: "India",
-                        stateRegion: "",
-                        city: "",
-                        postalCode: "",
-                        road: "",
-                        apartmentNoOrName: "",
-                      });
-                    }}
+                    onClick={() => setAddressDialogOpen(false)}
                   >
-                    Cancel Edit
+                    Cancel
                   </Button>
-                ) : null}
               </div>
-            </AccountCard>
+              </form>
+            </DialogContent>
+            </Dialog>
           </div>
         )}
 
@@ -1978,6 +1927,12 @@ export function ProfileAuthenticatedContent({
               </section>
 
               <section className="rounded-lg border border-[var(--color-line)] bg-[var(--color-surface)] p-6 shadow-[var(--shadow-subtle)]">
+                <form onSubmit={event => {
+                  event.preventDefault();
+                  if (!supportMessage.trim()) { setSupportError("Please describe your issue."); return; }
+                  if (supportError) return;
+                  window.location.href = supportEmailHref;
+                }}>
                 <Kicker>Raise a request</Kicker>
                 <div className="mt-3 grid gap-2 lg:grid-cols-2">
                   <select
@@ -2004,9 +1959,9 @@ export function ProfileAuthenticatedContent({
                     ))}
                   </select>
                 </div>
-                <textarea
+                <textarea required maxLength={2000} aria-label="Support message"
                   value={supportMessage}
-                  onChange={(e) => setSupportMessage(e.target.value)}
+                  onChange={(e) => { setSupportMessage(e.target.value); if (supportError === "Please describe your issue.") setSupportError(""); }}
                   placeholder="Tell us what happened..."
                   className="mt-2 min-h-[92px] w-full rounded-md border border-[var(--color-line)] bg-white px-3 py-2 text-sm text-[var(--color-ink)]"
                 />
@@ -2014,18 +1969,26 @@ export function ProfileAuthenticatedContent({
                   type="file"
                   multiple
                   accept="image/*"
-                  onChange={(e) => setSupportFiles(Array.from(e.target.files ?? []))}
+                  onChange={(e) => {
+                    const files = Array.from(e.target.files ?? []);
+                    const invalid = files.length > 5 || files.some(file => !file.type.startsWith("image/") || file.size > 5 * 1024 * 1024);
+                    setSupportError(invalid ? "Choose up to 5 images, each no larger than 5 MB." : "");
+                    setSupportFiles(invalid ? [] : files);
+                    e.currentTarget.setCustomValidity(invalid ? "Choose up to 5 images, each no larger than 5 MB." : "");
+                  }}
                   className="mt-2 block w-full text-xs text-[var(--color-muted)]"
                 />
                 {supportFiles.length > 0 ? (
                   <p className="mt-1 text-xs text-[var(--color-muted)]">{supportFiles.length} file(s) selected</p>
                 ) : null}
                 <Button
-                  asChild
+                  type="submit"
                   className="mt-3 h-auto min-h-11 max-w-full whitespace-normal rounded-full border-[var(--color-gold)] bg-[var(--color-gold)] py-3 text-center text-[var(--color-deep)] hover:border-[var(--color-gold-soft)] hover:bg-[var(--color-gold-soft)]"
                 >
-                  <a href={supportEmailHref}>Create support email draft</a>
+                  Create support email draft
                 </Button>
+                {supportError && <p role="alert" className="mt-2 text-sm text-[var(--color-error)]">{supportError}</p>}
+                </form>
               </section>
             </div>
 
@@ -2076,7 +2039,7 @@ export function ProfileAuthenticatedContent({
               : `Each piece at Sudatta's is carefully prepared to ensure it reaches you in perfect condition. If there's a specific reason for your cancellation, such as a change in size or a delivery timing concern, please let us know. We'd love the chance to make it right before we halt the process.`}
           </p>
           <div className="flex flex-col gap-3 lg:flex-row lg:gap-4">
-            <Button
+            <Button data-destructive={true}
               type="button"
               className="h-auto min-h-11 min-w-0 flex-1 whitespace-normal py-3 text-center leading-snug"
               onClick={() => {
@@ -2087,7 +2050,7 @@ export function ProfileAuthenticatedContent({
               <Check className="h-5 w-5 shrink-0" strokeWidth={2.25} aria-hidden />
               Keep My Selection
             </Button>
-            <Button
+            <Button data-destructive={true}
               type="button"
               variant="outline"
               className="h-auto min-h-11 min-w-0 flex-1 whitespace-normal py-3 text-center leading-snug"
@@ -2156,7 +2119,7 @@ export function ProfileAuthenticatedContent({
                   </label>
                   <label className="block text-xs font-medium text-[var(--color-muted)]">
                     Reason for exchange
-                    <textarea
+                    <textarea required maxLength={500}
                       value={draft.reason}
                       onChange={(e) =>
                         setExchangeDraftByLine((prev) => ({

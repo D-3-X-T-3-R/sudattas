@@ -49,6 +49,10 @@ export function useCouponFlow(status: string, orderAmountPaise: number) {
     async (code: string) => {
       const trimmed = code.trim();
       if (!trimmed) return;
+      if (trimmed.length > 64 || !/^[A-Za-z0-9_-]+$/.test(trimmed)) {
+        setCouponMessage("Enter a coupon code of up to 64 letters, digits, hyphens or underscores.");
+        return;
+      }
       setCouponInput(trimmed);
       setCouponMessage(null);
       setCouponApplying(true);

@@ -131,7 +131,7 @@ function DeltaBadge({ pct }: { pct: number | null }) {
     <span
       className={cn(
         "inline-flex items-center gap-1 text-sm font-semibold",
-        up ? "text-emerald-600" : "text-rose-600"
+        up ? "text-emerald-600" : "text-[var(--color-error)]"
       )}
     >
       {up ? <TrendingUp className="h-3.5 w-3.5" /> : <TrendingDown className="h-3.5 w-3.5" />}

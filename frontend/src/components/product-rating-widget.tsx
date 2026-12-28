@@ -155,7 +155,7 @@ export function ProductRatingWidget({
             </button>
           ))}
         </div>
-        {error ? <span className="text-xs text-red-600">{error}</span> : null}
+        {error ? <span data-error="true" className="text-xs text-[var(--color-error)]">{error}</span> : null}
       </div>
     </div>
   );

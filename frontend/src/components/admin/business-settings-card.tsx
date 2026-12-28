@@ -78,11 +78,13 @@ function SettingsForm({ initial }: { initial: BusinessSettings }) {
           <Input id={`business-${field.key}`} type={field.text ? "text" : "number"}
             required={field.key !== "courierId" && field.key !== "notificationEmails" && field.key !== "pickupPostcode"}
             min={field.min} max={field.max} step={field.step ?? "1"}
+            maxLength={field.key === "pickupPostcode" ? 6 : field.key === "notificationEmails" ? 5100 : field.key === "storeDisplayName" ? 160 : 100}
+            pattern={field.key === "pickupPostcode" ? "[1-9][0-9]{5}" : undefined}
             value={draft[field.key]} onChange={event => setDraft({ ...draft, [field.key]: event.target.value })} />
         </label>)}
       </div>
     </fieldset>)}
-    {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
+    {error && <p data-error="true" role="alert" className="text-sm text-[var(--color-error)]">{error}</p>}
     <div className="flex gap-3">
       <Button type="submit" disabled={save.isPending}>{save.isPending ? "Saving…" : "Save business settings"}</Button>
       <Button type="button" variant="outline" disabled={save.isPending} onClick={() => { setDraft(toDraft(initial)); setError(""); }}>Reset</Button>

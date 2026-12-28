@@ -17,10 +17,10 @@ export default async function CheckoutFailedPage({
     <PageShell containerClassName="max-w-[1280px] space-y-6 lg:px-6">
         <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_380px]">
           <article className="rounded-lg border border-[var(--color-line)] bg-[var(--color-surface)] p-5 shadow-[var(--shadow-subtle)] lg:p-6">
-            <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full border border-[#B95A40] bg-[#B95A40] text-white">
+            <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full border border-[var(--color-error)] bg-[var(--color-error)] text-white">
               <XCircle className="h-6 w-6" />
             </div>
-            <p className="mt-4 text-center text-[10px] font-semibold uppercase tracking-[0.2em] text-[#9F4A35]">
+            <p className="mt-4 text-center text-[10px] font-semibold uppercase tracking-[0.2em] text-[var(--color-error)]">
               Payment Failed
             </p>
             <h1 className="mt-2 text-center font-display text-[2rem] leading-[1.2] text-[var(--color-ink)] lg:text-[2.4rem]">
@@ -31,7 +31,7 @@ export default async function CheckoutFailedPage({
             </p>
 
             {reason ? (
-              <p className="mx-auto mt-4 max-w-md rounded-md border border-[#D8B2A7] bg-[#FFF5EF] px-4 py-3 text-sm text-[#7A5348]">
+              <p className="mx-auto mt-4 max-w-md rounded-md border border-[var(--color-error)] bg-[var(--color-error)]/10 px-4 py-3 text-sm text-[var(--color-error)]">
                 Reason: {reason}
               </p>
             ) : null}
@@ -59,7 +59,7 @@ export default async function CheckoutFailedPage({
               <Link
                 href="/contact"
                 data-button-press
-                className="inline-flex h-11 items-center justify-center rounded-md border border-[#D8B2A7] bg-[#FFF5EF] px-5 text-[11px] font-semibold uppercase tracking-[0.16em] text-[#7A5348]"
+                className="inline-flex h-11 items-center justify-center rounded-md border border-[var(--color-error)] bg-[var(--color-error)]/10 px-5 text-[11px] font-semibold uppercase tracking-[0.16em] text-[var(--color-error)]"
               >
                 Contact Support
               </Link>

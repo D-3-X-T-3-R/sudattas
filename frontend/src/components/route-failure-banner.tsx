@@ -12,9 +12,9 @@ type RouteFailureBannerProps = {
 function variantClasses(kind: RouteFailureUi["kind"]): string {
   if (kind === "retryable") return "border-amber-200 bg-amber-50 text-amber-900";
   if (kind === "unauthorized" || kind === "stale") {
-    return "border-red-200 bg-red-50 text-red-900";
+    return "border-[var(--color-error)] bg-[var(--color-error)]/10 text-[var(--color-error)]";
   }
-  return "border-red-200 bg-red-50 text-red-900";
+  return "border-[var(--color-error)] bg-[var(--color-error)]/10 text-[var(--color-error)]";
 }
 
 export function RouteFailureBanner({

@@ -28,7 +28,7 @@ function StatusBadge({ status }: { status: string | null }) {
   const key = (status ?? "").trim().toLowerCase();
   if (key !== "inactive" && key !== "suspended") return null;
   return (
-    <span className="ml-2 inline-flex items-center rounded-full border border-red-200 bg-red-50 px-2 py-0.5 text-xs font-medium capitalize text-red-700">
+    <span className="ml-2 inline-flex items-center rounded-full border border-[var(--color-error)] bg-[var(--color-error)]/10 px-2 py-0.5 text-xs font-medium capitalize text-[var(--color-error)]">
       {key}
     </span>
   );

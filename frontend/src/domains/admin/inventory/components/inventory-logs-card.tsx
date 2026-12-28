@@ -71,7 +71,7 @@ export function InventoryLogsCard({ logs, isLoading, isError, variantLabels }: I
         <RowsSkeleton label="Loading" />
       ) : null}
       {isError ? (
-        <p className="py-6 text-center text-sm text-rose-700">Could not load inventory logs.</p>
+        <p data-error="true" className="py-6 text-center text-sm text-[var(--color-error)]">Could not load inventory logs.</p>
       ) : null}
 
       {!isLoading && !isError && logs.length === 0 ? (
@@ -103,12 +103,12 @@ export function InventoryLogsCard({ logs, isLoading, isError, variantLabels }: I
                     <td className="py-3 pr-4 text-[var(--color-ink)]"><AdminNumber value={log.changeQuantity} /></td>
                     <td className="py-3 pr-4 text-[var(--color-muted)]">{log.reason}</td>
                     <td className="py-3 text-right">
-                      <button
+                      <button data-destructive={true}
                         type="button"
                         onClick={() => deleteMutation.mutate(log.logId)}
                         disabled={deleteMutation.isPending}
                         aria-label="Delete log entry"
-                        className="rounded-md p-1.5 text-[var(--color-muted)] hover:bg-red-50 hover:text-red-600"
+                        className="rounded-md p-1.5 text-[var(--color-muted)] hover:bg-[var(--color-error)]/10 hover:text-[var(--color-error)]"
                       >
                         <Trash2 className="h-4 w-4" />
                       </button>
@@ -159,7 +159,7 @@ export function InventoryLogsCard({ logs, isLoading, isError, variantLabels }: I
           </Button>
         </div>
         {formError && (
-          <p className="mt-2 text-sm text-red-600" role="alert">
+          <p data-error="true" className="mt-2 text-sm text-[var(--color-error)]" role="alert">
             {formError}
           </p>
         )}

@@ -174,7 +174,7 @@ function DeltaPill({ current, previous }: { current: number; previous: number })
     <span
       className={cn(
         "inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-sm font-semibold",
-        up ? "bg-emerald-50 text-emerald-600" : "bg-rose-50 text-rose-600"
+        up ? "bg-emerald-50 text-emerald-600" : "bg-rose-50 text-[var(--color-error)]"
       )}
     >
       {up ? "▲" : "▼"} <AdminNumber value={Math.abs(pct)} />% vs previous

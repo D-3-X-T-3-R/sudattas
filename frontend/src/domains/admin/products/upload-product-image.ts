@@ -1,6 +1,9 @@
 import { gqlAdmin } from "@/lib/graphqlAdmin";
+import { validateProductImages } from "@/lib/image-file-validation";
 
 export async function uploadProductImage(file: File, productId: string, displayOrder: number) {
+  const error = validateProductImages([file]);
+  if (error) throw new Error(error);
   const contentType = file.type || "application/octet-stream";
   const data = await gqlAdmin<{
     getPresignedUploadUrl?: Array<{ uploadUrl: string; key: string }>;
@@ -33,6 +36,8 @@ export async function uploadProductImage(file: File, productId: string, displayO
 
 export async function uploadNewProductImages(files: File[], uploaded: WeakMap<File, string>) {
   if (files.length === 0) throw new Error("At least one product photo is required.");
+  const error = validateProductImages(files);
+  if (error) throw new Error(error);
   const keys: string[] = [];
   for (const [index, file] of files.entries()) {
     try {

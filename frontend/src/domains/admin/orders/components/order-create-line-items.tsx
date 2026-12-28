@@ -10,7 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { AdminTableCard } from "@/components/admin/admin-cards";
 import { fetchProductsList } from "@/lib/admin-queries";
-import { paiseToRupeesInput, rupeesInputToPaise } from "@/lib/money";
+import { MAX_MONEY_PAISE, RUPEES_INPUT_REGEX, paiseToRupeesInput, rupeesInputToPaise } from "@/lib/money";
 
 export interface OrderLineDraft {
   key: string;
@@ -49,7 +49,10 @@ export function OrderCreateLineItems({ lines, onAdd, onRemove }: OrderCreateLine
     0
   );
 
-  const canAdd = selectedVariantId && Number(quantity) > 0 && Number(unitPriceInput) >= 0;
+  const stock = variantOptions.find(variant => variant.variantId === selectedVariantId)?.quantity ?? 0;
+  const canAdd = selectedVariantId && /^\d+$/.test(quantity) && Number.isSafeInteger(Number(quantity)) && Number(quantity) >= 1
+    && Number(quantity) <= Math.min(999, stock) && RUPEES_INPUT_REGEX.test(unitPriceInput)
+    && rupeesInputToPaise(unitPriceInput) > 0 && rupeesInputToPaise(unitPriceInput) * Number(quantity) <= MAX_MONEY_PAISE;
 
   return (
     <AdminTableCard title="Line items" icon={<Package className="h-4 w-4 text-[var(--color-green)]" />}>
@@ -115,6 +118,7 @@ export function OrderCreateLineItems({ lines, onAdd, onRemove }: OrderCreateLine
             <label className="text-sm text-[var(--color-muted)]">
               Qty
               <Input
+                type="number" min={1} max={Math.min(999, stock)} step={1} required inputMode="numeric"
                 value={quantity}
                 onChange={(e) => setQuantity(e.target.value)}
                 className="mt-1 h-10 w-20 rounded-lg text-[15px]"
@@ -123,6 +127,7 @@ export function OrderCreateLineItems({ lines, onAdd, onRemove }: OrderCreateLine
             <label className="text-sm text-[var(--color-muted)]">
               Unit price (₹)
               <Input
+                inputMode="decimal" required
                 value={unitPriceInput}
                 onChange={(e) => setUnitPriceInput(e.target.value)}
                 className="mt-1 h-10 w-32 rounded-lg text-[15px]"
@@ -184,11 +189,11 @@ export function OrderCreateLineItems({ lines, onAdd, onRemove }: OrderCreateLine
                     <AdminAmount paise={(Number(l.unitPricePaise) || 0) * (Number(l.quantity) || 0)} />
                   </td>
                   <td className="py-2.5 text-right">
-                    <button
+                    <button data-destructive={true}
                       type="button"
                       onClick={() => onRemove(l.key)}
                       aria-label={`Remove ${l.productName} (${l.sizeName})`}
-                      className="rounded-md p-1.5 text-[var(--color-muted)] hover:bg-red-50 hover:text-red-600"
+                      className="rounded-md p-1.5 text-[var(--color-muted)] hover:bg-[var(--color-error)]/10 hover:text-[var(--color-error)]"
                     >
                       <Trash2 className="h-4 w-4" />
                     </button>

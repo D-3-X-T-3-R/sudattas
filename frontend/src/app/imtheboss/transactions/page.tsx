@@ -1,5 +1,7 @@
 "use client";
 
+import { validatedRupeesToPaise } from "@/lib/admin-form-validation";
+
 import { RowsSkeleton } from "@/components/ui/skeleton";
 
 import { useState } from "react";
@@ -18,7 +20,7 @@ import {
   updateTransactionAdmin,
   type TransactionRow as TransactionRowData,
 } from "@/lib/admin-transactions";
-import { paiseToRupeesInput, rupeesInputToPaise } from "@/lib/money";
+import { paiseToRupeesInput } from "@/lib/money";
 
 export default function AdminTransactionsPage() {
   const queryClient = useQueryClient();
@@ -43,7 +45,7 @@ export default function AdminTransactionsPage() {
     mutationFn: () =>
       createTransactionAdmin({
         userId: newUserId.trim(),
-        amountPaise: String(rupeesInputToPaise(newAmountRupees.trim())),
+        amountPaise: String(validatedRupeesToPaise(newAmountRupees)),
         type: newType.trim(),
       }),
     onSuccess: () => {
@@ -61,7 +63,7 @@ export default function AdminTransactionsPage() {
       updateTransactionAdmin({
         transactionId,
         userId: editState.userId.trim(),
-        amountPaise: String(rupeesInputToPaise(editState.amountRupees.trim())),
+        amountPaise: String(validatedRupeesToPaise(editState.amountRupees)),
         type: editState.type.trim(),
       }),
     onSuccess: () => {
@@ -91,7 +93,7 @@ export default function AdminTransactionsPage() {
           <RowsSkeleton label="Loading transactions" />
         ) : null}
         {txQuery.isError ? (
-          <p className="py-8 text-center text-sm text-rose-700">Could not load transactions.</p>
+          <p data-error="true" className="py-8 text-center text-sm text-[var(--color-error)]">Could not load transactions.</p>
         ) : null}
         {!txQuery.isLoading && !txQuery.isError && transactions.length === 0 ? (
           <p className="py-8 text-center text-sm text-[var(--color-muted)]">No transactions recorded yet.</p>
@@ -146,7 +148,7 @@ export default function AdminTransactionsPage() {
           </div>
         ) : null}
         {rowError && (
-          <p className="mt-2 text-sm text-red-600" role="alert">
+          <p data-error="true" className="mt-2 text-sm text-[var(--color-error)]" role="alert">
             {rowError}
           </p>
         )}
@@ -183,7 +185,7 @@ export default function AdminTransactionsPage() {
             </Button>
           </div>
           {createError && (
-            <p className="mt-2 text-sm text-red-600" role="alert">
+            <p data-error="true" className="mt-2 text-sm text-[var(--color-error)]" role="alert">
               {createError}
             </p>
           )}

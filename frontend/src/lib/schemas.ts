@@ -30,7 +30,7 @@ export const productSchema = z.object({
   /** Inherited from the product's category; not a product-level override. */
   exchangeEligible: z.boolean().optional(),
   stockQuantity: z.string().nullable().optional(),
-  description: z.string(),
+  description: z.string().max(10000, "Description must be at most 10000 characters"),
   careInstructions: z.string().optional(),
   /** Admin-set SEO overrides; storefront falls back to a name/description-based default when unset. */
   metaTitle: z.string().optional(),
@@ -93,14 +93,14 @@ export type VerifyRazorpayPayload = z.infer<typeof verifyRazorpayPayloadSchema>;
 
 /* Admin: form and API shapes */
 export const adminProductFormSchema = z.object({
-  name: z.string().trim().min(1, "Name is required"),
-  description: z.string(),
+  name: z.string().trim().min(1, "Name is required").max(255, "Name must be at most 255 characters"),
+  description: z.string().max(10000, "Description must be at most 10000 characters"),
   priceRupees: rupeesInputSchema,
   costPriceRupees: costPriceInputSchema,
   categoryId: z.string().min(1, "Please select a category"),
   // Populated only for an existing product; new products use the manual product code.
   sku: z.string().trim().optional(),
-  productCode: z.string().trim().optional(),
+  productCode: z.string().trim().max(64).optional(),
   slug: z
     .string()
     .trim()
@@ -137,7 +137,7 @@ export const adminProductFormSchema = z.object({
     context.addIssue({ code: "custom", path: ["costPriceRupees"], message: "A four-digit SKU cost code supports a cost price up to ₹99,990" });
   }
 });
-export const adminNewCategorySchema = z.object({ name: z.string().min(1) });
+export const adminNewCategorySchema = z.object({ name: z.string().trim().min(1).max(128) });
 export type AdminProductForm = z.infer<typeof adminProductFormSchema>;
 export type AdminNewCategory = z.infer<typeof adminNewCategorySchema>;
 

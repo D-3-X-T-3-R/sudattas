@@ -125,10 +125,10 @@ type ErrorStateProps = {
 
 export function ErrorState({ title, message, action, className }: ErrorStateProps) {
   return (
-    <section className={cn("storefront-state-panel rounded-lg border border-[#D7B6A8] bg-[#FFF5EF] p-6", className)}>
-      <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[#9F4A35]">Issue</p>
+    <section role="alert" className={cn("storefront-state-panel rounded-lg border border-[var(--color-error)] bg-[var(--color-error)]/10 p-6", className)}>
+      <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[var(--color-error)]">Issue</p>
       <h2 className="mt-2 font-display text-2xl text-[var(--color-ink)]">{title}</h2>
-      <p className="mt-2 text-sm text-[#7A5348]">{message}</p>
+      <p className="mt-2 text-sm text-[var(--color-error)]">{message}</p>
       {action ? <div className="mt-4">{action}</div> : null}
     </section>
   );

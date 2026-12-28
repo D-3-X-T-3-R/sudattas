@@ -78,11 +78,11 @@ html:has(.admin-root) :is(input, textarea, select):focus-visible {
 }
 
 .admin-toast[data-variant="error"] .toast-body {
-  border-color: #b91c1c;
-  background: #fef2f2;
+  border-color: var(--color-error);
+  background: color-mix(in srgb, var(--color-error) 10%, white);
 }
 
-.admin-toast[data-variant="error"] .toast-icon { background: #b91c1c; }
+.admin-toast[data-variant="error"] .toast-icon { background: var(--color-error); }
 
 .admin-toast .toast-title { font-size: 0.8rem; font-weight: 700; }
 

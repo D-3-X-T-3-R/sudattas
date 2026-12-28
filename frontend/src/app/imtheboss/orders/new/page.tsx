@@ -101,7 +101,7 @@ export default function AdminCreateOrderPage() {
             {createMutation.isPending ? "Creating…" : "Create order"}
           </Button>
           {submitError && (
-            <p className="text-sm text-rose-700" role="alert">
+            <p data-error="true" className="text-sm text-[var(--color-error)]" role="alert">
               {submitError}
             </p>
           )}

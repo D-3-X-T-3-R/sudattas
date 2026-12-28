@@ -331,7 +331,7 @@ export default function AdminOrderDetailPage() {
                   </Button>
 
                   {pickupTargetMutation.isError ? (
-                    <p className="text-sm text-rose-700">
+                    <p className="text-sm text-[var(--color-error)]">
                       {pickupTargetMutation.error instanceof Error
                         ? pickupTargetMutation.error.message
                         : "Could not update pickup target"}

@@ -9,7 +9,7 @@ import {
   type CartLineMapped,
 } from "@/lib/cart-api";
 
-type ToastArgs = { group?: string; title: string; description: string };
+type ToastArgs = { group?: string; title: string; description: string; variant?: "default" | "success" | "error" };
 
 type CartState = Record<
   string,
@@ -108,7 +108,7 @@ export function useStorefrontCart({ showToast, announce }: UseStorefrontCartProp
       showToast({
         group: "cart",
         title: "Bag",
-        description: "Could not update bag right now. Please retry.",
+        variant: "error", description: "Could not update bag right now. Please retry.",
       });
       announce("Could not update bag right now. Please retry.", "assertive");
     },
@@ -149,16 +149,16 @@ export function useStorefrontCart({ showToast, announce }: UseStorefrontCartProp
             if (newQty < 1) {
               const lines = await deleteCartItem(id, sessionId);
               if (lines) applyCart(cartLinesToState(lines));
-              else showToast({ group: "cart", title: "Bag", description: "Could not update bag right now. Please retry." });
+              else showToast({ group: "cart", title: "Bag", variant: "error", description: "Could not update bag right now. Please retry." });
             } else {
               const variantId = getVariantId(line.product, line.sizeName);
               if (!variantId) {
-                showToast({ group: "cart", title: "Bag", description: "Could not update bag right now. Please retry." });
+                showToast({ group: "cart", title: "Bag", variant: "error", description: "Could not update bag right now. Please retry." });
                 return;
               }
               const lines = await updateCartItem(id, variantId, newQty, sessionId);
               if (lines) applyCart(cartLinesToState(lines));
-              else showToast({ group: "cart", title: "Bag", description: "Could not update bag right now. Please retry." });
+              else showToast({ group: "cart", title: "Bag", variant: "error", description: "Could not update bag right now. Please retry." });
             }
             return;
           }
@@ -197,7 +197,7 @@ export function useStorefrontCart({ showToast, announce }: UseStorefrontCartProp
             if (!variantId) return;
             const lines = await updateCartItem(id, variantId, line.qty + 1, sessionId);
             if (lines) applyCart(cartLinesToState(lines));
-            else showToast({ group: "cart", title: "Bag", description: "Could not update bag right now. Please retry." });
+            else showToast({ group: "cart", title: "Bag", variant: "error", description: "Could not update bag right now. Please retry." });
             return;
           }
 
@@ -225,7 +225,7 @@ export function useStorefrontCart({ showToast, announce }: UseStorefrontCartProp
           if (isBackendCartId(id) && sessionId) {
             const lines = await deleteCartItem(id, sessionId);
             if (lines) applyCart(cartLinesToState(lines));
-            else showToast({ group: "cart", title: "Bag", description: "Could not update bag right now. Please retry." });
+            else showToast({ group: "cart", title: "Bag", variant: "error", description: "Could not update bag right now. Please retry." });
             return;
           }
 

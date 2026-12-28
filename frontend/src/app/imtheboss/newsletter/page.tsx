@@ -104,7 +104,7 @@ function ComposeCampaignCard({ activeCount }: { activeCount: number }) {
         </label>
         <label className="block text-sm text-[var(--color-muted)]">
           Message
-          <textarea
+          <textarea maxLength={50000}
             value={bodyText}
             onChange={(e) => setBodyText(e.target.value)}
             rows={6}
@@ -145,7 +145,7 @@ function ComposeCampaignCard({ activeCount }: { activeCount: number }) {
         ) : null}
       </div>
       {sendMutation.isError ? (
-        <p className="mt-2 text-sm text-rose-700" role="alert">
+        <p className="mt-2 text-sm text-[var(--color-error)]" role="alert">
           {sendMutation.error instanceof Error
             ? sendMutation.error.message
             : "Could not send campaign."}
@@ -186,7 +186,7 @@ function CampaignHistoryCard() {
         <RowsSkeleton label="Loading campaigns" />
       ) : null}
       {campaignsQuery.isError ? (
-        <p className="py-8 text-center text-sm text-rose-700">Could not load campaign history.</p>
+        <p data-error="true" className="py-8 text-center text-sm text-[var(--color-error)]">Could not load campaign history.</p>
       ) : null}
       {!campaignsQuery.isLoading && !campaignsQuery.isError && campaigns.length === 0 ? (
         <p className="py-8 text-center text-sm text-[var(--color-muted)]">
@@ -216,7 +216,7 @@ function CampaignHistoryCard() {
                       <AdminNumber value={c.successCount} /> sent
                     </span>
                     {Number(c.failureCount) > 0 ? (
-                      <span className="ml-1.5 rounded-full border border-red-200 bg-red-50 px-2.5 py-1 text-xs font-medium text-red-700">
+                      <span className="ml-1.5 rounded-full border border-[var(--color-error)] bg-[var(--color-error)]/10 px-2.5 py-1 text-xs font-medium text-[var(--color-error)]">
                         <AdminNumber value={c.failureCount} /> failed
                       </span>
                     ) : null}
@@ -286,7 +286,7 @@ export default function AdminNewsletterPage() {
             <RowsSkeleton label="Loading subscribers" />
           ) : null}
           {subsQuery.isError ? (
-            <p className="py-8 text-center text-sm text-rose-700">Could not load subscribers.</p>
+            <p data-error="true" className="py-8 text-center text-sm text-[var(--color-error)]">Could not load subscribers.</p>
           ) : null}
           {!subsQuery.isLoading && !subsQuery.isError && subscribers.length === 0 ? (
             <p className="py-8 text-center text-sm text-[var(--color-muted)]">No subscribers yet.</p>
@@ -325,7 +325,7 @@ export default function AdminNewsletterPage() {
                       </td>
                       <td className="py-3">
                         <div className="flex flex-wrap gap-1.5">
-                          <Button
+                          <Button data-destructive={!s.unsubscribedAt}
                             type="button"
                             size="sm"
                             variant="outline"
@@ -336,14 +336,14 @@ export default function AdminNewsletterPage() {
                           >
                             {s.unsubscribedAt ? "Resubscribe" : "Unsubscribe"}
                           </Button>
-                          <button
+                          <button data-destructive={true}
                             type="button"
                             onClick={() => {
                               setDeleteError("");
                               setDeleteConfirm(s);
                             }}
                             aria-label={`Delete subscriber ${s.email}`}
-                            className="rounded-md p-1.5 text-[var(--color-muted)] hover:bg-red-50 hover:text-red-600"
+                            className="rounded-md p-1.5 text-[var(--color-muted)] hover:bg-[var(--color-error)]/10 hover:text-[var(--color-error)]"
                           >
                             <Trash2 className="h-4 w-4" />
                           </button>

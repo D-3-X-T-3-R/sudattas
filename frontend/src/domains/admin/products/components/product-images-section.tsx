@@ -3,6 +3,7 @@
 
 import { useState } from "react";
 import { AdminNumber } from "@/components/admin/admin-number";
+import { validateProductImages } from "@/lib/image-file-validation";
 import { Button } from "@/components/ui/button";
 import type { ProductImageListItem } from "@/lib/admin-queries";
 import type { AdminReorderableImage } from "@/domains/admin/products/components/product-images-dialogs";
@@ -51,7 +52,9 @@ function ImagesToolbar({
   const [isDragOver, setIsDragOver] = useState(false);
 
   const applyFiles = (fileList: FileList | null) => {
-    const files = Array.from(fileList ?? []).filter((f) => f.type.startsWith("image/"));
+    const files = Array.from(fileList ?? []);
+    const error = validateProductImages(files);
+    if (error) { setImageError(error); return; }
     if (files.length === 0) return;
     setOrderedProductImages(null);
     setImageFiles(files);
@@ -148,10 +151,10 @@ function ExistingOrNewImageGrid({
             )}
             <span className="absolute bottom-0 left-0 right-0 bg-black/50 px-1 py-0.5 text-[10px] text-white">{item.type === "existing" ? "Existing" : "New"}</span>
             {editingProductId && (
-              <button
+              <button data-destructive={true}
                 type="button"
                 aria-label="Remove image (saved when you click Update product)"
-                className="absolute right-1 top-1 flex h-8 w-8 items-center justify-center rounded-full bg-red-500/90 text-white hover:bg-red-600"
+                className="absolute right-1 top-1 flex h-8 w-8 items-center justify-center rounded-full bg-[var(--color-error)]/90 text-white hover:bg-[var(--color-error)]"
                 onClick={() => {
                   setOrderedProductImages((prev) => (prev ? prev.filter((_, i) => i !== idx) : prev));
                   setImageMessage("Image will be removed when you click Update product.");
@@ -176,10 +179,10 @@ function ExistingOrNewImageGrid({
           {getImageUrlWithCacheBuster(img, productImagesLoadKey) ? <img src={getImageUrlWithCacheBuster(img, productImagesLoadKey)} alt="" className="h-full w-full object-cover" /> : <div className="flex h-full w-full items-center justify-center bg-[var(--color-line)]/30 text-[10px] text-[var(--color-muted)]">No image</div>}
           {editingProductId && <span className="absolute bottom-0 left-0 right-0 bg-black/50 px-1 py-0.5 text-[10px] text-white">Existing</span>}
           {editingProductId && (
-            <button
+            <button data-destructive={true}
               type="button"
               aria-label="Remove image (saved when you click Update product)"
-              className="absolute right-1 top-1 flex h-8 w-8 items-center justify-center rounded-full bg-red-500/90 text-white hover:bg-red-600"
+              className="absolute right-1 top-1 flex h-8 w-8 items-center justify-center rounded-full bg-[var(--color-error)]/90 text-white hover:bg-[var(--color-error)]"
               onClick={() => {
                 const toRemove = img;
                 setExistingProductImages((prev) => {
@@ -209,10 +212,10 @@ function ExistingOrNewImageGrid({
         <div key={`new-${idx}-${url}`} className="relative aspect-[2/3] w-28 shrink-0 overflow-hidden rounded-lg border border-dashed border-[var(--color-line)] bg-[var(--color-ivory)]">
           <img src={url} alt="" className="h-full w-full object-cover" />
           <span className="absolute bottom-0 left-0 right-0 bg-black/50 px-1 py-0.5 text-[10px] text-white">New</span>
-          <button
+          <button data-destructive={true}
             type="button"
             aria-label="Remove image"
-            className="absolute right-1 top-1 flex h-8 w-8 items-center justify-center rounded-full bg-red-500/90 text-white hover:bg-red-600"
+            className="absolute right-1 top-1 flex h-8 w-8 items-center justify-center rounded-full bg-[var(--color-error)]/90 text-white hover:bg-[var(--color-error)]"
             onClick={() => {
               setImageFiles((prev) => prev.filter((_, i) => i !== idx));
               setImageError("");
@@ -251,7 +254,7 @@ export function ProductImagesSection(props: ProductImagesSectionProps) {
       <h3 className="text-[15px] font-semibold text-[var(--color-ink)]">Photos *</h3>
       <p className="mt-1.5 text-sm text-[var(--color-muted)]">Add at least one photo. Photos are uploaded once you save the product.</p>
 
-      {imageError && <div className="mt-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800" role="alert">{imageError}</div>}
+      {imageError && <div data-error="true" className="mt-3 rounded-lg border border-[var(--color-error)] bg-[var(--color-error)]/10 px-3 py-2 text-sm text-[var(--color-error)]" role="alert">{imageError}</div>}
       {imageMessage && <div className="mt-3 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-600" role="status">{imageMessage}</div>}
 
       <div className="mt-3 space-y-3 text-sm text-[var(--color-muted)]">

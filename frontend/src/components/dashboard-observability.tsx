@@ -56,7 +56,7 @@ export function DashboardObservability() {
   if (isError || !data) {
     return (
       <div className="mt-6 rounded-2xl border border-amber-200 bg-amber-50 p-5 text-sm text-amber-800">
-        <p className="font-medium">Could not load store health summary.</p>
+        <p data-error="true" className="font-medium">Could not load store health summary.</p>
         <p className="mt-1 text-xs">{error instanceof Error ? error.message : "Unknown error"}</p>
       </div>
     );

@@ -112,11 +112,11 @@ export function ProductMoodsSection({
               >
                 <Pencil className="h-3.5 w-3.5" />
               </button>
-              <button
+              <button data-destructive={true}
                 type="button"
                 onClick={() => onRequestDeleteMood(m)}
                 aria-label={`Delete ${m.moodName}`}
-                className="rounded-md p-1 text-[var(--color-muted)] hover:bg-red-50 hover:text-red-600"
+                className="rounded-md p-1 text-[var(--color-muted)] hover:bg-[var(--color-error)]/10 hover:text-[var(--color-error)]"
               >
                 <Trash2 className="h-3.5 w-3.5" />
               </button>
@@ -125,7 +125,7 @@ export function ProductMoodsSection({
         )}
       </div>
       {moodManageError && (
-        <p className="mt-2 text-sm text-red-600" role="alert">
+        <p data-error="true" className="mt-2 text-sm text-[var(--color-error)]" role="alert">
           {moodManageError}
         </p>
       )}
@@ -165,7 +165,7 @@ export function ProductMoodsSection({
         </Button>
       </div>
       {moodCreateError && (
-        <p id="product-new-mood-error" className="mt-2 text-sm text-red-600" role="alert">
+        <p data-error="true" id="product-new-mood-error" className="mt-2 text-sm text-[var(--color-error)]" role="alert">
           {moodCreateError}
         </p>
       )}

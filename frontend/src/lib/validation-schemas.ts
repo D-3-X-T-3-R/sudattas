@@ -28,8 +28,8 @@ export const phoneSchema = z
   .string()
   .trim()
   .refine(
-    (v) => v.length === 0 || (PHONE_ALLOWED_REGEX.test(v) && v.replace(/\D/g, "").length >= 10),
-    "Phone must contain at least 10 digits and only valid phone characters"
+    (v) => v.length === 0 || (PHONE_ALLOWED_REGEX.test(v) && v.replace(/\D/g, "").length >= 10 && v.replace(/\D/g, "").length <= 15),
+    "Phone must contain 10 to 15 digits and only valid phone characters"
   );
 
 export const requiredPhoneSchema = z
@@ -37,8 +37,8 @@ export const requiredPhoneSchema = z
   .trim()
   .min(1, "Mobile number is required")
   .refine(
-    (v) => PHONE_ALLOWED_REGEX.test(v) && v.replace(/\D/g, "").length >= 10,
-    "Phone must contain at least 10 digits and only valid phone characters"
+    (v) => PHONE_ALLOWED_REGEX.test(v) && v.replace(/\D/g, "").length >= 10 && v.replace(/\D/g, "").length <= 15,
+    "Phone must contain 10 to 15 digits and only valid phone characters"
   );
 
 export const genderSchema = z.enum(["male", "female", "other"]);
@@ -49,21 +49,21 @@ export const dateOfBirthSchema = z
   .regex(/^\d{4}-\d{2}-\d{2}$/, "Date of birth must be a valid date")
   .refine((v) => {
     const parsed = new Date(v);
-    return !Number.isNaN(parsed.getTime()) && parsed.getTime() <= Date.now();
-  }, "Date of birth cannot be in the future");
+    return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === v && parsed.getTime() <= Date.now();
+  }, "Enter a valid date of birth that is not in the future");
 
 export const profileUpdateSchema = z.object({
-  firstName: z.string().trim().min(1, "First name is required"),
-  lastName: z.string().trim().optional(),
+  firstName: z.string().trim().min(1, "First name is required").max(255, "First name must be at most 255 characters"),
+  lastName: z.string().trim().max(255, "Last name must be at most 255 characters").optional(),
   gender: genderSchema.optional(),
   dateOfBirth: dateOfBirthSchema.optional(),
   phoneNumber: requiredPhoneSchema,
 });
 
 export const addressInputSchema = z.object({
-  country: z.string().trim().min(2, "Country is required"),
-  stateRegion: z.string().trim().min(2, "State/region is required"),
-  city: z.string().trim().min(2, "City is required"),
+  country: z.string().trim().min(2, "Country is required").max(128),
+  stateRegion: z.string().trim().min(2, "State/region is required").max(128),
+  city: z.string().trim().min(2, "City is required").max(128),
   postalCode: z
     .string()
     .trim()
@@ -78,7 +78,7 @@ export const addressInputSchema = z.object({
     ),
   // Apartment/house is the one genuinely optional line — everything else on an address is
   // required to actually get a courier to the right door.
-  apartmentNoOrName: z.string().trim().nullable().optional(),
+  apartmentNoOrName: z.string().trim().max(BACKEND_MAX_ADDRESS_LINE_LEN, "Apartment / house must be at most 500 characters").nullable().optional(),
   recipientName: z
     .string()
     .trim()

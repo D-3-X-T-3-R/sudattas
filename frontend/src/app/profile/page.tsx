@@ -38,8 +38,8 @@ type AuthenticatedSectionProps = {
   setForm: Dispatch<SetStateAction<AddressFormState>>;
   canSaveAddress: boolean;
   adding: boolean;
-  addAddress: () => Promise<void>;
-  updateAddress: (shippingAddressId: string) => Promise<void>;
+  addAddress: () => Promise<boolean | undefined>;
+  updateAddress: (shippingAddressId: string) => Promise<boolean | undefined>;
   deleteAddress: (shippingAddressId: string) => Promise<void>;
   setDefaultAddress: (shippingAddressId: string) => Promise<void>;
   profileForm: ProfileFormState;
@@ -500,6 +500,7 @@ export default function ProfilePage() {
       });
       await loadAccountData();
       announce("Address saved successfully.");
+      return true;
     } catch (e) {
       const ui = toRouteFailureUi("account", e);
       setRouteFailure(ui);
@@ -554,6 +555,7 @@ export default function ProfilePage() {
       });
       await loadAccountData();
       announce("Address updated successfully.");
+      return true;
     } catch (e) {
       const ui = toRouteFailureUi("account", e);
       setRouteFailure(ui);

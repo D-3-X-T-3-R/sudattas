@@ -139,6 +139,7 @@ html::-webkit-scrollbar {
   --color-ink: #2D2A26;
   --color-muted: #6B6257;
   --color-green: #184A39;
+  --color-error: #F23C24;
   --color-green-nav: var(--color-green);
   --color-green-2: #1E5B43;
   --color-gold: #C6AA62;
@@ -673,3 +674,27 @@ html.storefront-mobile-utilities { scroll-padding-top: var(--site-header-h); }
   0%, 100% { background-position: 20% 20%; }
   50% { background-position: 80% 80%; }
 }
+
+/* Two complete address cards and a preview of the next card. */
+.address-picker-scroll { --address-card-height: min(9rem, 22dvh); max-height: calc(var(--address-card-height) * 2.25 + 1rem); scrollbar-gutter: stable; }
+.address-picker-card { height: var(--address-card-height); }
+input[aria-invalid="true"], select[aria-invalid="true"], textarea[aria-invalid="true"] { border-color: var(--color-error); }
+input:user-invalid, select:user-invalid, textarea:user-invalid { border-color: var(--color-error); }
+
+/* Shared semantic states keep native controls and custom buttons consistent. */
+[data-error="true"], [role="alert"] { color: var(--color-error); }
+[aria-invalid="true"] { border-color: var(--color-error); --tw-ring-color: var(--color-error); }
+[data-destructive="true"], [data-destructive="true"]:hover {
+  color: var(--color-error);
+  border-color: var(--color-error);
+  background-color: color-mix(in srgb, var(--color-error) 8%, var(--color-surface));
+}
+[data-destructive="true"]:focus-visible { outline-color: var(--color-error); }
+
+.toast-item[data-variant="error"] .toast-body { border-color: var(--color-error); }
+.toast-item[data-variant="error"] .toast-icon,
+.toast-item[data-variant="error"] .toast-title { color: var(--color-error); }
+
+.toast-item[data-variant="error"] .toast-icon { background: var(--color-error); color: white; }
+
+.toast-item[data-variant="error"] .toast-body, .toast-item[data-variant="error"] .toast-description { color: var(--color-error); }

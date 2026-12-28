@@ -6,6 +6,7 @@ import Link from "next/link";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
+import { PhoneNumberInput } from "@/components/phone-number-input";
 import { Input } from "@/components/ui/input";
 import {
   fetchCustomerPiiExport,
@@ -21,7 +22,7 @@ function CustomerStatusBadge({ status }: { status: string | null }) {
   const key = (status ?? "").trim().toLowerCase();
   if (key !== "inactive" && key !== "suspended") return null;
   return (
-    <span className="mt-1 inline-flex w-fit items-center rounded-full border border-red-200 bg-red-50 px-2.5 py-0.5 text-xs font-medium capitalize text-red-700">
+    <span className="mt-1 inline-flex w-fit items-center rounded-full border border-[var(--color-error)] bg-[var(--color-error)]/10 px-2.5 py-0.5 text-xs font-medium capitalize text-[var(--color-error)]">
       {key}
     </span>
   );
@@ -155,7 +156,7 @@ function CustomerStatusConfirmation({
           )}
         </p>
         {statusError && (
-          <p className="mt-2 text-sm text-red-600" role="alert">
+          <p data-error="true" className="mt-2 text-sm text-[var(--color-error)]" role="alert">
             {statusError}
           </p>
         )}
@@ -167,12 +168,12 @@ function CustomerStatusConfirmation({
           >
             Cancel
           </Button>
-          <Button
+          <Button data-destructive={!isDeactivated}
             variant="outline"
             className={
               isDeactivated
                 ? "border-emerald-200 text-emerald-700 hover:bg-emerald-50"
-                : "border-red-200 text-red-600 hover:bg-red-50"
+                : "border-[var(--color-error)] text-[var(--color-error)] hover:bg-[var(--color-error)]/10"
             }
             onClick={() => statusMutation.mutate()}
             disabled={statusMutation.isPending}
@@ -258,14 +259,15 @@ function CustomerProfileDialogBody({
           </label>
           <label className="block text-sm text-[var(--color-muted)]">
             Phone
-            <Input
+            <PhoneNumberInput
+              id="admin-customer-phone" required={false}
               value={phone}
-              onChange={(e) => setPhone(e.target.value)}
+              onChange={(e) => setPhone(e.target.value.replace(/[^0-9+()\s-]/g, "").slice(0, 20))}
               className="mt-1 rounded-lg text-[15px]"
             />
           </label>
           {error && (
-            <p className="text-sm text-red-600" role="alert">
+            <p data-error="true" className="text-sm text-[var(--color-error)]" role="alert">
               {error}
             </p>
           )}
@@ -313,7 +315,7 @@ function CustomerProfileDialogBody({
       )}
 
       {!editing && piiError && (
-        <p className="text-sm text-red-600" role="alert">
+        <p data-error="true" className="text-sm text-[var(--color-error)]" role="alert">
           {piiError}
         </p>
       )}
@@ -339,13 +341,13 @@ function CustomerProfileDialogBody({
             <Download className="mr-1.5 h-4 w-4" />
             {exportPiiMutation.isPending ? "Exporting…" : "Export PII"}
           </Button>
-          <Button
+          <Button data-destructive={!isDeactivated}
             type="button"
             variant="outline"
             className={
               isDeactivated
                 ? "border-emerald-200 text-emerald-700 hover:bg-emerald-50"
-                : "border-red-200 text-red-600 hover:bg-red-50"
+                : "border-[var(--color-error)] text-[var(--color-error)] hover:bg-[var(--color-error)]/10"
             }
             onClick={() => {
               setStatusError("");

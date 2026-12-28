@@ -44,7 +44,7 @@ function TaxonomyRow({
   if (isEditing) {
     return (
       <div className="flex items-center gap-2 p-2.5">
-        <Input
+        <Input maxLength={128}
           value={editingName}
           onChange={(e) => setEditingName(e.target.value)}
           className="min-w-0 flex-1 rounded-lg text-[15px]"
@@ -77,11 +77,11 @@ function TaxonomyRow({
       >
         <Pencil className="h-4 w-4" />
       </button>
-      <button
+      <button data-destructive={true}
         type="button"
         onClick={onRequestDelete}
         aria-label={`Delete ${item.name}`}
-        className="rounded-md p-1.5 text-[var(--color-muted)] hover:bg-red-50 hover:text-red-600"
+        className="rounded-md p-1.5 text-[var(--color-muted)] hover:bg-[var(--color-error)]/10 hover:text-[var(--color-error)]"
       >
         <Trash2 className="h-4 w-4" />
       </button>
@@ -188,7 +188,7 @@ export function TaxonomyManagerCard({
         <RowsSkeleton label="Loading" />
       ) : null}
       {isError ? (
-        <p className="py-4 text-center text-sm text-rose-700">Could not load {title.toLowerCase()}.</p>
+        <p data-error="true" className="py-4 text-center text-sm text-[var(--color-error)]">Could not load {title.toLowerCase()}.</p>
       ) : null}
 
       {!isLoading && !isError && (
@@ -229,13 +229,13 @@ export function TaxonomyManagerCard({
             </div>
           )}
           {manageError && (
-            <p className="mt-2 text-sm text-red-600" role="alert">
+            <p data-error="true" className="mt-2 text-sm text-[var(--color-error)]" role="alert">
               {manageError}
             </p>
           )}
 
           <div className="mt-3 flex flex-wrap items-center gap-2">
-            <Input
+            <Input maxLength={128}
               value={newName}
               onChange={(e) => {
                 setNewName(e.target.value);
@@ -265,7 +265,7 @@ export function TaxonomyManagerCard({
             </Button>
           </div>
           {createError && (
-            <p className="mt-2 text-sm text-red-600" role="alert">
+            <p data-error="true" className="mt-2 text-sm text-[var(--color-error)]" role="alert">
               {createError}
             </p>
           )}

@@ -35,7 +35,7 @@ export function DeleteEntityDialog({
           {warning ?? "This cannot be undone."}
         </p>
         {error && (
-          <p className="mt-2 text-sm text-red-600" role="alert">
+          <p data-error="true" className="mt-2 text-sm text-[var(--color-error)]" role="alert">
             {error}
           </p>
         )}
@@ -43,10 +43,10 @@ export function DeleteEntityDialog({
           <Button type="button" variant="outline" disabled={isPending} onClick={onClose}>
             Cancel
           </Button>
-          <Button
+          <Button data-destructive={true}
             type="button"
             variant="outline"
-            className="border-red-200 text-red-600 hover:bg-red-50"
+            className="border-[var(--color-error)] text-[var(--color-error)] hover:bg-[var(--color-error)]/10"
             onClick={onConfirm}
             disabled={isPending}
           >

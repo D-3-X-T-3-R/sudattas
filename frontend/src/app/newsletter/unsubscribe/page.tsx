@@ -65,7 +65,7 @@ function UnsubscribeContent() {
           <h1 className="font-[family-name:var(--font-display)] text-2xl text-[var(--color-ink)]">
             Couldn&rsquo;t unsubscribe
           </h1>
-          <p className="mt-3 text-[15px] leading-relaxed text-[var(--color-muted)]">{error}</p>
+          <p data-error="true" className="mt-3 text-[15px] leading-relaxed text-[var(--color-muted)]">{error}</p>
         </>
       ) : null}
       <Link href="/" className="mt-8 inline-block text-sm font-medium text-[var(--color-green)] underline">

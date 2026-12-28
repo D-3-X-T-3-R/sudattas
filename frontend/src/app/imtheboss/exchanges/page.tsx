@@ -109,7 +109,7 @@ function ExchangeEmptyState({
         <RowsSkeleton label="Loading exchanges" />
       ) : null}
       {isError ? (
-        <p className="py-8 text-center text-sm text-rose-700">Could not load exchange requests.</p>
+        <p data-error="true" className="py-8 text-center text-sm text-[var(--color-error)]">Could not load exchange requests.</p>
       ) : null}
       {!isLoading && !isError && count === 0 ? (
         <p className="py-8 text-center text-sm text-[var(--color-muted)]">No exchange requests yet.</p>
@@ -274,7 +274,7 @@ export default function AdminExchangesPage() {
                         type="button"
                         size="sm"
                         variant="outline"
-                        className="border-red-200 text-red-600 hover:bg-red-50"
+                        className="border-[var(--color-error)] text-[var(--color-error)] hover:bg-[var(--color-error)]/10"
                         disabled={pending}
                         onClick={() =>
                           statusMutation.mutate({ exchangeId: ex.exchangeId, status: "rejected" })
@@ -286,7 +286,7 @@ export default function AdminExchangesPage() {
                         type="button"
                         size="sm"
                         variant="outline"
-                        className="border-red-200 text-red-600 hover:bg-red-50"
+                        className="border-[var(--color-error)] text-[var(--color-error)] hover:bg-[var(--color-error)]/10"
                         disabled={pending}
                         onClick={() =>
                           statusMutation.mutate({ exchangeId: ex.exchangeId, status: "cancelled" })
@@ -304,7 +304,7 @@ export default function AdminExchangesPage() {
                     </p>
                     ) : null}
                   {rowError[ex.exchangeId] && (
-                    <p className="mt-2 text-sm text-red-600" role="alert">
+                    <p className="mt-2 text-sm text-[var(--color-error)]" role="alert">
                       {rowError[ex.exchangeId]}
                     </p>
                   )}

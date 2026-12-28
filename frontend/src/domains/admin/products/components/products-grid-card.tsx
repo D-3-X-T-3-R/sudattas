@@ -127,7 +127,7 @@ export function ProductsGridCard({
                         Activate
                       </Button>
                     ) : (
-                      <Button
+                      <Button data-destructive={true}
                         type="button"
                         variant="outline"
                         className={`${CARD_ACTION_CLASS} border-[#D8B2A7] text-[#7A5348] hover:border-[#D8B2A7]`}
@@ -138,10 +138,10 @@ export function ProductsGridCard({
                         Archive
                       </Button>
                     )}
-                    <Button
+                    <Button data-destructive={true}
                       type="button"
                       variant="outline"
-                      className={`${CARD_ACTION_CLASS} border-red-200 text-red-600 hover:border-red-300 hover:bg-red-50`}
+                      className={`${CARD_ACTION_CLASS} border-[var(--color-error)] text-[var(--color-error)] hover:border-[var(--color-error)] hover:bg-[var(--color-error)]/10`}
                       aria-label={`Permanently delete ${p.name}`}
                       title="Permanently remove"
                       onClick={() => onPermanentlyDeleteProduct(p)}

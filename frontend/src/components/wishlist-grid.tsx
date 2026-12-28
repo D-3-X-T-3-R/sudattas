@@ -158,10 +158,10 @@ function WishlistCard({
             unoptimized={bypassProductImageOptimization(p.image)}
           />
         </Link>
-        <button
+        <button data-destructive={true}
           type="button"
           onClick={() => onRemove(p)}
-          className="absolute right-3 top-3 z-10 flex h-8 w-8 items-center justify-center rounded-full border border-[var(--color-line)] bg-[var(--color-surface)]/90 text-[var(--color-ink)] backdrop-blur-sm transition-colors hover:text-[var(--color-green)]"
+          className="absolute right-3 top-3 z-10 flex h-8 w-8 items-center justify-center rounded-full border border-[var(--color-line)] bg-[var(--color-surface)]/90 text-[var(--color-error)] backdrop-blur-sm transition-colors hover:opacity-80"
           aria-label={`Remove ${p.name} from wishlist`}
         >
           <X className="h-4 w-4" strokeWidth={2.2} />

@@ -56,7 +56,7 @@ export default function AdminShipmentsPage() {
           <RowsSkeleton label="Loading shipments" />
         ) : null}
         {isError ? (
-          <p className="py-8 text-center text-sm text-rose-700">Could not load shipments.</p>
+          <p data-error="true" className="py-8 text-center text-sm text-[var(--color-error)]">Could not load shipments.</p>
         ) : null}
         {!isLoading && !isError && shipments.length === 0 ? (
           <p className="py-8 text-center text-sm text-[var(--color-muted)]">

@@ -104,7 +104,7 @@ export function OrderDetailStatusEditor({
             >
               Mark paid
             </Button>
-            <Button
+            <Button data-destructive={true}
               type="button"
               size="sm"
               variant="outline"
@@ -124,7 +124,7 @@ export function OrderDetailStatusEditor({
             </Button>
           </div>
           {resolveMutation.isError ? (
-            <p className="mt-2 text-sm text-rose-700" role="alert">
+            <p className="mt-2 text-sm text-[var(--color-error)]" role="alert">
               {formatStatusMutationError(resolveMutation.error)}
             </p>
           ) : null}
@@ -171,18 +171,18 @@ export function OrderDetailStatusEditor({
       </p>
 
       {statusMutation.isError ? (
-        <p className="mt-2 text-sm text-rose-700" role="alert">
+        <p className="mt-2 text-sm text-[var(--color-error)]" role="alert">
           {formatStatusMutationError(statusMutation.error)}
         </p>
       ) : null}
 
       {canCancel ? (
         <div className="mt-5 border-t border-[var(--color-line)] pt-4">
-          <Button
+          <Button data-destructive={true}
             type="button"
             variant="outline"
             size="sm"
-            className="border-red-200 text-red-600 hover:bg-red-50"
+            className="border-[var(--color-error)] text-[var(--color-error)] hover:bg-[var(--color-error)]/10"
             disabled={cancelMutation.isPending}
             onClick={() => setCancelConfirmOpen(true)}
           >

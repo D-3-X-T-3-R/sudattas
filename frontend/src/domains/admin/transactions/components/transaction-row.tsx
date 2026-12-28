@@ -105,11 +105,11 @@ export function TransactionRow({
           >
             <Pencil className="h-4 w-4" />
           </button>
-          <button
+          <button data-destructive={true}
             type="button"
             onClick={onRequestDelete}
             aria-label={`Delete transaction ${tx.transactionId}`}
-            className="rounded-md p-1.5 text-[var(--color-muted)] hover:bg-red-50 hover:text-red-600"
+            className="rounded-md p-1.5 text-[var(--color-muted)] hover:bg-[var(--color-error)]/10 hover:text-[var(--color-error)]"
           >
             <Trash2 className="h-4 w-4" />
           </button>
