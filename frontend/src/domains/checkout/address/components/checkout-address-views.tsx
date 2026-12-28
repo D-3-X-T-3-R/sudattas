@@ -49,8 +49,8 @@ function GoldDivider() {
 
 export function CheckoutShell({ children, className = "" }: { children: ReactNode; className?: string }) {
   return (
-    <div className={cn("min-h-screen w-full min-w-0 bg-[linear-gradient(135deg,#EFE9DE_0%,#F7F3EB_45%,#EEE6D8_100%)] text-[var(--foreground)]", className)}>
-      <main className="mx-auto w-full max-w-7xl px-4 pb-24 pt-6 lg:px-6 lg:pt-8">
+    <div className={cn("storefront-page bg-[linear-gradient(135deg,#EFE9DE_0%,#F7F3EB_45%,#EEE6D8_100%)] text-[var(--foreground)]", className)}>
+      <main className="storefront-page-content mx-auto w-full max-w-7xl px-4 lg:px-6">
         <div className="rounded-[36px] border border-white/70 bg-[linear-gradient(180deg,rgba(255,255,255,0.82),rgba(255,255,255,0.72))] p-4 shadow-[0_30px_90px_rgba(24,74,57,0.10)] backdrop-blur-xl lg:p-8">
           {children}
         </div>

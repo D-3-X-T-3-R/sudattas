@@ -1,13 +1,5 @@
 import { render, screen } from "@testing-library/react";
-import React from "react";
 import { Footer } from "@/components/footer";
-
-vi.mock("next/image", () => ({
-  default: (props: Record<string, unknown>) => {
-    const { src = "", alt = "", ...rest } = props;
-    return React.createElement("img", { src: String(src), alt: String(alt), ...rest });
-  },
-}));
 
 describe("Footer", () => {
   it("shows trust and policy links for launch content minimums", () => {

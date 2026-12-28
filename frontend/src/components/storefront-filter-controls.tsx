@@ -43,8 +43,8 @@ export function SelectFilter({
   return (
     <FilterGroupShell title={title}>
       <div className="mt-3 min-w-0">
-        <Select value={value || "__all__"} onValueChange={(next) => onChange(next === "__all__" ? "" : next)}>
-          <SelectTrigger id={id} aria-label={title} className="h-10 min-w-0 gap-3 [&>span]:truncate [&>svg]:shrink-0 [&>svg]:transition-transform [&>svg]:duration-200 data-[state=open]:[&>svg]:rotate-180 motion-reduce:[&>svg]:transition-none">
+        <Select name={id} value={value || "__all__"} onValueChange={(next) => onChange(next === "__all__" ? "" : next)}>
+          <SelectTrigger id={id} aria-label={title} className="h-11 min-w-0 gap-3 [&>span]:truncate [&>svg]:shrink-0 [&>svg]:transition-transform [&>svg]:duration-200 data-[state=open]:[&>svg]:rotate-180 motion-reduce:[&>svg]:transition-none">
             <SelectValue />
           </SelectTrigger>
           <SelectContent side={openUpward ? "top" : "bottom"} sideOffset={4} align="start" collisionPadding={16} className="explore-sort-menu z-[70] w-[var(--radix-select-trigger-width)] min-w-0 max-w-[calc(100vw-2rem)]">
@@ -80,11 +80,12 @@ export function CheckboxGroup({
         {options.map((option) => (
           <label
             key={option.value}
-            className={cn("flex min-h-10 cursor-pointer items-center justify-between gap-3 rounded-md px-1.5 py-2 text-sm text-[var(--color-ink)] hover:bg-[var(--color-surface-soft)]", singleRow && "shrink-0 whitespace-nowrap")}
+            className={cn("flex min-h-11 cursor-pointer items-center justify-between gap-3 rounded-md px-1.5 py-2 text-sm text-[var(--color-ink)] hover:bg-[var(--color-surface-soft)]", singleRow && "shrink-0 whitespace-nowrap")}
           >
             <span className="flex min-w-0 items-center gap-2">
               <input
                 type="checkbox"
+                name={title}
                 checked={selected.includes(option.value)}
                 onChange={() => onToggle(option.value)}
                 className="h-4 w-4 shrink-0 rounded border-[var(--color-line-strong)] accent-[var(--color-green)]"
@@ -139,7 +140,7 @@ export function PriceRangeSlider({
         <p className="text-sm font-medium text-[var(--color-ink)]">
           {formatInrFromPaise(selectedMinPaise)} - {formatInrFromPaise(selectedMaxPaise)}
         </p>
-        <div className="relative mt-3 h-10">
+        <div className="relative mt-3 h-11">
           <div className="absolute inset-x-0 top-1/2 h-1 -translate-y-1/2 rounded-full bg-[var(--color-line)]" />
           <div
             className="absolute top-1/2 h-1 -translate-y-1/2 rounded-full bg-[var(--color-green)]"
@@ -147,6 +148,7 @@ export function PriceRangeSlider({
           />
           <input
             id={`${id}-min`}
+            name={`${id}-min`}
             type="range"
             min={minPaise}
             max={maxPaise}
@@ -157,12 +159,13 @@ export function PriceRangeSlider({
             aria-label="Minimum price"
             aria-valuetext={formatInrFromPaise(selectedMinPaise)}
             className={cn(
-              "storefront-range-input absolute inset-x-0 top-0 h-10 w-full bg-transparent",
+              "storefront-range-input absolute inset-x-0 top-0 h-11 w-full bg-transparent",
               selectedMinPaise >= selectedMaxPaise && "z-20"
             )}
           />
           <input
             id={`${id}-max`}
+            name={`${id}-max`}
             type="range"
             min={minPaise}
             max={maxPaise}
@@ -172,7 +175,7 @@ export function PriceRangeSlider({
             onChange={(event) => updateMax(event.target.value)}
             aria-label="Maximum price"
             aria-valuetext={formatInrFromPaise(selectedMaxPaise)}
-            className="storefront-range-input absolute inset-x-0 top-0 z-10 h-10 w-full bg-transparent"
+            className="storefront-range-input absolute inset-x-0 top-0 z-10 h-11 w-full bg-transparent"
           />
         </div>
         <div className="mt-1 flex justify-between text-xs text-[var(--color-muted)]">

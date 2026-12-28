@@ -392,12 +392,9 @@ export default function BagPage() {
   };
 
   return (
-    <div className="w-full min-w-0 bg-[var(--background)] text-[var(--foreground)] lg:min-h-screen">
+    <div className="storefront-page bg-[var(--background)] text-[var(--foreground)]">
       <main
-        className={cn(
-          "mx-auto w-full max-w-[1600px] px-[var(--gutter-mobile)] pt-3 lg:px-[var(--gutter-tablet)] lg:pt-4 lg:pb-14",
-          cartLines.length > 0 && "max-lg:pb-[calc(7rem+env(safe-area-inset-bottom))]"
-        )}
+        className="storefront-page-content mx-auto w-full max-w-[1600px] px-[var(--gutter-mobile)] lg:px-[var(--gutter-tablet)]"
       >
         <h1 className="sr-only">Your Shopping Bag</h1>
         {cartLoading && cartLines.length === 0 ? <BagSkeleton /> : cartLines.length === 0 ? (
@@ -406,8 +403,8 @@ export default function BagPage() {
           <>
             <SectionHeader title="Review Your Selection" className="pb-4 lg:pb-5" />
 
-            <div className="mt-6 grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_400px]">
-              <div className="space-y-4">
+            <div className="mt-6 grid grid-cols-[minmax(0,1fr)] items-start gap-6 lg:grid-cols-[minmax(0,1fr)_400px]">
+              <div className="min-w-0 space-y-4">
                 <section className="rounded-lg border border-[var(--color-line)] bg-[var(--color-surface)] p-4 shadow-[var(--shadow-subtle)] lg:p-6">
                   <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[var(--color-muted)]">
                     Delivery & Payment
@@ -436,7 +433,7 @@ export default function BagPage() {
                           <button
                             type="button"
                             onClick={() => setAddressPickerOpen(true)}
-                            className="text-[var(--color-green)] underline decoration-[var(--color-gold)] decoration-1 underline-offset-4 hover:text-[var(--color-green-2)]"
+                            className="inline-flex min-h-11 items-center text-[var(--color-green)] underline decoration-[var(--color-gold)] decoration-1 underline-offset-4 hover:text-[var(--color-green-2)]"
                           >
                             Change
                           </button>
@@ -446,7 +443,7 @@ export default function BagPage() {
                           <button
                             type="button"
                             onClick={(event) => openAddAddressDialog(event.currentTarget)}
-                            className="text-[var(--color-green)] underline decoration-[var(--color-gold)] decoration-1 underline-offset-4 hover:text-[var(--color-green-2)]"
+                            className="inline-flex min-h-11 items-center text-[var(--color-green)] underline decoration-[var(--color-gold)] decoration-1 underline-offset-4 hover:text-[var(--color-green-2)]"
                           >
                             Add New
                           </button>
@@ -455,7 +452,7 @@ export default function BagPage() {
                         <button
                           type="button"
                           onClick={() => openLogin("/bag")}
-                          className="text-[var(--color-green)] underline decoration-[var(--color-gold)] decoration-1 underline-offset-4 hover:text-[var(--color-green-2)]"
+                          className="inline-flex min-h-11 items-center text-[var(--color-green)] underline decoration-[var(--color-gold)] decoration-1 underline-offset-4 hover:text-[var(--color-green-2)]"
                         >
                           Sign In
                         </button>
@@ -474,7 +471,7 @@ export default function BagPage() {
                         onClick={() => setPaymentMode("prepaid")}
                         aria-pressed={paymentMode === "prepaid"}
                         className={cn(
-                          "flex-1 rounded-full px-4 py-2 text-[11px] font-semibold uppercase tracking-[0.14em] transition-colors disabled:opacity-50 lg:flex-none",
+                          "min-h-11 flex-1 rounded-full px-4 py-2 text-[11px] font-semibold uppercase tracking-[0.14em] transition-colors disabled:opacity-50 lg:flex-none",
                           paymentMode === "prepaid"
                             ? "bg-[var(--color-green)] text-white shadow-[var(--shadow-subtle)]"
                             : "text-[var(--color-muted)] hover:text-[var(--color-ink)]"
@@ -488,7 +485,7 @@ export default function BagPage() {
                         onClick={() => setPaymentMode("cod")}
                         aria-pressed={paymentMode === "cod"}
                         className={cn(
-                          "flex-1 rounded-full px-4 py-2 text-[11px] font-semibold uppercase tracking-[0.14em] transition-colors disabled:opacity-50 lg:flex-none",
+                          "min-h-11 flex-1 rounded-full px-4 py-2 text-[11px] font-semibold uppercase tracking-[0.14em] transition-colors disabled:opacity-50 lg:flex-none",
                           paymentMode === "cod"
                             ? "bg-[var(--color-green)] text-white shadow-[var(--shadow-subtle)]"
                             : "text-[var(--color-muted)] hover:text-[var(--color-ink)]"
@@ -528,7 +525,7 @@ export default function BagPage() {
                 />
               </div>
 
-              <div ref={orderSummaryRef}>
+              <div ref={orderSummaryRef} className="min-w-0">
                 <OrderSummaryPanel
                   cartLines={selectedLines}
                   cartSubtotal={selectedSubtotal}

@@ -38,7 +38,7 @@ export function HeroSection() {
               <Button
                 size="lg"
                 onClick={() => goTo("shop")}
-                className="h-auto min-h-12 max-w-full whitespace-normal rounded-full border-[var(--color-gold)] bg-[var(--color-gold)] py-3 text-center text-[var(--color-deep)] hover:border-[var(--color-gold-soft)] hover:bg-[var(--color-gold-soft)]"
+                className="h-auto min-h-12 max-w-full whitespace-normal rounded-full border-[var(--color-gold)] bg-[var(--color-gold-on-green)] py-3 text-center text-[var(--color-deep)] hover:border-[var(--color-gold-soft)] hover:bg-[var(--color-gold-soft)]"
               >
                 Shop New Arrivals
               </Button>
@@ -61,8 +61,9 @@ export function HeroSection() {
               width={1600}
               height={1200}
               priority
+              quality={60}
               className={`${styles.photo} absolute inset-0 h-full w-full object-cover [object-position:center_117%]`}
-              sizes="(width < 64rem) 100vw, min(70vw, 1344px)"
+              sizes="(width < 64rem) calc(100vw - 32px), min(calc(70vw - 24px), 1768px)"
             />
           </div>
 

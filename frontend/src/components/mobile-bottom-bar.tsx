@@ -32,7 +32,7 @@ export function MobileBottomBar({
   const iconWrapClass =
     "relative inline-flex size-[calc(var(--utility-icon-size)_+_0.25rem)] items-center justify-center";
   const iconClass = "size-[var(--utility-icon-size)] shrink-0";
-  const badgeClass = "absolute right-[calc(var(--utility-badge-size)*-0.3)] top-[calc(var(--utility-badge-size)*-0.3)] flex h-[var(--utility-badge-size)] min-w-[var(--utility-badge-size)] items-center justify-center rounded-sm bg-[var(--color-gold)] px-[calc(var(--utility-badge-size)*0.2)] font-sans text-[length:var(--utility-badge-font)] font-semibold leading-none text-white";
+  const badgeClass = "absolute right-[calc(var(--utility-badge-size)*-0.3)] top-[calc(var(--utility-badge-size)*-0.3)] flex h-[var(--utility-badge-size)] min-w-[var(--utility-badge-size)] items-center justify-center rounded-sm bg-[var(--color-gold-on-green)] px-[calc(var(--utility-badge-size)*0.2)] font-sans text-[length:var(--utility-badge-font)] font-semibold leading-none text-[var(--color-green)]";
 
   return (
     <nav
@@ -79,8 +79,8 @@ export function MobileBottomBar({
           href="/wishlist"
           data-button-press
           data-tab-id="/wishlist"
-          className={cn(itemClass, wishCount > 0 && "text-[var(--color-gold)]")}
-          aria-label="Wishlist"
+          className={cn(itemClass, wishCount > 0 && "text-[var(--color-gold-text)]")}
+          aria-label={wishCount > 0 ? `Wishlist, ${wishCount} ${wishCount === 1 ? "item" : "items"}` : "Wishlist"}
           aria-current={current === "/wishlist" ? "page" : undefined}
         >
           <span className={iconWrapClass}>
@@ -97,8 +97,8 @@ export function MobileBottomBar({
           href="/bag"
           data-button-press
           data-tab-id="/bag"
-          className={cn(itemClass, cartCount > 0 && "text-[var(--color-gold)]")}
-          aria-label="Bag"
+          className={cn(itemClass, cartCount > 0 && "text-[var(--color-gold-text)]")}
+          aria-label={cartCount > 0 ? `Bag, ${cartCount} ${cartCount === 1 ? "item" : "items"}` : "Bag"}
           aria-current={current === "/bag" ? "page" : undefined}
         >
           <span className={iconWrapClass}>

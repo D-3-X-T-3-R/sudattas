@@ -125,6 +125,8 @@ The announcement marquee scrolls continuously over 40 seconds and pauses on hove
 
 ## Layout, surfaces, and shapes
 
+The outer storefront layout owns viewport height with a flex column containing the navbar and growing route content. Standard routes use `PageShell`; custom compositions use `storefront-page` and `storefront-page-content`. Route wrappers must not add their own full-viewport minimum height. Shared vertical spacing comes from `--storefront-page-space`, and empty/status panels use `storefront-state-panel` with `--storefront-state-padding`. Both scale with available screen height after the measured navbar and fixed bottom controls. Bottom navigation and checkout clearance are reserved once by the outer layout. New pages using these primitives inherit the sizing without page-specific height calculations or resolution overrides; standalone admin/gate screens and fixed fullscreen overlays retain their own viewport sizing.
+
 The shared container is fluid up to 2560px with 16px horizontal gutters. The `Section` primitive supplies top padding of 40px on mobile and 64px from md (768px), or 24px/40px in compact mode. Full-width sections omit container constraints; individual sections can override padding. There is no universal 12-column grid or mandatory 80px section spacing.
 
 The main background is ivory (`#F6F3EA`); surface panels use `#FBF9F4`, soft surfaces use `#F8F5EE`, and alternate sections use `#F1E9D8`. Lines use `#DED7C8` or the stronger `#CFC6B4`. Dark sections use green with light text.

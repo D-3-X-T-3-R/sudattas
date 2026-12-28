@@ -117,7 +117,7 @@ function useAccountDataLoader({
 
 function UnauthenticatedProfile({ openLogin }: { openLogin: (returnTo?: string) => void }) {
   return (
-    <section className="rounded-lg border border-[var(--color-line)] bg-[var(--color-surface)] p-8 shadow-[var(--shadow-soft)] lg:p-10">
+    <section className="storefront-state-panel rounded-lg border border-[var(--color-line)] bg-[var(--color-surface)] shadow-[var(--shadow-soft)]">
       <span className="inline-block rounded-md border border-[var(--color-line)] bg-[var(--color-surface-soft)] px-3 py-1.5 text-[10px] font-semibold uppercase tracking-[0.18em] text-[var(--color-muted)]">
         Account
       </span>
@@ -613,8 +613,8 @@ export default function ProfilePage() {
   };
 
   return (
-    <div className="w-full min-w-0 bg-[var(--background)] text-[var(--foreground)]">
-      <PageShell wide className="max-lg:bg-[#EAF4F1]" containerClassName="pt-4 pb-10 max-lg:px-0 max-lg:pt-0 lg:pt-6">
+    <div className="storefront-page bg-[var(--background)] text-[var(--foreground)]">
+      <PageShell wide className="max-lg:bg-[#EAF4F1]" containerClassName="max-lg:px-0">
         <h1 className="sr-only">Your Profile</h1>
         {loadingSession ? (
           <FormSkeleton label="Loading profile" />

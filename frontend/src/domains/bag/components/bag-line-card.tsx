@@ -58,7 +58,7 @@ export function BagLineCard({
         isSizeMenuOpen ? "z-20 overflow-visible" : "z-0 overflow-hidden"
       )}
     >
-      <div className="grid grid-cols-[5.5rem_minmax(0,1fr)] gap-3 lg:grid-cols-[140px_minmax(0,1fr)] lg:gap-4 lg:pr-8">
+      <div className="grid grid-cols-[5.5rem_minmax(0,1fr)] gap-3 lg:grid-cols-[140px_minmax(0,1fr)] lg:gap-4 lg:pr-12">
         <Link
           href={productPath(product)}
           className="block aspect-[2/3] w-full overflow-hidden rounded-[var(--radius-md)] border border-[var(--color-line)] bg-[var(--color-surface-soft)]"
@@ -101,12 +101,12 @@ export function BagLineCard({
               />
             ) : null}
 
-            <div className="inline-flex h-9 items-center rounded-[var(--radius-md)] border border-[var(--color-line)] bg-[var(--color-surface)] p-1">
+            <div className="inline-flex items-center rounded-[var(--radius-md)] border border-[var(--color-line)] bg-[var(--color-surface)] p-1">
               <button
                 type="button"
                 onClick={() => onDec(id)}
                 aria-label={`Decrease quantity for ${product.name}`}
-                className="h-7 w-7 rounded-sm text-base text-[var(--color-ink)] lg:h-8 lg:w-8 lg:text-lg"
+                className="h-11 w-11 rounded-sm text-base text-[var(--color-ink)] lg:text-lg"
               >
                 -
               </button>
@@ -115,7 +115,7 @@ export function BagLineCard({
                 type="button"
                 onClick={() => onInc(id)}
                 aria-label={`Increase quantity for ${product.name}`}
-                className="h-7 w-7 rounded-sm text-base text-[var(--color-ink)] lg:h-8 lg:w-8 lg:text-lg"
+                className="h-11 w-11 rounded-sm text-base text-[var(--color-ink)] lg:text-lg"
               >
                 +
               </button>
@@ -129,7 +129,7 @@ export function BagLineCard({
           type="button"
           onClick={() => onRemove(id)}
           aria-label={`Remove ${product.name} from bag`}
-          className="inline-flex min-h-9 items-center justify-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-[#8A5D52] hover:text-[#73493f] lg:min-h-0 lg:justify-start lg:text-[11px]"
+          className="inline-flex min-h-11 items-center justify-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-[#8A5D52] hover:text-[#73493f] lg:justify-start lg:text-[11px]"
         >
           <TrashIcon className="h-3.5 w-3.5 lg:h-4 lg:w-4" />
           Remove
@@ -137,8 +137,8 @@ export function BagLineCard({
         <button
           type="button"
           onClick={() => onMoveToWishlist(line)}
-          aria-label={`Move ${product.name} to wishlist`}
-          className="inline-flex min-h-9 items-center justify-center gap-1.5 pl-2 text-[10px] font-semibold uppercase tracking-[0.14em] text-[var(--color-green)] hover:text-[var(--color-green-2)] lg:min-h-0 lg:justify-start lg:pl-0 lg:text-[11px]"
+          aria-label={`Move to wishlist: ${product.name}`}
+          className="inline-flex min-h-11 items-center justify-center gap-1.5 pl-2 text-[10px] font-semibold uppercase tracking-[0.14em] text-[var(--color-green)] hover:text-[var(--color-green-2)] lg:justify-start lg:pl-0 lg:text-[11px]"
         >
           <HeartIcon className="h-3.5 w-3.5 lg:h-4 lg:w-4" />
           Move To Wishlist
@@ -149,8 +149,9 @@ export function BagLineCard({
         type="button"
         onClick={onSelect}
         aria-label={`Select ${product.name}`}
+        aria-pressed={isSelected}
         className={cn(
-          "absolute left-2 top-2 z-10 flex h-6 w-6 items-center justify-center rounded-[var(--radius-sm)] border shadow-[0_2px_8px_rgba(45,42,38,0.08)] lg:left-auto lg:right-4 lg:top-4",
+          "absolute left-2 top-2 z-10 flex h-11 w-11 items-center justify-center rounded-[var(--radius-sm)] border shadow-[0_2px_8px_rgba(45,42,38,0.08)] lg:left-auto lg:right-4 lg:top-4",
           isSelected
             ? "border-[var(--color-green)] bg-[var(--color-green)] text-white"
             : "border-[var(--color-line-strong)] bg-[var(--color-surface)] text-transparent"

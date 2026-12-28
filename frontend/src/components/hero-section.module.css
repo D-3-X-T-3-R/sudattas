@@ -27,14 +27,15 @@
   }
 
   .kicker {
-    font-size: .6cqw;
-    white-space: nowrap;
+    font-size: clamp(.6875rem, .75cqw, .875rem);
+    letter-spacing: .14em;
+    text-wrap: balance;
   }
 
   .heading {
     max-width: none;
     font-size: 4.45cqw;
-    line-height: 1.6;
+    line-height: 1.15;
   }
 
   .heading span {
@@ -49,16 +50,17 @@
   }
 
   .actions button {
-    min-height: 2.54cqw;
-    padding: 0 1.32cqw;
-    gap: .4cqw;
-    font-size: .74cqw;
-    white-space: nowrap;
+    min-height: 2.75rem;
+    padding: .625rem clamp(.75rem, 1.32cqw, 1.5rem);
+    gap: .5rem;
+    font-size: clamp(.75rem, .9cqw, .9375rem);
+    letter-spacing: .08em;
+    white-space: normal;
   }
 
   .actions svg {
-    width: .85cqw;
-    height: .85cqw;
+    width: clamp(1rem, 1.1cqw, 1.25rem);
+    height: clamp(1rem, 1.1cqw, 1.25rem);
   }
 
   .photo {

@@ -33,7 +33,7 @@ const CHAPTERS = [
 
 export function JournalPageContent() {
   return (
-    <PageShell wide containerClassName="py-10 lg:py-16">
+    <PageShell wide>
       <div className="mx-auto max-w-2xl text-center">
         <Kicker tone="accent">The Journal</Kicker>
         <HeroHeading size="sm" className="mt-4">

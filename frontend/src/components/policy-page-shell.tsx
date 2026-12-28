@@ -19,7 +19,7 @@ export function PolicyPageShell({
   supportLabel = "Contact Support",
 }: PolicyPageShellProps) {
   return (
-    <PageShell containerClassName="py-8 lg:py-10">
+    <PageShell>
       <SectionHeader headingAs="h1" label={eyebrow} title={title} description={intro} className="max-w-4xl" />
 
       <div className="mt-8 divide-y divide-[var(--color-line)]">

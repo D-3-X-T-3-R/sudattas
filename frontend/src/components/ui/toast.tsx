@@ -63,7 +63,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
       <div
         aria-live="polite"
         aria-atomic="true"
-        className={`pointer-events-none fixed inset-x-0 flex justify-end px-[clamp(1rem,2vw,1.5rem)] ${isAdmin ? "top-4 z-[100] sm:top-24" : "top-24 z-20"}`}
+        className={`pointer-events-none fixed inset-x-0 flex justify-end px-[clamp(1rem,2vw,1.5rem)] ${isAdmin ? "top-4 z-[100] sm:top-24" : "top-[calc(var(--site-header-h,6rem)+1rem)] z-[45]"}`}
       >
         <div className="flex w-full max-w-sm flex-col gap-3">
           {toasts.map((toast) => (

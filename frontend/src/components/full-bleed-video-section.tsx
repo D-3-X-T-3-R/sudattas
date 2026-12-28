@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { HeroHeading, Kicker } from "@/components/ui/typography";
 import { cn } from "@/lib/utils";
 import { COMPACT_VIEWPORT } from "@/lib/breakpoints";
+import { storefrontVideoPoster as posterFor } from "@/lib/storefront-media";
 
 const MOBILE_VIDEO_QUERY = COMPACT_VIEWPORT;
 
@@ -20,7 +21,6 @@ function isMobileViewport() {
 }
 
 const CROSSFADE_SEC = 0.6;
-const posterFor = (src: string) => src.startsWith("/videos/web/") ? src.replace(/\.mp4$/, ".webp") : undefined;
 const connection = () => (navigator as Navigator & { connection?: EventTarget & { saveData?: boolean } }).connection;
 const subscribeToConnection = (update: () => void) => {
   const current = connection();
@@ -36,6 +36,7 @@ const subscribeToConnection = (update: () => void) => {
 function PlaylistVideo({ playlist, playing, onPlay }: { playlist: string[]; playing: boolean; onPlay: () => void }) {
   const [slotItem, setSlotItem] = useState<[number, number]>([0, playlist.length > 1 ? 1 : 0]);
   const [front, setFront] = useState<0 | 1>(0);
+  const [preloadNext, setPreloadNext] = useState(false);
   const videoRefs = useRef<[HTMLVideoElement | null, HTMLVideoElement | null]>([null, null]);
   const transitioningRef = useRef(false);
   const frontRef = useRef<0 | 1>(0);
@@ -67,6 +68,8 @@ function PlaylistVideo({ playlist, playing, onPlay }: { playlist: string[]; play
   const handleTimeUpdate = (slot: 0 | 1) => {
     const video = videoRefs.current[slot];
     if (!video || !video.duration) return;
+    // Avoid downloading an entire background clip as soon as the section appears.
+    if (playing && slot === frontRef.current && video.duration - video.currentTime <= 3) setPreloadNext(true);
     if (video.duration - video.currentTime <= CROSSFADE_SEC) triggerCrossfade(slot);
   };
 
@@ -85,6 +88,7 @@ function PlaylistVideo({ playlist, playing, onPlay }: { playlist: string[]; play
       return next;
     });
     transitioningRef.current = false;
+    setPreloadNext(false);
   };
 
   return (
@@ -99,7 +103,7 @@ function PlaylistVideo({ playlist, playing, onPlay }: { playlist: string[]; play
           style={{ opacity: front === slot ? 1 : 0, transitionDuration: `${CROSSFADE_SEC * 1000}ms` }}
           muted
           playsInline
-          preload={front === slot ? "auto" : "metadata"}
+          preload={playing && (front === slot || preloadNext) ? "auto" : "none"}
           poster={posterFor(playlist[slotItem[slot]])}
           aria-hidden="true"
           onPlay={onPlay}
@@ -217,7 +221,7 @@ export function FullBleedVideoSection({
         <div className="absolute inset-0 bg-gradient-to-t from-[var(--color-deep)]/80 via-[var(--color-deep)]/10 to-transparent" />
         <button
           type="button"
-          className="pointer-events-auto absolute right-4 top-4 z-10 rounded-full bg-[var(--color-deep)]/80 px-3 py-2 text-xs text-white"
+          className="pointer-events-auto absolute right-4 top-4 z-10 min-h-11 rounded-full bg-[var(--color-deep)]/80 px-3 py-2 text-xs text-white"
           onClick={() => {
             if (showVideo) setHasStarted(true);
             setOverride(!wantsPlayback);
@@ -255,7 +259,7 @@ export function FullBleedVideoSection({
             <Button
               size="lg"
               onClick={onCtaClick}
-              className="pointer-events-auto mt-6 rounded-full border-[var(--color-gold)] bg-[var(--color-gold)] text-[var(--color-deep)] hover:border-[var(--color-gold-soft)] hover:bg-[var(--color-gold-soft)]"
+              className="pointer-events-auto mt-6 rounded-full border-[var(--color-gold)] bg-[var(--color-gold-on-green)] text-[var(--color-deep)] hover:border-[var(--color-gold-soft)] hover:bg-[var(--color-gold-soft)]"
             >
               {ctaLabel}
             </Button>

@@ -8,6 +8,7 @@ import { useStorefront } from "@/context/storefront-context";
 import { useStorefrontCatalog } from "@/domains/storefront/hooks/use-storefront-catalog";
 import { useStorefrontNavigationEffects } from "@/domains/storefront/hooks/use-storefront-navigation-effects";
 import { ensureGuestSession } from "@/lib/session";
+import { MOBILE_ATELIER_PLAYLIST, MOBILE_BLOCK_PRINT_VIDEO } from "@/lib/storefront-media";
 import { consumePendingHomeCollection, consumePendingHomeMood, goTo, PENDING_HOME_COLLECTION_EVENT, PENDING_HOME_MOOD_EVENT } from "@/hooks/use-scroll-to";
 import { HeroSection } from "@/components/hero-section";
 import { CollectionsSection } from "@/components/collections-section";
@@ -109,7 +110,7 @@ export function Storefront({ discovery }: { discovery?: React.ReactNode }) {
   const goToWithMotion = (id: string, instant?: boolean) => goTo(id, instant ?? reduceMotion);
 
   return (
-    <div id="top" className="text-[var(--foreground)] lg:min-h-screen">
+    <div id="top" className="storefront-page text-[var(--foreground)]">
       <HeroSection />
       <Section compact className="pt-5">
         <TrustStrip />
@@ -151,7 +152,7 @@ export function Storefront({ discovery }: { discovery?: React.ReactNode }) {
       <FullBleedVideoSection
         id="block-print-story"
         src="/videos/web/block-print-desktop.mp4"
-        mobileSrc="/videos/web/block-print-mobile.mp4"
+        mobileSrc={MOBILE_BLOCK_PRINT_VIDEO}
         kicker="The Block Print Story"
         heading="Print, stitch, rhythm, and patience."
         body="Every print begins with touch, pressure, rhythm, and care. We choose each piece for its textile character, quiet irregularities, and boutique finish."
@@ -175,7 +176,7 @@ export function Storefront({ discovery }: { discovery?: React.ReactNode }) {
 
       <FullBleedVideoSection
         src="/videos/web/atelier-desktop.mp4"
-        mobilePlaylist={["/videos/web/atelier-1.mp4", "/videos/web/atelier-2.mp4", "/videos/web/atelier-3.mp4"]}
+        mobilePlaylist={MOBILE_ATELIER_PLAYLIST}
         kicker="Sudatta's Atelier"
         heading="Made to be worn, kept, and passed on."
         body="From loom to wardrobe, every piece is finished by hand, in small batches, with time-honoured techniques."

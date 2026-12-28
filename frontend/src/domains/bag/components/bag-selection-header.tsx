@@ -28,7 +28,7 @@ export function BagSelectionHeader({
         type="button"
         onClick={onToggleAll}
         className={cn(
-          "inline-flex min-h-10 items-center gap-2 rounded-md border px-3 py-2 text-[11px] font-semibold uppercase tracking-[0.14em]",
+          "inline-flex min-h-11 items-center gap-2 rounded-md border px-3 py-2 text-[11px] font-semibold uppercase tracking-[0.14em]",
           allSelected
             ? "border-[var(--color-green)] bg-[var(--color-green)] text-white"
             : "border-[var(--color-line)] bg-[var(--color-surface)] text-[var(--color-ink)]"

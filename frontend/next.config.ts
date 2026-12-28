@@ -26,9 +26,16 @@ const nextConfig: NextConfig = {
           { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
         ],
       },
+      {
+        // Content hashes in these generated filenames make immutable caching safe.
+        source: "/videos/web/optimized/:path*",
+        headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }],
+      },
     ];
   },
   images: {
+    deviceSizes: [360, 480, 640, 750, 828, 1080, 1200, 1920, 2048, 3840],
+    qualities: [60, 75],
     remotePatterns: [
       {
         protocol: "https",

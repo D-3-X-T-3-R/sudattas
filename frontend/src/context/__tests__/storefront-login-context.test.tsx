@@ -60,4 +60,15 @@ describe("StorefrontLoginProvider", () => {
     expect(screen.queryByLabelText(/phone number/i)).not.toBeInTheDocument();
     expect(screen.queryByLabelText(/one-time password/i)).not.toBeInTheDocument();
   });
+
+  it("names the sign-in dialog and returns focus after explicit dismissal", async () => {
+    const user = userEvent.setup();
+    render(<StorefrontLoginProvider><OpenDialogButton /></StorefrontLoginProvider>);
+    const trigger = screen.getByRole("button", { name: "Open Login" });
+    await user.click(trigger);
+    expect(screen.getByRole("dialog", { name: "Sign in to continue" })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Close" }));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(trigger).toHaveFocus();
+  });
 });

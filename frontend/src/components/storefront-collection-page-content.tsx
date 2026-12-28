@@ -2,11 +2,13 @@
 import { productPath } from "@/lib/product-url";
 import { productOccasions } from "@/lib/product-occasions";
 
-import { useMemo, useState } from "react";
+import { useId, useMemo, useState } from "react";
 import Image from "next/image";
 import { bypassProductImageOptimization } from "@/lib/product-image-policy";
 import Link from "next/link";
 import { X } from "lucide-react";
+import { Dialog } from "@/components/ui/dialog";
+import { StorefrontFilterDialog as FilterDialog, FilterDialogTrigger } from "@/components/ui/filter-dialog";
 import { Footer } from "@/components/footer";
 import { ProductStatusRibbon } from "@/components/product-status-ribbon";
 import type {
@@ -369,6 +371,21 @@ function useCollectionFilters(data: StorefrontCollectionPageData) {
   };
 }
 
+function copyCollectionFilters(
+  from: ReturnType<typeof useCollectionFilters>,
+  to: ReturnType<typeof useCollectionFilters>,
+) {
+  to.setSelectedCategories(from.selectedCategories);
+  to.setSelectedFabrics(from.selectedFabrics);
+  to.setSelectedOccasions(from.selectedOccasions);
+  to.setSelectedCrafts(from.selectedCrafts);
+  to.setSelectedSizes(from.selectedSizes);
+  to.setSelectedBlouse(from.selectedBlouse);
+  to.setSelectedAvailability(from.selectedAvailability);
+  to.setMinPrice(from.minPrice);
+  to.setMaxPrice(from.maxPrice);
+}
+
 function PriceRange({
   controls,
   idPrefix,
@@ -397,15 +414,18 @@ function SortSelect({
   onChange: (value: SortOption) => void;
   className?: string;
 }) {
+  const id = useId();
   return (
     <label className={cn("block", className)}>
       <span className="mb-1 block text-[10px] font-semibold uppercase tracking-[0.16em] text-[var(--color-muted)]">
         Sort
       </span>
       <select
+        id={id}
+        name="collectionSort"
         value={value}
         onChange={(event) => onChange(event.target.value as SortOption)}
-        className="h-10 w-full rounded-md border border-[var(--color-line)] bg-[var(--color-surface)] px-3 text-sm text-[var(--color-ink)] outline-none focus:border-[var(--color-green)] focus:ring-2 focus:ring-[var(--color-focus)]"
+        className="h-11 w-full rounded-md border border-[var(--color-line)] bg-[var(--color-surface)] px-3 text-sm text-[var(--color-ink)] outline-none focus:border-[var(--color-green)] focus:ring-2 focus:ring-[var(--color-focus)]"
       >
         {SORT_OPTIONS.map((option) => (
           <option key={option.value} value={option.value}>
@@ -435,7 +455,7 @@ function CollectionFiltersPanel({
         flat && "rounded-none border-0 bg-transparent p-0 shadow-none"
       )}
     >
-      <div className="flex min-h-9 items-center justify-between gap-3">
+      {!flat && <div className="flex min-h-11 items-center justify-between gap-3">
         <p className="text-[10px] font-semibold uppercase tracking-[0.22em] text-[var(--color-muted)]">
           Filter By
         </p>
@@ -446,14 +466,14 @@ function CollectionFiltersPanel({
           aria-hidden={!controls.hasActiveFilters}
           tabIndex={controls.hasActiveFilters ? undefined : -1}
           className={cn(
-            "inline-flex min-h-9 shrink-0 items-center gap-1 rounded-md border border-[var(--color-line)] px-2.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-[var(--color-green)] hover:border-[var(--color-gold)]",
+            "inline-flex min-h-11 shrink-0 items-center gap-1 rounded-md border border-[var(--color-line)] px-2.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-[var(--color-green)] hover:border-[var(--color-gold)]",
             !controls.hasActiveFilters && "invisible pointer-events-none"
           )}
         >
           <X size={13} />
           Reset
         </button>
-      </div>
+      </div>}
       {hasVisibleFilters ? (
         <FilterGroups controls={controls} idPrefix={idPrefix} />
       ) : (
@@ -570,8 +590,8 @@ function CollectionProductCard({ product }: { product: CollectionCardProduct }) 
           View Details
         </span>
       </div>
-      <div className="mt-3 flex items-start justify-between gap-3 lg:mt-4">
-        <h2 className="min-w-0 flex-1 line-clamp-2 break-words font-sans font-normal text-[clamp(1rem,calc(0.375rem_+_6cqi),1.25rem)] leading-snug text-[var(--color-green)]">
+      <div className="mt-3 flex flex-col items-start gap-1.5 lg:mt-4 lg:flex-row lg:justify-between lg:gap-3">
+        <h2 className="min-w-0 break-words font-sans font-normal text-[clamp(1rem,calc(0.375rem_+_6cqi),1.25rem)] leading-snug text-[var(--color-green)] lg:flex-1">
           {product.name}
         </h2>
         <p className="shrink-0 whitespace-nowrap pt-0.5 font-sans text-[clamp(0.875rem,calc(0.375rem_+_4cqi),1rem)] font-semibold text-[var(--color-green)]">
@@ -609,7 +629,7 @@ function ProductResults({
         <button
           type="button"
           onClick={onReset}
-          className="inline-flex h-10 items-center justify-center rounded-md border border-[var(--color-green)] bg-[var(--color-green)] px-4 text-[11px] font-semibold uppercase tracking-[0.14em] text-white hover:border-[var(--color-green-2)] hover:bg-[var(--color-green-2)]"
+          className="inline-flex min-h-11 items-center justify-center rounded-md border border-[var(--color-green)] bg-[var(--color-green)] px-4 text-[11px] font-semibold uppercase tracking-[0.14em] text-white hover:border-[var(--color-green-2)] hover:bg-[var(--color-green-2)]"
         >
           Reset filters
         </button>
@@ -624,10 +644,21 @@ export function StorefrontCollectionPageContent({
   data: StorefrontCollectionPageData;
 }) {
   const controls = useCollectionFilters(data);
+  const draft = useCollectionFilters(data);
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const changeFiltersOpen = (open: boolean) => {
+    if (open) copyCollectionFilters(controls, draft);
+    setFiltersOpen(open);
+  };
+  const applyFilters = () => {
+    copyCollectionFilters(draft, controls);
+    setFiltersOpen(false);
+  };
 
   return (
-    <div className="bg-[var(--background)] text-[var(--foreground)]">
-      <PageShell wide containerClassName="py-8 lg:py-10">
+    <Dialog open={filtersOpen} onOpenChange={changeFiltersOpen}>
+    <div className="storefront-page bg-[var(--background)] text-[var(--foreground)]">
+      <PageShell wide>
         <SectionHeader
           headingAs="h1"
           label="Collection"
@@ -635,6 +666,7 @@ export function StorefrontCollectionPageContent({
           description="Thoughtfully designed pieces with premium fabrics and timeless silhouettes."
           action={
             <div className="flex flex-wrap items-end gap-3">
+              {data.products.length > 0 && <FilterDialogTrigger active={filtersOpen || controls.hasActiveFilters} />}
               <span className="pb-2 text-[11px] font-semibold uppercase tracking-[0.16em] text-[var(--color-muted)]">
                 {controls.filteredProducts.length} items
               </span>
@@ -647,6 +679,10 @@ export function StorefrontCollectionPageContent({
           }
         />
 
+        <FilterDialog onReset={draft.resetFilters} onApply={applyFilters} hasActiveFilters={draft.hasActiveFilters}>
+          <CollectionFiltersPanel controls={draft} idPrefix="collection-mobile" flat />
+        </FilterDialog>
+
         {data.products.length === 0 ? (
           <div className="mt-8">
             <EmptyState
@@ -656,24 +692,6 @@ export function StorefrontCollectionPageContent({
           </div>
         ) : (
           <>
-            <div className="mt-6 lg:hidden">
-              <details className="overflow-hidden rounded-lg border border-[var(--color-line)] bg-[var(--color-surface)] shadow-[var(--shadow-subtle)]">
-                <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between px-4 text-[11px] font-semibold uppercase tracking-[0.16em] text-[var(--color-green)] marker:hidden">
-                  <span>Filters</span>
-                  <span className="text-[10px] tracking-[0.14em] text-[var(--color-muted)]">
-                    Refine
-                  </span>
-                </summary>
-                <div className="border-t border-[var(--color-line)] p-4">
-                  <CollectionFiltersPanel
-                    controls={controls}
-                    idPrefix="collection-mobile"
-                    flat
-                  />
-                </div>
-              </details>
-            </div>
-
             <section className="mt-8 grid items-start gap-6 lg:grid-cols-[260px_minmax(0,1fr)]">
               <aside className="hidden lg:block">
                 <CollectionFiltersPanel
@@ -693,5 +711,6 @@ export function StorefrontCollectionPageContent({
       </PageShell>
       <Footer />
     </div>
+    </Dialog>
   );
 }

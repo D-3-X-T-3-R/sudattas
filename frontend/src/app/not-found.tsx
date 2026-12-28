@@ -3,7 +3,7 @@ import { PageShell, EmptyState } from "@/components/ui/page-shell";
 
 export default function NotFound() {
   return (
-    <PageShell containerClassName="py-10">
+    <PageShell>
       <EmptyState
         title="Page not found"
         description="The link may be outdated or the page may have moved. Continue browsing collections or contact support for help."

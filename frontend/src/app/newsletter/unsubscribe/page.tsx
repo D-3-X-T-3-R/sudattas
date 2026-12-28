@@ -1,6 +1,7 @@
 "use client";
 
 import { FormSkeleton } from "@/components/ui/skeleton";
+import { PageShell } from "@/components/ui/page-shell";
 
 import { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
@@ -44,7 +45,7 @@ function UnsubscribeContent() {
   }, []);
 
   return (
-    <div className="mx-auto max-w-md px-6 py-24 text-center">
+    <>
       {status === "working" ? (
         <p className="text-[15px] text-[var(--color-muted)]">Unsubscribing…</p>
       ) : null}
@@ -70,18 +71,16 @@ function UnsubscribeContent() {
       <Link href="/" className="mt-8 inline-block text-sm font-medium text-[var(--color-green)] underline">
         Back to Sudatta&rsquo;s
       </Link>
-    </div>
+    </>
   );
 }
 
 export default function NewsletterUnsubscribePage() {
   return (
-    <Suspense
-      fallback={
-        <div className="mx-auto max-w-md px-6 py-24"><FormSkeleton label="Loading unsubscribe page" /></div>
-      }
-    >
-      <UnsubscribeContent />
-    </Suspense>
+    <PageShell containerClassName="max-w-md px-6 text-center">
+      <Suspense fallback={<FormSkeleton label="Loading unsubscribe page" />}>
+        <UnsubscribeContent />
+      </Suspense>
+    </PageShell>
   );
 }

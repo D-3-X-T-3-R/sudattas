@@ -10,6 +10,7 @@ const Dialog = DialogPrimitive.Root;
 const DialogTrigger = DialogPrimitive.Trigger;
 const DialogClose = DialogPrimitive.Close;
 const DialogPortal = DialogPrimitive.Portal;
+const DialogDescription = DialogPrimitive.Description;
 
 const DialogOverlay = React.forwardRef<
   React.ElementRef<typeof DialogPrimitive.Overlay>,
@@ -32,6 +33,8 @@ const DialogContent = React.forwardRef<
     title?: string;
     /** Merged with default title styles when `title` is set. */
     titleClassName?: string;
+    /** Set when children include a DialogDescription. */
+    hasDescription?: boolean;
     showClose?: boolean;
     contentClassName?: string;
     headerClassName?: string;
@@ -40,12 +43,12 @@ const DialogContent = React.forwardRef<
     closeIcon?: React.ReactNode;
     footer?: React.ReactNode;
   }
->(({ className, children, title, titleClassName, showClose = true, contentClassName, headerClassName, closeButtonClassName, overlayClassName, closeIcon, footer, ...props }, ref) => (
+>(({ className, children, title, titleClassName, hasDescription = false, showClose = true, contentClassName, headerClassName, closeButtonClassName, overlayClassName, closeIcon, footer, ...props }, ref) => (
   <DialogPortal>
     <DialogOverlay className={overlayClassName} />
     <DialogPrimitive.Content
       ref={ref}
-      aria-describedby={undefined}
+      {...(!hasDescription ? { "aria-describedby": undefined } : {})}
       className={cn(
         "fixed left-1/2 top-1/2 z-50 flex max-h-[calc(100dvh-2rem)] w-[92vw] max-w-4xl -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-lg border border-[var(--color-line)] bg-[var(--color-surface)] shadow-[var(--shadow-soft)] focus:outline-none",
         className
@@ -91,4 +94,5 @@ export {
   DialogTrigger,
   DialogClose,
   DialogContent,
+  DialogDescription,
 };

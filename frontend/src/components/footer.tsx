@@ -21,19 +21,19 @@ export function Footer({ goTo }: FooterProps) {
         </div>
 
         <div>
-          <Kicker tone="accent">Shop</Kicker>
+          <Kicker tone="accent-inverse">Shop</Kicker>
           <ul className="mt-4 space-y-2 text-sm text-[var(--color-on-deep-muted)]">
             <li>
               {goTo ? (
                 <button
                   type="button"
                   onClick={() => goTo("collections", false)}
-                  className="hover:text-[var(--color-on-deep)]"
+                  className="inline-flex min-h-11 items-center hover:text-[var(--color-on-deep)]"
                 >
                   Collections
                 </button>
               ) : (
-                <Link href="/collections" className="hover:text-[var(--color-on-deep)]">
+                <Link href="/collections" className="inline-flex min-h-11 items-center hover:text-[var(--color-on-deep)]">
                   Collections
                 </Link>
               )}
@@ -43,23 +43,23 @@ export function Footer({ goTo }: FooterProps) {
                 <button
                   type="button"
                   onClick={() => goTo("shop", false)}
-                  className="hover:text-[var(--color-on-deep)]"
+                  className="inline-flex min-h-11 items-center hover:text-[var(--color-on-deep)]"
                 >
                   New Arrivals
                 </button>
               ) : (
-                <Link href="/#shop" className="hover:text-[var(--color-on-deep)]">
+                <Link href="/#shop" className="inline-flex min-h-11 items-center hover:text-[var(--color-on-deep)]">
                   New Arrivals
                 </Link>
               )}
             </li>
             <li>
-              <Link href="/contact" className="hover:text-[var(--color-on-deep)]">
+              <Link href="/contact" className="inline-flex min-h-11 items-center hover:text-[var(--color-on-deep)]">
                 Support
               </Link>
             </li>
             <li>
-              <Link href="/about" className="hover:text-[var(--color-on-deep)]">
+              <Link href="/about" className="inline-flex min-h-11 items-center hover:text-[var(--color-on-deep)]">
                 About Sudatta&apos;s
               </Link>
             </li>
@@ -67,20 +67,20 @@ export function Footer({ goTo }: FooterProps) {
         </div>
 
         <div>
-          <Kicker tone="accent">Policies</Kicker>
+          <Kicker tone="accent-inverse">Policies</Kicker>
           <ul className="mt-4 space-y-2 text-sm text-[var(--color-on-deep-muted)]">
-            <li><Link href="/shipping-policy" className="hover:text-[var(--color-on-deep)]">Shipping Policy</Link></li>
-            <li><Link href="/returns-exchanges" className="hover:text-[var(--color-on-deep)]">Returns & Exchanges</Link></li>
-            <li><Link href="/terms-conditions" className="hover:text-[var(--color-on-deep)]">Terms & Conditions</Link></li>
-            <li><Link href="/privacy-policy" className="hover:text-[var(--color-on-deep)]">Privacy Policy</Link></li>
-            <li><Link href="/cancellation-policy" className="hover:text-[var(--color-on-deep)]">Cancellation Policy</Link></li>
-            <li><Link href="/payment-guide" className="hover:text-[var(--color-on-deep)]">COD & Prepaid Guide</Link></li>
-            <li><Link href="/size-fit-guide" className="hover:text-[var(--color-on-deep)]">Size & Fit Guide</Link></li>
+            <li><Link href="/shipping-policy" className="inline-flex min-h-11 items-center hover:text-[var(--color-on-deep)]">Shipping Policy</Link></li>
+            <li><Link href="/returns-exchanges" className="inline-flex min-h-11 items-center hover:text-[var(--color-on-deep)]">Returns & Exchanges</Link></li>
+            <li><Link href="/terms-conditions" className="inline-flex min-h-11 items-center hover:text-[var(--color-on-deep)]">Terms & Conditions</Link></li>
+            <li><Link href="/privacy-policy" className="inline-flex min-h-11 items-center hover:text-[var(--color-on-deep)]">Privacy Policy</Link></li>
+            <li><Link href="/cancellation-policy" className="inline-flex min-h-11 items-center hover:text-[var(--color-on-deep)]">Cancellation Policy</Link></li>
+            <li><Link href="/payment-guide" className="inline-flex min-h-11 items-center hover:text-[var(--color-on-deep)]">COD & Prepaid Guide</Link></li>
+            <li><Link href="/size-fit-guide" className="inline-flex min-h-11 items-center hover:text-[var(--color-on-deep)]">Size & Fit Guide</Link></li>
           </ul>
         </div>
 
         <div>
-          <Kicker tone="accent">Contact</Kicker>
+          <Kicker tone="accent-inverse">Contact</Kicker>
           <ul className="mt-4 space-y-2 text-sm text-[var(--color-on-deep-muted)]">
             <li>Order support available from your account orders.</li>
             <li className="break-words">

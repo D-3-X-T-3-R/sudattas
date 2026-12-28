@@ -96,6 +96,7 @@ const kickerVariants = cva("inline-flex items-center gap-2 text-[11px] uppercase
     tone: {
       default: "text-[var(--color-muted)]",
       accent: "text-[var(--color-accent-gold)]",
+      "accent-inverse": "text-[var(--color-gold-on-green)]",
       inverse: "text-[var(--color-on-deep-muted)]",
     },
   },

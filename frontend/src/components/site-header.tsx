@@ -103,7 +103,7 @@ export function SiteHeader() {
             <Link
               href="/profile"
               data-button-press
-              className="inline-flex h-[var(--header-control-size)] min-h-11 shrink-0 items-center gap-[var(--utility-gap)] whitespace-nowrap rounded-md border border-[var(--color-gold)]/40 bg-transparent px-[var(--header-auth-padding)] text-[length:var(--header-auth-font)] font-semibold uppercase tracking-[0.14em] text-[var(--color-gold)] transition-colors hover:border-[var(--color-gold)] hover:text-[var(--color-gold-soft)]"
+              className="inline-flex h-[var(--header-control-size)] min-h-11 shrink-0 items-center gap-[var(--utility-gap)] whitespace-nowrap rounded-md border border-[var(--color-gold)]/40 bg-transparent px-[var(--header-auth-padding)] text-[length:var(--header-auth-font)] font-semibold uppercase tracking-[0.14em] text-[var(--color-gold-on-green)] transition-colors hover:border-[var(--color-gold)] hover:text-[var(--color-gold-soft)]"
               aria-label="Open profile"
             >
               <User className="size-[var(--header-icon-size)] shrink-0" />
@@ -113,7 +113,7 @@ export function SiteHeader() {
             <button
               type="button"
               onClick={() => openLogin(pathname || "/")}
-              className="inline-flex h-[var(--header-control-size)] min-h-11 shrink-0 items-center gap-[var(--utility-gap)] whitespace-nowrap rounded-md border border-[var(--color-gold)]/40 bg-transparent px-[var(--header-auth-padding)] text-[length:var(--header-auth-font)] font-semibold uppercase tracking-[0.14em] text-[var(--color-gold)] transition-colors hover:border-[var(--color-gold)] hover:text-[var(--color-gold-soft)]"
+              className="inline-flex h-[var(--header-control-size)] min-h-11 shrink-0 items-center gap-[var(--utility-gap)] whitespace-nowrap rounded-md border border-[var(--color-gold)]/40 bg-transparent px-[var(--header-auth-padding)] text-[length:var(--header-auth-font)] font-semibold uppercase tracking-[0.14em] text-[var(--color-gold-on-green)] transition-colors hover:border-[var(--color-gold)] hover:text-[var(--color-gold-soft)]"
               aria-label="Sign in"
             >
               <User className="size-[var(--header-icon-size)] shrink-0" />

@@ -50,7 +50,7 @@ export function DesktopNavDropdown({ kind, navigate }: {
       return data;
     },
   });
-  const itemClass = "relative block py-2 text-left text-[16px] leading-5 text-[var(--color-gold)] transition-colors hover:text-[var(--color-gold-soft)] after:absolute after:bottom-0 after:left-0 after:h-px after:w-0 after:bg-[var(--color-gold)] after:transition-all hover:after:w-full focus-visible:after:w-full focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--color-gold)] motion-reduce:transition-none motion-reduce:after:transition-none";
+  const itemClass = "relative block py-2 text-left text-[16px] leading-5 text-[var(--color-gold-on-green)] transition-colors hover:text-[var(--color-gold-soft)] after:absolute after:bottom-0 after:left-0 after:h-px after:w-0 after:bg-[var(--color-gold)] after:transition-all hover:after:w-full focus-visible:after:w-full focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--color-gold)] motion-reduce:transition-none motion-reduce:after:transition-none";
   return (
     <div ref={root} className="flex self-stretch items-center"
       onPointerEnter={(event) => { if (event.pointerType === "mouse") { cancelClose(); setOpen(true); } }}
@@ -71,7 +71,7 @@ export function DesktopNavDropdown({ kind, navigate }: {
             requestAnimationFrame(() => root.current?.querySelector<HTMLElement>("[data-dropdown-panel] a, [data-dropdown-panel] button")?.focus());
           }
         }}
-        className="flex min-h-11 min-w-11 items-center justify-center gap-[0.25em] whitespace-nowrap px-[0.125em] py-[0.25em] text-[length:var(--header-nav-font)] font-semibold uppercase tracking-[0.1em] text-[var(--color-gold)] hover:text-[var(--color-gold-soft)]"
+        className="flex min-h-11 min-w-11 items-center justify-center gap-[0.25em] whitespace-nowrap px-[0.125em] py-[0.25em] text-[length:var(--header-nav-font)] font-semibold uppercase tracking-[0.1em] text-[var(--color-gold-on-green)] hover:text-[var(--color-gold-soft)]"
       >
         {label}<ChevronDown aria-hidden="true" className={`size-[calc(var(--header-icon-size)*0.65)] shrink-0 transition-transform duration-[400ms] ease-in-out motion-reduce:transition-none ${open ? "rotate-180" : "rotate-0"}`} />
       </button>

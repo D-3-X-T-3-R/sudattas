@@ -41,7 +41,7 @@ export function StorySection() {
             Weekly releases. No spam. Unsubscribe anytime.
           </p>
           {status === "done" ? (
-            <p className="mx-auto mt-8 max-w-md text-sm font-medium text-[var(--color-gold)]">
+            <p className="mx-auto mt-8 max-w-md text-sm font-medium text-[var(--color-gold-on-green)]">
               You&rsquo;re in. Thanks for subscribing.
             </p>
           ) : (
@@ -72,7 +72,7 @@ export function StorySection() {
               <button
                 type="submit"
                 disabled={status === "submitting"}
-                className="rounded-full bg-[var(--color-gold)] px-8 py-3.5 text-sm font-semibold text-[var(--color-deep)] transition-colors hover:bg-[var(--color-gold-soft)] disabled:opacity-60"
+                className="rounded-full bg-[var(--color-gold-on-green)] px-8 py-3.5 text-sm font-semibold text-[var(--color-deep)] transition-colors hover:bg-[var(--color-gold-soft)] disabled:opacity-60"
               >
                 {status === "submitting" ? "Submitting…" : "Notify me"}
               </button>

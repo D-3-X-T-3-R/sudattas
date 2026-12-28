@@ -100,7 +100,7 @@ function ProductGallery({
       {images.length > 1 && <div className="flex justify-center gap-1 lg:hidden" aria-label="Choose product photo">
         {images.map((_, index) => <button key={index} type="button" aria-label={`Show photo ${index + 1}`}
           aria-pressed={selectedImageIndex === index} onClick={() => setSelectedImageIndex(index)}
-          className="flex h-7 w-7 items-center justify-center rounded-full">
+          className="flex h-11 w-11 items-center justify-center rounded-full">
           <span className={cn("h-1.5 w-1.5 rounded-full", selectedImageIndex === index ? "bg-[var(--color-green)]" : "bg-[var(--color-line-strong)]")} />
         </button>)}
       </div>}
@@ -254,7 +254,7 @@ export function ProductDetailView({
             <div>
               <div className="flex items-center justify-between gap-2">
                 <p className="text-sm font-semibold text-[var(--color-ink)]">Select size</p>
-                <Link href="/size-fit-guide" className="text-xs font-semibold uppercase tracking-[0.12em] text-[var(--color-green)] hover:text-[var(--color-green-2)]">
+                <Link href="/size-fit-guide" className="inline-flex min-h-11 items-center text-xs font-semibold uppercase tracking-[0.12em] text-[var(--color-green)] hover:text-[var(--color-green-2)]">
                   Size &amp; Fit Guide
                 </Link>
               </div>
@@ -269,7 +269,7 @@ export function ProductDetailView({
                       disabled={outOfStock}
                       onClick={() => !outOfStock && setSelectedSize(sizeName)}
                       className={cn(
-                        "min-w-[3rem] rounded-[var(--radius-md)] border px-3.5 py-2 text-sm font-medium transition-colors",
+                        "min-h-11 min-w-[3rem] rounded-[var(--radius-md)] border px-3.5 py-2 text-sm font-medium transition-colors",
                         outOfStock && "cursor-not-allowed border-[var(--color-line)] bg-[var(--color-surface-soft)] text-[var(--color-muted)] line-through",
                         !outOfStock && selectedSize === sizeName && "border-[var(--color-green)] bg-[var(--color-green)] text-white",
                         !outOfStock && selectedSize !== sizeName && "border-[var(--color-line)] bg-[var(--color-surface)] text-[var(--color-ink)] hover:border-[var(--color-gold)]"
@@ -290,7 +290,7 @@ export function ProductDetailView({
                 type="button"
                 onClick={() => setQuantity((q) => Math.max(1, q - 1))}
                 disabled={safeQuantity <= 1}
-                className="h-8 w-8 rounded-[var(--radius-sm)] text-lg text-[var(--color-ink)] transition-colors hover:bg-[var(--color-surface-soft)] disabled:opacity-40 disabled:hover:bg-transparent"
+                className="h-11 w-11 rounded-[var(--radius-sm)] text-lg text-[var(--color-ink)] transition-colors hover:bg-[var(--color-surface-soft)] disabled:opacity-40 disabled:hover:bg-transparent"
                 aria-label="Decrease quantity"
               >
                 -
@@ -300,7 +300,7 @@ export function ProductDetailView({
                 type="button"
                 onClick={() => setQuantity((q) => Math.min(maxQuantity, q + 1))}
                 disabled={safeQuantity >= maxQuantity}
-                className="h-8 w-8 rounded-[var(--radius-sm)] text-lg text-[var(--color-ink)] transition-colors hover:bg-[var(--color-surface-soft)] disabled:opacity-40 disabled:hover:bg-transparent"
+                className="h-11 w-11 rounded-[var(--radius-sm)] text-lg text-[var(--color-ink)] transition-colors hover:bg-[var(--color-surface-soft)] disabled:opacity-40 disabled:hover:bg-transparent"
                 aria-label="Increase quantity"
               >
                 +

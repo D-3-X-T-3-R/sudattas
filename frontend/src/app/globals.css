@@ -142,6 +142,9 @@ html::-webkit-scrollbar {
   --color-green-nav: var(--color-green);
   --color-green-2: #1E5B43;
   --color-gold: #C6AA62;
+  /* Text accents vary by surface; artwork and decorative gold stay unchanged. */
+  --color-gold-text: #7C5C20;
+  --color-gold-on-green: #E0C889;
   --color-gold-rgb: 198, 170, 98;
   --color-gold-soft: #E7CF82;
   --color-gold-dark: #A37D34;
@@ -189,6 +192,49 @@ html::-webkit-scrollbar {
 .storefront-root {
   --background: var(--color-bg-ivory);
   --foreground: var(--color-ink);
+  --storefront-available-height: 100svh;
+  --storefront-page-space: clamp(0.75rem, calc(var(--storefront-available-height) * 0.04), 2rem);
+  --storefront-state-padding: clamp(1rem, calc(var(--storefront-available-height) * 0.06), 3rem);
+}
+
+/* The outer flex shell owns viewport height; routes use the space it distributes. */
+.storefront-root:has([data-storefront-header]) {
+  --storefront-available-height: max(0px, calc(100svh - var(--site-header-h) - var(--mobile-dock-offset) - var(--checkout-bar-height)));
+}
+
+[data-storefront-header] {
+  flex-shrink: 0;
+}
+
+.storefront-page {
+  display: flex;
+  width: 100%;
+  min-width: 0;
+  flex: 1 0 auto;
+  flex-direction: column;
+}
+
+.storefront-page-content {
+  flex: 1 0 auto;
+  padding-block: var(--storefront-page-space, 2rem);
+}
+
+.storefront-root:has([data-storefront-header]) .storefront-state-panel {
+  padding: var(--storefront-state-padding);
+}
+
+.storefront-state-offset {
+  margin-top: var(--storefront-page-space, 2rem);
+}
+
+/* Short viewports keep compact navigation but give portrait photos a useful frame. */
+@media (width < 64rem) and (height < 40rem) {
+  .pdp-photo-viewport {
+    --pdp-short-photo-height: max(20rem, calc(100svh - var(--site-header-h) - 7rem));
+    width: min(100%, calc(var(--pdp-short-photo-height) * 2 / 3));
+    height: var(--pdp-short-photo-height);
+    margin-inline: auto;
+  }
 }
 
 /* Share one scale across desktop and mobile navigation, including count badges. */
@@ -253,8 +299,15 @@ html.storefront-mobile-utilities,
   }
 }
 
+@media (width < 64rem) and (height < 40rem) {
+  [data-storefront-header] {
+    --header-logo-height: clamp(2rem, 8svh, 2.5rem);
+  }
+}
+
 /* Fluid storefront type; rem bounds preserve text zoom and admin keeps its existing scale. */
 body:has([data-storefront-header]) {
+  --color-accent-gold: var(--color-gold-text);
   --fluid-hero: clamp(2.5rem, calc(1.65rem + 3.75vw), 5.25rem);
   --fluid-hero-sm: clamp(2rem, calc(1.42rem + 2.58vw), 3.9rem);
   --fluid-section: clamp(1.25rem, calc(0.25rem + 5vw), 2.25rem);
@@ -277,7 +330,7 @@ body:has([data-storefront-header]) {
   }
 
   html.storefront-mobile-utilities .storefront-root {
-    padding-bottom: var(--mobile-dock-offset);
+    padding-bottom: calc(var(--mobile-dock-offset) + var(--checkout-bar-height));
   }
 }
 

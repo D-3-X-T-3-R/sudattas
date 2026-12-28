@@ -10,7 +10,7 @@ export default function GlobalError({
   reset: () => void;
 }) {
   return (
-    <PageShell containerClassName="py-10">
+    <PageShell>
       <ErrorState
         title="We could not load this page"
         message="Please try again. If the issue continues, contact support and we will help you complete your order journey."

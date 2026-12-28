@@ -10,6 +10,7 @@ type PageShellProps = {
   as?: "main" | "div";
 };
 
+/** Route content inherits remaining screen space and spacing from the app shell. */
 export function PageShell({
   children,
   className,
@@ -18,10 +19,10 @@ export function PageShell({
   as: Tag = "main",
 }: PageShellProps) {
   return (
-    <div className={cn("w-full min-w-0 bg-[var(--background)] text-[var(--foreground)] lg:min-h-screen", className)}>
+    <div className={cn("storefront-page bg-[var(--background)] text-[var(--foreground)]", className)}>
       <Tag
         className={cn(
-          "mx-auto w-full px-[var(--gutter-mobile)] lg:px-[var(--gutter-tablet)]",
+          "storefront-page-content mx-auto w-full px-[var(--gutter-mobile)] lg:px-[var(--gutter-tablet)]",
           wide ? "max-w-[1440px]" : "max-w-[var(--container-max)]",
           containerClassName
         )}
@@ -88,7 +89,7 @@ type SummaryCardProps = {
 
 export function SummaryCard({ title, subtitle, children, className }: SummaryCardProps) {
   return (
-    <section className={cn("rounded-lg border border-[var(--color-line)] bg-[var(--color-surface)] p-4 shadow-[var(--shadow-subtle)] lg:p-5", className)}>
+    <section className={cn("min-w-0 rounded-lg border border-[var(--color-line)] bg-[var(--color-surface)] p-4 shadow-[var(--shadow-subtle)] lg:p-5", className)}>
       <div className="border-b border-[var(--color-line)] pb-3">
         <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[var(--color-muted)]">{title}</p>
         {subtitle ? <p className="mt-1 text-sm text-[var(--color-muted)]">{subtitle}</p> : null}
@@ -107,7 +108,7 @@ type EmptyStateProps = {
 
 export function EmptyState({ title, description, action, className }: EmptyStateProps) {
   return (
-    <section className={cn("rounded-lg border border-dashed border-[var(--color-line-strong)] bg-[var(--color-surface-soft)] p-8 text-center", className)}>
+    <section className={cn("storefront-state-panel rounded-lg border border-dashed border-[var(--color-line-strong)] bg-[var(--color-surface-soft)] p-8 text-center", className)}>
       <h2 className="font-display text-2xl text-[var(--color-ink)]">{title}</h2>
       <p className="mt-2 text-sm text-[var(--color-muted)]">{description}</p>
       {action ? <div className="mt-5">{action}</div> : null}
@@ -124,7 +125,7 @@ type ErrorStateProps = {
 
 export function ErrorState({ title, message, action, className }: ErrorStateProps) {
   return (
-    <section className={cn("rounded-lg border border-[#D7B6A8] bg-[#FFF5EF] p-6", className)}>
+    <section className={cn("storefront-state-panel rounded-lg border border-[#D7B6A8] bg-[#FFF5EF] p-6", className)}>
       <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[#9F4A35]">Issue</p>
       <h2 className="mt-2 font-display text-2xl text-[var(--color-ink)]">{title}</h2>
       <p className="mt-2 text-sm text-[#7A5348]">{message}</p>

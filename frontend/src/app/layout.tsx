@@ -75,19 +75,19 @@ export default async function RootLayout({
       <body
         className={`${playfair.variable} ${sans.variable} ${allura.variable} font-sans antialiased bg-[var(--background)] text-[var(--foreground)] [--storefront-max-width:1920px] has-[[data-storefront-header]]:[--storefront-gutter:max(0px,calc((100%-var(--storefront-max-width))/2))]`}
       >
-        <div className="storefront-root min-h-dvh w-full min-w-0">
+        <div className="storefront-root flex min-h-dvh w-full min-w-0 flex-col">
           <EdgeSwipeBack />
           <MobileElasticOverscroll />
           <ButtonPressFeedback />
           {storefrontGated ? (
-            <div className="elastic-scroll-content" data-storefront-elastic-content>{children}</div>
+            <div className="elastic-scroll-content flex w-full min-w-0 flex-1 flex-col" data-storefront-elastic-content>{children}</div>
           ) : (
             <Providers>
               <AppErrorBoundary>
                 <StorefrontProvider>
                   <SiteHeader />
                   <div
-                    className="elastic-scroll-content mx-auto [body:has([data-storefront-header])_&]:max-w-[var(--storefront-max-width)]"
+                    className="elastic-scroll-content mx-auto flex w-full min-w-0 flex-1 flex-col [body:has([data-storefront-header])_&]:max-w-[var(--storefront-max-width)]"
                     data-storefront-elastic-content
                   >
                     {children}

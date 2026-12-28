@@ -37,8 +37,8 @@ export function ProductPageClient({ product, sizes, relatedProducts }: ProductPa
   };
 
   return (
-    <main className={`bg-[var(--background)] text-[var(--color-ink)] transition-opacity duration-300 lg:min-h-screen ${leaving ? "opacity-0" : "animate-pdp-page-enter opacity-100"}`}>
-      <div className="mx-auto min-w-0 max-w-[var(--container-max)] px-[var(--gutter-mobile)] py-3 lg:px-[var(--gutter-tablet)] lg:py-8">
+    <main className={`storefront-page bg-[var(--background)] text-[var(--color-ink)] transition-opacity duration-300 ${leaving ? "opacity-0" : "animate-pdp-page-enter opacity-100"}`}>
+      <div className="storefront-page-content mx-auto w-full min-w-0 max-w-[var(--container-max)] px-[var(--gutter-mobile)] lg:px-[var(--gutter-tablet)]">
         <Button
           variant="ghost"
           size="sm"

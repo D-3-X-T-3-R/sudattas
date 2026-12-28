@@ -2,6 +2,7 @@ import Link from "next/link";
 import { XCircle } from "lucide-react";
 import { StatusTimeline } from "@/components/status-timeline";
 import { TrustStrip } from "@/components/trust-strip";
+import { PageShell } from "@/components/ui/page-shell";
 
 export default async function CheckoutFailedPage({
   searchParams,
@@ -13,8 +14,7 @@ export default async function CheckoutFailedPage({
   const reason = params.reason?.trim() ?? "";
 
   return (
-    <main className="bg-[var(--background)] px-4 py-8 text-[var(--foreground)] lg:px-6 lg:min-h-screen">
-      <section className="mx-auto w-full max-w-[1280px] space-y-6">
+    <PageShell containerClassName="max-w-[1280px] space-y-6 lg:px-6">
         <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_380px]">
           <article className="rounded-lg border border-[var(--color-line)] bg-[var(--color-surface)] p-5 shadow-[var(--shadow-subtle)] lg:p-6">
             <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full border border-[#B95A40] bg-[#B95A40] text-white">
@@ -82,7 +82,6 @@ export default async function CheckoutFailedPage({
         </div>
 
         <TrustStrip />
-      </section>
-    </main>
+    </PageShell>
   );
 }

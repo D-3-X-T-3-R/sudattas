@@ -102,7 +102,7 @@ export function ProductCard({
             e.stopPropagation();
             onToggleWish(product);
           }}
-          className="absolute right-3 top-3 h-9 w-9 rounded-full border-white/50 bg-[var(--color-surface)]/85 backdrop-blur-sm hover:border-[var(--color-gold)]"
+          className="absolute right-3 top-3 h-11 w-11 rounded-full border-white/50 bg-[var(--color-surface)]/85 backdrop-blur-sm hover:border-[var(--color-gold)]"
           aria-label={wished ? "Remove from wishlist" : "Add to wishlist"}
         >
           <Heart
@@ -115,8 +115,8 @@ export function ProductCard({
 
       </div>
 
-      <div className="mt-3 flex items-start justify-between gap-3 lg:mt-4">
-        <h3 className="min-w-0 flex-1 line-clamp-2 break-words font-sans font-normal text-[clamp(1rem,calc(0.375rem_+_6cqi),1.25rem)] leading-snug text-[var(--color-green)]">
+      <div className="mt-3 flex flex-col items-start gap-1.5 lg:mt-4 lg:flex-row lg:justify-between lg:gap-3">
+        <h3 className="min-w-0 break-words font-sans font-normal text-[clamp(1rem,calc(0.375rem_+_6cqi),1.25rem)] leading-snug text-[var(--color-green)] lg:flex-1">
           {product.name}
         </h3>
         <p className="shrink-0 whitespace-nowrap pt-0.5 font-sans text-[clamp(0.875rem,calc(0.375rem_+_4cqi),1rem)] font-semibold text-[var(--color-green)]">

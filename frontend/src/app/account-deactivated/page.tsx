@@ -39,7 +39,7 @@ export default function AccountDeactivatedPage() {
   }, []);
 
   return (
-    <PageShell containerClassName="py-8 lg:py-10">
+    <PageShell>
       <SectionHeader
         label="Account Status"
         title="This account has been deactivated."

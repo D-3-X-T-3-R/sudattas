@@ -38,7 +38,7 @@ export function ShopSection({
             <button
               type="button"
               onClick={onViewAll}
-              className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[var(--color-green)] hover:text-[var(--color-gold)]"
+              className="inline-flex min-h-11 items-center text-[11px] font-semibold uppercase tracking-[0.16em] text-[var(--color-green)] hover:text-[var(--color-gold-text)]"
             >
               View All
             </button>

@@ -68,3 +68,20 @@ it("keeps the active playlist clip and resumes both slots after a paused crossfa
   expect(play.mock.contexts).toContain(incoming);
   expect(play.mock.contexts).toContain(outgoing);
 });
+
+it("defers the next playlist download until the active clip nears its end", () => {
+  mobile = true;
+  const { container } = render(
+    <FullBleedVideoSection src="/single.mp4" mobilePlaylist={["/one.mp4", "/two.mp4"]} heading="Playlist" />,
+  );
+  act(enterViewport);
+  const [active, next] = container.querySelectorAll("video");
+  expect(next.preload).toBe("none");
+  Object.defineProperty(active, "duration", { value: 20 });
+  active.currentTime = 10;
+  fireEvent.timeUpdate(active);
+  expect(next.preload).toBe("none");
+  active.currentTime = 18;
+  fireEvent.timeUpdate(active);
+  expect(next.preload).toBe("auto");
+});

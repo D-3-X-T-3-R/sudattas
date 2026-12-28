@@ -1,3 +1,5 @@
+import { useId } from "react";
+
 type CouponCodeFieldProps = {
   value: string;
   onChange: (value: string) => void;
@@ -21,26 +23,29 @@ export function CouponCodeField({
   onApply,
   onRemove,
 }: CouponCodeFieldProps) {
+  const inputId = useId();
   const isApplied = !!appliedCouponCode && !message && !applying;
 
   return (
     <div className="mt-4 border-t border-[var(--color-line)] pt-4">
       {isApplied ? (
         <div className="flex items-center justify-between gap-3 rounded-md border border-[var(--color-green)]/40 bg-[var(--color-green)]/5 px-3 py-2">
-          <p className="text-sm font-medium text-[var(--color-green)]">
+          <p className="min-w-0 break-words text-sm font-medium text-[var(--color-green)]">
             &ldquo;{appliedCouponCode}&rdquo; applied
           </p>
           <button
             type="button"
             onClick={onRemove}
-            className="text-xs font-semibold uppercase tracking-[0.1em] text-[var(--color-muted)] underline hover:text-[var(--color-ink)]"
+            className="inline-flex min-h-11 shrink-0 items-center text-xs font-semibold uppercase tracking-[0.1em] text-[var(--color-muted)] underline hover:text-[var(--color-ink)]"
           >
             Remove
           </button>
         </div>
       ) : (
-        <div className="flex items-center gap-2">
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
           <input
+            id={inputId}
+            name="couponCode"
             type="text"
             value={value}
             onChange={(e) => onChange(e.target.value.toUpperCase())}
@@ -52,13 +57,13 @@ export function CouponCodeField({
             }}
             placeholder="Coupon code"
             aria-label="Coupon code"
-            className="h-10 min-w-0 flex-1 rounded-md border border-[var(--color-line)] bg-[var(--color-surface)] px-3 text-sm uppercase tracking-[0.04em] text-[var(--color-ink)] placeholder:normal-case placeholder:text-[var(--color-muted)] focus:outline-none focus:ring-2 focus:ring-[var(--color-focus)]"
+            className="h-11 w-0 min-w-0 flex-[1_1_8rem] rounded-md border border-[var(--color-line)] bg-[var(--color-surface)] px-3 text-sm uppercase tracking-[0.04em] text-[var(--color-ink)] placeholder:normal-case placeholder:text-[var(--color-muted)] focus:outline-none focus:ring-2 focus:ring-[var(--color-focus)]"
           />
           <button
             type="button"
             onClick={onApply}
             disabled={!value.trim() || applying}
-            className="h-10 shrink-0 rounded-md border border-[var(--color-green)] px-4 text-xs font-semibold uppercase tracking-[0.1em] text-[var(--color-green)] transition hover:bg-[var(--color-green)] hover:text-white disabled:cursor-not-allowed disabled:opacity-50"
+            className="h-11 shrink-0 rounded-md border border-[var(--color-green)] px-4 text-xs font-semibold uppercase tracking-[0.1em] text-[var(--color-green)] transition hover:bg-[var(--color-green)] hover:text-white disabled:cursor-not-allowed disabled:opacity-50"
           >
             {applying ? "Applying…" : "Apply"}
           </button>

@@ -26,7 +26,7 @@ export function StorefrontExploreListingPage({ discovery }: { discovery?: React.
   }, [catalog.loadingProducts]);
 
   return (
-    <div className="bg-[var(--background)] text-[var(--foreground)] lg:min-h-screen">
+    <div className="storefront-page bg-[var(--background)] text-[var(--foreground)]">
       <h1 className="sr-only">Explore Sudatta&apos;s Collections</h1>
       {catalog.productsError && !catalog.productsBannerDismissed ? (
         <div className="border-b border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">

@@ -115,7 +115,7 @@ export function ResponsiveCardRow({
               type="button"
               aria-label={`Scroll ${label.toLowerCase()} to position ${index + 1}`}
               aria-current={active === index ? "true" : undefined}
-              className="flex h-8 w-6 items-center justify-center rounded-full"
+              className="flex h-11 w-11 items-center justify-center rounded-full"
               onClick={() => scrollTo(offset)}
             >
               <span className={cn("h-1.5 w-1.5 rounded-full", active === index ? "bg-black" : "bg-[#9CA0A5]")} />

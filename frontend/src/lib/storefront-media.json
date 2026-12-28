@@ -1,0 +1,22 @@
+{
+  "block-print-mobile": {
+    "src": "/videos/web/optimized/block-print-mobile-9e13f0cf1211.mp4",
+    "poster": "/videos/web/block-print-mobile.webp",
+    "bytes": 2328671
+  },
+  "atelier-1": {
+    "src": "/videos/web/optimized/atelier-1-2b1d4828b2a5.mp4",
+    "poster": "/videos/web/atelier-1.webp",
+    "bytes": 354188
+  },
+  "atelier-2": {
+    "src": "/videos/web/optimized/atelier-2-6e23392b873e.mp4",
+    "poster": "/videos/web/atelier-2.webp",
+    "bytes": 287195
+  },
+  "atelier-3": {
+    "src": "/videos/web/optimized/atelier-3-a1614538812c.mp4",
+    "poster": "/videos/web/atelier-3.webp",
+    "bytes": 579979
+  }
+}

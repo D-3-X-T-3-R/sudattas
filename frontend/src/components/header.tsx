@@ -46,15 +46,15 @@ function WishlistLink({ wishCount, desktop = false }: { wishCount: number; deskt
       href="/wishlist"
       data-button-press
       className={cn(
-        "relative inline-flex size-[var(--header-control-size)] shrink-0 items-center justify-center rounded-md text-[var(--color-gold)] transition-colors hover:text-[var(--color-gold-soft)]",
+        "relative inline-flex size-[var(--header-control-size)] shrink-0 items-center justify-center rounded-md text-[var(--color-gold-on-green)] transition-colors hover:text-[var(--color-gold-soft)]",
         desktop && "border border-transparent hover:border-[var(--color-line)]",
-        wishCount > 0 && "text-[var(--color-gold)]"
+        wishCount > 0 && "text-[var(--color-gold-on-green)]"
       )}
-      aria-label="Wishlist"
+      aria-label={wishCount > 0 ? `Wishlist, ${wishCount} ${wishCount === 1 ? "item" : "items"}` : "Wishlist"}
     >
       <Heart className="size-[var(--header-icon-size)]" />
       {wishCount > 0 && (
-        <span className="absolute right-[calc(var(--utility-badge-size)*-0.2)] top-[calc(var(--utility-badge-size)*-0.2)] flex h-[var(--utility-badge-size)] min-w-[var(--utility-badge-size)] items-center justify-center rounded-sm bg-[var(--color-gold)] px-[calc(var(--utility-badge-size)*0.2)] text-[length:var(--utility-badge-font)] font-semibold leading-none text-white">
+        <span className="absolute right-[calc(var(--utility-badge-size)*-0.2)] top-[calc(var(--utility-badge-size)*-0.2)] flex h-[var(--utility-badge-size)] min-w-[var(--utility-badge-size)] items-center justify-center rounded-sm bg-[var(--color-gold-on-green)] px-[calc(var(--utility-badge-size)*0.2)] text-[length:var(--utility-badge-font)] font-semibold leading-none text-[var(--color-green)]">
           {wishCount}
         </span>
       )}
@@ -146,7 +146,7 @@ export function Header({
             onClick={() => setMenuOpen(!menuOpen)}
             aria-label={menuOpen ? "Close menu" : "Open menu"}
             aria-expanded={menuOpen}
-            className="inline-flex size-[var(--header-control-size)] shrink-0 items-center justify-center text-[var(--color-gold)] transition-colors hover:text-[var(--color-gold-soft)]"
+            className="inline-flex size-[var(--header-control-size)] shrink-0 items-center justify-center text-[var(--color-gold-on-green)] transition-colors hover:text-[var(--color-gold-soft)]"
           >
             <span aria-hidden="true" className="relative size-[var(--header-icon-size)]">
               <span className={cn("absolute left-0 top-[15%] h-0.5 w-full rounded-full bg-current transition-transform duration-200 motion-reduce:transition-none", menuOpen && "translate-y-[calc(var(--header-icon-size)*0.3)] rotate-45")} />
@@ -164,9 +164,9 @@ export function Header({
       {/* Desktop: single row */}
       <div className="hidden lg:block">
         <div className="relative mx-auto w-full max-w-[var(--container-max)] px-[var(--header-gutter)]">
-          <div className="grid grid-cols-[auto_auto] items-center justify-center gap-[var(--header-group-gap)] py-[var(--header-row-padding)]">
+          <div className="grid grid-cols-[minmax(0,1fr)_max-content_minmax(max-content,1fr)] items-center gap-[var(--header-group-gap)] py-[var(--header-row-padding)]">
             <nav
-              className="relative flex min-w-0 items-center justify-center gap-[var(--header-nav-gap)]"
+              className="relative col-start-2 row-start-1 flex min-w-0 items-center justify-center gap-[var(--header-nav-gap)]"
               aria-label="Primary"
             >
               {NAV_LINKS.map((link) => (
@@ -178,7 +178,7 @@ export function Header({
                   <Link
                     key={link.href}
                     href={link.href}
-                    className="group relative inline-flex min-h-11 min-w-11 items-center justify-center whitespace-nowrap px-[0.125em] py-[0.25em] text-[length:var(--header-nav-font)] font-semibold uppercase tracking-[0.1em] text-[var(--color-gold)] transition-colors hover:text-[var(--color-gold-soft)]"
+                    className="group relative inline-flex min-h-11 min-w-11 items-center justify-center whitespace-nowrap px-[0.125em] py-[0.25em] text-[length:var(--header-nav-font)] font-semibold uppercase tracking-[0.1em] text-[var(--color-gold-on-green)] transition-colors hover:text-[var(--color-gold-soft)]"
                   >
                     {link.label}
                     <span className="absolute -bottom-1 left-0 h-px w-0 bg-[var(--color-gold)] transition-all group-hover:w-full" />
@@ -190,7 +190,7 @@ export function Header({
                     key={link.id}
                     type="button"
                     onClick={() => navigate(link.id)}
-                    className="group relative inline-flex min-h-11 min-w-11 items-center justify-center whitespace-nowrap px-[0.125em] py-[0.25em] text-[length:var(--header-nav-font)] font-semibold uppercase tracking-[0.1em] text-[var(--color-gold)] transition-colors hover:text-[var(--color-gold-soft)]"
+                    className="group relative inline-flex min-h-11 min-w-11 items-center justify-center whitespace-nowrap px-[0.125em] py-[0.25em] text-[length:var(--header-nav-font)] font-semibold uppercase tracking-[0.1em] text-[var(--color-gold-on-green)] transition-colors hover:text-[var(--color-gold-soft)]"
                   >
                     {link.label}
                     <span className="absolute -bottom-1 left-0 h-px w-0 bg-[var(--color-gold)] transition-all group-hover:w-full" />
@@ -200,7 +200,7 @@ export function Header({
               ))}
             </nav>
 
-            <div className="flex shrink-0 items-center justify-self-end gap-[var(--header-action-gap)]">
+            <div className="col-start-3 row-start-1 flex shrink-0 items-center justify-self-end gap-[var(--header-action-gap)]">
               {authEnabled && authButtons ? (
                 <div className="flex items-center">{authButtons}</div>
               ) : null}
@@ -208,7 +208,7 @@ export function Header({
                 type="button"
                 onClick={() => setSearchOpen(!searchOpen)}
                 data-site-search
-                className="inline-flex size-[var(--header-control-size)] shrink-0 items-center justify-center rounded-md border border-transparent text-[var(--color-gold)] transition-colors hover:border-[var(--color-line)] hover:text-[var(--color-gold-soft)]"
+                className="inline-flex size-[var(--header-control-size)] shrink-0 items-center justify-center rounded-md border border-transparent text-[var(--color-gold-on-green)] transition-colors hover:border-[var(--color-line)] hover:text-[var(--color-gold-soft)]"
                 aria-label="Search"
               >
                 <Search className="size-[var(--header-icon-size)]" />
@@ -218,14 +218,14 @@ export function Header({
                 href="/bag"
                 data-button-press
                 className={cn(
-                  "relative inline-flex size-[var(--header-control-size)] shrink-0 items-center justify-center rounded-md border border-transparent text-[var(--color-gold)] transition-colors hover:border-[var(--color-line)] hover:text-[var(--color-gold-soft)]",
-                  cartCount > 0 && "text-[var(--color-gold)]"
+                  "relative inline-flex size-[var(--header-control-size)] shrink-0 items-center justify-center rounded-md border border-transparent text-[var(--color-gold-on-green)] transition-colors hover:border-[var(--color-line)] hover:text-[var(--color-gold-soft)]",
+                  cartCount > 0 && "text-[var(--color-gold-on-green)]"
                 )}
-                aria-label="Bag"
+                aria-label={cartCount > 0 ? `Bag, ${cartCount} ${cartCount === 1 ? "item" : "items"}` : "Bag"}
               >
                 <ShoppingBag className="size-[var(--header-icon-size)]" />
                 {cartCount > 0 && (
-                  <span className="absolute right-[calc(var(--utility-badge-size)*-0.2)] top-[calc(var(--utility-badge-size)*-0.2)] flex h-[var(--utility-badge-size)] min-w-[var(--utility-badge-size)] items-center justify-center rounded-sm bg-[var(--color-gold)] px-[calc(var(--utility-badge-size)*0.2)] text-[length:var(--utility-badge-font)] font-semibold leading-none text-white">
+                  <span className="absolute right-[calc(var(--utility-badge-size)*-0.2)] top-[calc(var(--utility-badge-size)*-0.2)] flex h-[var(--utility-badge-size)] min-w-[var(--utility-badge-size)] items-center justify-center rounded-sm bg-[var(--color-gold-on-green)] px-[calc(var(--utility-badge-size)*0.2)] text-[length:var(--utility-badge-font)] font-semibold leading-none text-[var(--color-green)]">
                     {cartCount}
                   </span>
                 )}

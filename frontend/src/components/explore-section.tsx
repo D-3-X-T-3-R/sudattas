@@ -1,9 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import { Dialog, DialogTrigger } from "@/components/ui/dialog";
-import { FilterDialog } from "@/components/ui/filter-dialog";
-import { SlidersHorizontal, X } from "lucide-react";
+import { Dialog } from "@/components/ui/dialog";
+import { StorefrontFilterDialog as FilterDialog, FilterDialogTrigger } from "@/components/ui/filter-dialog";
+import { X } from "lucide-react";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { ProductCard } from "@/components/product-card";
 import type { ProductTransitionOrigin } from "@/components/product-card";
@@ -64,8 +64,8 @@ function SortSelect({
 }) {
   return (
     <div className={className}>
-      <Select value={value} onValueChange={(nextValue) => onChange(nextValue as ExploreSortOption)}>
-        <SelectTrigger aria-label="Sort products" className="h-10 gap-3 [&>svg]:shrink-0 [&>svg]:transition-transform [&>svg]:duration-200 data-[state=open]:[&>svg]:rotate-180 motion-reduce:[&>svg]:transition-none">
+      <Select name="exploreSort" value={value} onValueChange={(nextValue) => onChange(nextValue as ExploreSortOption)}>
+        <SelectTrigger aria-label="Sort products" className="h-11 gap-3 [&>svg]:shrink-0 [&>svg]:transition-transform [&>svg]:duration-200 data-[state=open]:[&>svg]:rotate-180 motion-reduce:[&>svg]:transition-none">
           <SelectValue />
         </SelectTrigger>
         <SelectContent className="explore-sort-menu min-w-[var(--radix-select-trigger-width)]" align="end">
@@ -195,7 +195,7 @@ function FiltersPanel({
           disabled={!catalog.hasActiveFilters}
           tabIndex={catalog.hasActiveFilters ? undefined : -1}
           className={cn(
-            "inline-flex min-h-9 shrink-0 items-center gap-1 rounded-md border border-[var(--color-line)] px-2.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-[var(--color-green)] hover:border-[var(--color-gold)]",
+            "inline-flex min-h-11 shrink-0 items-center gap-1 rounded-md border border-[var(--color-line)] px-2.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-[var(--color-green)] hover:border-[var(--color-gold)]",
             !catalog.hasActiveFilters && "invisible"
           )}
         >
@@ -236,7 +236,7 @@ function ProductResults({
           <button
             type="button"
             onClick={onReset}
-            className="inline-flex h-10 items-center justify-center rounded-md border border-[var(--color-green)] bg-[var(--color-green)] px-4 text-[11px] font-semibold uppercase tracking-[0.14em] text-white hover:border-[var(--color-green-2)] hover:bg-[var(--color-green-2)]"
+            className="inline-flex min-h-11 items-center justify-center rounded-md border border-[var(--color-green)] bg-[var(--color-green)] px-4 text-[11px] font-semibold uppercase tracking-[0.14em] text-white hover:border-[var(--color-green-2)] hover:bg-[var(--color-green-2)]"
           >
             Reset filters
           </button>
@@ -313,18 +313,7 @@ export function ExploreSection({
             <div className="flex items-center justify-between gap-3 lg:flex-1 lg:items-end lg:justify-end">
               <div className="flex w-full items-center justify-between gap-2 lg:w-auto">
 
-                <DialogTrigger asChild>
-                <button
-                  type="button"
-                  aria-label="Filters"
-                  className={cn(
-                    "inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-md border border-[var(--color-line)] bg-[var(--color-surface)] text-[var(--color-green)] lg:hidden",
-                    (filtersOpen || catalog.hasActiveFilters) && "border-[var(--color-green)] bg-[var(--color-surface-soft)]"
-                  )}
-                >
-                  <SlidersHorizontal aria-hidden="true" className="h-5 w-5" />
-                </button>
-                </DialogTrigger>
+                <FilterDialogTrigger active={filtersOpen || catalog.hasActiveFilters} />
                 <SortSelect
                 value={catalog.sort}
                 onChange={catalog.setSort}
@@ -336,19 +325,7 @@ export function ExploreSection({
         </header>
       </ScrollReveal>
 
-      <FilterDialog footer={<div className="grid grid-cols-2 gap-3">
-          <button
-            type="button"
-            onClick={draft.resetFilters}
-            disabled={!draft.hasActiveFilters}
-            className="min-h-11 rounded-md border border-[var(--color-green)] px-4 text-sm font-semibold text-[var(--color-green)] transition-colors hover:bg-[var(--color-surface-soft)] disabled:cursor-not-allowed disabled:border-[var(--color-line)] disabled:text-[var(--color-muted)] disabled:opacity-50"
-          >
-            RESET
-          </button>
-          <button type="button" onClick={applyFilters} className="min-h-11 rounded-md bg-[var(--color-green)] px-4 text-sm font-semibold text-[var(--color-on-deep)]">
-            APPLY
-          </button>
-        </div>}>
+      <FilterDialog onReset={draft.resetFilters} onApply={applyFilters} hasActiveFilters={draft.hasActiveFilters}>
         <FiltersPanel catalog={draft} idPrefix="explore-mobile" flat />
       </FilterDialog>
 

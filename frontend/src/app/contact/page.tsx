@@ -25,7 +25,7 @@ const SUPPORT_CARDS = [
 
 export default function ContactSupportPage() {
   return (
-    <PageShell containerClassName="py-8 lg:py-10">
+    <PageShell>
       <SectionHeader headingAs="h1"
         label="Contact Support"
         title="Contact us for order and styling help."
