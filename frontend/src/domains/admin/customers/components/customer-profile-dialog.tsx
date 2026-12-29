@@ -246,7 +246,7 @@ function CustomerProfileDialogBody({
             <Input
               value={fullName}
               onChange={(e) => setFullName(e.target.value)}
-              className="mt-1 rounded-lg text-[15px]"
+              className="mt-1"
             />
           </label>
           <label className="block text-sm text-[var(--color-muted)]">
@@ -254,7 +254,7 @@ function CustomerProfileDialogBody({
             <Input
               value={address}
               onChange={(e) => setAddress(e.target.value)}
-              className="mt-1 rounded-lg text-[15px]"
+              className="mt-1"
             />
           </label>
           <label className="block text-sm text-[var(--color-muted)]">
@@ -263,7 +263,7 @@ function CustomerProfileDialogBody({
               id="admin-customer-phone" required={false}
               value={phone}
               onChange={(e) => setPhone(e.target.value.replace(/[^0-9+()\s-]/g, "").slice(0, 20))}
-              className="mt-1 rounded-lg text-[15px]"
+              className="mt-1"
             />
           </label>
           {error && (

@@ -68,7 +68,7 @@ export function ProductMoodsSection({
               <Input
                 value={editingMoodName}
                 onChange={(e) => setEditingMoodName(e.target.value)}
-                className="h-9 min-w-0 flex-1 rounded-lg text-[15px]"
+                className="h-9 min-w-0 flex-1"
                 autoFocus
               />
               <Button
@@ -76,7 +76,6 @@ export function ProductMoodsSection({
                 size="sm"
                 disabled={updateMoodMutation.isPending}
                 onClick={onSaveEditMood}
-                className="rounded-lg bg-[var(--color-accent-brown)] hover:bg-[var(--color-accent-brown)]/90"
               >
                 {updateMoodMutation.isPending ? "Saving…" : "Save"}
               </Button>
@@ -104,22 +103,22 @@ export function ProductMoodsSection({
                 />
                 <span className="truncate">{m.moodName}</span>
               </label>
-              <button
+              <Button
                 type="button"
                 onClick={() => onBeginEditMood(m)}
                 aria-label={`Rename ${m.moodName}`}
-                className="rounded-md p-1 text-[var(--color-muted)] hover:bg-[var(--color-surface-soft)] hover:text-[var(--color-ink)]"
+                variant="ghost" size="icon" className="text-[var(--color-muted)] hover:bg-[var(--color-surface-soft)] hover:text-[var(--color-ink)]"
               >
                 <Pencil className="h-3.5 w-3.5" />
-              </button>
-              <button data-destructive={true}
+              </Button>
+              <Button data-destructive={true}
                 type="button"
                 onClick={() => onRequestDeleteMood(m)}
                 aria-label={`Delete ${m.moodName}`}
-                className="rounded-md p-1 text-[var(--color-muted)] hover:bg-[var(--color-error)]/10 hover:text-[var(--color-error)]"
+                variant="ghost" size="icon" className="text-[var(--color-muted)] hover:bg-[var(--color-error)]/10 hover:text-[var(--color-error)]"
               >
                 <Trash2 className="h-3.5 w-3.5" />
-              </button>
+              </Button>
             </div>
           )
         )}
@@ -148,7 +147,7 @@ export function ProductMoodsSection({
               if (name) createMoodMutation.mutate(name);
             }
           }}
-          className="h-11 max-w-[14rem] rounded-lg text-[15px]"
+          className="max-w-[14rem]"
           aria-invalid={Boolean(moodCreateError)}
           aria-describedby={moodNameErrorId}
         />

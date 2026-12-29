@@ -98,7 +98,7 @@ function AbandonedCartSettingsForm({ initial }: { initial: AbandonedCartSettings
             value={draft.delayHours}
             onChange={(e) => setDraft({ ...draft, delayHours: e.target.value })}
             inputMode="numeric"
-            className="h-10 rounded-lg text-[15px]"
+           
           />
         </div>
         <div>
@@ -113,7 +113,7 @@ function AbandonedCartSettingsForm({ initial }: { initial: AbandonedCartSettings
             value={draft.pollIntervalMinutes}
             onChange={(e) => setDraft({ ...draft, pollIntervalMinutes: e.target.value })}
             inputMode="numeric"
-            className="h-10 rounded-lg text-[15px]"
+           
           />
         </div>
       </div>

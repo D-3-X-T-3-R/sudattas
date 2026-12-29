@@ -15,7 +15,7 @@ const SelectTrigger = React.forwardRef<
   <SelectPrimitive.Trigger
     ref={ref}
     className={cn(
-      "flex h-11 w-full items-center justify-between rounded-md border border-[var(--color-line)] bg-[var(--color-surface)] px-3 py-2 text-sm text-[var(--color-ink)]",
+      "flex h-[var(--control-height)] w-full items-center justify-between rounded-[var(--radius-control)] border border-[var(--color-line)] bg-[var(--color-surface)] px-3 py-2 text-sm text-[var(--color-ink)]",
       "focus:outline-none focus:ring-2 focus:ring-[var(--color-focus)] focus:border-[var(--color-green)] disabled:cursor-not-allowed disabled:opacity-50",
       className
     )}

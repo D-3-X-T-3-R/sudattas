@@ -711,13 +711,13 @@ test("bag address modal keeps focus and exposes explicit form labels", async ({ 
   await addAddressButton.focus();
   await addAddressButton.click();
 
-  await expect(page.getByLabel("Full name")).toBeVisible();
+  await expect(page.getByLabel("Recipient name")).toBeVisible();
   await expect(page.getByLabel("Phone")).toBeVisible();
-  await expect(page.getByLabel("Address line")).toBeVisible();
+  await expect(page.getByLabel("Road / street")).toBeVisible();
   await expect(page.getByLabel("City")).toBeVisible();
   await expect(page.getByLabel("State")).toBeVisible();
   await expect(page.getByLabel("Country")).toBeVisible();
-  await expect(page.getByLabel("Postal code")).toBeVisible();
+  await expect(page.getByLabel("Pincode")).toBeVisible();
 
   await expect(page.locator("#bag-address-recipient-name")).toBeFocused();
 
@@ -731,7 +731,7 @@ test("bag address modal keeps focus and exposes explicit form labels", async ({ 
   }
 
   await page.getByRole("button", { name: "Save address" }).click();
-  await expect(page.locator("body")).toContainText("Please enter all required address details correctly.");
+  await expect(page.locator("body")).toContainText("This field is required.");
 
   await page.keyboard.press("Escape");
   await expect(addAddressButton).toBeFocused();

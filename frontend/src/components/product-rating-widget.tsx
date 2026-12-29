@@ -148,7 +148,7 @@ export function ProductRatingWidget({
                   "h-5 w-5 transition-colors",
                   value <= displayValue
                     ? "text-[var(--color-gold)]"
-                    : "text-[#CFC7B8] hover:text-[var(--color-gold)]"
+                    : "text-[var(--color-line-strong)] hover:text-[var(--color-gold)]"
                 )}
                 fill={value <= displayValue ? "currentColor" : "none"}
               />

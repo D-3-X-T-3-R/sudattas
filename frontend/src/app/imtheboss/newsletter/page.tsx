@@ -20,6 +20,8 @@ import {
   type NewsletterCampaignRow,
   type NewsletterSubscriberRow,
 } from "@/lib/admin-newsletter";
+import { Textarea } from "@/components/ui/textarea";
+import { Input } from "@/components/ui/input";
 
 function formatSubDate(raw: string): string {
   const d = new Date(raw);
@@ -94,43 +96,43 @@ function ComposeCampaignCard({ activeCount }: { activeCount: number }) {
       <div className="space-y-4">
         <label className="block text-sm text-[var(--color-muted)]">
           Subject
-          <input
+          <Input
             type="text"
             value={subject}
             onChange={(e) => setSubject(e.target.value)}
             placeholder="This week's new arrivals"
-            className="mt-1 block h-11 w-full rounded-lg border border-[var(--color-line)] bg-white px-3 text-[15px] text-[var(--color-ink)] focus:outline-none focus:ring-2 focus:ring-[var(--color-focus)]"
+            className="mt-1 block"
           />
         </label>
         <label className="block text-sm text-[var(--color-muted)]">
           Message
-          <textarea maxLength={50000}
+          <Textarea maxLength={50000}
             value={bodyText}
             onChange={(e) => setBodyText(e.target.value)}
             rows={6}
             placeholder={"Hi there,\n\nWe just added a new collection of hand-woven sarees...\n\nLeave a blank line between paragraphs."}
-            className="mt-1 block w-full rounded-lg border border-[var(--color-line)] bg-white px-3 py-2.5 text-[15px] text-[var(--color-ink)] focus:outline-none focus:ring-2 focus:ring-[var(--color-focus)]"
+            className="mt-1 block"
           />
         </label>
         <div className="grid gap-4 sm:grid-cols-2">
           <label className="block text-sm text-[var(--color-muted)]">
             Button text (optional)
-            <input
+            <Input
               type="text"
               value={ctaLabel}
               onChange={(e) => setCtaLabel(e.target.value)}
               placeholder="Shop now"
-              className="mt-1 block h-11 w-full rounded-lg border border-[var(--color-line)] bg-white px-3 text-[15px] text-[var(--color-ink)] focus:outline-none focus:ring-2 focus:ring-[var(--color-focus)]"
+              className="mt-1 block"
             />
           </label>
           <label className="block text-sm text-[var(--color-muted)]">
             Button link (optional)
-            <input
+            <Input
               type="url"
               value={ctaUrl}
               onChange={(e) => setCtaUrl(e.target.value)}
               placeholder="https://sudattas.com/collections/new"
-              className="mt-1 block h-11 w-full rounded-lg border border-[var(--color-line)] bg-white px-3 text-[15px] text-[var(--color-ink)] focus:outline-none focus:ring-2 focus:ring-[var(--color-focus)]"
+              className="mt-1 block"
             />
           </label>
         </div>
@@ -336,17 +338,17 @@ export default function AdminNewsletterPage() {
                           >
                             {s.unsubscribedAt ? "Resubscribe" : "Unsubscribe"}
                           </Button>
-                          <button data-destructive={true}
+                          <Button data-destructive={true}
                             type="button"
                             onClick={() => {
                               setDeleteError("");
                               setDeleteConfirm(s);
                             }}
                             aria-label={`Delete subscriber ${s.email}`}
-                            className="rounded-md p-1.5 text-[var(--color-muted)] hover:bg-[var(--color-error)]/10 hover:text-[var(--color-error)]"
+                            variant="ghost" size="icon" className="text-[var(--color-muted)] hover:bg-[var(--color-error)]/10 hover:text-[var(--color-error)]"
                           >
                             <Trash2 className="h-4 w-4" />
-                          </button>
+                          </Button>
                         </div>
                       </td>
                     </tr>

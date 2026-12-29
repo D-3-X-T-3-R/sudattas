@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { signOut } from "next-auth/react";
 import { PageShell, SectionHeader } from "@/components/ui/page-shell";
+import { Button } from "@/components/ui/button";
 
 const SUPPORT_EMAIL = "sudattasdesignerboutique@gmail.com";
 
@@ -48,7 +49,7 @@ export default function AccountDeactivatedPage() {
       />
 
       <div className="mt-8 rounded-[var(--radius-md)] border border-[var(--color-line)] bg-[var(--color-surface-soft)] p-5 lg:p-6">
-        <h2 className="text-[11px] font-semibold uppercase tracking-[0.24em] text-[var(--color-accent-gold)]">
+        <h2 className="text-xs font-semibold uppercase tracking-[0.24em] text-[var(--color-accent-gold)]">
           Contact support
         </h2>
         <p className="mt-3 text-sm leading-7 text-[var(--color-muted)]">
@@ -64,21 +65,20 @@ export default function AccountDeactivatedPage() {
       </div>
 
       <div className="mt-8 flex flex-col gap-3 border-t border-[var(--color-line)] pt-8 lg:flex-row">
-        <button
+        <Button
           type="button"
           onClick={() => void refreshStatus()}
           disabled={checking}
-          className="inline-flex h-11 items-center justify-center rounded-[var(--radius-md)] border border-[var(--color-line)] bg-[var(--color-surface)] px-6 text-[11px] font-semibold uppercase tracking-[0.16em] text-[var(--color-ink)] transition-colors hover:border-[var(--color-gold)] disabled:opacity-60"
+          variant="outline" className="whitespace-normal"
         >
           {checking ? "Checking..." : "Already reactivated? Refresh"}
-        </button>
-        <button
+        </Button>
+        <Button
           type="button"
           onClick={() => void signOut({ callbackUrl: "/" })}
-          className="inline-flex h-11 items-center justify-center rounded-[var(--radius-md)] border border-[var(--color-green)] bg-[var(--color-green)] px-6 text-[11px] font-semibold uppercase tracking-[0.16em] text-white transition-colors hover:bg-[var(--color-green-2)]"
         >
           Sign Out
-        </button>
+        </Button>
       </div>
     </PageShell>
   );

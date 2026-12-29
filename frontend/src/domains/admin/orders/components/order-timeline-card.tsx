@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardTitle } from "@/components/ui/card";
 import { createAdminOrderNote, type AdminOrderEvent } from "@/lib/admin-order-detail";
 import { formatOrderDate } from "@/domains/admin/orders/utils";
+import { Textarea } from "@/components/ui/textarea";
 
 function actorLabel(actorType: string): string {
   const t = actorType.trim().toLowerCase();
@@ -70,13 +71,13 @@ export function OrderTimelineCard({ orderId, events }: OrderTimelineCardProps) {
           <label htmlFor="admin-order-note" className="mb-1.5 block text-sm font-medium text-[var(--color-muted)]">
             Add a note
           </label>
-          <textarea maxLength={5000}
+          <Textarea maxLength={5000}
             id="admin-order-note"
             value={noteDraft}
             onChange={(e) => setNoteDraft(e.target.value)}
             placeholder="e.g. Called customer to confirm delivery slot"
             rows={2}
-            className="w-full rounded-lg border border-[var(--color-line)] bg-white px-3 py-2 text-[15px] text-[var(--color-ink)] focus:outline-none focus:ring-2 focus:ring-[var(--color-focus)]"
+           
           />
           <Button
             type="button"

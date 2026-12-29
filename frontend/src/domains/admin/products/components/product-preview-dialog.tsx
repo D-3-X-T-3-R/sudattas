@@ -87,7 +87,7 @@ export function ProductPreviewDialog({
             {!hasImages && <div className="flex h-full items-center justify-center text-sm text-[var(--color-muted)]">No image</div>}
             {imageUrls.length > 1 && (
               <div className="pointer-events-none absolute inset-x-0 bottom-2 flex justify-center">
-                <div className="rounded-full bg-black/40 px-2 py-0.5 text-[10px] text-white">
+                <div className="rounded-full bg-black/40 px-2 py-0.5 text-xs text-white">
                   <AdminNumber value={Math.min(selectedImageIndex, imageUrls.length - 1) + 1} /> / <AdminNumber value={imageUrls.length} />
                 </div>
               </div>

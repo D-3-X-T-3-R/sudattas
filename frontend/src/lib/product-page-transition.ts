@@ -64,14 +64,24 @@ function estimatedPdpRect(): ProductTransitionOrigin["rect"] {
   const viewportWidth = window.innerWidth;
   const headerBottom = document.querySelector("header")?.getBoundingClientRect().bottom ?? 0;
   const mobile = !isDesktopViewport();
-  const gutter = mobile ? 16 : 16;
+  const gutter = 16;
+  if (mobile) {
+    // Matches .pdp-coverflow in globals.css, so the photo lands on the centre slide.
+    const headerHeight = document.querySelector("header")?.getBoundingClientRect().height ?? 0;
+    const room = window.innerHeight < 640
+      ? Math.max(320, window.innerHeight - headerHeight - 112)
+      : Math.max(192, window.innerHeight - headerHeight - 256);
+    const height = Math.max(1, Math.min((viewportWidth - 80) * 1.5, room));
+    const photoWidth = height * 2 / 3;
+    return { top: headerBottom + 76, left: (viewportWidth - photoWidth) / 2, width: photoWidth, height };
+  }
   const pageWidth = viewportWidth - gutter * 2;
-  const gridGap = mobile ? 0 : 56;
-  const galleryColumn = mobile ? pageWidth : (pageWidth - gridGap) * 0.6;
-  const thumbnailRail = mobile ? 0 : 104;
+  const gridGap = 56;
+  const galleryColumn = (pageWidth - gridGap) * 0.6;
+  const thumbnailRail = 104;
   const width = Math.max(1, galleryColumn - thumbnailRail);
   return {
-    top: headerBottom + (mobile ? 76 : 84),
+    top: headerBottom + 84,
     left: gutter + thumbnailRail,
     width,
     height: width * 1.5,
@@ -111,7 +121,7 @@ function makeBackdrop(): HTMLDivElement {
   backdrop.style.inset = "0";
   backdrop.style.zIndex = "30";
   backdrop.style.pointerEvents = "none";
-  backdrop.style.background = "#F6F3EA";
+  backdrop.style.background = "var(--color-ivory)";
   backdrop.style.opacity = "0";
   document.body.appendChild(backdrop);
   // Capture these nodes so an old deadline cannot remove a newer transition.

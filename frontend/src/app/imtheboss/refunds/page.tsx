@@ -118,19 +118,19 @@ function RefundForm({ data }: { data: ReturnType<typeof useRefundData> }) {
           value={newOrderId}
           onChange={(e) => setNewOrderId(e.target.value)}
           placeholder="Order ID"
-          className="h-10 max-w-[8rem] rounded-lg text-[15px]"
+          className="max-w-[8rem]"
         />
         <Input
           value={newGatewayRefundId}
           onChange={(e) => setNewGatewayRefundId(e.target.value)}
           placeholder="Gateway refund ID"
-          className="h-10 max-w-[14rem] rounded-lg text-[15px]"
+          className="max-w-[14rem]"
         />
         <Input
           value={newAmountRupees}
           onChange={(e) => setNewAmountRupees(e.target.value)}
           placeholder="Amount (₹)"
-          className="h-10 max-w-[10rem] rounded-lg text-[15px]"
+          className="max-w-[10rem]"
         />
         <Button
           type="button"

@@ -2,11 +2,16 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Country, State, City } from "country-state-city";
+import { NativeSelect } from "@/components/ui/native-select";
+import { fieldClassName, fieldHeightClassName } from "@/components/ui/field";
+import { cn } from "@/lib/utils";
 
 type Location = { postalCode: string; stateRegion: string; city: string; country: string };
 
-export function AddressLocationFields<T extends Location>({ value, onChange, idPrefix }: {
+export function AddressLocationFields<T extends Location>({ value, onChange, idPrefix, showErrors = false }: {
   value: T; onChange: (updater: (previous: T) => T) => void; idPrefix: string;
+  /** Show a message under each missing field, for forms that don't use browser validation. */
+  showErrors?: boolean;
 }) {
   const [result, setResult] = useState<{ key: string; message: string; cities: string[]; error?: boolean; invalidPin?: boolean } | null>(null);
   const [savedPincode, setSavedPincode] = useState(value.city && value.stateRegion ? value.postalCode : null);
@@ -16,6 +21,9 @@ export function AddressLocationFields<T extends Location>({ value, onChange, idP
   const lookupKey = `${countryIso}:${value.postalCode}`;
   const shouldLookup = countryIso === "IN" && /^[1-9]\d{5}$/.test(value.postalCode) && value.postalCode !== savedPincode;
   const lookup = result?.key === lookupKey ? result.message : shouldLookup ? "Looking up pincode..." : "";
+  const pinError = showErrors && !/^[1-9]\d{5}$/.test(value.postalCode) ? "Enter a six-digit pincode." : "";
+  const stateError = showErrors && !value.stateRegion ? "Select a state / region." : "";
+  const cityError = showErrors && value.stateRegion && !value.city ? "Select a city." : "";
   const postalCities = result?.key === lookupKey ? result.cities : [];
   const states = State.getStatesOfCountry(countryIso);
   const state = states.find(s => s.name === value.stateRegion || s.isoCode === value.stateRegion);
@@ -48,33 +56,34 @@ export function AddressLocationFields<T extends Location>({ value, onChange, idP
     postalInput.current?.setCustomValidity(result?.key === lookupKey && result.invalidPin ? result.message : "");
   }, [result, lookupKey]);
 
-  const fieldClass = "h-11 w-full rounded-lg border border-[var(--color-line)] bg-[var(--color-surface)] px-3 text-sm";
   return <>
     <div>
       <label htmlFor={`${idPrefix}-postal-code`} className="mb-1 block text-xs text-[var(--color-muted)]">Pincode</label>
-      <input ref={postalInput} id={`${idPrefix}-postal-code`} required pattern="[1-9][0-9]{5}" maxLength={6} inputMode="numeric" autoComplete="postal-code" value={value.postalCode} onChange={e => { setSavedPincode(null); onChange(p => ({ ...p, postalCode: e.target.value.replace(/\D/g, "").slice(0, 6) })); }} className={fieldClass} aria-invalid={Boolean(result?.key === lookupKey && result.invalidPin)} aria-describedby={`${idPrefix}-lookup`} />
-      <p id={`${idPrefix}-lookup`} data-error={result?.key === lookupKey && result.error} role={result?.key === lookupKey && result.error ? "alert" : "status"} className="mt-1 text-xs text-[var(--color-muted)]">{lookup}</p>
+      <input ref={postalInput} id={`${idPrefix}-postal-code`} required pattern="[1-9][0-9]{5}" maxLength={6} inputMode="numeric" autoComplete="postal-code" value={value.postalCode} onChange={e => { setSavedPincode(null); onChange(p => ({ ...p, postalCode: e.target.value.replace(/\D/g, "").slice(0, 6) })); }} className={cn(fieldClassName, fieldHeightClassName)} aria-invalid={Boolean(pinError) || Boolean(result?.key === lookupKey && result.invalidPin)} aria-describedby={`${idPrefix}-lookup`} />
+      <p id={`${idPrefix}-lookup`} data-error={Boolean(pinError) || (result?.key === lookupKey && result.error)} role={pinError || (result?.key === lookupKey && result.error) ? "alert" : "status"} className="mt-1 text-xs text-[var(--color-muted)]">{pinError || lookup}</p>
     </div>
     <div>
       <label htmlFor={`${idPrefix}-state`} className="mb-1 block text-xs text-[var(--color-muted)]">State / region</label>
-      <select id={`${idPrefix}-state`} required value={state?.name ?? value.stateRegion} onChange={e => { setResult(previous => previous ? { ...previous, cities: [] } : previous); onChange(p => ({ ...p, stateRegion: e.target.value, city: "" })); }} className={fieldClass} autoComplete="address-level1">
+      <NativeSelect id={`${idPrefix}-state`} required aria-invalid={Boolean(stateError)} aria-describedby={stateError ? `${idPrefix}-state-error` : undefined} value={state?.name ?? value.stateRegion} onChange={e => { setResult(previous => previous ? { ...previous, cities: [] } : previous); onChange(p => ({ ...p, stateRegion: e.target.value, city: "" })); }} autoComplete="address-level1">
         <option value="">Select state / region</option>
         {value.stateRegion && !state && <option>{value.stateRegion}</option>}
         {states.map(s => <option key={s.isoCode}>{s.name}</option>)}
-      </select>
+      </NativeSelect>
+      {stateError ? <p id={`${idPrefix}-state-error`} data-error="true" role="alert" className="mt-1 text-xs">{stateError}</p> : null}
     </div>
     <div>
       <label htmlFor={`${idPrefix}-city`} className="mb-1 block text-xs text-[var(--color-muted)]">City</label>
-      <select id={`${idPrefix}-city`} required value={value.city} disabled={!value.stateRegion} onChange={e => onChange(p => ({ ...p, city: e.target.value }))} className={fieldClass} autoComplete="address-level2">
+      <NativeSelect id={`${idPrefix}-city`} required aria-invalid={Boolean(cityError)} aria-describedby={cityError ? `${idPrefix}-city-error` : undefined} value={value.city} disabled={!value.stateRegion} onChange={e => onChange(p => ({ ...p, city: e.target.value }))} autoComplete="address-level2">
         <option value="">Select city</option>
         {cities.map(city => <option key={city}>{city}</option>)}
-      </select>
+      </NativeSelect>
+      {cityError ? <p id={`${idPrefix}-city-error`} data-error="true" role="alert" className="mt-1 text-xs">{cityError}</p> : null}
     </div>
     <div>
       <label htmlFor={`${idPrefix}-country`} className="mb-1 block text-xs text-[var(--color-muted)]">Country</label>
-      <select id={`${idPrefix}-country`} required value={country?.name ?? value.country} onChange={e => onChange(p => ({ ...p, country: e.target.value, stateRegion: "", city: "" }))} className={fieldClass} autoComplete="country-name">
+      <NativeSelect id={`${idPrefix}-country`} required value={country?.name ?? value.country} onChange={e => onChange(p => ({ ...p, country: e.target.value, stateRegion: "", city: "" }))} autoComplete="country-name">
         {Country.getAllCountries().map(c => <option key={c.isoCode}>{c.name}</option>)}
-      </select>
+      </NativeSelect>
     </div>
   </>;
 }

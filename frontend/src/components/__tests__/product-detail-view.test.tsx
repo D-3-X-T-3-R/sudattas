@@ -89,42 +89,62 @@ describe("ProductDetailView", () => {
     render(<ProductDetailView product={{ ...product, images: ["/first.jpg", "/second.jpg"] }}
       wished={false} onToggleWish={vi.fn()} onAddToCart={vi.fn()} />);
     const gallery = screen.getByRole("group", { name: "Product photos" });
-    const track = gallery.querySelector<HTMLElement>("[data-gallery-track]")!;
+    const slide = gallery.querySelector<HTMLElement>('[data-slot-offset="0"]')!;
+    const position = () => Number(slide.style.getPropertyValue("--position"));
     const start = { clientX: 200, clientY: 100 };
     const end = { clientX: 175, clientY: 100 };
     fireEvent.touchStart(gallery, { touches: [start], changedTouches: [start] });
     fireEvent.touchMove(gallery, { touches: [end], changedTouches: [end] });
-    expect(track.style.transform).toContain("25px");
-    expect(track.style.transition).toBe("none");
+    expect(position()).toBeCloseTo(-25 / window.innerWidth);
+    expect(gallery).toHaveAttribute("data-dragging");
     fireEvent.touchEnd(gallery, { touches: [], changedTouches: [end] });
-    expect(track.style.transform).toContain("0px");
-    expect(track.style.transition).toContain("220ms");
-    await waitFor(() => expect(track.style.transition).toBe("none"));
+    expect(position()).toBe(0);
+    expect(gallery).toHaveAttribute("data-settling");
+    await waitFor(() => expect(gallery).not.toHaveAttribute("data-settling"));
     expect(within(gallery).getByRole("img")).toHaveAttribute("src", "/first.jpg");
   });
   it("swipes photos in either direction while ignoring vertical scrolling and pinch gestures", async () => {
     render(<ProductDetailView product={{ ...product, images: ["/first.jpg", "/second.jpg"] }}
       wished={false} onToggleWish={vi.fn()} onAddToCart={vi.fn()} />);
     const gallery = screen.getByRole("group", { name: "Product photos" });
-    const photo = within(gallery).getByRole("img");
+    const photo = () => within(gallery).getByRole("img");
+    const nextPhoto = gallery.querySelector('[data-slot-offset="1"] img');
     const start = { clientX: 200, clientY: 100 };
     fireEvent.touchStart(gallery, { touches: [start], changedTouches: [start] });
     fireEvent.touchMove(gallery, { touches: [{ clientX: 50, clientY: 105 }], changedTouches: [{ clientX: 50, clientY: 105 }] });
-    expect(gallery.querySelector<HTMLElement>("[data-gallery-track]")?.style.transform).toContain("150px");
-    expect(photo).toHaveAttribute("src", "/first.jpg");
+    expect(Number(gallery.querySelector<HTMLElement>('[data-slot-offset="0"]')?.style.getPropertyValue("--position"))).toBeCloseTo(-150 / window.innerWidth);
+    expect(photo()).toHaveAttribute("src", "/first.jpg");
     fireEvent.touchEnd(gallery, { touches: [], changedTouches: [{ clientX: 50, clientY: 105 }] });
-    await waitFor(() => expect(photo).toHaveAttribute("src", "/second.jpg"));
+    await waitFor(() => expect(photo()).toHaveAttribute("src", "/second.jpg"));
+    // The same element moved to the centre; it was not reloaded.
+    expect(photo()).toBe(nextPhoto);
     fireEvent.touchStart(gallery, { touches: [start], changedTouches: [start] });
     fireEvent.touchEnd(gallery, { touches: [], changedTouches: [{ clientX: 150, clientY: 270 }] });
-    expect(photo).toHaveAttribute("src", "/second.jpg");
+    expect(photo()).toHaveAttribute("src", "/second.jpg");
     fireEvent.touchStart(gallery, { touches: [start], changedTouches: [start] });
     fireEvent.touchMove(gallery, { touches: [start, { clientX: 100, clientY: 100 }] });
     fireEvent.touchEnd(gallery, { touches: [], changedTouches: [{ clientX: 50, clientY: 100 }] });
-    expect(photo).toHaveAttribute("src", "/second.jpg");
+    expect(photo()).toHaveAttribute("src", "/second.jpg");
     const rightStart = { clientX: 50, clientY: 100 };
     fireEvent.touchStart(gallery, { touches: [rightStart], changedTouches: [rightStart] });
     fireEvent.touchEnd(gallery, { touches: [], changedTouches: [start] });
-    await waitFor(() => expect(photo).toHaveAttribute("src", "/first.jpg"));
+    await waitFor(() => expect(photo()).toHaveAttribute("src", "/first.jpg"));
+  });
+  it("shows neighbouring photos in a loop and moves to one when it is tapped", async () => {
+    const { container } = render(<ProductDetailView product={{ ...product, images: ["/1.jpg", "/2.jpg", "/3.jpg"] }}
+      wished={false} onToggleWish={vi.fn()} onAddToCart={vi.fn()} />);
+    const slide = (offset: number) => container.querySelector<HTMLElement>(`[data-slot-offset="${offset}"]`)!;
+    expect(slide(-1).querySelector("img")).toHaveAttribute("src", "/3.jpg");
+    expect(slide(1).querySelector("img")).toHaveAttribute("src", "/2.jpg");
+    fireEvent.click(slide(-1));
+    await waitFor(() => expect(screen.getByRole("button", { name: "Enlarge photo 3 of Test Saree" })).toBeVisible());
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+  it("shows a single photo without neighbours", () => {
+    const { container } = render(<ProductDetailView product={{ ...product, images: ["/only.jpg"] }}
+      wished={false} onToggleWish={vi.fn()} onAddToCart={vi.fn()} />);
+    expect(container.querySelectorAll("[data-slot-offset]")).toHaveLength(1);
+    expect(screen.queryByRole("button", { name: "Show photo 1" })).not.toBeInTheDocument();
   });
   it.each([true, false, null])("uses the blouse-piece flag (%s) for the package contents", (included) => {
     render(<ProductDetailView product={{ ...product, hasBlousePiece: included }}

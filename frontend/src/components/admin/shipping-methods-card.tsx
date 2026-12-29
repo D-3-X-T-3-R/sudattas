@@ -54,7 +54,7 @@ function DraftFieldsInputs({
         value={draft.methodName}
         onChange={(e) => setDraft({ ...draft, methodName: e.target.value })}
         placeholder="e.g. Standard Delivery"
-        className="h-10 rounded-lg text-[15px]"
+       
         autoFocus={autoFocus}
       />
       <Input
@@ -62,13 +62,13 @@ function DraftFieldsInputs({
         onChange={(e) => setDraft({ ...draft, costRupees: e.target.value })}
         placeholder="Cost in ₹, e.g. 49"
         inputMode="decimal"
-        className="h-10 rounded-lg text-[15px]"
+       
       />
       <Input
         value={draft.estimatedDeliveryTime}
         onChange={(e) => setDraft({ ...draft, estimatedDeliveryTime: e.target.value })}
         placeholder="e.g. 3-5 business days"
-        className="h-10 rounded-lg text-[15px]"
+       
       />
     </div>
   );
@@ -105,7 +105,6 @@ function ShippingMethodRowView({
             size="sm"
             disabled={isSaving}
             onClick={onSave}
-            className="rounded-lg bg-[var(--color-accent-brown)] hover:bg-[var(--color-accent-brown)]/90"
           >
             {isSaving ? "Saving…" : "Save"}
           </Button>
@@ -127,22 +126,22 @@ function ShippingMethodRowView({
           {method.estimatedDeliveryTime}
         </span>
       </div>
-      <button
+      <Button
         type="button"
         onClick={onBeginEdit}
         aria-label={`Edit ${method.methodName}`}
-        className="rounded-md p-1.5 text-[var(--color-muted)] hover:bg-[var(--color-surface-soft)] hover:text-[var(--color-ink)]"
+        variant="ghost" size="icon" className="text-[var(--color-muted)] hover:bg-[var(--color-surface-soft)] hover:text-[var(--color-ink)]"
       >
         <Pencil className="h-4 w-4" />
-      </button>
-      <button data-destructive={true}
+      </Button>
+      <Button data-destructive={true}
         type="button"
         onClick={onRequestDelete}
         aria-label={`Delete ${method.methodName}`}
-        className="rounded-md p-1.5 text-[var(--color-muted)] hover:bg-[var(--color-error)]/10 hover:text-[var(--color-error)]"
+        variant="ghost" size="icon" className="text-[var(--color-muted)] hover:bg-[var(--color-error)]/10 hover:text-[var(--color-error)]"
       >
         <Trash2 className="h-4 w-4" />
-      </button>
+      </Button>
     </div>
   );
 }

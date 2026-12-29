@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@import "../styles/tokens.css";
 /* Storefront layout modes match COMPACT_VIEWPORT/DESKTOP_VIEWPORT. */
 @theme {
   --breakpoint-lg: 64rem;
@@ -28,11 +29,6 @@
     box-shadow: 0 -4px 18px rgb(0 0 0 / 8%);
   }
   .product-purchase-actions > button {
-    height: auto;
-    min-height: 2.75rem;
-    padding: 0.65rem 0.5rem;
-    font-size: 0.75rem;
-    letter-spacing: 0.04em;
     white-space: normal;
   }
   .product-page-purchase-actions {
@@ -43,9 +39,44 @@
   .product-page-purchase-actions > .product-wishlist-action {
     padding: 0;
   }
-  .pdp-photo-viewport {
-    height: min(calc((100vw - 2rem) * 1.5), max(12rem, calc(100svh - var(--site-header-h) - 16rem)));
-    aspect-ratio: auto;
+  /* Photo size leaves room for the title and purchase bar, and at least a 24px peek each side. */
+  .pdp-coverflow, .pdp-photo-skeleton {
+    --photo-room: max(12rem, calc(100svh - var(--site-header-h) - 16rem));
+    --photo-max-width: calc(100vw - 5rem);
+    --photo-height: min(calc(var(--photo-max-width) * 1.5), var(--photo-room));
+    height: var(--photo-height);
+  }
+  .pdp-photo-skeleton {
+    width: calc(var(--photo-height) * 2 / 3);
+    margin-inline: auto;
+  }
+  .pdp-coverflow {
+    --photo-step: calc(min(var(--photo-max-width), var(--photo-height) * var(--widest-ratio)) * 0.865);
+    margin-inline: calc(var(--gutter-mobile) * -1);
+    overflow: hidden;
+    /* Clip the side photos at the screen edge without cutting the shadow below. */
+    overflow: clip visible;
+  }
+  .pdp-coverflow-track {
+    position: absolute;
+    inset-block: 0;
+    left: calc(50% - var(--photo-step) / 2);
+    width: var(--photo-step);
+  }
+  .pdp-coverflow-slide {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: min(var(--photo-max-width), var(--photo-height) * var(--ratio));
+    aspect-ratio: var(--ratio);
+    opacity: var(--visible);
+    transform: translate3d(calc(-50% + var(--spread) * var(--photo-step)), -50%, 0)
+      perspective(60rem) rotateY(calc(var(--tilt) * var(--photo-tilt, -25deg))) scale(calc(1 - var(--depth) * var(--depth) * 0.1));
+    will-change: transform;
+  }
+  .pdp-coverflow-shade { opacity: var(--depth); }
+  .pdp-coverflow-slide, .pdp-coverflow-shade {
+    transition: transform var(--settle) cubic-bezier(0.22, 1, 0.36, 1), opacity var(--settle) cubic-bezier(0.22, 1, 0.36, 1);
   }
   html.storefront-product-page {
     --mobile-dock-offset: 0px;
@@ -128,68 +159,6 @@ html::-webkit-scrollbar {
   display: none;
 }
 
-:root {
-  --color-bg-ivory: #F6F3EA;
-  --color-bg-parchment: #F3EEE4;
-  --color-bg-muted: #EFE8DC;
-  --color-surface: #FBF9F4;
-  --color-surface-soft: #F8F5EE;
-  --color-line: #DED7C8;
-  --color-line-strong: #CFC6B4;
-  --color-ink: #2D2A26;
-  --color-muted: #6B6257;
-  --color-green: #184A39;
-  --color-error: #F23C24;
-  --color-green-nav: var(--color-green);
-  --color-green-2: #1E5B43;
-  --color-gold: #C6AA62;
-  /* Text accents vary by surface; artwork and decorative gold stay unchanged. */
-  --color-gold-text: #7C5C20;
-  --color-gold-on-green: #E0C889;
-  --color-gold-rgb: 198, 170, 98;
-  --color-gold-soft: #E7CF82;
-  --color-gold-dark: #A37D34;
-  --color-focus: rgba(24,74,57, 0.32);
-
-  --color-ivory: var(--color-bg-ivory);
-  --color-warm-white: var(--color-surface);
-  --color-accent-green: var(--color-green-2);
-  --color-accent-brown: #715A36;
-  --color-accent-gold: var(--color-gold);
-  --color-surface-muted: var(--color-surface-soft);
-  --color-paper: var(--color-surface);
-
-  /* Tonal layering for alternating section rhythm */
-  --color-section-alt: #F1E9D8;
-  --color-deep: var(--color-green);
-  --color-deep-2: var(--color-green-nav);
-  --color-on-deep: #F3EFE3;
-  --color-on-deep-muted: rgba(243, 239, 227, 0.68);
-
-  --radius-xs: 0.125rem;
-  --radius-sm: 0.25rem;
-  --radius-md: 0.375rem;
-  --radius-lg: 0.5rem;
-  --radius-xl: 0.75rem;
-
-  --shadow-soft: 0 8px 24px rgba(45, 42, 38, 0.06);
-  --shadow-subtle: 0 2px 10px rgba(45, 42, 38, 0.05);
-  --shadow-action: 0 10px 24px rgba(24,74,57, 0.12);
-  --shadow-lift: 0 22px 48px rgba(24,74,57, 0.14);
-
-  --container-max: 2560px;
-  --gutter-mobile: 16px;
-  --gutter-tablet: 16px;
-
-  --background: var(--color-bg-ivory);
-  --foreground: var(--color-ink);
-
-  --admin-surface: var(--color-green);
-  --admin-surface-muted: #FBF8F2;
-  --admin-border-subtle: rgba(var(--color-gold-rgb), 0.32);
-  --admin-card-shadow: 0 10px 26px rgba(45, 42, 38, 0.08);
-}
-
 .storefront-root {
   --background: var(--color-bg-ivory);
   --foreground: var(--color-ink);
@@ -230,13 +199,23 @@ html::-webkit-scrollbar {
 
 /* Short viewports keep compact navigation but give portrait photos a useful frame. */
 @media (width < 64rem) and (height < 40rem) {
-  .pdp-photo-viewport {
-    --pdp-short-photo-height: max(20rem, calc(100svh - var(--site-header-h) - 7rem));
-    width: min(100%, calc(var(--pdp-short-photo-height) * 2 / 3));
-    height: var(--pdp-short-photo-height);
-    margin-inline: auto;
+  .pdp-coverflow, .pdp-photo-skeleton {
+    --photo-room: max(20rem, calc(100svh - var(--site-header-h) - 7rem));
   }
 }
+
+@media (width < 64rem) and (prefers-reduced-motion: reduce) {
+  .pdp-coverflow { --photo-tilt: 0deg; --settle: 0ms !important; }
+}
+
+@media (width >= 64rem) {
+  .pdp-coverflow { overflow: hidden; }
+  .pdp-coverflow-track, .pdp-coverflow-slide { position: absolute; inset: 0; }
+  .pdp-coverflow-slide { transform: translate3d(calc(var(--position) * 100%), 0, 0); }
+  .pdp-coverflow[data-settling] .pdp-coverflow-slide { transition: transform var(--settle) cubic-bezier(0.22, 1, 0.36, 1); }
+}
+
+.pdp-coverflow[data-dragging] :is(.pdp-coverflow-slide, .pdp-coverflow-shade) { transition: none; }
 
 /* Share one scale across desktop and mobile navigation, including count badges. */
 html.storefront-mobile-utilities,
@@ -244,8 +223,8 @@ html.storefront-mobile-utilities,
 .mobile-bottom-bar {
   --utility-icon-size: clamp(1rem, calc(0.25rem + 4vw), 1.5rem);
   --utility-control-size: clamp(2.75rem, calc(1.5rem + 6vw), 3.5rem);
-  --utility-badge-size: clamp(1rem, calc(0.5rem + 2vw), 1.375rem);
-  --utility-badge-font: clamp(0.5625rem, calc(0.375rem + 0.8vw), 0.75rem);
+  --utility-badge-size: clamp(1.25rem, calc(0.5rem + 2vw), 1.375rem);
+  --utility-badge-font: 0.75rem;
   --utility-dock-padding: clamp(0.375rem, 1.5vw, 0.75rem);
   --utility-dock-bottom: clamp(0.5rem, 2vw, 1rem);
   --utility-gap: clamp(0.125rem, 0.65vw, 0.375rem);
@@ -255,15 +234,15 @@ html.storefront-mobile-utilities,
   html.storefront-mobile-utilities {
     --utility-icon-size: clamp(1.125rem, calc(0.75rem + 0.78125vw), 1.5rem);
     --utility-control-size: clamp(2.75rem, calc(2.25rem + 0.75vw), 3rem);
-    --utility-badge-size: clamp(1rem, calc(0.75rem + 0.5vw), 1.375rem);
-    --utility-badge-font: clamp(0.625rem, calc(0.5rem + 0.25vw), 0.75rem);
+    --utility-badge-size: clamp(1.25rem, calc(0.75rem + 0.5vw), 1.375rem);
+    --utility-badge-font: 0.75rem;
   }
 }
 
 /* Keep header proportions fluid while controls retain a 44px minimum target. */
 [data-storefront-header] {
   --header-logo-height: clamp(2.5rem, calc(0.5rem + 10vw), 4rem);
-  --header-banner-font: clamp(0.6875rem, calc(0.25rem + 2vw), 0.875rem);
+  --header-banner-font: clamp(0.75rem, calc(0.25rem + 2vw), 0.875rem);
   --header-nav-font: clamp(0.875rem, calc(0.5rem + 0.6vw), 1rem);
   --header-nav-gap: clamp(0.5rem, calc(-1rem + 2.3vw), 0.875rem);
   --header-gutter: clamp(1rem, calc(0.5rem + 2vw), 2rem);
@@ -271,7 +250,7 @@ html.storefront-mobile-utilities,
   --header-control-size: var(--utility-control-size);
   --header-group-gap: clamp(0.5rem, 1vw, 1rem);
   --header-action-gap: clamp(0.25rem, 0.5vw, 0.5rem);
-  --header-auth-font: clamp(0.6875rem, calc(0.5rem + 0.3vw), 0.75rem);
+  --header-auth-font: 0.75rem;
   --header-auth-padding: clamp(0.5rem, 0.8vw, 0.75rem);
   --header-profile-width: clamp(3rem, 5vw, 5rem);
   --header-row-padding: 0.125rem;
@@ -282,20 +261,20 @@ html.storefront-mobile-utilities,
   [data-storefront-header] {
     --header-unit: clamp(0.75rem, 1.0416667vw, 1rem);
     --header-logo-height: calc(var(--header-unit) * 4);
-    --header-banner-font: max(0.6875rem, calc(var(--header-unit) * 0.875));
+    --header-banner-font: max(0.75rem, calc(var(--header-unit) * 0.875));
     --header-nav-font: var(--header-unit);
     --header-nav-gap: calc(var(--header-unit) * 0.875);
     --header-gutter: calc(var(--header-unit) * 2);
     --header-group-gap: calc(var(--header-unit) * 1.5);
     --header-action-gap: calc(var(--header-unit) * 0.5);
-    --header-auth-font: max(0.6875rem, calc(var(--header-unit) * 0.875));
+    --header-auth-font: max(0.75rem, calc(var(--header-unit) * 0.875));
     --header-auth-padding: calc(var(--header-unit) * 0.75);
     --header-profile-width: calc(var(--header-unit) * 7);
     --header-row-padding: calc(var(--header-unit) * 0.125);
     --utility-icon-size: calc(var(--header-unit) * 1.5);
     --utility-control-size: max(2.75rem, calc(var(--header-unit) * 3));
-    --utility-badge-size: calc(var(--header-unit) * 1.25);
-    --utility-badge-font: calc(var(--header-unit) * 0.75);
+    --utility-badge-size: max(1.25rem, calc(var(--header-unit) * 1.25));
+    --utility-badge-font: 0.75rem;
     --utility-gap: calc(var(--header-unit) * 0.375);
   }
 }
@@ -575,7 +554,7 @@ body::before {
   flex-shrink: 0;
   border-radius: var(--radius-sm);
   background: var(--color-green);
-  color: #ffffff;
+  color: white;
   font-size: 0.85rem;
   font-weight: 600;
 }
@@ -588,7 +567,7 @@ body::before {
 }
 
 .toast-title {
-  font-size: 0.62rem;
+  font-size: 0.75rem;
   letter-spacing: 0.16em;
   text-transform: uppercase;
   color: var(--color-muted);
@@ -677,7 +656,7 @@ html.storefront-mobile-utilities { scroll-padding-top: var(--site-header-h); }
 
 /* Two complete address cards and a preview of the next card. */
 .address-picker-scroll { --address-card-height: min(9rem, 22dvh); max-height: calc(var(--address-card-height) * 2.25 + 1rem); scrollbar-gutter: stable; }
-.address-picker-card { height: var(--address-card-height); }
+.address-picker-card { min-height: var(--address-card-height); }
 input[aria-invalid="true"], select[aria-invalid="true"], textarea[aria-invalid="true"] { border-color: var(--color-error); }
 input:user-invalid, select:user-invalid, textarea:user-invalid { border-color: var(--color-error); }
 

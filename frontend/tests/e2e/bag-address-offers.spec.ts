@@ -23,7 +23,7 @@ test("bag address and offer dialogs stay bounded on mobile", async ({ page }) =>
   expect(image).toBeTruthy();
   expect(select).toBeTruthy();
   expect(select!.y + select!.height).toBeLessThanOrEqual(image!.y);
-  await expect(page.getByRole("button", { name: "Remove Amber Saree from bag" })).toHaveCSS("color", "rgb(242, 60, 36)");
+  await expect(page.getByRole("button", { name: "Remove Amber Saree from bag" })).toHaveCSS("color", "rgb(122, 31, 43)");
 
   await page.getByRole("button", { name: "Change", exact: true }).click();
   const list = page.getByRole("region", { name: "Saved addresses" });
@@ -71,8 +71,13 @@ test("bag address and offer dialogs stay bounded on mobile", async ({ page }) =>
   const addressDialog = page.getByRole("dialog", { name: "Add address", exact: true });
   await addressDialog.getByLabel("Phone number", { exact: true }).fill("9".repeat(30));
   await expect(addressDialog.getByLabel("Phone number", { exact: true })).toHaveAttribute("aria-invalid", "true");
-  await expect(addressDialog.getByText(/10 to 15 digits/)).toHaveCSS("color", "rgb(242, 60, 36)");
-  await expect(addressDialog.getByRole("button", { name: "Save Address", exact: true })).toBeDisabled();
+  await expect(addressDialog.getByText(/10 to 15 digits/)).toHaveCSS("color", "rgb(122, 31, 43)");
+  await addressDialog.getByLabel("Recipient name", { exact: true }).fill("Asha");
+  await addressDialog.getByLabel("Road / street", { exact: true }).fill("Main road");
+  await addressDialog.getByRole("button", { name: "Save address", exact: true }).click();
+  await expect(addressDialog.getByLabel("Phone number", { exact: true })).toBeFocused();
+  await expect(addressDialog.getByLabel("Recipient name", { exact: true })).toHaveAttribute("aria-invalid", "false");
+  await expect(addressDialog.getByText("Enter a six-digit pincode.")).toBeVisible();
   await addressDialog.getByLabel("Pincode", { exact: true }).fill("560001");
   await expect(addressDialog.getByLabel("State / region", { exact: true })).toHaveValue("Karnataka");
   await expect(addressDialog.getByLabel("City", { exact: true })).toHaveValue("Bangalore");

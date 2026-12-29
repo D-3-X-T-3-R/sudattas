@@ -47,14 +47,14 @@ export function CouponRow({ coupon, isToggling, onToggleStatus, onRequestDelete 
           <Button data-destructive={coupon.status === "active"} type="button" size="sm" variant="outline" disabled={isToggling} onClick={onToggleStatus}>
             {coupon.status === "active" ? "Deactivate" : "Activate"}
           </Button>
-          <button data-destructive={true}
+          <Button data-destructive={true}
             type="button"
             onClick={onRequestDelete}
             aria-label={`Delete coupon ${coupon.code}`}
-            className="rounded-md p-1.5 text-[var(--color-muted)] hover:bg-[var(--color-error)]/10 hover:text-[var(--color-error)]"
+            variant="ghost" size="icon" className="text-[var(--color-muted)] hover:bg-[var(--color-error)]/10 hover:text-[var(--color-error)]"
           >
             <Trash2 className="h-4 w-4" />
-          </button>
+          </Button>
         </div>
       </td>
     </tr>

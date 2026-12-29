@@ -24,7 +24,7 @@ export function StorePageSkeleton() {
 export function ProductPageSkeleton() {
   return <PageShell as="div"><SkeletonRegion label="Loading product">
     <Skeleton className="mb-6 h-3 w-40" /><div className="grid items-start gap-6 lg:grid-cols-2 lg:gap-12">
-      <Skeleton className="aspect-[2/3] w-full" /><div className="space-y-6">
+      <Skeleton className="pdp-photo-skeleton lg:aspect-[2/3] lg:w-full" /><div className="space-y-6">
         <Skeleton className="h-10 w-4/5" /><Skeleton className="h-6 w-28" /><Skeleton className="h-24 w-full" />
         <Skeleton className="h-12 w-full" /><Skeleton className="h-12 w-full rounded-full" />
       </div>

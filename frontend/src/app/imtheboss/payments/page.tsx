@@ -13,6 +13,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { StatusBadge } from "@/components/admin/status-badge";
 import { searchPaymentIntentsAdmin } from "@/lib/admin-payment-intents";
+import { NativeSelect } from "@/components/ui/native-select";
 
 const STATUS_OPTIONS = [
   { value: "", label: "All statuses" },
@@ -77,7 +78,7 @@ export default function AdminPaymentsPage() {
               value={orderId}
               onChange={(e) => setOrderId(e.target.value)}
               placeholder="e.g. 120"
-              className="h-10 w-32 rounded-lg text-[15px]"
+              className="w-32"
             />
           </div>
           <div>
@@ -89,25 +90,25 @@ export default function AdminPaymentsPage() {
               value={razorpayPaymentId}
               onChange={(e) => setRazorpayPaymentId(e.target.value)}
               placeholder="pay_..."
-              className="h-10 w-48 rounded-lg text-[15px]"
+              className="w-48"
             />
           </div>
           <div>
             <label htmlFor="admin-payments-status" className="mb-1.5 block text-sm font-medium text-[var(--color-muted)]">
               Status
             </label>
-            <select
+            <NativeSelect
               id="admin-payments-status"
               value={status}
               onChange={(e) => setStatus(e.target.value)}
-              className="h-10 rounded-lg border border-[var(--color-line)] bg-white px-3 text-[15px] focus:outline-none focus:ring-2 focus:ring-[var(--color-focus)]"
+              className="w-auto"
             >
               {STATUS_OPTIONS.map((opt) => (
                 <option key={opt.value} value={opt.value}>
                   {opt.label}
                 </option>
               ))}
-            </select>
+            </NativeSelect>
           </div>
           <Button type="button" size="sm" variant="outline" onClick={handleClear}>
             Clear

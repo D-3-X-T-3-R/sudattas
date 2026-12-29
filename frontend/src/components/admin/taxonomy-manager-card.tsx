@@ -47,7 +47,7 @@ function TaxonomyRow({
         <Input maxLength={128}
           value={editingName}
           onChange={(e) => setEditingName(e.target.value)}
-          className="min-w-0 flex-1 rounded-lg text-[15px]"
+          className="min-w-0 flex-1"
           autoFocus
         />
         <Button
@@ -55,7 +55,6 @@ function TaxonomyRow({
           size="sm"
           disabled={isSaving}
           onClick={onSave}
-          className="rounded-lg bg-[var(--color-accent-brown)] hover:bg-[var(--color-accent-brown)]/90"
         >
           {isSaving ? "Saving…" : "Save"}
         </Button>
@@ -69,22 +68,22 @@ function TaxonomyRow({
     <div className="flex flex-wrap items-center gap-2 p-2.5">
       <span className="min-w-0 flex-1 truncate text-[15px] text-[var(--color-ink)]">{item.name}</span>
       {actions}
-      <button
+      <Button
         type="button"
         onClick={onBeginEdit}
         aria-label={`Rename ${item.name}`}
-        className="rounded-md p-1.5 text-[var(--color-muted)] hover:bg-[var(--color-surface-soft)] hover:text-[var(--color-ink)]"
+        variant="ghost" size="icon" className="text-[var(--color-muted)] hover:bg-[var(--color-surface-soft)] hover:text-[var(--color-ink)]"
       >
         <Pencil className="h-4 w-4" />
-      </button>
-      <button data-destructive={true}
+      </Button>
+      <Button data-destructive={true}
         type="button"
         onClick={onRequestDelete}
         aria-label={`Delete ${item.name}`}
-        className="rounded-md p-1.5 text-[var(--color-muted)] hover:bg-[var(--color-error)]/10 hover:text-[var(--color-error)]"
+        variant="ghost" size="icon" className="text-[var(--color-muted)] hover:bg-[var(--color-error)]/10 hover:text-[var(--color-error)]"
       >
         <Trash2 className="h-4 w-4" />
-      </button>
+      </Button>
     </div>
   );
 }
@@ -249,7 +248,7 @@ export function TaxonomyManagerCard({
                 }
               }}
               placeholder={namePlaceholder}
-              className="h-10 max-w-[12rem] rounded-lg text-[15px]"
+              className="max-w-[12rem]"
             />
             <Button
               type="button"

@@ -52,7 +52,7 @@ html:has(.admin-root) :is(
   textarea,
   select
 ) {
-  background-color: #fff;
+  background-color: white;
   color: var(--color-ink);
 }
 
@@ -62,7 +62,7 @@ html:has(.admin-root) :is(
   textarea,
   select
 ):not([aria-invalid="true"]) {
-  border-color: #8c8271;
+  border-color: var(--admin-field-border);
 }
 
 html:has(.admin-root) :is(input, textarea, select):focus-visible {
@@ -73,7 +73,7 @@ html:has(.admin-root) :is(input, textarea, select):focus-visible {
 .admin-toast .toast-body {
   padding: 1rem;
   border: 2px solid var(--color-green);
-  background: #f0fdf4;
+  background: color-mix(in srgb, var(--color-green) 6%, white);
   box-shadow: 0 12px 36px rgb(0 0 0 / 22%);
 }
 

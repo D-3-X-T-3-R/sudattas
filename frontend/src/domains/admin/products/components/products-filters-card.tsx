@@ -3,8 +3,8 @@
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { cn } from "@/lib/utils";
 import { AdminFilterCard } from "@/components/admin/admin-cards";
+import { NativeSelect } from "@/components/ui/native-select";
 
 export interface ProductsFiltersState {
   searchName: string;
@@ -58,12 +58,9 @@ function FilterSelect({
       <label htmlFor={id} className="mb-1.5 block text-sm font-medium text-[var(--color-muted)]">
         {label}
       </label>
-      <select
+      <NativeSelect
         id={id}
-        className={cn(
-          "h-11 w-full rounded-lg border border-[var(--color-line)] bg-white px-3 text-[15px]",
-          "focus:outline-none focus:ring-2 focus:ring-[var(--color-focus)]"
-        )}
+       
         value={value}
         onChange={(e) => onChange(e.target.value)}
       >
@@ -73,7 +70,7 @@ function FilterSelect({
             {o.name}
           </option>
         ))}
-      </select>
+      </NativeSelect>
     </div>
   );
 }
@@ -168,12 +165,9 @@ export function ProductsFiltersCard({
             <label htmlFor="products-status" className="mb-1.5 block text-sm font-medium text-[var(--color-muted)]">
               Status
             </label>
-            <select
+            <NativeSelect
               id="products-status"
-              className={cn(
-                "h-11 w-full rounded-lg border border-[var(--color-line)] bg-white px-3 text-[15px]",
-                "focus:outline-none focus:ring-2 focus:ring-[var(--color-focus)]"
-              )}
+             
               value={filters.searchProductStatusId}
               onChange={(e) => set({ searchProductStatusId: e.target.value })}
             >
@@ -181,7 +175,7 @@ export function ProductsFiltersCard({
               <option value="1">Draft</option>
               <option value="2">Active</option>
               <option value="3">Archived</option>
-            </select>
+            </NativeSelect>
           </div>
 
           <FilterSelect

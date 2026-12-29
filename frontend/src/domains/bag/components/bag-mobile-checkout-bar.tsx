@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react";
 import { INR } from "@/lib/constants";
+import { Button } from "@/components/ui/button";
 
 type BagMobileCheckoutBarProps = {
   selectedSubtotal: number;
@@ -45,19 +46,19 @@ export function BagMobileCheckoutBar({
     >
       <div className="flex items-center justify-between gap-4">
         <div>
-          <p className="text-[10px] uppercase tracking-[0.18em] text-[var(--color-muted)]">Total</p>
+          <p className="text-xs uppercase tracking-[0.18em] text-[var(--color-muted)]">Total</p>
           <p className="font-sans text-base font-bold text-[var(--color-green)]">{INR.format(total)}</p>
         </div>
-        <button
+        <Button
           type="button"
           onClick={onCheckout}
           disabled={selectedCount === 0 || checkoutLoading || !visible}
           aria-busy={checkoutLoading}
           tabIndex={visible ? 0 : -1}
-          className="flex-1 rounded-md border border-[var(--color-green)] bg-[var(--color-green)] py-3 text-xs font-semibold uppercase tracking-[0.16em] text-white transition-opacity hover:bg-[var(--color-green-2)] disabled:opacity-40"
+          className="flex-1"
         >
           {checkoutLoading ? "Processing..." : `Checkout (${selectedCount})`}
-        </button>
+        </Button>
       </div>
     </div>
   );

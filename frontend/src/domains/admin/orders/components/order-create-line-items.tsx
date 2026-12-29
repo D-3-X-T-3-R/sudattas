@@ -11,6 +11,7 @@ import { Input } from "@/components/ui/input";
 import { AdminTableCard } from "@/components/admin/admin-cards";
 import { fetchProductsList } from "@/lib/admin-queries";
 import { MAX_MONEY_PAISE, RUPEES_INPUT_REGEX, paiseToRupeesInput, rupeesInputToPaise } from "@/lib/money";
+import { NativeSelect } from "@/components/ui/native-select";
 
 export interface OrderLineDraft {
   key: string;
@@ -65,7 +66,7 @@ export function OrderCreateLineItems({ lines, onAdd, onRemove }: OrderCreateLine
             setSelectedVariantId("");
           }}
           placeholder="Search products by name…"
-          className="rounded-lg text-[15px]"
+         
         />
 
         {search.trim() && (
@@ -102,10 +103,10 @@ export function OrderCreateLineItems({ lines, onAdd, onRemove }: OrderCreateLine
           <div className="flex flex-wrap items-end gap-2.5">
             <label className="text-sm text-[var(--color-muted)]">
               Size
-              <select
+              <NativeSelect
                 value={selectedVariantId}
                 onChange={(e) => setSelectedVariantId(e.target.value)}
-                className="mt-1 block h-10 min-w-[10rem] rounded-lg border border-[var(--color-line)] bg-white px-3 text-[15px] text-[var(--color-ink)] focus:outline-none focus:ring-2 focus:ring-[var(--color-focus)]"
+                className="w-auto mt-1 block min-w-[10rem]"
               >
                 <option value="">Select…</option>
                 {variantOptions.map((v) => (
@@ -113,7 +114,7 @@ export function OrderCreateLineItems({ lines, onAdd, onRemove }: OrderCreateLine
                     {v.sizeName || "Free Size"} {v.quantity <= 0 ? "(out of stock)" : `(${v.quantity} in stock)`}
                   </option>
                 ))}
-              </select>
+              </NativeSelect>
             </label>
             <label className="text-sm text-[var(--color-muted)]">
               Qty
@@ -121,7 +122,7 @@ export function OrderCreateLineItems({ lines, onAdd, onRemove }: OrderCreateLine
                 type="number" min={1} max={Math.min(999, stock)} step={1} required inputMode="numeric"
                 value={quantity}
                 onChange={(e) => setQuantity(e.target.value)}
-                className="mt-1 h-10 w-20 rounded-lg text-[15px]"
+                className="mt-1 w-20"
               />
             </label>
             <label className="text-sm text-[var(--color-muted)]">
@@ -130,7 +131,7 @@ export function OrderCreateLineItems({ lines, onAdd, onRemove }: OrderCreateLine
                 inputMode="decimal" required
                 value={unitPriceInput}
                 onChange={(e) => setUnitPriceInput(e.target.value)}
-                className="mt-1 h-10 w-32 rounded-lg text-[15px]"
+                className="mt-1 w-32"
               />
             </label>
             <Button
@@ -189,14 +190,14 @@ export function OrderCreateLineItems({ lines, onAdd, onRemove }: OrderCreateLine
                     <AdminAmount paise={(Number(l.unitPricePaise) || 0) * (Number(l.quantity) || 0)} />
                   </td>
                   <td className="py-2.5 text-right">
-                    <button data-destructive={true}
+                    <Button data-destructive={true}
                       type="button"
                       onClick={() => onRemove(l.key)}
                       aria-label={`Remove ${l.productName} (${l.sizeName})`}
-                      className="rounded-md p-1.5 text-[var(--color-muted)] hover:bg-[var(--color-error)]/10 hover:text-[var(--color-error)]"
+                      variant="ghost" size="icon" className="text-[var(--color-muted)] hover:bg-[var(--color-error)]/10 hover:text-[var(--color-error)]"
                     >
                       <Trash2 className="h-4 w-4" />
-                    </button>
+                    </Button>
                   </td>
                 </tr>
               ))}

@@ -94,7 +94,7 @@ function ImagesToolbar({
         type="button"
         data-product-photo-picker
         variant="outline"
-        className="rounded-full border-[var(--color-line)] px-5"
+        className="border-[var(--color-line)]"
         onClick={() => fileInputRef.current?.click()}
       >
         Choose photos…
@@ -144,17 +144,17 @@ function ExistingOrNewImageGrid({
             {item.type === "existing" ? (
               (() => {
                 const src = getImageUrlWithCacheBuster(item.image, productImagesLoadKey);
-                return src ? <img src={src} alt="" className="h-full w-full object-cover" /> : <div className="flex h-full w-full items-center justify-center bg-[var(--color-line)]/30 text-[10px] text-[var(--color-muted)]">No image</div>;
+                return src ? <img src={src} alt="" className="h-full w-full object-cover" /> : <div className="flex h-full w-full items-center justify-center bg-[var(--color-line)]/30 text-xs text-[var(--color-muted)]">No image</div>;
               })()
             ) : (
               <img src={item.previewUrl} alt="" className="h-full w-full object-cover" />
             )}
-            <span className="absolute bottom-0 left-0 right-0 bg-black/50 px-1 py-0.5 text-[10px] text-white">{item.type === "existing" ? "Existing" : "New"}</span>
+            <span className="absolute bottom-0 left-0 right-0 bg-black/50 px-1 py-0.5 text-xs text-white">{item.type === "existing" ? "Existing" : "New"}</span>
             {editingProductId && (
               <button data-destructive={true}
                 type="button"
                 aria-label="Remove image (saved when you click Update product)"
-                className="absolute right-1 top-1 flex h-8 w-8 items-center justify-center rounded-full bg-[var(--color-error)]/90 text-white hover:bg-[var(--color-error)]"
+                className="absolute right-1 top-1 flex h-8 w-8 items-center justify-center rounded-[var(--radius-control)] after:absolute after:-inset-1.5 bg-[var(--color-error)]/90 text-white hover:bg-[var(--color-error)]"
                 onClick={() => {
                   setOrderedProductImages((prev) => (prev ? prev.filter((_, i) => i !== idx) : prev));
                   setImageMessage("Image will be removed when you click Update product.");
@@ -176,13 +176,13 @@ function ExistingOrNewImageGrid({
           key={`existing-${idx}-${img.imageId ?? img.url ?? img.thumbnailUrl ?? ""}`}
           className="relative aspect-[2/3] w-28 shrink-0 overflow-hidden rounded-lg border border-[var(--color-line)] bg-[var(--color-ivory)]"
         >
-          {getImageUrlWithCacheBuster(img, productImagesLoadKey) ? <img src={getImageUrlWithCacheBuster(img, productImagesLoadKey)} alt="" className="h-full w-full object-cover" /> : <div className="flex h-full w-full items-center justify-center bg-[var(--color-line)]/30 text-[10px] text-[var(--color-muted)]">No image</div>}
-          {editingProductId && <span className="absolute bottom-0 left-0 right-0 bg-black/50 px-1 py-0.5 text-[10px] text-white">Existing</span>}
+          {getImageUrlWithCacheBuster(img, productImagesLoadKey) ? <img src={getImageUrlWithCacheBuster(img, productImagesLoadKey)} alt="" className="h-full w-full object-cover" /> : <div className="flex h-full w-full items-center justify-center bg-[var(--color-line)]/30 text-xs text-[var(--color-muted)]">No image</div>}
+          {editingProductId && <span className="absolute bottom-0 left-0 right-0 bg-black/50 px-1 py-0.5 text-xs text-white">Existing</span>}
           {editingProductId && (
             <button data-destructive={true}
               type="button"
               aria-label="Remove image (saved when you click Update product)"
-              className="absolute right-1 top-1 flex h-8 w-8 items-center justify-center rounded-full bg-[var(--color-error)]/90 text-white hover:bg-[var(--color-error)]"
+              className="absolute right-1 top-1 flex h-8 w-8 items-center justify-center rounded-[var(--radius-control)] after:absolute after:-inset-1.5 bg-[var(--color-error)]/90 text-white hover:bg-[var(--color-error)]"
               onClick={() => {
                 const toRemove = img;
                 setExistingProductImages((prev) => {
@@ -200,7 +200,7 @@ function ExistingOrNewImageGrid({
             <button
               type="button"
               aria-label="Move this image to a different product"
-              className="absolute left-1 top-1 flex h-8 w-8 items-center justify-center rounded-full bg-black/60 text-white hover:bg-black/80"
+              className="absolute left-1 top-1 flex h-8 w-8 items-center justify-center rounded-[var(--radius-control)] after:absolute after:-inset-1.5 bg-black/60 text-white hover:bg-black/80"
               onClick={() => onRequestMoveImage(img)}
             >
               <FolderInput className="h-3.5 w-3.5" />
@@ -211,11 +211,11 @@ function ExistingOrNewImageGrid({
       {imagePreviews.map((url, idx) => (
         <div key={`new-${idx}-${url}`} className="relative aspect-[2/3] w-28 shrink-0 overflow-hidden rounded-lg border border-dashed border-[var(--color-line)] bg-[var(--color-ivory)]">
           <img src={url} alt="" className="h-full w-full object-cover" />
-          <span className="absolute bottom-0 left-0 right-0 bg-black/50 px-1 py-0.5 text-[10px] text-white">New</span>
+          <span className="absolute bottom-0 left-0 right-0 bg-black/50 px-1 py-0.5 text-xs text-white">New</span>
           <button data-destructive={true}
             type="button"
             aria-label="Remove image"
-            className="absolute right-1 top-1 flex h-8 w-8 items-center justify-center rounded-full bg-[var(--color-error)]/90 text-white hover:bg-[var(--color-error)]"
+            className="absolute right-1 top-1 flex h-8 w-8 items-center justify-center rounded-[var(--radius-control)] after:absolute after:-inset-1.5 bg-[var(--color-error)]/90 text-white hover:bg-[var(--color-error)]"
             onClick={() => {
               setImageFiles((prev) => prev.filter((_, i) => i !== idx));
               setImageError("");
@@ -288,7 +288,7 @@ export function ProductImagesSection(props: ProductImagesSectionProps) {
                 <Button
                   type="button"
                   variant="outline"
-                  className="h-9 rounded-full border-[var(--color-line)] px-4 text-sm"
+                  className="border-[var(--color-line)] text-sm"
                   onClick={() => {
                     const list = orderedProductImages ?? [
                       ...existingProductImages.map((image) => ({ type: "existing" as const, image })),

@@ -66,7 +66,7 @@ export function MoveImageDialog({
             setSelectedId("");
           }}
           placeholder="Search products by name…"
-          className="mt-3 rounded-lg text-[15px]"
+          className="mt-3"
           autoFocus
         />
 

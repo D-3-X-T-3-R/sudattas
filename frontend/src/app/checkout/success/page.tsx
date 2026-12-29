@@ -4,6 +4,7 @@ import { Check, Clock3, ShieldAlert } from "lucide-react";
 import { StatusTimeline, type TimelineStep } from "@/components/status-timeline";
 import { TrustStrip } from "@/components/trust-strip";
 import { PageShell } from "@/components/ui/page-shell";
+import { Button } from "@/components/ui/button";
 
 type SuccessVariant = "paid" | "pending" | "needs_review" | "cod";
 
@@ -98,7 +99,7 @@ export default async function CheckoutSuccessPage({
             <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full border border-[var(--color-green)] bg-[var(--color-green)] text-white">
               <Icon className="h-6 w-6" />
             </div>
-            <p className="mt-4 text-center text-[10px] font-semibold uppercase tracking-[0.2em] text-[var(--color-muted)]">
+            <p className="mt-4 text-center text-xs font-semibold uppercase tracking-[0.2em] text-[var(--color-muted)]">
               {badgeByVariant[variant]}
             </p>
             <h1 className="mt-2 text-center font-display text-[2rem] leading-[1.2] text-[var(--color-ink)] lg:text-[2.4rem]">
@@ -110,7 +111,7 @@ export default async function CheckoutSuccessPage({
 
             {orderId ? (
               <div className="mx-auto mt-5 max-w-sm rounded-md border border-[var(--color-line)] bg-[var(--color-surface-soft)] px-4 py-3 text-center">
-                <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-[var(--color-muted)]">Order ID</p>
+                <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[var(--color-muted)]">Order ID</p>
                 <p className="mt-1 font-mono text-sm text-[var(--color-ink)]">{orderId}</p>
               </div>
             ) : null}
@@ -120,37 +121,41 @@ export default async function CheckoutSuccessPage({
             </div>
 
             <div className="mt-6 grid gap-2 lg:grid-cols-2">
-              <Link
-                href="/profile"
-                data-button-press
-                className="inline-flex h-11 items-center justify-center rounded-md border border-[var(--color-green)] bg-[var(--color-green)] px-5 text-[11px] font-semibold uppercase tracking-[0.16em] text-white"
-              >
-                View Orders
-              </Link>
-              <Link
-                href="/"
-                data-button-press
-                className="inline-flex h-11 items-center justify-center rounded-md border border-[var(--color-line)] bg-white px-5 text-[11px] font-semibold uppercase tracking-[0.16em] text-[var(--color-ink)]"
-              >
-                Continue Shopping
-              </Link>
-              <Link
-                href="/contact"
-                data-button-press
-                className="inline-flex h-11 items-center justify-center rounded-md border border-[var(--color-gold)] bg-[var(--color-surface-soft)] px-5 text-[11px] font-semibold uppercase tracking-[0.16em] text-[var(--color-green)]"
-              >
-                Contact Support
-              </Link>
-              {orderId && invoiceAvailable ? (
+              <Button asChild>
                 <Link
-                  href={`/api/account/orders/${encodeURIComponent(orderId)}/invoice`}
+                  href="/profile"
                   data-button-press
-                  className="inline-flex h-11 items-center justify-center rounded-md border border-[var(--color-line)] bg-white px-5 text-[11px] font-semibold uppercase tracking-[0.16em] text-[var(--color-ink)]"
                 >
-                  Download Invoice
+                  View Orders
                 </Link>
+              </Button>
+              <Button asChild variant="outline">
+                <Link
+                  href="/"
+                  data-button-press
+                >
+                  Continue Shopping
+                </Link>
+              </Button>
+              <Button asChild variant="outline">
+                <Link
+                  href="/contact"
+                  data-button-press
+                >
+                  Contact Support
+                </Link>
+              </Button>
+              {orderId && invoiceAvailable ? (
+                <Button asChild variant="outline">
+                  <Link
+                    href={`/api/account/orders/${encodeURIComponent(orderId)}/invoice`}
+                    data-button-press
+                  >
+                    Download Invoice
+                  </Link>
+                </Button>
               ) : (
-                <p className="inline-flex h-11 items-center justify-center rounded-md border border-[var(--color-line)] bg-[var(--color-surface-soft)] px-5 text-[10px] font-semibold uppercase tracking-[0.14em] text-[var(--color-muted)]">
+                <p className="inline-flex h-11 items-center justify-center rounded-md border border-[var(--color-line)] bg-[var(--color-surface-soft)] px-5 text-xs font-semibold uppercase tracking-[0.14em] text-[var(--color-muted)]">
                   Invoice will be available after confirmation.
                 </p>
               )}
@@ -158,7 +163,7 @@ export default async function CheckoutSuccessPage({
           </article>
 
           <aside className="rounded-lg border border-[var(--color-line)] bg-[var(--color-surface)] p-5 shadow-[var(--shadow-subtle)] lg:p-6">
-            <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[var(--color-muted)]">Order Status</p>
+            <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[var(--color-muted)]">Order Status</p>
             <div className="mt-4">
               <StatusTimeline steps={timeline} />
             </div>

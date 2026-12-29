@@ -76,7 +76,7 @@ export function BagSizeDropdown({
         onClick={handleToggle}
         className="relative inline-flex min-h-11 w-fit max-w-full items-center gap-1.5 rounded-md border border-[var(--color-line)] bg-[var(--color-surface-soft)] pl-3 pr-8 text-left transition-shadow hover:shadow-sm"
       >
-        <span className="shrink-0 text-[10px] font-medium uppercase leading-none tracking-[0.14em] text-[var(--color-muted)]">
+        <span className="shrink-0 text-xs font-medium uppercase leading-none tracking-[0.14em] text-[var(--color-muted)]">
           Size:
         </span>
         <span className="shrink-0 text-sm font-bold leading-none tracking-tight text-[var(--color-ink)]">

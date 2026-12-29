@@ -1,13 +1,13 @@
 "use client";
 
-import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useReducedMotion } from "framer-motion";
 import { useSession } from "next-auth/react";
 import { useToast } from "@/components/ui/toast";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
-import { PhoneNumberInput } from "@/components/phone-number-input";
-import { AddressLocationFields } from "@/components/address-location-fields";
+import { AddressForm, EMPTY_ADDRESS, parseAddressForm } from "@/components/address-form";
+import type { AddressFormState } from "@/domains/profile/types";
 import { SlidingTabIndicator } from "@/components/ui/sliding-tab-indicator";
 import { SectionHeader } from "@/components/ui/page-shell";
 import { cn } from "@/lib/utils";
@@ -15,7 +15,6 @@ import { useStorefront } from "@/context/storefront-context";
 import { useStorefrontLogin } from "@/context/storefront-login-context";
 import { getGuestSessionId } from "@/lib/session";
 import { fetchApiEnvelope } from "@/lib/api-envelope";
-import { addressInputSchema } from "@/lib/validation-schemas";
 import { BagEmptyState } from "@/domains/bag/components/bag-empty-state";
 import { BagContent } from "@/domains/bag/components/bag-content";
 import { BagMobileCheckoutBar } from "@/domains/bag/components/bag-mobile-checkout-bar";
@@ -25,6 +24,8 @@ import { useCouponFlow } from "@/domains/bag/hooks/use-coupon-flow";
 import { useShippingEstimate } from "@/domains/bag/hooks/use-shipping-estimate";
 import { BagSkeleton } from "@/components/page-skeletons";
 import { RowsSkeleton } from "@/components/ui/skeleton";
+import { Button } from "@/components/ui/button";
+import { CheckIcon } from "@/domains/bag/components/bag-shared";
 
 type CatalogSize = { sizeId: string; sizeName: string };
 
@@ -39,17 +40,6 @@ type ShippingAddressRow = {
   postalCode: string;
   road?: string | null;
   apartmentNoOrName?: string | null;
-};
-
-type AddressFormState = {
-  recipientName: string;
-  phoneNumber: string;
-  country: string;
-  stateRegion: string;
-  city: string;
-  postalCode: string;
-  road: string;
-  apartmentNoOrName: string;
 };
 
 function AddressBlock({ address, className }: { address: ShippingAddressRow | null; className?: string }) {
@@ -107,20 +97,9 @@ export default function BagPage() {
   const [addAddressOpen, setAddAddressOpen] = useState(false);
   const [savingAddress, setSavingAddress] = useState(false);
   const [addressError, setAddressError] = useState<string | null>(null);
-  const addressErrorId = useId();
   const addAddressTriggerRef = useRef<HTMLElement | null>(null);
-  const addAddressFirstInputRef = useRef<HTMLInputElement | null>(null);
   const orderSummaryRef = useRef<HTMLDivElement | null>(null);
-  const [newAddress, setNewAddress] = useState<AddressFormState>({
-    recipientName: "",
-    phoneNumber: "",
-    country: "India",
-    stateRegion: "",
-    city: "",
-    postalCode: "",
-    road: "",
-    apartmentNoOrName: "",
-  });
+  const [newAddress, setNewAddress] = useState<AddressFormState>(EMPTY_ADDRESS);
 
   const [checkoutRevalidating, setCheckoutRevalidating] = useState(false);
 
@@ -246,57 +225,20 @@ export default function BagPage() {
 
   const allSelected = cartLines.length > 0 && selectedLineIds.size === cartLines.length;
 
-  const addressValid = useMemo(
-    () =>
-      addressInputSchema.safeParse({
-        recipientName: newAddress.recipientName.trim() || null,
-        phoneNumber: newAddress.phoneNumber.trim() || null,
-        country: newAddress.country.trim(),
-        stateRegion: newAddress.stateRegion.trim(),
-        city: newAddress.city.trim(),
-        postalCode: newAddress.postalCode.replace(/\D/g, "").slice(0, 6),
-        road: newAddress.road.trim(),
-        apartmentNoOrName: newAddress.apartmentNoOrName.trim() || null,
-      }).success,
-    [newAddress]
-  );
-
   const handleSaveAddress = async () => {
-    if (!addressValid) {
-      setAddressError("Please enter all required address details correctly.");
-      return;
-    }
-    if (savingAddress) return;
+    const parsed = parseAddressForm(newAddress);
+    if (!parsed.success || savingAddress) return;
     setAddressError(null);
     setSavingAddress(true);
     try {
-      const payload = {
-        recipientName: newAddress.recipientName.trim() || null,
-        phoneNumber: newAddress.phoneNumber.trim() || null,
-        country: newAddress.country.trim(),
-        stateRegion: newAddress.stateRegion.trim(),
-        city: newAddress.city.trim(),
-        postalCode: newAddress.postalCode.replace(/\D/g, "").slice(0, 6),
-        road: newAddress.road.trim(),
-        apartmentNoOrName: newAddress.apartmentNoOrName.trim() || null,
-        isDefault: addresses.length === 0,
-      };
+      const payload = { ...parsed.data, isDefault: addresses.length === 0 };
       const created = await fetchApiEnvelope<ShippingAddressRow>("/api/account/addresses", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ input: payload }),
       });
       closeAddAddressDialog();
-      setNewAddress({
-        recipientName: "",
-        phoneNumber: "",
-        country: "India",
-        stateRegion: "",
-        city: "",
-        postalCode: "",
-        road: "",
-        apartmentNoOrName: "",
-      });
+      setNewAddress(EMPTY_ADDRESS);
       await loadAddresses();
       if (created?.shippingAddressId) {
         setSelectedAddressId(created.shippingAddressId);
@@ -412,7 +354,7 @@ export default function BagPage() {
             <div className="mt-6 grid grid-cols-[minmax(0,1fr)] items-start gap-6 lg:grid-cols-[minmax(0,1fr)_400px]">
               <div className="min-w-0 space-y-4">
                 <section className="rounded-lg border border-[var(--color-line)] bg-[var(--color-surface)] p-4 shadow-[var(--shadow-subtle)] lg:p-6">
-                  <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[var(--color-muted)]">
+                  <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[var(--color-muted)]">
                     Delivery & Payment
                   </p>
 
@@ -433,7 +375,7 @@ export default function BagPage() {
                       </div>
                       </>}
                     </div>
-                    <div className="flex shrink-0 items-center gap-3 text-[11px] font-semibold uppercase tracking-[0.14em]">
+                    <div className="flex shrink-0 items-center gap-3 text-xs font-semibold uppercase tracking-[0.14em]">
                       {status === "authenticated" ? (
                         <>
                           <button
@@ -467,7 +409,7 @@ export default function BagPage() {
                   </div>
 
                   <div className="mt-4">
-                    <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-[var(--color-muted)]">
+                    <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[var(--color-muted)]">
                       Payment Mode
                     </p>
                     <div className="relative mt-2 inline-flex w-full gap-1 rounded-full border border-[var(--color-line)] bg-[var(--color-surface-soft)] p-1 lg:w-auto">
@@ -477,7 +419,7 @@ export default function BagPage() {
                         data-tab-id="prepaid" onClick={() => setPaymentMode("prepaid")}
                         aria-pressed={paymentMode === "prepaid"}
                         className={cn(
-                          "relative z-10 min-h-11 flex-1 rounded-full px-4 py-2 text-[11px] font-semibold uppercase tracking-[0.14em] transition-colors disabled:opacity-50 lg:flex-none",
+                          "relative z-10 min-h-11 flex-1 rounded-full px-4 py-2 text-xs font-semibold uppercase tracking-[0.14em] transition-colors disabled:opacity-50 lg:flex-none",
                           paymentMode === "prepaid"
                             ? "text-white"
                             : "text-[var(--color-muted)] hover:text-[var(--color-ink)]"
@@ -491,7 +433,7 @@ export default function BagPage() {
                         data-tab-id="cod" onClick={() => setPaymentMode("cod")}
                         aria-pressed={paymentMode === "cod"}
                         className={cn(
-                          "relative z-10 min-h-11 flex-1 rounded-full px-4 py-2 text-[11px] font-semibold uppercase tracking-[0.14em] transition-colors disabled:opacity-50 lg:flex-none",
+                          "relative z-10 min-h-11 flex-1 rounded-full px-4 py-2 text-xs font-semibold uppercase tracking-[0.14em] transition-colors disabled:opacity-50 lg:flex-none",
                           paymentMode === "cod"
                             ? "text-white"
                             : "text-[var(--color-muted)] hover:text-[var(--color-ink)]"
@@ -578,20 +520,20 @@ export default function BagPage() {
 
       <Dialog open={addressPickerOpen} onOpenChange={setAddressPickerOpen}>
         <DialogContent title="Choose address" className="max-w-xl" footer={
-            <button
+            <Button
               type="button"
               onClick={(event) => {
                 setAddressPickerOpen(false);
                 openAddAddressDialog(event.currentTarget);
               }}
-              className="mt-2 rounded-md border border-[var(--color-gold)] bg-[var(--color-surface-soft)] px-4 py-2 text-xs font-semibold uppercase tracking-[0.14em] text-[var(--color-green)]"
+              variant="outline"
             >
               Add new address
-            </button>
+            </Button>
         }>
           <div className="address-picker-scroll space-y-2 overflow-y-auto overscroll-contain touch-pan-y snap-y snap-mandatory" role="region" aria-label="Saved addresses" tabIndex={0}>
             {addressesLoading ? <RowsSkeleton label="Loading addresses" rows={3} /> : addresses.length === 0 ? (
-              <p className="text-sm text-[#615A50]">No saved addresses yet.</p>
+              <p className="text-sm text-[var(--color-muted)]">No saved addresses yet.</p>
             ) : (
               addresses.map((a) => (
                 <button
@@ -606,11 +548,19 @@ export default function BagPage() {
                         void loadAddresses();
                       });
                   }}
-                  className={`address-picker-card w-full shrink-0 snap-start overflow-y-auto rounded-xl border p-3 text-left ${
-                    selectedAddressId === a.shippingAddressId ? "border-[var(--color-green)] bg-[var(--color-green)]/[0.06]" : "border-[var(--color-green)]/10 bg-white"
-                  }`}
+                  aria-pressed={selectedAddressId === a.shippingAddressId}
+                  className={cn(
+                    "address-picker-card flex w-full shrink-0 snap-start items-start justify-between gap-3 rounded-[var(--radius-panel)] border p-4 text-left",
+                    selectedAddressId === a.shippingAddressId ? "border-[var(--color-green)] bg-[var(--color-green)]/[0.06]" : "border-[var(--color-line)] bg-[var(--color-surface)] hover:border-[var(--color-gold)]"
+                  )}
                 >
-                  <AddressBlock address={a} />
+                  <AddressBlock address={a} className="min-w-0 break-words" />
+                  {selectedAddressId === a.shippingAddressId ? (
+                    <span className="inline-flex shrink-0 items-center gap-1 text-xs font-semibold text-[var(--color-green)]">
+                      <CheckIcon className="h-3.5 w-3.5" />
+                      Selected
+                    </span>
+                  ) : null}
                 </button>
               ))
             )}
@@ -630,107 +580,22 @@ export default function BagPage() {
         }}
       >
         <DialogContent
-          title="Add new address"
+          title="Add address"
           className="max-w-xl"
           onOpenAutoFocus={(event) => {
             event.preventDefault();
-            addAddressFirstInputRef.current?.focus();
+            document.getElementById("bag-address-recipient-name")?.focus();
           }}
         >
-          <form
-            onSubmit={(event) => {
-              event.preventDefault();
-              void handleSaveAddress();
-            }}
-          >
-            <div className="grid gap-3 lg:grid-cols-2">
-              <div className="lg:col-span-2">
-                <label htmlFor="bag-address-recipient-name" className="mb-1 block text-xs font-medium text-[#615A50]">
-                  Full name
-                </label>
-                <input
-                  ref={addAddressFirstInputRef}
-                  id="bag-address-recipient-name" required maxLength={255}
-                  value={newAddress.recipientName}
-                  onChange={(e) => setNewAddress((p) => ({ ...p, recipientName: e.target.value }))}
-                  placeholder="Recipient name"
-                  autoComplete="name"
-                  aria-invalid={Boolean(addressError) && !newAddress.recipientName.trim()}
-                  aria-describedby={addressError ? addressErrorId : undefined}
-                  className="h-10 w-full rounded-lg border border-[var(--color-green)]/20 px-3 text-sm"
-                />
-              </div>
-              <div className="lg:col-span-2">
-                <label htmlFor="bag-address-phone" className="mb-1 block text-xs font-medium text-[#615A50]">
-                  Phone
-                </label>
-                <PhoneNumberInput
-                  id="bag-address-phone" maxLength={20}
-                  value={newAddress.phoneNumber}
-                  onChange={(e) => setNewAddress((p) => ({ ...p, phoneNumber: e.target.value.replace(/[^0-9+()\s-]/g, "").slice(0, 20) }))}
-                  placeholder="Phone number"
-                  autoComplete="tel"
-                  inputMode="tel"
-                  aria-invalid={Boolean(addressError) && !newAddress.phoneNumber.trim()}
-                  aria-describedby={addressError ? addressErrorId : undefined}
-                  className="h-10 w-full rounded-lg border border-[var(--color-green)]/20 px-3 text-sm"
-                />
-              </div>
-              <div className="lg:col-span-2">
-                <label htmlFor="bag-address-line1" className="mb-1 block text-xs font-medium text-[#615A50]">
-                  Address line
-                </label>
-                <input
-                  id="bag-address-line1" required maxLength={500}
-                  value={newAddress.road}
-                  onChange={(e) => setNewAddress((p) => ({ ...p, road: e.target.value }))}
-                  placeholder="Road / street"
-                  autoComplete="address-line1"
-                  aria-invalid={Boolean(addressError) && !newAddress.road.trim()}
-                  aria-describedby={addressError ? addressErrorId : undefined}
-                  className="h-10 w-full rounded-lg border border-[var(--color-green)]/20 px-3 text-sm"
-                />
-              </div>
-              <div className="lg:col-span-2">
-                <label htmlFor="bag-address-line2" className="mb-1 block text-xs font-medium text-[#615A50]">
-                  Apartment / house (optional)
-                </label>
-                <input
-                  id="bag-address-line2" maxLength={500}
-                  value={newAddress.apartmentNoOrName}
-                  onChange={(e) => setNewAddress((p) => ({ ...p, apartmentNoOrName: e.target.value }))}
-                  placeholder="Apartment / house (optional)"
-                  autoComplete="address-line2"
-                  className="h-10 w-full rounded-lg border border-[var(--color-green)]/20 px-3 text-sm"
-                />
-              </div>
-              <AddressLocationFields value={newAddress} onChange={setNewAddress} idPrefix="bag-address" />
-            </div>
-            <p
-              id={addressErrorId}
-              className={addressError ? "mt-3 text-sm text-[var(--color-error)]" : "sr-only"}
-              role="alert"
-              aria-live="assertive"
-            >
-              {addressError ?? ""}
-            </p>
-            <div className="mt-4 flex gap-2">
-              <button
-                type="submit"
-                disabled={savingAddress}
-                className="rounded-md border border-[var(--color-green)] bg-[var(--color-green)] px-5 py-2 text-xs font-semibold uppercase tracking-[0.14em] text-white disabled:opacity-50"
-              >
-                {savingAddress ? "Saving..." : "Save address"}
-              </button>
-              <button
-                type="button"
-                onClick={closeAddAddressDialog}
-                className="rounded-md border border-[var(--color-line)] px-5 py-2 text-xs font-semibold uppercase tracking-[0.14em] text-[var(--color-ink)]"
-              >
-                Cancel
-              </button>
-            </div>
-          </form>
+          <AddressForm
+            idPrefix="bag-address"
+            value={newAddress}
+            onChange={setNewAddress}
+            error={addressError}
+            saving={savingAddress}
+            onSubmit={() => void handleSaveAddress()}
+            onCancel={closeAddAddressDialog}
+          />
         </DialogContent>
       </Dialog>
     </div>

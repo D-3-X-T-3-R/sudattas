@@ -38,7 +38,7 @@ export function ShopSection({
             <button
               type="button"
               onClick={onViewAll}
-              className="inline-flex min-h-11 items-center text-[11px] font-semibold uppercase tracking-[0.16em] text-[var(--color-green)] hover:text-[var(--color-gold-text)]"
+              className="inline-flex min-h-11 items-center text-xs font-semibold uppercase tracking-[0.16em] text-[var(--color-green)] hover:text-[var(--color-gold-text)]"
             >
               View All
             </button>
@@ -61,7 +61,7 @@ export function ShopSection({
       </ResponsiveCardRow>
 
       <div className="mt-8 flex justify-center">
-        <Button variant="outline" className="rounded-full px-8" onClick={onViewAll}>
+        <Button variant="outline" onClick={onViewAll}>
           Shop the Collection
         </Button>
       </div>

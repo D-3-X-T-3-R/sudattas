@@ -50,7 +50,7 @@ const DialogContent = React.forwardRef<
       ref={ref}
       {...(!hasDescription ? { "aria-describedby": undefined } : {})}
       className={cn(
-        "fixed left-1/2 top-1/2 z-50 flex max-h-[calc(100dvh-2rem)] w-[92vw] max-w-4xl -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-lg border border-[var(--color-line)] bg-[var(--color-surface)] shadow-[var(--shadow-soft)] focus:outline-none",
+        "fixed left-1/2 top-1/2 z-50 flex max-h-[calc(100dvh-2rem)] w-[92vw] max-w-4xl -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-[var(--radius-panel)] border border-[var(--color-line)] bg-[var(--color-surface)] shadow-[var(--shadow-soft)] focus:outline-none",
         className
       )}
       {...props}
@@ -60,7 +60,7 @@ const DialogContent = React.forwardRef<
           {title ? (
             <DialogPrimitive.Title
               className={cn(
-                "text-[11px] font-semibold uppercase tracking-[0.2em] text-[var(--color-muted)]",
+                "text-xs font-semibold uppercase tracking-[0.2em] text-[var(--color-muted)]",
                 titleClassName
               )}
             >

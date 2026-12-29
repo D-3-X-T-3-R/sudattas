@@ -3,9 +3,9 @@
 import { Button } from "@/components/ui/button";
 import { useState } from "react";
 import { Input } from "@/components/ui/input";
-import { cn } from "@/lib/utils";
 import { Download } from "lucide-react";
 import { AdminFilterCard } from "@/components/admin/admin-cards";
+import { NativeSelect } from "@/components/ui/native-select";
 
 type CustomersFiltersCardProps = {
   searchQuery: string;
@@ -79,12 +79,9 @@ export function CustomersFiltersCard({
           <label htmlFor="customers-auth" className="mb-1.5 block text-sm font-medium text-[var(--color-muted)]">
             Signed in with
           </label>
-          <select
+          <NativeSelect
             id="customers-auth"
-            className={cn(
-              "h-11 min-w-[9rem] rounded-lg border border-[var(--color-line)] bg-white px-3 text-[15px]",
-              "focus:outline-none focus:ring-2 focus:ring-[var(--color-focus)]"
-            )}
+            className="w-auto min-w-[9rem]"
             value={filterAuth}
             onChange={(e) => {
               setFilterAuth(e.target.value);
@@ -93,19 +90,16 @@ export function CustomersFiltersCard({
             <option value="">All</option>
             <option value="email">Email</option>
             <option value="google">Google</option>
-          </select>
+          </NativeSelect>
         </div>
 
         <div>
           <label htmlFor="customers-page-size" className="mb-1.5 block text-sm font-medium text-[var(--color-muted)]">
             Per page
           </label>
-          <select
+          <NativeSelect
             id="customers-page-size"
-            className={cn(
-              "h-11 min-w-[6.5rem] rounded-lg border border-[var(--color-line)] bg-white px-3 text-[15px]",
-              "focus:outline-none focus:ring-2 focus:ring-[var(--color-focus)]"
-            )}
+            className="w-auto min-w-[6.5rem]"
             value={String(pageSize)}
             onChange={(e) => {
               setPageSize(Number(e.target.value));
@@ -114,7 +108,7 @@ export function CustomersFiltersCard({
             <option value="20">20</option>
             <option value="50">50</option>
             <option value="100">100</option>
-          </select>
+          </NativeSelect>
         </div>
 
       </div>

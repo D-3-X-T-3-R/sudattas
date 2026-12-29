@@ -44,11 +44,11 @@ export function TrustStrip({
             <li key={item.title} className="flex min-w-0 items-start justify-center text-center lg:justify-start lg:gap-2.5 lg:text-left">
               <Icon className="mt-0.5 hidden h-4 w-4 shrink-0 text-[var(--color-gold)] lg:block" strokeWidth={1.75} />
               <span className="min-w-0">
-                <span className="flex flex-wrap items-center justify-center gap-1 text-[clamp(0.6875rem,calc(0.6rem_+_0.3vw),0.8125rem)] font-semibold uppercase text-[var(--color-ink)] lg:block lg:tracking-[0.16em]">
+                <span className="flex flex-wrap items-center justify-center gap-1 text-[clamp(0.75rem,calc(0.6rem_+_0.3vw),0.8125rem)] font-semibold uppercase text-[var(--color-ink)] lg:block lg:tracking-[0.16em]">
                   <Icon aria-hidden="true" className="h-2.5 w-2.5 shrink-0 text-[var(--color-gold)] lg:hidden" strokeWidth={1.75} />
                   {item.title}
                 </span>
-                <span className="mt-1 block whitespace-normal text-[clamp(0.6875rem,calc(0.6rem_+_0.3vw),0.8125rem)] leading-relaxed text-[var(--color-muted)]">{item.detail}</span>
+                <span className="mt-1 block whitespace-normal text-[clamp(0.75rem,calc(0.6rem_+_0.3vw),0.8125rem)] leading-relaxed text-[var(--color-muted)]">{item.detail}</span>
               </span>
             </li>
           );

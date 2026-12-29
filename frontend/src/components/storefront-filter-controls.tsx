@@ -15,7 +15,7 @@ function FilterGroupShell({
 }) {
   return (
     <section className="border-t border-[var(--color-line)] pt-4 first:border-t-0 first:pt-0">
-      <h2 className="text-[10px] font-semibold uppercase tracking-[0.18em] text-[var(--color-muted)]">
+      <h2 className="text-xs font-semibold uppercase tracking-[0.18em] text-[var(--color-muted)]">
         {title}
       </h2>
       {children}

@@ -23,6 +23,8 @@ import { useToast } from "@/components/ui/toast";
 import { CatalogSectionSkeleton } from "@/components/page-skeletons";
 import { FormSkeleton, Skeleton, SkeletonRegion } from "@/components/ui/skeleton";
 import { finishProductReturnTransition, navigateToProductWithTransition } from "@/lib/product-page-transition";
+import { Button } from "@/components/ui/button";
+import { X } from "lucide-react";
 
 const StorySection = dynamic(() => import("@/components/story-section").then((m) => m.StorySection), {
   loading: () => (
@@ -122,14 +124,14 @@ export function Storefront({ discovery }: { discovery?: React.ReactNode }) {
             <p className="min-w-0">
               <strong>Catalog temporarily unavailable.</strong> We could not load products right now. {productsError}
             </p>
-            <button
+            <Button
               type="button"
               onClick={() => setProductsBannerDismissed(true)}
-              className="shrink-0 rounded p-1 hover:bg-amber-200/50"
+              variant="ghost" size="icon" className="-my-2 hover:bg-amber-200/50"
               aria-label="Dismiss"
             >
-              x
-            </button>
+              <X aria-hidden="true" />
+            </Button>
           </div>
         </div>
       )}

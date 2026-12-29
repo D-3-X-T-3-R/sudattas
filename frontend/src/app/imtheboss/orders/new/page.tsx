@@ -17,6 +17,7 @@ import {
   OrderCreateLineItems,
   type OrderLineDraft,
 } from "@/domains/admin/orders/components/order-create-line-items";
+import { NativeSelect } from "@/components/ui/native-select";
 
 export default function AdminCreateOrderPage() {
   const router = useRouter();
@@ -69,14 +70,14 @@ export default function AdminCreateOrderPage() {
         <AdminTableCard title="Payment method">
           <label className="text-sm text-[var(--color-muted)]">
             How did the customer pay?
-            <select
+            <NativeSelect
               value={paymentMethod}
               onChange={(e) => setPaymentMethod(e.target.value as "cod" | "prepaid")}
-              className="mt-1 block h-11 min-w-[16rem] rounded-lg border border-[var(--color-line)] bg-white px-3 text-[15px] text-[var(--color-ink)] focus:outline-none focus:ring-2 focus:ring-[var(--color-focus)]"
+              className="w-auto mt-1 block min-w-[16rem]"
             >
               <option value="cod">Cash on delivery</option>
               <option value="prepaid">Prepaid (already paid outside the site)</option>
-            </select>
+            </NativeSelect>
             <span className="mt-1 block max-w-md text-xs leading-relaxed text-[var(--color-muted)]">
               Neither option collects payment here. There is no live payment step for an
               admin-placed order. Both are recorded as already settled the moment you click

@@ -38,7 +38,7 @@ export function HeroSection() {
               <Button
                 size="lg"
                 onClick={() => goTo("shop")}
-                className="h-auto min-h-12 max-w-full whitespace-normal rounded-full border-[var(--color-gold)] bg-[var(--color-gold-on-green)] py-3 text-center text-[var(--color-deep)] hover:border-[var(--color-gold-soft)] hover:bg-[var(--color-gold-soft)]"
+                variant="gold" className="max-w-full whitespace-normal text-center"
               >
                 Shop New Arrivals
               </Button>
@@ -46,7 +46,7 @@ export function HeroSection() {
                 variant="outline"
                 size="lg"
                 onClick={() => goTo("collections")}
-                className="h-auto min-h-12 max-w-full whitespace-normal rounded-full border-white/30 bg-transparent py-3 text-center text-[var(--color-on-deep)] hover:border-white hover:bg-white/10 hover:text-white"
+                className="max-w-full whitespace-normal border-white/30 bg-transparent text-center text-[var(--color-on-deep)] hover:border-white hover:bg-white/10 hover:text-white"
               >
                 Explore Collections
                 <ArrowRight className="h-4 w-4" />

@@ -13,7 +13,7 @@ const ARCHIVED_STATUS_ID = "3";
 
 /** Cards are ~110px wide in the two-column phone grid, too narrow for the default button padding and tracking. */
 const CARD_ACTION_CLASS =
-  "w-full justify-center gap-1.5 px-2 text-[11px] tracking-[0.06em] [&_svg]:hidden min-[360px]:[&_svg]:block sm:text-xs";
+  "w-full justify-center gap-1.5 px-2 text-xs tracking-[0.06em] [&_svg]:hidden min-[360px]:[&_svg]:block";
 
 interface ProductsGridCardProps {
   products: ProductListRow[];
@@ -130,7 +130,7 @@ export function ProductsGridCard({
                       <Button data-destructive={true}
                         type="button"
                         variant="outline"
-                        className={`${CARD_ACTION_CLASS} border-[#D8B2A7] text-[#7A5348] hover:border-[#D8B2A7]`}
+                        className={CARD_ACTION_CLASS}
                         aria-label={`Archive ${p.name}`}
                         onClick={() => onArchiveProduct(p)}
                       >

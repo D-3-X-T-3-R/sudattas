@@ -5,6 +5,8 @@ import { Section } from "@/components/ui/section";
 import { HeroHeading, Kicker } from "@/components/ui/typography";
 import { ScrollReveal } from "@/components/scroll-reveal";
 import { subscribeToNewsletter, NewsletterSignupError } from "@/lib/newsletter-api";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 
 export function StorySection() {
   const [email, setEmail] = useState("");
@@ -47,7 +49,7 @@ export function StorySection() {
           ) : (
             <form
               onSubmit={handleSubmit}
-              className="mx-auto mt-8 flex max-w-md flex-col gap-3 lg:flex-row"
+              className="mx-auto mt-8 flex max-w-md flex-col gap-3 [--color-error:var(--color-error-on-deep)] lg:flex-row"
             >
               <div className="absolute -left-[10000px]" aria-hidden="true">
                 <label htmlFor="newsletter-website">Website</label>
@@ -56,30 +58,32 @@ export function StorySection() {
               <label htmlFor="newsletter-email" className="sr-only">
                 Email address
               </label>
-              <input
-                id="newsletter-email"
-                type="email"
-                name="email"
-                maxLength={254}
-                autoComplete="email"
-                required
-                placeholder="you@example.com"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                disabled={status === "submitting"}
-                className="flex-1 rounded-full border border-white/20 bg-white/10 px-5 py-3.5 text-sm text-[var(--color-on-deep)] placeholder:text-[var(--color-on-deep-muted)] outline-none focus:border-[var(--color-gold)] focus:ring-1 focus:ring-[var(--color-gold)]"
-              />
-              <button
+              <div className="lg:flex-1">
+                <Input
+                  id="newsletter-email"
+                  type="email"
+                  name="email"
+                  maxLength={254}
+                  autoComplete="email"
+                  required
+                  placeholder="you@example.com"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  disabled={status === "submitting"}
+                  className="h-[var(--control-height-lg)] border-white/20 bg-white/10 px-5 text-[var(--color-on-deep)] placeholder:text-[var(--color-on-deep-muted)] focus:border-[var(--color-gold)] focus:bg-white/10 focus:ring-1 focus:ring-[var(--color-gold)]"
+                />
+              </div>
+              <Button
                 type="submit"
                 disabled={status === "submitting"}
-                className="rounded-full bg-[var(--color-gold-on-green)] px-8 py-3.5 text-sm font-semibold text-[var(--color-deep)] transition-colors hover:bg-[var(--color-gold-soft)] disabled:opacity-60"
+                variant="gold" size="lg"
               >
                 {status === "submitting" ? "Submitting…" : "Notify me"}
-              </button>
+              </Button>
             </form>
           )}
           {error ? (
-            <p data-error="true" className="mt-3 text-sm text-[var(--color-error)]" role="alert">
+            <p data-error="true" className="mt-3 text-sm text-[var(--color-error)] [--color-error:var(--color-error-on-deep)]" role="alert">
               {error}
             </p>
           ) : null}

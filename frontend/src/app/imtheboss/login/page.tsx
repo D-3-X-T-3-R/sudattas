@@ -15,7 +15,7 @@ function GoogleSignInButton({ label = "Sign in with Google" }: { label?: string 
   return (
     <Button
       size="lg"
-      className="h-12 w-full"
+      className="w-full"
       onClick={() => {
         trackClientTelemetry({
           route: "/imtheboss/login",

@@ -91,7 +91,7 @@ export function SummaryCard({ title, subtitle, children, className }: SummaryCar
   return (
     <section className={cn("min-w-0 rounded-lg border border-[var(--color-line)] bg-[var(--color-surface)] p-4 shadow-[var(--shadow-subtle)] lg:p-5", className)}>
       <div className="border-b border-[var(--color-line)] pb-3">
-        <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[var(--color-muted)]">{title}</p>
+        <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[var(--color-muted)]">{title}</p>
         {subtitle ? <p className="mt-1 text-sm text-[var(--color-muted)]">{subtitle}</p> : null}
       </div>
       <div className="pt-4">{children}</div>
@@ -126,7 +126,7 @@ type ErrorStateProps = {
 export function ErrorState({ title, message, action, className }: ErrorStateProps) {
   return (
     <section role="alert" className={cn("storefront-state-panel rounded-lg border border-[var(--color-error)] bg-[var(--color-error)]/10 p-6", className)}>
-      <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[var(--color-error)]">Issue</p>
+      <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[var(--color-error)]">Issue</p>
       <h2 className="mt-2 font-display text-2xl text-[var(--color-ink)]">{title}</h2>
       <p className="mt-2 text-sm text-[var(--color-error)]">{message}</p>
       {action ? <div className="mt-4">{action}</div> : null}

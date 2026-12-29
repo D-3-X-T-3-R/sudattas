@@ -10,19 +10,15 @@ import { DonutCard, type Slice } from "@/components/dashboard-donuts";
 import { fetchAllOrdersList, fetchOrderStatuses } from "@/lib/admin-queries";
 import { AdminAmount, AdminNumber } from "@/components/admin/admin-number";
 import { Banknote, CreditCard } from "lucide-react";
+import { CHART_GRID, CHART_AXIS, CHART_OTHER, CHART_COD, CHART_PREPAID } from "@/lib/chart-colors";
 
 // Chart chrome tokens — shared with dashboard-charts.tsx's mark specs (hairline grid, muted axis).
-const GRID_LINE = "#e1e0d9";
-const AXIS_MUTED = "#898781";
 const chartTheme = {
-  axis: { ticks: { text: { fill: AXIS_MUTED, fontSize: 13 } } },
-  grid: { line: { stroke: GRID_LINE, strokeWidth: 1 } },
+  axis: { ticks: { text: { fill: CHART_AXIS, fontSize: 13 } } },
+  grid: { line: { stroke: CHART_GRID, strokeWidth: 1 } },
 };
 
 // Fixed brand colors for the two payment modes — stable across the donut, the trend line, and the matrix.
-const COD_HEX = "#C6AA62";
-const PREPAID_HEX = "#1E5B43";
-const OTHER_HEX = "#c3c2b7";
 
 function monthKey(d: Date): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
@@ -98,10 +94,10 @@ function usePaymentData() {
     }
 
     const donutSlices: Slice[] = [
-      { id: "cod", label: "COD", value: codCount, color: COD_HEX },
-      { id: "prepaid", label: "Prepaid", value: prepaidCount, color: PREPAID_HEX },
+      { id: "cod", label: "COD", value: codCount, color: CHART_COD },
+      { id: "prepaid", label: "Prepaid", value: prepaidCount, color: CHART_PREPAID },
     ];
-    if (otherCount > 0) donutSlices.push({ id: "other", label: "Other", value: otherCount, color: OTHER_HEX });
+    if (otherCount > 0) donutSlices.push({ id: "other", label: "Other", value: otherCount, color: CHART_OTHER });
 
     const trend = bucketKeys.map((k) => ({
       month: monthLabel(k),
@@ -132,8 +128,8 @@ export function PaymentTrendChart({ trend }: { trend: { month: string; cod: numb
   const maxVal = useMemo(() => Math.max(1, ...trend.flatMap((t) => [t.cod, t.prepaid])), [trend]);
   const series = useMemo(
     () => [
-      { id: "COD", color: COD_HEX, data: trend.map((t) => ({ x: t.month, y: t.cod })) },
-      { id: "Prepaid", color: PREPAID_HEX, data: trend.map((t) => ({ x: t.month, y: t.prepaid })) },
+      { id: "COD", color: CHART_COD, data: trend.map((t) => ({ x: t.month, y: t.cod })) },
+      { id: "Prepaid", color: CHART_PREPAID, data: trend.map((t) => ({ x: t.month, y: t.prepaid })) },
     ],
     [trend]
   );
@@ -264,8 +260,8 @@ export function DashboardPayment() {
           </div>
 
           <div className="grid grid-cols-1 gap-6 sm:grid-cols-2">
-            <PaymentModeCard label="Cash on delivery" icon={<Banknote className="h-5 w-5" />} color={COD_HEX} stats={cod} />
-            <PaymentModeCard label="Prepaid" icon={<CreditCard className="h-5 w-5" />} color={PREPAID_HEX} stats={prepaid} />
+            <PaymentModeCard label="Cash on delivery" icon={<Banknote className="h-5 w-5" />} color={CHART_COD} stats={cod} />
+            <PaymentModeCard label="Prepaid" icon={<CreditCard className="h-5 w-5" />} color={CHART_PREPAID} stats={prepaid} />
           </div>
         </>
       )}

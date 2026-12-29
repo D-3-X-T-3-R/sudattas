@@ -26,6 +26,7 @@ import {
   SelectFilter,
 } from "@/components/storefront-filter-controls";
 import { cn } from "@/lib/utils";
+import { Button } from "@/components/ui/button";
 
 export interface ExploreSectionProps {
   catalog: StorefrontCatalogController;
@@ -186,22 +187,19 @@ function FiltersPanel({
       )}
     >
       {!flat && <div className="flex min-h-9 items-center justify-between gap-3">
-        <p className="text-[10px] font-semibold uppercase tracking-[0.22em] text-[var(--color-muted)]">
+        <p className="text-xs font-semibold uppercase tracking-[0.22em] text-[var(--color-muted)]">
           Filter By
         </p>
-        <button
+        <Button
           type="button"
           onClick={catalog.hasActiveFilters ? catalog.resetFilters : undefined}
           disabled={!catalog.hasActiveFilters}
           tabIndex={catalog.hasActiveFilters ? undefined : -1}
-          className={cn(
-            "inline-flex min-h-11 shrink-0 items-center gap-1 rounded-md border border-[var(--color-line)] px-2.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-[var(--color-green)] hover:border-[var(--color-gold)]",
-            !catalog.hasActiveFilters && "invisible"
-          )}
+          variant="outline" size="sm" className={cn("shrink-0", !catalog.hasActiveFilters && "invisible")}
         >
           <X size={13} />
           Reset
-        </button>
+        </Button>
       </div>}
       {hasVisibleFilters ? (
         <FilterGroups catalog={catalog} idPrefix={idPrefix} />
@@ -233,13 +231,12 @@ function ProductResults({
         title="No products match these filters"
         description="Clear the filters or adjust your range to see more pieces."
         action={
-          <button
+          <Button
             type="button"
             onClick={onReset}
-            className="inline-flex min-h-11 items-center justify-center rounded-md border border-[var(--color-green)] bg-[var(--color-green)] px-4 text-[11px] font-semibold uppercase tracking-[0.14em] text-white hover:border-[var(--color-green-2)] hover:bg-[var(--color-green-2)]"
           >
             Reset filters
-          </button>
+          </Button>
         }
       />
     );

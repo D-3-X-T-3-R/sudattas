@@ -13,7 +13,7 @@
   .copy {
     justify-content: flex-start;
     gap: 1.05cqw;
-    padding: 2.57cqw 2cqw 1.1cqw;
+    padding: 2.57cqw .4cqw 1.1cqw 2cqw;
   }
 
   .rule {
@@ -27,7 +27,7 @@
   }
 
   .kicker {
-    font-size: clamp(.6875rem, .75cqw, .875rem);
+    font-size: clamp(.75rem, .75cqw, .875rem);
     letter-spacing: .14em;
     text-wrap: balance;
   }
@@ -47,20 +47,6 @@
     flex-direction: column;
     align-items: flex-start;
     gap: .64cqw;
-  }
-
-  .actions button {
-    min-height: 2.75rem;
-    padding: .625rem clamp(.75rem, 1.32cqw, 1.5rem);
-    gap: .5rem;
-    font-size: clamp(.75rem, .9cqw, .9375rem);
-    letter-spacing: .08em;
-    white-space: normal;
-  }
-
-  .actions svg {
-    width: clamp(1rem, 1.1cqw, 1.25rem);
-    height: clamp(1rem, 1.1cqw, 1.25rem);
   }
 
   .photo {

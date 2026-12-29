@@ -157,17 +157,17 @@ export default function AdminReviewsPage() {
                             Reject
                           </Button>
                         )}
-                        <button data-destructive={true}
+                        <Button data-destructive={true}
                           type="button"
                           onClick={() => {
                             setDeleteError("");
                             setDeleteConfirm(r);
                           }}
                           aria-label={`Delete review ${r.reviewId}`}
-                          className="rounded-md p-1.5 text-[var(--color-muted)] hover:bg-[var(--color-error)]/10 hover:text-[var(--color-error)]"
+                          variant="ghost" size="icon" className="text-[var(--color-muted)] hover:bg-[var(--color-error)]/10 hover:text-[var(--color-error)]"
                         >
                           <Trash2 className="h-4 w-4" />
-                        </button>
+                        </Button>
                       </div>
                     </td>
                   </tr>

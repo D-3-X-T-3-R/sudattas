@@ -10,6 +10,7 @@ import { useState } from "react";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { categorySizeOptions } from "@/lib/category-variants";
 import { findDuplicateVariantIndexes } from "../product-form-progress";
+import { NativeSelect } from "@/components/ui/native-select";
 export { findDuplicateVariantIndexes } from "../product-form-progress";
 
 type ProductVariantsSectionProps = {
@@ -90,11 +91,8 @@ export function ProductVariantsSection({
               isDuplicate ? "border-[var(--color-error)] bg-[var(--color-error)]/10" : "border-[var(--color-line)]"
             )}
           >
-            <select
-              className={cn(
-                "h-11 min-w-[7rem] rounded-lg border border-[var(--color-line)] bg-white px-3 text-[15px]",
-                "focus:outline-none focus:ring-2 focus:ring-[var(--color-focus)]"
-              )}
+            <NativeSelect
+              className="w-auto min-w-[7rem]"
               value={v.sizeId}
               onChange={(e) => setVariants((prev) => prev.map((row, i) => i === idx ? { ...row, sizeId: e.target.value } : row))}
               aria-label={`Variant ${idx + 1} size`}
@@ -108,12 +106,9 @@ export function ProductVariantsSection({
                   {s.sizeName}
                 </option>
               ))}
-            </select>
-            <select
-              className={cn(
-                "h-11 min-w-[7rem] rounded-lg border border-[var(--color-line)] bg-white px-3 text-[15px]",
-                "focus:outline-none focus:ring-2 focus:ring-[var(--color-focus)]"
-              )}
+            </NativeSelect>
+            <NativeSelect
+              className="w-auto min-w-[7rem]"
               value={v.colorId}
               onChange={(e) => {
                 if (e.target.value === "__add__") {
@@ -135,7 +130,7 @@ export function ProductVariantsSection({
                 </option>
               ))}
               <option value="__add__">+ Add color…</option>
-            </select>
+            </NativeSelect>
             <Input
               type="text"
               inputMode="decimal"
@@ -148,7 +143,7 @@ export function ProductVariantsSection({
                   return next;
                 })
               }
-              className="h-11 w-32 rounded-lg text-[15px]"
+              className="w-32"
               aria-label={`Variant ${idx + 1} extra price in rupees`}
             />
             <Input
@@ -163,7 +158,7 @@ export function ProductVariantsSection({
                   return next;
                 })
               }
-              className="h-11 w-24 rounded-lg text-[15px]"
+              className="w-24"
               aria-label={`Variant ${idx + 1} quantity`}
             />
             <Input
@@ -177,7 +172,7 @@ export function ProductVariantsSection({
                   return next;
                 })
               }
-              className="h-11 w-24 rounded-lg text-[15px]"
+              className="w-24"
               aria-label={`Variant ${idx + 1} reorder level`}
             />
             <Button data-destructive={true}
@@ -200,7 +195,7 @@ export function ProductVariantsSection({
           type="button"
           data-add-variant
           variant="outline"
-          className="rounded-lg border-[var(--color-line)]"
+          className="border-[var(--color-line)]"
           onClick={() =>
             setVariants((prev) => [
               ...prev,

@@ -16,7 +16,7 @@ import { ProductInTheBox } from "@/components/product-in-the-box";
 import { ProductExchangePolicy } from "@/components/product-exchange-policy";
 import { ProductPurchaseActions } from "@/components/product-purchase-actions";
 import { ProductPhotoViewer } from "@/components/product-photo-viewer";
-import { SwipePhotoGallery } from "@/components/swipe-photo-gallery";
+import { ProductCoverflow } from "@/components/product-coverflow";
 // Reviews/ratings are disabled in the frontend for now (backend + component kept intact —
 // see product-rating-widget.tsx — re-enable by uncommenting this import and its usage below).
 // import { ProductRatingWidget } from "@/components/product-rating-widget";
@@ -89,19 +89,13 @@ function ProductGallery({
       </div>
 
       <div className="order-2 min-w-0" style={{ display: "flex", flexDirection: "column", gap: "0.5rem" }}>
-      <SwipePhotoGallery id="pdp-main-image" images={images} selectedIndex={selectedImageIndex} onSelect={setSelectedImageIndex}
-        className="pdp-photo-viewport aspect-[2/3] rounded-[var(--radius-md)] border border-[var(--color-line)] bg-[var(--color-surface-soft)] shadow-[var(--shadow-soft)]"
-        renderImage={(src, active, index) => <button type="button" tabIndex={active ? 0 : -1}
-          aria-label={`Enlarge photo ${index + 1} of ${productName}`} onClick={() => setViewerOpen(true)}
-          className="relative block h-full w-full cursor-zoom-in focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-[var(--color-green)]">
-          <Image src={src} alt={productName} width={800} height={1200} priority={active} loading={active ? "eager" : "lazy"} draggable={false}
-            className="absolute inset-0 h-full w-full object-contain lg:object-cover" sizes="(width < 64rem) 100vw, 50vw" unoptimized={bypassProductImageOptimization(src)} />
-        </button>} />
+      <ProductCoverflow images={images} productName={productName} selectedIndex={selectedImageIndex}
+        onSelect={setSelectedImageIndex} onOpen={() => setViewerOpen(true)} />
       {images.length > 1 && <div className="flex justify-center gap-1 lg:hidden" aria-label="Choose product photo">
         {images.map((_, index) => <button key={index} type="button" aria-label={`Show photo ${index + 1}`}
           aria-pressed={selectedImageIndex === index} onClick={() => setSelectedImageIndex(index)}
           className="flex h-11 w-11 items-center justify-center rounded-full">
-          <span className={cn("h-1.5 w-1.5 rounded-full", selectedImageIndex === index ? "bg-[var(--color-green)]" : "bg-[var(--color-line-strong)]")} />
+          <span className={cn("h-1.5 rounded-full transition-[width,background-color] duration-300 motion-reduce:transition-none", selectedImageIndex === index ? "w-5 bg-[var(--color-gold-dark)]" : "w-1.5 bg-[var(--color-line-strong)]")} />
         </button>)}
       </div>}
       </div>
@@ -310,8 +304,8 @@ export function ProductDetailView({
         </div>
 
         <ProductPurchaseActions>
-          <Button variant="outline" size="icon" onClick={() => onToggleWish(product)} className="product-wishlist-action h-11 w-11" aria-pressed={wished}
-            style={{ gridColumn: 1, gridRow: 1, justifySelf: "start", width: "2.75rem", height: "2.75rem", margin: 0, borderRadius: "50%", padding: 0 }}>
+          <Button variant="outline" size="icon" onClick={() => onToggleWish(product)} className="product-wishlist-action" aria-pressed={wished}
+            style={{ gridColumn: 1, gridRow: 1, justifySelf: "start", margin: 0 }}>
             <Heart className={cn(wished && "fill-current")} style={{ width: "1.25rem", height: "1.25rem" }} aria-hidden="true" />
             <span className="sr-only">{wished ? "Wishlisted" : "Add to Wishlist"}</span>
           </Button>
@@ -319,7 +313,7 @@ export function ProductDetailView({
             onClick={() => onAddToCart(product, safeQuantity, selectedSize)}
             disabled={maxQuantity < 1}
             className="product-bag-action w-full"
-            style={{ gridColumn: 2, gridRow: 1, minWidth: 0, width: "100%", height: "2.75rem" }}
+            style={{ gridColumn: 2, gridRow: 1, minWidth: 0 }}
           >
             ADD TO BAG
           </Button>

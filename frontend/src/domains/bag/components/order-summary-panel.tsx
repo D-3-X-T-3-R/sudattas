@@ -6,6 +6,7 @@ import { SummaryCard } from "@/components/ui/page-shell";
 import { GoldDivider } from "@/domains/bag/components/bag-shared";
 import { CouponCodeField } from "@/domains/bag/components/coupon-code-field";
 import { AvailableOffersList } from "@/domains/bag/components/available-offers-list";
+import { Button } from "@/components/ui/button";
 
 type OrderSummaryPanelProps = {
   cartLines: CartLine[];
@@ -130,19 +131,17 @@ export function OrderSummaryPanel({
         </div>
       </div>
 
-      <button
+      <Button
         type="button"
         onClick={onCheckout}
         disabled={checkoutLoading || cartCount === 0}
         aria-busy={checkoutLoading}
-        className={`mt-6 h-12 w-full items-center justify-center rounded-md border border-[var(--color-green)] bg-[var(--color-green)] px-4 text-[11px] font-semibold uppercase tracking-[0.16em] text-white transition hover:bg-[var(--color-green-2)] disabled:cursor-not-allowed disabled:opacity-50 lg:inline-flex ${
-          showMobileCheckoutCta ? "inline-flex" : "hidden"
-        }`}
+        size="lg" className={`mt-6 w-full lg:inline-flex ${showMobileCheckoutCta ? "inline-flex" : "hidden"}`}
       >
         {checkoutLoading ? "Processing..." : "Proceed To Checkout"}
-      </button>
+      </Button>
 
-      <p className="mt-3 text-center text-[10px] font-medium uppercase tracking-[0.14em] text-[var(--color-muted)] lg:mt-3">
+      <p className="mt-3 text-center text-xs font-medium uppercase tracking-[0.14em] text-[var(--color-muted)] lg:mt-3">
         Secure payments and verified order updates
       </p>
     </SummaryCard>

@@ -1,6 +1,7 @@
 "use client";
 
 import type { RouteFailureUi } from "@/lib/route-state";
+import { Button } from "@/components/ui/button";
 
 type RouteFailureBannerProps = {
   failure: RouteFailureUi;
@@ -38,22 +39,22 @@ export function RouteFailureBanner({
       {(showRetry || showSignIn) && (
         <div className="mt-3 flex flex-wrap gap-2">
           {showRetry && (
-            <button
+            <Button
               type="button"
               onClick={onRetry}
-              className="rounded-full border border-current px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.12em] opacity-90 transition hover:opacity-100"
+              variant="outline" size="sm" className="border-current bg-transparent text-current hover:text-current"
             >
               Retry
-            </button>
+            </Button>
           )}
           {showSignIn && (
-            <button
+            <Button
               type="button"
               onClick={onSignIn}
-              className="rounded-full border border-current px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.12em] opacity-90 transition hover:opacity-100"
+              variant="outline" size="sm" className="border-current bg-transparent text-current hover:text-current"
             >
               Sign in again
-            </button>
+            </Button>
           )}
         </div>
       )}

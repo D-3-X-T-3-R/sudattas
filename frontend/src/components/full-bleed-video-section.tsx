@@ -219,16 +219,16 @@ export function FullBleedVideoSection({
           />
         ) : null}
         <div className="absolute inset-0 bg-gradient-to-t from-[var(--color-deep)]/80 via-[var(--color-deep)]/10 to-transparent" />
-        <button
+        <Button
           type="button"
-          className="pointer-events-auto absolute right-4 top-4 z-10 min-h-11 rounded-full bg-[var(--color-deep)]/80 px-3 py-2 text-xs text-white"
+          variant="ghost" size="sm" className="pointer-events-auto absolute right-4 top-4 z-10 bg-[var(--color-deep)]/80 text-white hover:bg-[var(--color-deep)]"
           onClick={() => {
             if (showVideo) setHasStarted(true);
             setOverride(!wantsPlayback);
           }}
         >
           {wantsPlayback ? "Pause video" : "Play video"}
-        </button>
+        </Button>
         <div
           className={cn(
             "absolute inset-x-0 bottom-0 px-6 pt-8 text-center lg:px-12 lg:pt-12 lg:pb-12",
@@ -259,7 +259,7 @@ export function FullBleedVideoSection({
             <Button
               size="lg"
               onClick={onCtaClick}
-              className="pointer-events-auto mt-6 rounded-full border-[var(--color-gold)] bg-[var(--color-gold-on-green)] text-[var(--color-deep)] hover:border-[var(--color-gold-soft)] hover:bg-[var(--color-gold-soft)]"
+              variant="gold" className="pointer-events-auto mt-6"
             >
               {ctaLabel}
             </Button>

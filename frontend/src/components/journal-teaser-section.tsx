@@ -72,7 +72,7 @@ export function JournalTeaserSection() {
               <Button
                 asChild
                 size="lg"
-                className="mt-2 rounded-full border-[var(--color-gold)] bg-[var(--color-gold)] text-[var(--color-deep)] hover:border-[var(--color-gold-soft)] hover:bg-[var(--color-gold-soft)]"
+                variant="gold" className="mt-2"
               >
                 <Link href="/journal">Read the Journal</Link>
               </Button>

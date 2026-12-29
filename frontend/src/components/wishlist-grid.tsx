@@ -158,14 +158,14 @@ function WishlistCard({
             unoptimized={bypassProductImageOptimization(p.image)}
           />
         </Link>
-        <button data-destructive={true}
+        <Button data-destructive={true}
           type="button"
           onClick={() => onRemove(p)}
-          className="absolute right-3 top-3 z-10 flex h-8 w-8 items-center justify-center rounded-full border border-[var(--color-line)] bg-[var(--color-surface)]/90 text-[var(--color-error)] backdrop-blur-sm transition-colors hover:opacity-80"
+          variant="outline" size="icon" className="absolute right-3 top-3 z-10"
           aria-label={`Remove ${p.name} from wishlist`}
         >
           <X className="h-4 w-4" strokeWidth={2.2} />
-        </button>
+        </Button>
       </div>
 
       <div className="mt-3 flex items-start justify-between gap-3 lg:mt-4">
@@ -239,13 +239,14 @@ export function WishlistGrid({
         title="Your wishlist is empty"
         description="Save pieces you love and they will appear here."
         action={
-          <Link
-            href="/"
-            data-button-press
-            className="inline-flex h-11 items-center justify-center rounded-md border border-[var(--color-green)] bg-[var(--color-green)] px-6 text-[11px] font-semibold uppercase tracking-[0.16em] text-white"
-          >
-            Continue Shopping
-          </Link>
+          <Button asChild>
+            <Link
+              href="/"
+              data-button-press
+            >
+              Continue Shopping
+            </Link>
+          </Button>
         }
       />
     );

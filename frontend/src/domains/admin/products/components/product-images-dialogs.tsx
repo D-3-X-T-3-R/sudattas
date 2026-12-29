@@ -193,8 +193,8 @@ function SortablePhotos({ photos, onMove, getImageUrl }: {
             style={canReorder ? { transform, transitionProperty: "none" } : undefined}>
             <img src={item.type === "existing" ? getImageUrl(item.image) : item.previewUrl} alt="" draggable={false}
               className="pointer-events-none h-full w-full object-cover" />
-            <span className="absolute inset-x-0 bottom-0 bg-black/50 px-1 py-0.5 text-[10px] text-white">{item.type === "existing" ? "Existing" : "New"}</span>
-            {index === 0 && <span className="absolute left-1 top-1 rounded-full bg-[var(--color-ink)] px-2 py-0.5 text-[10px] font-medium text-white">Thumbnail</span>}
+            <span className="absolute inset-x-0 bottom-0 bg-black/50 px-1 py-0.5 text-xs text-white">{item.type === "existing" ? "Existing" : "New"}</span>
+            {index === 0 && <span className="absolute left-1 top-1 rounded-full bg-[var(--color-ink)] px-2 py-0.5 text-xs font-medium text-white">Thumbnail</span>}
           </Tile>
         );
       })}
@@ -278,10 +278,10 @@ function ReviewImagesDialog(props: ProductImagesDialogsProps) {
               onMove={(from, to) => setReviewImagesList((prev) => movePhoto(prev.length ? prev : reviewList, from, to))} />
           )}
           <div className="flex justify-end gap-2 pt-2">
-            <Button type="button" variant="outline" className="rounded-full border-[var(--color-line)] px-4" onClick={() => setImageDialogOpen(false)}>Cancel</Button>
+            <Button type="button" variant="outline" className="border-[var(--color-line)]" onClick={() => setImageDialogOpen(false)}>Cancel</Button>
             <Button
               type="button"
-              className="rounded-full bg-[var(--color-ink)] px-4 text-white hover:bg-[var(--color-ink)]/90"
+              className="bg-[var(--color-ink)] text-white hover:bg-[var(--color-ink)]/90"
               onClick={() => {
                 if (reviewList.length > 0) {
                   applyConfirmedOrder(reviewList, setOrderedProductImages, setExistingProductImages, setImageFiles);
@@ -318,10 +318,10 @@ function ReorderImagesDialog(props: ProductImagesDialogsProps) {
         <SortablePhotos photos={reorderableImages} getImageUrl={(image) => getImageUrlWithCacheBuster(image, productImagesLoadKey)}
           onMove={(from, to) => setReorderableImages((prev) => movePhoto(prev, from, to))} />
         <div className="mt-4 flex justify-end gap-2">
-          <Button type="button" variant="outline" className="rounded-full border-[var(--color-line)] px-4" onClick={() => setReorderImagesOpen(false)}>Cancel</Button>
+          <Button type="button" variant="outline" className="border-[var(--color-line)]" onClick={() => setReorderImagesOpen(false)}>Cancel</Button>
           <Button
             type="button"
-            className="rounded-full bg-[var(--color-ink)] px-4 text-white hover:bg-[var(--color-ink)]/90"
+            className="bg-[var(--color-ink)] text-white hover:bg-[var(--color-ink)]/90"
             onClick={() => {
               applyConfirmedOrder(reorderableImages, setOrderedProductImages, setExistingProductImages, setImageFiles);
               setReorderImagesOpen(false);

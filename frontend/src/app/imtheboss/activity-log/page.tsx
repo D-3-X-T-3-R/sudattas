@@ -14,6 +14,7 @@ import {
   type EventLogRow,
   type UserActivityRow,
 } from "@/lib/admin-activity-log";
+import { Button } from "@/components/ui/button";
 
 function formatLogTime(raw: string): string {
   const d = new Date(raw);
@@ -56,15 +57,15 @@ function UserActivityTable({ rows, onDelete, isDeleting }: {
               <td className="py-2.5 pr-4 text-[var(--color-ink)] capitalize">{row.activityType}</td>
               <td className="py-2.5 pr-4 text-[var(--color-muted)]">{row.activityDetails}</td>
               <td className="py-2.5">
-                <button data-destructive={true}
+                <Button data-destructive={true}
                   type="button"
                   onClick={() => onDelete(row.activityId)}
                   disabled={isDeleting}
                   aria-label="Delete activity entry"
-                  className="rounded-md p-1.5 text-[var(--color-muted)] hover:bg-[var(--color-error)]/10 hover:text-[var(--color-error)]"
+                  variant="ghost" size="icon" className="text-[var(--color-muted)] hover:bg-[var(--color-error)]/10 hover:text-[var(--color-error)]"
                 >
                   <Trash2 className="h-4 w-4" />
-                </button>
+                </Button>
               </td>
             </tr>
           ))}
@@ -103,15 +104,15 @@ function EventLogTable({ rows, onDelete, isDeleting }: {
               <td className="py-2.5 pr-4 text-[var(--color-ink)] capitalize">{row.eventType}</td>
               <td className="py-2.5 pr-4 text-[var(--color-muted)]">{row.eventDescription}</td>
               <td className="py-2.5">
-                <button data-destructive={true}
+                <Button data-destructive={true}
                   type="button"
                   onClick={() => onDelete(row.logId)}
                   disabled={isDeleting}
                   aria-label="Delete event log entry"
-                  className="rounded-md p-1.5 text-[var(--color-muted)] hover:bg-[var(--color-error)]/10 hover:text-[var(--color-error)]"
+                  variant="ghost" size="icon" className="text-[var(--color-muted)] hover:bg-[var(--color-error)]/10 hover:text-[var(--color-error)]"
                 >
                   <Trash2 className="h-4 w-4" />
-                </button>
+                </Button>
               </td>
             </tr>
           ))}

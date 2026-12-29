@@ -14,7 +14,7 @@ export function Rating({ value }: { value: number }) {
             <Star
               className={cn(
                 "h-4 w-4",
-                filled || isHalf ? "text-[var(--color-ink)]" : "text-[#CFC7B8]"
+                filled || isHalf ? "text-[var(--color-ink)]" : "text-[var(--color-line-strong)]"
               )}
               fill={filled || isHalf ? "currentColor" : "none"}
               style={{

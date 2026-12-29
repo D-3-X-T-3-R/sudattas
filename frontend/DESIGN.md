@@ -52,7 +52,7 @@ spacing:
 
 This document describes the current frontend implementation, including intentional exceptions. It does not prescribe changes to backend invoices or email templates. Component-specific classes can override the shared defaults.
 
-Primary sources are [global tokens](src/app/globals.css), [font loading](src/app/layout.tsx), [typography](src/components/ui/typography.tsx), and [theme values for inline styles](src/lib/theme.ts).
+Build rules live in [MASTER.md](design-system/MASTER.md). Primary sources are [design tokens](src/styles/tokens.css), [global styles](src/app/globals.css), [font loading](src/app/layout.tsx), [typography](src/components/ui/typography.tsx), and [theme values for inline styles](src/lib/theme.ts).
 
 ## Brand and palette
 
@@ -131,14 +131,14 @@ The shared container is fluid up to 2560px with 16px horizontal gutters. The `Se
 
 The main background is ivory (`#F6F3EA`); surface panels use `#FBF9F4`, soft surfaces use `#F8F5EE`, and alternate sections use `#F1E9D8`. Lines use `#DED7C8` or the stronger `#CFC6B4`. Dark sections use green with light text.
 
-Radius tokens range from 2px to 12px. Components also use Tailwind radii, larger custom corners, circular controls, and pill-shaped buttons in newsletter/checkout flows. Product images commonly use a 2:3 aspect ratio and subtle rounded borders.
+Radius tokens range from 2px to 12px. Components also use Tailwind radii, larger custom corners, and circular navigation controls. Action buttons are never pill-shaped. Product images commonly use a 2:3 aspect ratio and subtle rounded borders.
 
 Soft and subtle shadows use charcoal at 5–6% opacity. Action and lift shadows use main green at 12–14%; focused controls use a green ring at 32%. Individual overlays and checkout panels can use larger shadows.
 
 ## Controls and commerce components
 
-- Shared buttons use Montserrat, semibold uppercase text, 0.14em tracking, rounded-md corners, focus rings, and disabled opacity. Default height is 44px; small is 36px, large is 48px, and icon buttons are 40px square.
-- Primary buttons use main green with white text and hover green on interaction. Outline buttons use surface backgrounds and stronger neutral borders, changing to a gold border/green text on hover. Ghost buttons use a transparent background with a soft-surface hover.
+- Shared buttons use Montserrat, semibold uppercase text, 0.14em tracking, rounded-md corners, focus rings, and disabled opacity. Default and small are at least 44px high, large is 48px, and icon buttons are 44px square. Shape and size come from the `--control-*` tokens and are the same on desktop and mobile.
+- Primary buttons use main green with white text and hover green on interaction. Outline buttons use surface backgrounds and stronger neutral borders, changing to a gold border/green text on hover. Gold buttons use brand gold with charcoal text. Ghost buttons use a transparent background with a soft-surface hover.
 - The shared input is a 44px-high bordered surface field with rounded-md corners. Focus changes its border to green, background to white, and adds a focus ring. Profile fields additionally use floating labels; not all forms use underline-only fields.
 - Product cards emphasize photography, with names and prices below. Detail pages use larger type; quick-view styling retains the color exception documented above.
 - Filters combine bordered sections, checkbox rows, rounded hover surfaces, and green range tracks. They are not universally borderless chips.
@@ -148,4 +148,4 @@ Soft and subtle shadows use charcoal at 5–6% opacity. Action and lift shadows 
 
 Update this document when shared tokens, font assignments, logo effects, breakpoints, or interaction styles change. Verify against the current code rather than earlier design proposals. Keep component exceptions explicit, and keep `src/lib/theme.ts` aligned with CSS tokens when changing shared colors.
 
-Errors, invalid inputs, failed notifications, and destructive actions use the shared `--color-error` token (`#F23C24`, tomato red).
+Errors, invalid inputs, failed notifications, and destructive actions use the shared `--color-error` token (`#7A1F2B`, maroon). On green surfaces they use `--color-error-on-deep` (soft gold), because maroon is unreadable there.

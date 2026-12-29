@@ -56,7 +56,7 @@ export function TransactionRow({
           <Input
             value={editState.userId}
             onChange={(e) => setEditState({ ...editState, userId: e.target.value })}
-            className="h-9 max-w-[7rem] rounded-lg text-[15px]"
+            className="h-9 max-w-[7rem]"
           />
         </td>
         <td className="py-2.5 pr-4">
@@ -64,7 +64,7 @@ export function TransactionRow({
             value={editState.amountRupees}
             onChange={(e) => setEditState({ ...editState, amountRupees: e.target.value })}
             placeholder="Amount (₹)"
-            className="h-9 max-w-[9rem] rounded-lg text-[15px]"
+            className="h-9 max-w-[9rem]"
           />
         </td>
         <td className="py-2.5 pr-4">
@@ -72,7 +72,7 @@ export function TransactionRow({
             value={editState.type}
             onChange={(e) => setEditState({ ...editState, type: e.target.value })}
             placeholder="Type"
-            className="h-9 max-w-[9rem] rounded-lg text-[15px]"
+            className="h-9 max-w-[9rem]"
           />
         </td>
         <td className="py-2.5">
@@ -97,22 +97,22 @@ export function TransactionRow({
       <td className="py-2.5 pr-4 text-[var(--color-muted)] capitalize">{tx.type}</td>
       <td className="py-2.5">
         <div className="flex gap-1.5">
-          <button
+          <Button
             type="button"
             onClick={onBeginEdit}
             aria-label={`Edit transaction ${tx.transactionId}`}
-            className="rounded-md p-1.5 text-[var(--color-muted)] hover:bg-[var(--color-surface-soft)] hover:text-[var(--color-ink)]"
+            variant="ghost" size="icon" className="text-[var(--color-muted)] hover:bg-[var(--color-surface-soft)] hover:text-[var(--color-ink)]"
           >
             <Pencil className="h-4 w-4" />
-          </button>
-          <button data-destructive={true}
+          </Button>
+          <Button data-destructive={true}
             type="button"
             onClick={onRequestDelete}
             aria-label={`Delete transaction ${tx.transactionId}`}
-            className="rounded-md p-1.5 text-[var(--color-muted)] hover:bg-[var(--color-error)]/10 hover:text-[var(--color-error)]"
+            variant="ghost" size="icon" className="text-[var(--color-muted)] hover:bg-[var(--color-error)]/10 hover:text-[var(--color-error)]"
           >
             <Trash2 className="h-4 w-4" />
-          </button>
+          </Button>
         </div>
       </td>
     </tr>

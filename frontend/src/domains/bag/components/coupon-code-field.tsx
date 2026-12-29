@@ -1,4 +1,6 @@
 import { useId } from "react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 
 type CouponCodeFieldProps = {
   value: string;
@@ -43,7 +45,7 @@ export function CouponCodeField({
         </div>
       ) : (
         <div className="flex min-w-0 flex-wrap items-center gap-2">
-          <input
+          <Input
             id={inputId}
             name="couponCode"
             type="text"
@@ -59,16 +61,16 @@ export function CouponCodeField({
             }}
             placeholder="Coupon code"
             aria-label="Coupon code"
-            className="h-11 w-0 min-w-0 flex-[1_1_8rem] rounded-md border border-[var(--color-line)] bg-[var(--color-surface)] px-3 text-sm uppercase tracking-[0.04em] text-[var(--color-ink)] placeholder:normal-case placeholder:text-[var(--color-muted)] focus:outline-none focus:ring-2 focus:ring-[var(--color-focus)]"
+            className="w-0 min-w-0 flex-[1_1_8rem] uppercase tracking-[0.04em] placeholder:normal-case"
           />
-          <button
+          <Button
             type="button"
             onClick={onApply}
             disabled={!value.trim() || applying}
-            className="h-11 shrink-0 rounded-md border border-[var(--color-green)] px-4 text-xs font-semibold uppercase tracking-[0.1em] text-[var(--color-green)] transition hover:bg-[var(--color-green)] hover:text-white disabled:cursor-not-allowed disabled:opacity-50"
+            variant="outline" className="shrink-0"
           >
             {applying ? "Applying…" : "Apply"}
-          </button>
+          </Button>
         </div>
       )}
       {message ? (

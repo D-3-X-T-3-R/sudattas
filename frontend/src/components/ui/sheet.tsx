@@ -172,7 +172,7 @@ const Sheet = ({
             >
               <span
                 id={titleId}
-                className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[var(--color-muted)]"
+                className="text-xs font-semibold uppercase tracking-[0.2em] text-[var(--color-muted)]"
               >
                 {title}
               </span>

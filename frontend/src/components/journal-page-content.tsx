@@ -65,7 +65,7 @@ export function JournalPageContent() {
                 delay={0.1}
                 className={cn(reverse && "lg:order-1")}
               >
-                <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[var(--color-gold)]">
+                <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[var(--color-gold)]">
                   {chapter.eyebrow}
                 </p>
                 <SectionHeading className="mt-3">{chapter.title}</SectionHeading>

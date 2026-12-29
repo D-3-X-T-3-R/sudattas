@@ -3,6 +3,7 @@
 import { Children, useRef } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { Button } from "@/components/ui/button";
 
 export interface ScrollCarouselProps {
   children: React.ReactNode;
@@ -33,22 +34,22 @@ export function ScrollCarousel({ children, className, itemClassName }: ScrollCar
       </div>
 
       <div className="mt-4 hidden justify-end gap-2 lg:flex">
-        <button
+        <Button
           type="button"
           onClick={() => scrollByPage(-1)}
           aria-label="Scroll to previous items"
-          className="flex h-10 w-10 items-center justify-center rounded-full border border-[var(--color-gold)] text-[var(--color-green)] transition-colors hover:bg-[var(--color-surface-soft)]"
+          variant="outline" size="icon"
         >
           <ChevronLeft className="h-4 w-4" />
-        </button>
-        <button
+        </Button>
+        <Button
           type="button"
           onClick={() => scrollByPage(1)}
           aria-label="Scroll to next items"
-          className="flex h-10 w-10 items-center justify-center rounded-full border border-[var(--color-gold)] text-[var(--color-green)] transition-colors hover:bg-[var(--color-surface-soft)]"
+          variant="outline" size="icon"
         >
           <ChevronRight className="h-4 w-4" />
-        </button>
+        </Button>
       </div>
     </div>
   );

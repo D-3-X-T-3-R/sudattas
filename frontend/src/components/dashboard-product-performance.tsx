@@ -19,13 +19,12 @@ import {
 } from "@/lib/admin-queries";
 import { formatInrFromPaise } from "@/lib/money";
 import { Flame, Boxes } from "lucide-react";
+import { CHART_GRID, CHART_AXIS, CHART_BLUE } from "@/lib/chart-colors";
 
 // Chart chrome tokens — shared with dashboard-charts.tsx's mark specs (hairline grid, muted axis).
-const GRID_LINE = "#e1e0d9";
-const AXIS_MUTED = "#898781";
 const chartTheme = {
-  axis: { ticks: { text: { fill: AXIS_MUTED, fontSize: 13 } } },
-  grid: { line: { stroke: GRID_LINE, strokeWidth: 1 } },
+  axis: { ticks: { text: { fill: CHART_AXIS, fontSize: 13 } } },
+  grid: { line: { stroke: CHART_GRID, strokeWidth: 1 } },
 };
 
 function truncateLabel(label: string, max = 28): string {
@@ -286,7 +285,7 @@ export function DashboardProductPerformance() {
               {topCategories.length === 0 ? (
                 <p className="py-10 text-center text-sm text-[var(--color-muted)]">No sales in this range yet.</p>
               ) : (
-                <HorizontalBarChart data={topCategories} valueFormat={(v) => formatInrFromPaise(v)} barColor="#2a78d6" />
+                <HorizontalBarChart data={topCategories} valueFormat={(v) => formatInrFromPaise(v)} barColor={CHART_BLUE} />
               )}
             </ChartCard>
           </div>

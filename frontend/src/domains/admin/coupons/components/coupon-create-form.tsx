@@ -6,6 +6,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { createCouponAdmin } from "@/lib/admin-coupons";
+import { NativeSelect } from "@/components/ui/native-select";
 
 function toRfc3339FromLocalInput(value: string): string {
   // <input type="datetime-local"> gives "YYYY-MM-DDTHH:mm" in local time, no offset.
@@ -68,60 +69,60 @@ export function CouponCreateForm() {
           value={code}
           onChange={(e) => setCode(e.target.value.toUpperCase())}
           placeholder="Code (e.g. WELCOME20)"
-          className="h-10 rounded-lg text-[15px] uppercase"
+          className="uppercase"
         />
-        <select
+        <NativeSelect
           value={discountType}
           onChange={(e) => setDiscountType(e.target.value as "percentage" | "fixed_amount")}
-          className="h-10 rounded-lg border border-[var(--color-line)] bg-white px-3 text-[15px] focus:outline-none focus:ring-2 focus:ring-[var(--color-focus)]"
+          className="w-auto"
         >
           <option value="percentage">Percentage off</option>
           <option value="fixed_amount">Fixed amount off</option>
-        </select>
+        </NativeSelect>
         <Input
           value={discountValue}
           onChange={(e) => setDiscountValue(e.target.value)}
           placeholder={discountType === "percentage" ? "Discount % (e.g. 10)" : "Discount ₹ (e.g. 200)"}
           inputMode="decimal"
-          className="h-10 rounded-lg text-[15px]"
+         
         />
         <Input
           value={minOrderValue}
           onChange={(e) => setMinOrderValue(e.target.value)}
           placeholder="Min order ₹ (optional)"
           inputMode="decimal"
-          className="h-10 rounded-lg text-[15px]"
+         
         />
         <Input
           inputMode="numeric" maxLength={10}
           value={usageLimit}
           onChange={(e) => setUsageLimit(e.target.value)}
           placeholder="Total usage limit (optional)"
-          className="h-10 rounded-lg text-[15px]"
+         
         />
         <Input
           value={maxUsesPerCustomer}
           onChange={(e) => setMaxUsesPerCustomer(e.target.value)}
           placeholder="Max uses per customer (optional)"
           inputMode="numeric"
-          className="h-10 rounded-lg text-[15px]"
+         
         />
         <label className="flex flex-col gap-1 text-xs text-[var(--color-muted)]">
           Starts at
-          <input
+          <Input
             type="datetime-local"
             value={startsAt}
             onChange={(e) => setStartsAt(e.target.value)}
-            className="h-10 rounded-lg border border-[var(--color-line)] px-3 text-[15px] focus:outline-none focus:ring-2 focus:ring-[var(--color-focus)]"
+           
           />
         </label>
         <label className="flex flex-col gap-1 text-xs text-[var(--color-muted)]">
           Ends at (optional)
-          <input
+          <Input
             type="datetime-local"
             value={endsAt}
             onChange={(e) => setEndsAt(e.target.value)}
-            className="h-10 rounded-lg border border-[var(--color-line)] px-3 text-[15px] focus:outline-none focus:ring-2 focus:ring-[var(--color-focus)]"
+           
           />
         </label>
       </div>

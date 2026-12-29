@@ -50,7 +50,7 @@ export function CartDrawer({
           <Button
             type="button"
             variant="outline"
-            className="w-full rounded-full border-[var(--color-line)]"
+            className="w-full border-[var(--color-line)]"
             onClick={onClose}
           >
             Continue shopping
@@ -63,7 +63,7 @@ export function CartDrawer({
               key={id}
               className="border-b border-[var(--color-line)] pb-5"
             >
-              <div className="text-[11px] tracking-[0.18em] text-[var(--color-muted)]">
+              <div className="text-xs tracking-[0.18em] text-[var(--color-muted)]">
                 {product.collection.toUpperCase()}
               </div>
               <div className="mt-1 font-sans text-sm font-normal text-[var(--color-green)]">
@@ -118,7 +118,8 @@ export function CartDrawer({
               authCheckoutButton
             ) : (
               <Button
-                className="mt-4 w-full rounded-full bg-[var(--color-accent-gold)] hover:bg-[var(--color-accent-gold)]/90 text-[var(--color-ink)]"
+                variant="gold"
+                className="mt-4 w-full"
                 onClick={onCheckout}
               >
                 Checkout
@@ -126,7 +127,7 @@ export function CartDrawer({
             )}
             <Button
               variant="outline"
-              className="mt-3 w-full rounded-full border-[var(--color-line)] text-[var(--color-accent-brown)]"
+              className="mt-3 w-full border-[var(--color-line)] text-[var(--color-accent-brown)]"
               onClick={onTestRazorpay}
               disabled={paymentLoading}
             >

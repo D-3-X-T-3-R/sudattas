@@ -353,13 +353,13 @@ test("bucket: accessibility_smoke representative harness", async ({ page }) => {
   await addAddressButton.focus();
   await addAddressButton.click();
 
-  await expect(page.getByLabel("Full name")).toBeVisible();
+  await expect(page.getByLabel("Recipient name")).toBeVisible();
   await expect(page.getByLabel("Phone")).toBeVisible();
-  await expect(page.getByLabel("Address line")).toBeVisible();
+  await expect(page.getByLabel("Road / street")).toBeVisible();
   await expect(page.getByLabel("City")).toBeVisible();
   await expect(page.getByLabel("State")).toBeVisible();
   await expect(page.getByLabel("Country")).toBeVisible();
-  await expect(page.getByLabel("Postal code")).toBeVisible();
+  await expect(page.getByLabel("Pincode")).toBeVisible();
 
   await expect(page.locator("#bag-address-recipient-name")).toBeFocused();
   await page.keyboard.press("Tab");

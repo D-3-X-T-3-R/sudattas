@@ -1,0 +1,129 @@
+# Sudatta's Design System
+
+Rules to follow before creating or editing UI. If `design-system/pages/<page>.md` exists, its rules override this file for that page.
+
+- **Token values:** `src/styles/tokens.css`
+- **Shared components:** `src/components/ui/`
+- **How the current UI looks in detail** (logo, navigation, type sizes): `DESIGN.md`
+
+Generated with ui-ux-pro-max (e-commerce, luxury), then adapted to the Sudatta's brand. The generated palette, Inter font and "Liquid Glass" style were rejected because they do not match the brand.
+
+## 1. Colors
+
+The brand colors are **green and gold**, on an ivory background. Maroon is the only red and is not a brand color.
+
+| Color | Hex | Token | Use |
+|---|---|---|---|
+| Green (brand) | `#184A39` | `--color-green` | Primary buttons, header, prices, headings |
+| Gold (brand) | `#C6AA62` | `--color-gold` | Gold buttons, dividers, borders, icons |
+| Ivory | `#F6F3EA` | `--color-bg-ivory` | Page background |
+| Maroon | `#7A1F2B` | `--color-error` | Errors, invalid fields, destructive actions |
+
+Every other color is a supporting neutral or a shade of these four, and already has a token: `--color-surface`, `--color-line`, `--color-ink`, `--color-muted`, `--color-green-2` (green hover), `--color-gold-soft` (gold hover), `--color-gold-text` (gold text on light backgrounds).
+
+- Never write a hex value in a component. Use a token. Exceptions: the metallic logo, the Google sign-in logo, fallback values, and chart colors, which live in `src/lib/chart-colors.ts`.
+- Do not add another red or a new brand color. If a shade is missing, add it to `tokens.css` first.
+
+### Contrast (normal text needs 4.5:1)
+
+| Text on background | Ratio | Allowed for normal text |
+|---|---|---|
+| Green on ivory | 9.1 | Yes |
+| White on green | 10.1 | Yes |
+| Charcoal (`--color-ink`) on gold | 6.3 | Yes |
+| Muted on ivory | 5.4 | Yes |
+| `--color-gold-text` on ivory | 5.6 | Yes |
+| Gold on green | 4.49 | No. Use `--color-gold-on-green` |
+| Gold on ivory | 2.0 | No. Decoration only |
+| Maroon on ivory | 9.2 | Yes |
+| White on maroon | 10.2 | Yes |
+| Maroon on green | 1.0 | Never. Use `--color-error-on-deep` (soft gold) |
+
+Maroon is quieter than a bright red, so never rely on color alone for errors. Always write a clear message and use `role="alert"`.
+
+## 2. Buttons
+
+Always use `Button` from `@/components/ui/button`. For links that look like buttons, use `<Button asChild><Link href="...">...</Link></Button>`.
+
+Shape, height, padding and text size are **the same on desktop and mobile**.
+
+| Size | Min height | Side padding | Text | Use |
+|---|---|---|---|---|
+| `default` | 44px | 20px | 13px | Most actions |
+| `sm` | 44px | 12px | 12px | Actions inside cards and toolbars |
+| `lg` | 48px | 24px | 13px | Main action of a page or section |
+| `icon` | 44 × 44px | none | none | Icon only; needs an `aria-label` |
+
+Corners are always 6px (`--radius-control`). No pill-shaped action buttons.
+
+| Variant | Use |
+|---|---|
+| `default` (green) | The main action. One per section |
+| `gold` | Main action on green or photo backgrounds, and in quick view and the cart drawer |
+| `outline` | Secondary actions |
+| `ghost` | Low-emphasis actions |
+
+- For Remove, Delete and Cancel order, use `variant="outline"` with `data-destructive={true}`.
+- Pass only layout classes to `Button` (`mt-4`, `w-full`, `flex-1`). Never pass `rounded-*` or `h-*`: `button-shape.test.ts` fails if you do. Also avoid padding, text size and tracking classes.
+- Width may change by screen size (`w-full lg:w-auto`). Shape and height may not.
+- Let long labels wrap with `whitespace-normal`.
+
+**Not action buttons**, so they may stay as a raw `<button>`: header and menu links, navigation tabs and dock, segmented toggles, product and category cards, image thumbnails and the small controls on them, size chips, the joined quantity stepper, carousel dots, star ratings, sortable table headings, search result rows, and text links.
+
+**Product photos:** the mobile product page uses the coverflow in `src/components/product-coverflow.tsx` (25° tilt, side photos at 90% size, gold-dark active dot). Photos are never cropped, the side photos loop, and the tilt is off for reduced motion. Desktop keeps one framed photo with thumbnails.
+
+## 3. Forms
+
+- Use `Input`, `NativeSelect`, `Select`, `Textarea` and `PhoneNumberInput`. Never write a raw `<select>` or `<textarea>`. Fields are 44px high with the same 6px corners as buttons. Raw `<input>` is only for checkboxes, radios, sliders, file pickers and hidden fields.
+- For addresses, always use `AddressForm` from `@/components/address-form`. The bag and profile share it.
+- Every field has a visible `<label>`: `mb-1 block text-xs text-[var(--color-muted)]`. A placeholder is not a label.
+- Show errors below the field. Mark only the fields that are wrong with `aria-invalid`.
+- Add `autoComplete` to name, phone and address fields.
+- Keep field text at 16px on touch screens so iOS does not zoom in. `globals.css` does this for text fields.
+
+## 4. Spacing, corners and shadows
+
+| Token | Size | Use |
+|---|---|---|
+| `--space-xs` | 4px | Label to field |
+| `--space-sm` | 8px | Between buttons, icon to text |
+| `--space-md` | 16px | Card padding on mobile, page gutter |
+| `--space-lg` | 24px | Card padding on desktop, between groups |
+| `--space-xl` | 32px | Between blocks |
+| `--space-2xl` | 48px | Between sections on mobile |
+| `--space-3xl` | 64px | Between sections on desktop |
+
+These match Tailwind's scale, so `gap-2` equals `--space-sm` and `p-4` equals `--space-md`. Do not use one-off values such as `p-[13px]`.
+
+- Cards and dialogs use `--radius-panel` (8px).
+- Use only `--shadow-subtle`, `--shadow-soft`, `--shadow-action` and `--shadow-lift`.
+
+## 5. Typography
+
+- **Allura:** section headings. **Playfair Display:** homepage hero and display text. **Montserrat:** everything else.
+- Use `HeroHeading`, `SectionHeading` and `Kicker` from `@/components/ui/typography`.
+- Text is at least 12px (`text-xs`). The "New" and "Out of stock" photo ribbons are the only exception.
+
+## 6. Layout
+
+- The layout switches from mobile to desktop at 1024px (`lg:`).
+- Use `PageShell`, `Section` and `Card`. Do not set full-screen heights in page files.
+- Fixed bottom bars must not cover content and must allow for `env(safe-area-inset-bottom)`.
+
+## 7. Interaction
+
+- Keep focus outlines visible. Never remove one without a replacement.
+- Transitions take 150–300ms, and must not move surrounding content.
+- Respect `prefers-reduced-motion`.
+- Use Lucide icons, not emoji.
+- Never show state by color alone. Add text, an icon, or `aria-pressed`.
+
+## Checklist before finishing
+
+- [ ] Checked at 390px, 768px, 1024px and 1440px
+- [ ] No overlaps, clipped text or sideways scrolling
+- [ ] Only shared components and tokens; no hex values
+- [ ] Buttons have the same shape and height on desktop and mobile
+- [ ] Everything works by keyboard, with visible focus
+- [ ] Loading, empty, error and disabled states look right
+- [ ] Typecheck, lint and tests pass

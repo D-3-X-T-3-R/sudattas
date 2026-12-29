@@ -51,26 +51,26 @@ export function OrderCreateAddressForm({
         value={draft.recipientName}
         onChange={(e) => setDraft((d) => ({ ...d, recipientName: e.target.value }))}
         placeholder="Recipient name"
-        className="rounded-lg text-[15px]"
+       
       />
       <PhoneNumberInput
         id="admin-order-address-phone"
         value={draft.phoneNumber}
         onChange={(e) => setDraft((d) => ({ ...d, phoneNumber: e.target.value.replace(/[^0-9+()\s-]/g, "").slice(0, 20) }))}
         placeholder="Phone number"
-        className="rounded-lg text-[15px]"
+       
       />
       <Input
         value={draft.road}
         onChange={(e) => setDraft((d) => ({ ...d, road: e.target.value }))}
         placeholder="Road / street"
-        className="rounded-lg text-[15px] sm:col-span-2"
+        className="sm:col-span-2"
       />
       <Input
         value={draft.apartmentNoOrName}
         onChange={(e) => setDraft((d) => ({ ...d, apartmentNoOrName: e.target.value }))}
         placeholder="Apartment / building"
-        className="rounded-lg text-[15px] sm:col-span-2"
+        className="sm:col-span-2"
       />
       <AddressLocationFields value={draft} onChange={setDraft} idPrefix="admin-order-address" />
       <Button

@@ -159,7 +159,7 @@ export function MenuDrawer({
 
         <div className="mt-auto border-t border-[var(--color-line)] pt-5">
           <p className="font-display text-base leading-snug text-[var(--color-green)]">Sudatta&apos;s</p>
-          <p className="mt-1 text-[10px] font-semibold uppercase tracking-[0.24em] text-[var(--color-muted)]">
+          <p className="mt-1 text-xs font-semibold uppercase tracking-[0.24em] text-[var(--color-muted)]">
             Designer Boutique
           </p>
         </div>

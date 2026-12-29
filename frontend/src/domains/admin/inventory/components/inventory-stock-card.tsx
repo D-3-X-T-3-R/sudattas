@@ -10,6 +10,7 @@ import { AdminTableCard } from "@/components/admin/admin-cards";
 import { DeleteEntityDialog } from "@/components/admin/delete-entity-dialog";
 import { deleteInventoryItem } from "@/lib/admin-queries";
 import type { InventoryDisplayRow } from "@/domains/admin/inventory/types";
+import { Button } from "@/components/ui/button";
 
 interface InventoryStockCardProps {
   rows: InventoryDisplayRow[];
@@ -108,17 +109,17 @@ export function InventoryStockCard({
                   </td>
                   <td className="py-3 pr-4 text-[var(--color-muted)]"><AdminNumber value={row.reorderLevel} /></td>
                   <td className="py-3 text-right">
-                    <button data-destructive={true}
+                    <Button data-destructive={true}
                       type="button"
                       onClick={() => {
                         setDeleteError("");
                         setDeleteConfirm(row);
                       }}
                       aria-label={`Delete inventory row for ${row.productName} (${row.sizeName})`}
-                      className="rounded-md p-1.5 text-[var(--color-muted)] hover:bg-[var(--color-error)]/10 hover:text-[var(--color-error)]"
+                      variant="ghost" size="icon" className="text-[var(--color-muted)] hover:bg-[var(--color-error)]/10 hover:text-[var(--color-error)]"
                     >
                       <Trash2 className="h-4 w-4" />
-                    </button>
+                    </Button>
                   </td>
                 </tr>
               ))}

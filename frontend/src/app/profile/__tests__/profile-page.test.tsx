@@ -216,7 +216,7 @@ describe("ProfilePage", () => {
     await user.selectOptions(screen.getByLabelText("State / region"), "Karnataka");
     await user.selectOptions(screen.getByLabelText("City"), "Bengaluru");
     fireEvent.input(screen.getByLabelText("Pincode"), { target: { value: "560001" } });
-    await user.click(screen.getByRole("button", { name: "Save Address" }));
+    await user.click(screen.getByRole("button", { name: "Save address" }));
 
     await waitFor(() =>
       expect(fetchApiEnvelopeMock).toHaveBeenCalledWith(

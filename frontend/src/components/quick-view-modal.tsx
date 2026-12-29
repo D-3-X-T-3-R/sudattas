@@ -85,7 +85,7 @@ function QuickViewActions({
 
   return (
     <div className="flex flex-col p-4 lg:p-6 lg:pr-8">
-      <div className="text-[11px] font-semibold tracking-[0.24em] text-[var(--color-muted)]">{product.collection.toUpperCase()}</div>
+      <div className="text-xs font-semibold tracking-[0.24em] text-[var(--color-muted)]">{product.collection.toUpperCase()}</div>
       <h2 className="mt-2 font-sans text-xl font-normal tracking-tight text-[var(--color-ink)] lg:text-2xl">{product.name}</h2>
       <p className="mt-4 text-sm leading-relaxed text-[var(--color-muted)]">
         {descriptionExpanded || !hasMoreDesc ? product.description : `${descShort}${hasMoreDesc ? "..." : ""}`}
@@ -113,7 +113,7 @@ function QuickViewActions({
                     disabled={outOfStock}
                     onClick={() => !outOfStock && setSelectedSize(sizeName)}
                     className={cn(
-                      "min-w-[2.5rem] rounded border px-3 py-2 text-sm font-medium transition-colors",
+                      "min-h-11 min-w-11 rounded-[var(--radius-control)] border px-3 py-2 text-sm font-medium transition-colors",
                       outOfStock && "cursor-not-allowed border-[var(--color-line)] bg-[var(--color-line)]/10 text-[var(--color-muted)] line-through",
                       !outOfStock && selectedSize === sizeName && "border-[var(--color-ink)] bg-[var(--color-ink)] text-white",
                       !outOfStock && selectedSize !== sizeName && "border-[var(--color-line)] bg-white text-[var(--color-ink)] hover:border-[var(--color-ink)]"
@@ -131,15 +131,15 @@ function QuickViewActions({
       <div className="mt-4">
         <div className="text-sm font-semibold text-[var(--color-ink)]">Quantity</div>
         <div className="mt-2 flex items-center gap-2">
-          <button type="button" onClick={() => setQuantity((q) => Math.max(1, q - 1))} disabled={safeQuantity <= 1} aria-label="Decrease quantity" className="flex h-10 w-10 items-center justify-center rounded border border-[var(--color-line)] text-lg font-medium hover:bg-[var(--color-line)]/20 disabled:cursor-not-allowed disabled:opacity-50">-</button>
+          <Button type="button" onClick={() => setQuantity((q) => Math.max(1, q - 1))} disabled={safeQuantity <= 1} aria-label="Decrease quantity" variant="outline" size="icon">-</Button>
           <span className="min-w-[2rem] text-center font-sans text-sm font-medium">{safeQuantity}</span>
-          <button type="button" onClick={() => setQuantity((q) => Math.min(maxQuantity, q + 1))} disabled={safeQuantity >= maxQuantity} aria-label="Increase quantity" className="flex h-10 w-10 items-center justify-center rounded border border-[var(--color-line)] text-lg font-medium hover:bg-[var(--color-line)]/20 disabled:cursor-not-allowed disabled:opacity-50">+</button>
+          <Button type="button" onClick={() => setQuantity((q) => Math.min(maxQuantity, q + 1))} disabled={safeQuantity >= maxQuantity} aria-label="Increase quantity" variant="outline" size="icon">+</Button>
         </div>
       </div>
 
       <div className="product-purchase-actions mt-6 grid gap-3">
-        <Button onClick={() => onAddToCart(product, safeQuantity, selectedSize)} disabled={maxQuantity < 1} className="w-full rounded-full bg-[var(--color-accent-gold)] py-6 text-base font-semibold text-[var(--color-ink)] hover:bg-[var(--color-accent-gold)]/90 disabled:cursor-not-allowed disabled:opacity-50">ADD TO BAG</Button>
-        <Button variant="outline" onClick={() => onToggleWish(product)} className="w-full rounded-full border-[var(--color-line)]">{wished ? "Wishlisted" : "Add to wishlist"}</Button>
+        <Button onClick={() => onAddToCart(product, safeQuantity, selectedSize)} disabled={maxQuantity < 1} variant="gold" className="w-full">ADD TO BAG</Button>
+        <Button variant="outline" onClick={() => onToggleWish(product)} className="w-full border-[var(--color-line)]">{wished ? "Wishlisted" : "Add to wishlist"}</Button>
       </div>
       <div className="mt-4 flex items-center gap-2 text-sm text-[var(--color-muted)]"><Truck className="h-4 w-4 shrink-0" /><span>Delivery timeline is confirmed during checkout for your pincode and selected items.</span></div>
 

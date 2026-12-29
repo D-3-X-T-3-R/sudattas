@@ -3,11 +3,11 @@
 import Link from "next/link";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
-import { cn } from "@/lib/utils";
 import { Download } from "lucide-react";
 import { DATE_PRESETS, type DatePreset } from "@/domains/admin/orders/types";
 import { formatOrderStatusName } from "@/domains/admin/orders/utils";
 import { AdminFilterCard } from "@/components/admin/admin-cards";
+import { NativeSelect } from "@/components/ui/native-select";
 
 type OrdersFiltersCardProps = {
   datePreset: DatePreset;
@@ -82,12 +82,9 @@ export function OrdersFiltersCard({
           <label htmlFor="orders-status" className="mb-1.5 block text-sm font-medium text-[var(--color-muted)]">
             Status
           </label>
-          <select
+          <NativeSelect
             id="orders-status"
-            className={cn(
-              "h-11 min-w-[11rem] rounded-lg border border-[var(--color-line)] bg-white px-3 text-[15px]",
-              "focus:outline-none focus:ring-2 focus:ring-[var(--color-focus)]"
-            )}
+            className="w-auto min-w-[11rem]"
             value={statusId}
             onChange={(e) => {
               setStatusId(e.target.value);
@@ -99,19 +96,16 @@ export function OrdersFiltersCard({
                 {formatOrderStatusName(s.statusName)}
               </option>
             ))}
-          </select>
+          </NativeSelect>
         </div>
 
         <div>
           <label htmlFor="orders-page-size" className="mb-1.5 block text-sm font-medium text-[var(--color-muted)]">
             Per page
           </label>
-          <select
+          <NativeSelect
             id="orders-page-size"
-            className={cn(
-              "h-11 min-w-[6.5rem] rounded-lg border border-[var(--color-line)] bg-white px-3 text-[15px]",
-              "focus:outline-none focus:ring-2 focus:ring-[var(--color-focus)]"
-            )}
+            className="w-auto min-w-[6.5rem]"
             value={String(pageSize)}
             onChange={(e) => {
               setPageSize(Number(e.target.value));
@@ -120,7 +114,7 @@ export function OrdersFiltersCard({
             <option value="20">20</option>
             <option value="50">50</option>
             <option value="100">100</option>
-          </select>
+          </NativeSelect>
         </div>
 
       </div>

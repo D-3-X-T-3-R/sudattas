@@ -23,6 +23,7 @@ import { toRouteFailureUi } from "@/lib/route-state";
 import { formatOrderDate, getStatusLabel } from "@/domains/admin/orders/utils";
 import { AdminPageShell } from "@/components/admin/admin-page-shell";
 import { StatusBadge } from "@/components/admin/status-badge";
+import { Input } from "@/components/ui/input";
 
 function toLocalDateTimeInput(iso?: string | null): string {
   if (!iso) return "";
@@ -300,25 +301,25 @@ export default function AdminOrderDetailPage() {
                 <div className="mt-4 grid gap-3">
                   <label className="text-sm font-medium text-[var(--color-muted)]">
                     Pickup target
-                    <input
+                    <Input
                       type="datetime-local"
                       value={pickupTargetValue}
                       onChange={(e) => {
                         setPickupTargetDirty(true);
                         setPickupTargetDraft(e.target.value);
                       }}
-                      className="mt-1.5 h-11 w-full rounded-lg border border-[var(--color-line)] bg-white px-3 text-[15px] text-[var(--color-ink)]"
+                      className="mt-1.5"
                     />
                   </label>
 
                   <label className="text-sm font-medium text-[var(--color-muted)]">
                     Reason
-                    <input
+                    <Input
                       type="text"
                       value={pickupReasonDraft}
                       onChange={(e) => setPickupReasonDraft(e.target.value)}
                       placeholder="e.g. rescheduled by courier"
-                      className="mt-1.5 h-11 w-full rounded-lg border border-[var(--color-line)] bg-white px-3 text-[15px] text-[var(--color-ink)]"
+                      className="mt-1.5"
                     />
                   </label>
 

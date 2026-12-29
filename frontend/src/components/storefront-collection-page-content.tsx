@@ -27,6 +27,8 @@ import {
   PriceRangeSlider,
   SelectFilter,
 } from "@/components/storefront-filter-controls";
+import { Button } from "@/components/ui/button";
+import { NativeSelect } from "@/components/ui/native-select";
 
 const PLACEHOLDER_IMAGE =
   "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='400' height='500' viewBox='0 0 400 500'%3E%3Crect fill='%23f0ede8' width='400' height='500'/%3E%3Ctext fill='%23999' font-family='sans-serif' font-size='14' x='50%25' y='50%25' dominant-baseline='middle' text-anchor='middle'%3ENo image%3C/text%3E%3C/svg%3E";
@@ -417,22 +419,22 @@ function SortSelect({
   const id = useId();
   return (
     <label className={cn("block", className)}>
-      <span className="mb-1 block text-[10px] font-semibold uppercase tracking-[0.16em] text-[var(--color-muted)]">
+      <span className="mb-1 block text-xs font-semibold uppercase tracking-[0.16em] text-[var(--color-muted)]">
         Sort
       </span>
-      <select
+      <NativeSelect
         id={id}
         name="collectionSort"
         value={value}
         onChange={(event) => onChange(event.target.value as SortOption)}
-        className="h-11 w-full rounded-md border border-[var(--color-line)] bg-[var(--color-surface)] px-3 text-sm text-[var(--color-ink)] outline-none focus:border-[var(--color-green)] focus:ring-2 focus:ring-[var(--color-focus)]"
+       
       >
         {SORT_OPTIONS.map((option) => (
           <option key={option.value} value={option.value}>
             {option.label}
           </option>
         ))}
-      </select>
+      </NativeSelect>
     </label>
   );
 }
@@ -456,23 +458,20 @@ function CollectionFiltersPanel({
       )}
     >
       {!flat && <div className="flex min-h-11 items-center justify-between gap-3">
-        <p className="text-[10px] font-semibold uppercase tracking-[0.22em] text-[var(--color-muted)]">
+        <p className="text-xs font-semibold uppercase tracking-[0.22em] text-[var(--color-muted)]">
           Filter By
         </p>
-        <button
+        <Button
           type="button"
           onClick={controls.hasActiveFilters ? controls.resetFilters : undefined}
           disabled={!controls.hasActiveFilters}
           aria-hidden={!controls.hasActiveFilters}
           tabIndex={controls.hasActiveFilters ? undefined : -1}
-          className={cn(
-            "inline-flex min-h-11 shrink-0 items-center gap-1 rounded-md border border-[var(--color-line)] px-2.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-[var(--color-green)] hover:border-[var(--color-gold)]",
-            !controls.hasActiveFilters && "invisible pointer-events-none"
-          )}
+          variant="outline" size="sm" className={cn("shrink-0", !controls.hasActiveFilters && "invisible pointer-events-none")}
         >
           <X size={13} />
           Reset
-        </button>
+        </Button>
       </div>}
       {hasVisibleFilters ? (
         <FilterGroups controls={controls} idPrefix={idPrefix} />
@@ -586,7 +585,7 @@ function CollectionProductCard({ product }: { product: CollectionCardProduct }) 
           unoptimized={bypassProductImageOptimization(product.imageUrl)}
         />
         {/* Extension point: once CollectionCardProduct carries hoverImage/description, swap this for the full ProductCard Quick Add overlay. */}
-        <span className="pointer-events-none absolute inset-x-0 bottom-0 translate-y-full bg-[var(--color-green)] py-2.5 text-center text-[11px] font-semibold uppercase tracking-[0.18em] text-white transition-transform duration-300 ease-out group-hover:translate-y-0">
+        <span className="pointer-events-none absolute inset-x-0 bottom-0 translate-y-full bg-[var(--color-green)] py-2.5 text-center text-xs font-semibold uppercase tracking-[0.18em] text-white transition-transform duration-300 ease-out group-hover:translate-y-0">
           View Details
         </span>
       </div>
@@ -626,13 +625,12 @@ function ProductResults({
       title="No products match these filters"
       description="Clear the filters or adjust your range to see more pieces."
       action={
-        <button
+        <Button
           type="button"
           onClick={onReset}
-          className="inline-flex min-h-11 items-center justify-center rounded-md border border-[var(--color-green)] bg-[var(--color-green)] px-4 text-[11px] font-semibold uppercase tracking-[0.14em] text-white hover:border-[var(--color-green-2)] hover:bg-[var(--color-green-2)]"
         >
           Reset filters
-        </button>
+        </Button>
       }
     />
   );
@@ -667,7 +665,7 @@ export function StorefrontCollectionPageContent({
           action={
             <div className="flex flex-wrap items-end gap-3">
               {data.products.length > 0 && <FilterDialogTrigger active={filtersOpen || controls.hasActiveFilters} />}
-              <span className="pb-2 text-[11px] font-semibold uppercase tracking-[0.16em] text-[var(--color-muted)]">
+              <span className="pb-2 text-xs font-semibold uppercase tracking-[0.16em] text-[var(--color-muted)]">
                 {controls.filteredProducts.length} items
               </span>
               <SortSelect

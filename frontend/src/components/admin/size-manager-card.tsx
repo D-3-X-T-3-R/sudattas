@@ -6,6 +6,7 @@ import { Ruler } from "lucide-react";
 import { TaxonomyManagerCard } from "@/components/admin/taxonomy-manager-card";
 import { useToast } from "@/components/ui/toast";
 import { createSize, deleteSize, fetchCategories, fetchSizes, updateSize } from "@/lib/admin-queries";
+import { NativeSelect } from "@/components/ui/native-select";
 
 export function SizeManagerCard() {
   const [categoryId, setCategoryId] = useState("");
@@ -41,14 +42,14 @@ export function SizeManagerCard() {
     noun="size" namePlaceholder="e.g. 32 or XL"
     headerContent={<div className="mb-4">
       <label htmlFor="sizes-category" className="mb-1.5 block text-sm font-medium">Category</label>
-      <select id="sizes-category" value={categoryId} onChange={(event) => setCategoryId(event.target.value)}
+      <NativeSelect id="sizes-category" value={categoryId} onChange={(event) => setCategoryId(event.target.value)}
         disabled={categoriesQuery.isLoading || categoriesQuery.isError}
-        className="h-11 w-full rounded-lg border border-[var(--color-line)] bg-white px-3 text-sm">{categoryOptions}</select>
+       >{categoryOptions}</NativeSelect>
       <p className="mt-2 text-sm text-[var(--color-muted)]">Categories with their own sizes use that set. Other categories use shared sizes.</p>
     </div>}
-    renderItemActions={(item) => <select aria-label={`Category for size ${item.name}`} value={categoryId}
+    renderItemActions={(item) => <NativeSelect aria-label={`Category for size ${item.name}`} value={categoryId}
       disabled={assignment.isPending} onChange={(event) => assignment.mutate({ id: item.id, category: event.target.value })}
-      className="h-10 min-w-0 max-w-40 rounded-lg border border-[var(--color-line)] bg-white px-2 text-sm">{categoryOptions}</select>}
+      className="w-auto min-w-0 max-w-40">{categoryOptions}</NativeSelect>}
     onCreate={async (name) => {
       if (visibleSizes.some((size) => size.sizeName.trim().toLowerCase() === name.toLowerCase())) {
         throw new Error("This size already exists in the selected category.");

@@ -18,11 +18,11 @@ export function AdminSectionNavigation({ children }: { children?: ReactNode }) {
     : [CATALOG_GROUP_TABS, ORDERS_GROUP_TABS, FINANCE_GROUP_TABS]
       .find((group) => group.some((tab) => pathname === tab.href));
   return <SectionActionContainer.Provider value={tabs ? actionContainer : null}>
-    {tabs ? <div className="mx-auto mb-6 flex w-full max-w-[1280px] items-center justify-between gap-3">
-      <div className="min-w-0 overflow-x-auto">
+    {tabs ? <div className="mx-auto mb-6 flex w-full max-w-[1280px] flex-wrap items-center justify-between gap-3">
+      <div className="max-w-full overflow-x-auto">
         <AdminGroupTabs tabs={tabs} />
       </div>
-      <div ref={setActionContainer} className="shrink-0 empty:hidden" />
+      <div ref={setActionContainer} className="max-w-full empty:hidden" />
     </div> : null}
     {children}
   </SectionActionContainer.Provider>;

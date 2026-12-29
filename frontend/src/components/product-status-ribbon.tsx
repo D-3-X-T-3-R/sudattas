@@ -28,7 +28,7 @@ export function ProductStatusRibbon({ soldOut, id }: { soldOut: boolean; id?: st
         letterSpacing={soldOut ? "0.08em" : "0.12em"}
         textLength={soldOut ? 64 : undefined}
         lengthAdjust={soldOut ? "spacingAndGlyphs" : undefined}
-        fill={soldOut ? "#623D50" : "var(--color-green, #184A39)"}
+        fill={soldOut ? "var(--color-ink, #2D2A26)" : "var(--color-green, #184A39)"}
       >
         {label.toUpperCase()}
       </text>

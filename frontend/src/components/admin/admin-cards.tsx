@@ -50,7 +50,7 @@ export function AdminFilterCard(props: {
       <Dialog open={open} onOpenChange={(next) => { if (next) props.onOpen?.(); setOpen(next); }}>
         <div className="flex flex-wrap items-end gap-3">
           {props.preview}
-          <DialogTrigger asChild><Button type="button" variant="outline" size="icon" className="h-11 w-11 shrink-0" aria-label="Filters">
+          <DialogTrigger asChild><Button type="button" variant="outline" size="icon" className="shrink-0" aria-label="Filters">
             <SlidersHorizontal aria-hidden="true" className="h-5 w-5" />
           </Button></DialogTrigger>
           {props.actions}

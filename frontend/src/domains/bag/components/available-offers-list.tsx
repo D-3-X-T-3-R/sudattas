@@ -6,6 +6,7 @@ import { RowsSkeleton } from "@/components/ui/skeleton";
 
 import { formatInrFromPaise } from "@/lib/money";
 import type { ActiveCouponRow } from "@/lib/active-coupons";
+import { Button } from "@/components/ui/button";
 
 function describeDiscount(coupon: ActiveCouponRow): string {
   if (coupon.discountType === "percentage") return `${coupon.discountValue}% off`;
@@ -52,14 +53,14 @@ export function AvailableOffersList({ offers, isLoading, appliedCouponCode, onSe
                 </p>
                 {conditions ? <p className="mt-0.5 text-xs text-[var(--color-muted)]">{conditions}</p> : null}
               </div>
-              <button
+              <Button
                 type="button"
                 onClick={() => { onSelect(offer.code); setOpen(false); }}
                 disabled={isApplied}
-                className="shrink-0 rounded-md border border-[var(--color-green)] px-3 py-1.5 text-xs font-semibold uppercase tracking-[0.08em] text-[var(--color-green)] transition hover:bg-[var(--color-green)] hover:text-white disabled:cursor-not-allowed disabled:border-[var(--color-line)] disabled:text-[var(--color-muted)] disabled:hover:bg-transparent"
+                variant="outline" size="sm" className="shrink-0"
               >
                 {isApplied ? "Applied" : "Apply"}
-              </button>
+              </Button>
             </li>
           );
         })}

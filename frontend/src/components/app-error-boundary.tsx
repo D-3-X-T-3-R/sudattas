@@ -2,6 +2,7 @@
 
 import { Component, ErrorInfo, ReactNode } from "react";
 import { trackClientTelemetry } from "@/lib/client-telemetry";
+import { Button } from "@/components/ui/button";
 
 type AppErrorBoundaryProps = { children: ReactNode };
 type AppErrorBoundaryState = { hasError: boolean };
@@ -64,7 +65,7 @@ export class AppErrorBoundary extends Component<
           `}</style>
 
           <div
-            style={{ backgroundColor: "#F5EFE6" }}
+            style={{ backgroundColor: "var(--color-bg-ivory)" }}
             className="relative flex min-h-dvh flex-col items-center justify-center overflow-hidden px-4"
           >
             {/* Ripple rings */}
@@ -107,25 +108,24 @@ export class AppErrorBoundary extends Component<
               </p>
               <p
                 className="eb-fade-up-2 mt-3 font-display text-xl font-medium tracking-tight"
-                style={{ color: "#1a1814" }}
+                style={{ color: "var(--color-ink)" }}
               >
                 Something came undone.
               </p>
               <p
                 className="eb-fade-up-3 mt-2 text-sm"
-                style={{ color: "#6b6560" }}
+                style={{ color: "var(--color-muted)" }}
               >
                 Try reloading. Your bag is still safe.
               </p>
               <div className="eb-fade-up-3 mt-6">
-                <button
+                <Button
                   type="button"
                   onClick={() => window.location.reload()}
-                  className="inline-flex items-center gap-2 rounded-full px-6 py-2.5 text-xs font-semibold uppercase tracking-[0.18em] text-white transition-opacity hover:opacity-80"
-                  style={{ background: "#1a1814" }}
+                  size="lg"
                 >
                   Reload
-                </button>
+                </Button>
               </div>
             </div>
           </div>

@@ -14,6 +14,8 @@ import {
 import { formatInrFromPaise } from "@/lib/money";
 import { AdminNumber } from "@/components/admin/admin-number";
 import { cn } from "@/lib/utils";
+import { NativeSelect } from "@/components/ui/native-select";
+import { CHART_GRID, CHART_AXIS, CHART_BLUE, CHART_ORANGE } from "@/lib/chart-colors";
 
 type Granularity = "day" | "week" | "month" | "year";
 
@@ -145,21 +147,19 @@ function aggregateCustomersByGranularity(
 }
 
 // Chart chrome tokens (hairline, one step off the card surface — never the loud brand ink).
-const GRID_LINE = "#e1e0d9";
-const AXIS_MUTED = "#898781";
 
 const chartTheme = {
   axis: {
     ticks: {
       text: {
-        fill: AXIS_MUTED,
+        fill: CHART_AXIS,
         fontSize: 13,
       },
     },
   },
   grid: {
     line: {
-      stroke: GRID_LINE,
+      stroke: CHART_GRID,
       strokeWidth: 1,
     },
   },
@@ -185,7 +185,7 @@ function DeltaPill({ current, previous }: { current: number; previous: number })
 function BarChart({
   data,
   valueFormat = (v) => String(v),
-  barColor = "#fb923c",
+  barColor = CHART_ORANGE,
   className,
 }: {
   data: BarDatum[];
@@ -303,11 +303,8 @@ function DashboardChartsInner() {
         <Card className="overflow-hidden rounded-2xl border-[var(--color-line)] bg-white shadow-[var(--admin-card-shadow)]">
           <div className="flex flex-wrap items-center justify-between gap-2 p-5 pb-0">
             <p className="text-[15px] font-semibold text-[var(--color-ink)]">Orders over time</p>
-            <select
-              className={cn(
-                "h-11 rounded-lg border border-[var(--color-line)] bg-white px-3 text-[15px]",
-                "focus:outline-none focus:ring-2 focus:ring-[var(--color-focus)]"
-              )}
+            <NativeSelect
+              className="w-auto"
               value={ordersGranularity}
               onChange={(e) => setOrdersGranularity(e.target.value as Granularity)}
               aria-label="Orders chart granularity"
@@ -317,7 +314,7 @@ function DashboardChartsInner() {
                   {opt.label}
                 </option>
               ))}
-            </select>
+            </NativeSelect>
           </div>
           <CardContent className="mt-0 pt-3">
             {ordersLoading ? <ChartSkeleton /> : (<BarChart
@@ -331,11 +328,8 @@ function DashboardChartsInner() {
         <Card className="overflow-hidden rounded-2xl border-[var(--color-line)] bg-white shadow-[var(--admin-card-shadow)]">
           <div className="flex flex-wrap items-center justify-between gap-2 p-5 pb-0">
             <p className="text-[15px] font-semibold text-[var(--color-ink)]">Revenue over time</p>
-            <select
-              className={cn(
-                "h-11 rounded-lg border border-[var(--color-line)] bg-white px-3 text-[15px]",
-                "focus:outline-none focus:ring-2 focus:ring-[var(--color-focus)]"
-              )}
+            <NativeSelect
+              className="w-auto"
               value={revenueGranularity}
               onChange={(e) => setRevenueGranularity(e.target.value as Granularity)}
               aria-label="Revenue chart granularity"
@@ -345,7 +339,7 @@ function DashboardChartsInner() {
                   {opt.label}
                 </option>
               ))}
-            </select>
+            </NativeSelect>
           </div>
           <CardContent className="mt-0 pt-3">
             {ordersLoading ? <ChartSkeleton /> : (<BarChart
@@ -358,11 +352,8 @@ function DashboardChartsInner() {
         <Card className="overflow-hidden rounded-2xl border-[var(--color-line)] bg-white shadow-[var(--admin-card-shadow)]">
           <div className="flex flex-wrap items-center justify-between gap-2 p-5 pb-0">
             <p className="text-[15px] font-semibold text-[var(--color-ink)]">New customers over time</p>
-            <select
-              className={cn(
-                "h-11 rounded-lg border border-[var(--color-line)] bg-white px-3 text-[15px]",
-                "focus:outline-none focus:ring-2 focus:ring-[var(--color-focus)]"
-              )}
+            <NativeSelect
+              className="w-auto"
               value={customersGranularity}
               onChange={(e) => setCustomersGranularity(e.target.value as Granularity)}
               aria-label="New customers chart granularity"
@@ -372,13 +363,13 @@ function DashboardChartsInner() {
                   {opt.label}
                 </option>
               ))}
-            </select>
+            </NativeSelect>
           </div>
           <CardContent className="mt-0 pt-3">
             {customersLoading ? <ChartSkeleton /> : (<BarChart
               data={customersData}
               valueFormat={(v) => String(v)}
-              barColor="#2a78d6"
+              barColor={CHART_BLUE}
             />)}
           </CardContent>
         </Card>

@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { Button } from "@/components/ui/button";
 
 const EDGE_TOLERANCE = 1;
 
@@ -78,16 +79,15 @@ export function ResponsiveCardRow({
       scrollTo(offsets.reduce((previous, offset) => offset < left - EDGE_TOLERANCE ? offset : previous, 0));
     }
   };
-  const arrowClass = "hidden h-11 w-11 items-center justify-center rounded-full border border-[var(--color-gold)] bg-[var(--color-surface)] text-[var(--color-green)] transition-colors hover:bg-[var(--color-green)] hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-green)] disabled:opacity-35 disabled:hover:bg-[var(--color-surface)] disabled:hover:text-[var(--color-green)] lg:inline-flex";
 
   return (
     <div className={cn("mx-auto mt-4", className)}>
       <div className={cn(hasDesktopArrows && "lg:grid lg:grid-cols-[auto_minmax(0,1fr)_auto] lg:items-center lg:gap-3")}>
         {hasDesktopArrows && (
-          <button type="button" className={arrowClass} aria-label={`Previous ${label.toLowerCase()}`}
+          <Button type="button" variant="outline" size="icon" className="hidden lg:inline-flex" aria-label={`Previous ${label.toLowerCase()}`}
             disabled={atStart} onClick={() => scrollByCard("previous")}>
             <ChevronLeft className="size-5" aria-hidden="true" />
-          </button>
+          </Button>
         )}
         <div
           ref={rowRef}
@@ -101,10 +101,10 @@ export function ResponsiveCardRow({
           {children}
         </div>
         {hasDesktopArrows && (
-          <button type="button" className={arrowClass} aria-label={`Next ${label.toLowerCase()}`}
+          <Button type="button" variant="outline" size="icon" className="hidden lg:inline-flex" aria-label={`Next ${label.toLowerCase()}`}
             disabled={atEnd} onClick={() => scrollByCard("next")}>
             <ChevronRight className="size-5" aria-hidden="true" />
-          </button>
+          </Button>
         )}
       </div>
       {!mobileGrid && offsets.length > 1 && (
@@ -118,7 +118,7 @@ export function ResponsiveCardRow({
               className="flex h-11 w-11 items-center justify-center rounded-full"
               onClick={() => scrollTo(offset)}
             >
-              <span className={cn("h-1.5 w-1.5 rounded-full", active === index ? "bg-black" : "bg-[#9CA0A5]")} />
+              <span className={cn("h-1.5 w-1.5 rounded-full", active === index ? "bg-[var(--color-green)]" : "bg-[var(--color-line-strong)]")} />
             </button>
           ))}
         </nav>

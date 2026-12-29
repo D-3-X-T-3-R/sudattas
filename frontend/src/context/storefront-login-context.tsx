@@ -81,11 +81,11 @@ function StorefrontLoginDialog({
         <Kicker tone="accent" className="mt-7 max-lg:text-[var(--color-gold-on-green)]">
           Welcome
         </Kicker>
-        <SectionHeading className="mt-2 text-[1.6rem] leading-tight max-lg:text-[#F6F3EA] lg:text-[1.85rem]">
+        <SectionHeading className="mt-2 text-[1.6rem] leading-tight max-lg:text-[var(--color-ivory)] lg:text-[1.85rem]">
           Sign in to continue
         </SectionHeading>
         <DialogDescription
-          className="mt-3 max-w-[26rem] text-sm leading-relaxed text-[var(--color-muted)] max-lg:text-[#F6F3EA]/80"
+          className="mt-3 max-w-[26rem] text-sm leading-relaxed text-[var(--color-muted)] max-lg:text-[var(--color-ivory)]/80"
         >
           Sign in with Google to track orders, save your wishlist, and check out faster.
         </DialogDescription>
@@ -102,7 +102,7 @@ function StorefrontLoginDialog({
           Continue with Google
         </Button>
 
-        <p className="mt-6 text-xs leading-relaxed text-[var(--color-muted)] max-lg:text-[#F6F3EA]/70">
+        <p className="mt-6 text-xs leading-relaxed text-[var(--color-muted)] max-lg:text-[var(--color-ivory)]/70">
           By continuing, you agree to Sudatta&apos;s Terms and Privacy Policy.
         </p>
       </DialogContent>

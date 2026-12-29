@@ -6,6 +6,7 @@ import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { normalizeCatalogLabel } from "@/lib/catalog-labels";
 import { encodeOccasions, occasionValues, MAX_PRODUCT_OCCASIONS } from "@/lib/product-occasions";
+import { NativeSelect } from "@/components/ui/native-select";
 
 interface ProductTaxonomySelectProps {
   field: "fabric" | "weave" | "occasion";
@@ -57,7 +58,7 @@ export function ProductTaxonomySelect({ field, value, options, onChange, onAdd, 
         <Button type="button" size="sm" variant="outline" className="mt-2" disabled={selected.length >= MAX_PRODUCT_OCCASIONS} onClick={() => { setName(""); setError(""); setOpen(true); }}>+ Add occasion</Button>
       </fieldset> : <>
       <label htmlFor={id} className="mb-1.5 block text-[15px] font-medium capitalize text-[var(--color-ink)]">{field}</label>
-      <select id={id} name={field} value={normalizeCatalogLabel(value)} onChange={(event) => {
+      <NativeSelect id={id} name={field} value={normalizeCatalogLabel(value)} onChange={(event) => {
         if (event.target.value !== "__add__") {
           onChange(event.target.value);
           return;
@@ -65,11 +66,11 @@ export function ProductTaxonomySelect({ field, value, options, onChange, onAdd, 
         setName("");
         setError("");
         setOpen(true);
-      }} className="w-full rounded-lg border border-[var(--color-line)] bg-white px-4 py-3 text-[15px]">
+      }}>
         <option value="">Select {field}</option>
         {choices.map((choice) => <option key={choice} value={choice}>{choice}</option>)}
         <option value="__add__">+ Add {field}…</option>
-      </select>
+      </NativeSelect>
       </>}
       <Dialog open={open} onOpenChange={(next) => { if (!saving) setOpen(next); }}>
         <DialogContent title={`Add ${field}`} className="max-w-sm">

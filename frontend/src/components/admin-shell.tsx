@@ -229,8 +229,8 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
             <Menu className="h-5 w-5" />
           </Button>
           <div className="min-w-0">
-            <p className="text-sm font-medium text-[var(--color-gold-soft)]">Sudatta&apos;s Admin</p>
-            <h1 className="truncate font-display text-2xl leading-none text-[var(--color-on-deep)] md:text-[1.7rem]">{title}</h1>
+            <p className="text-sm font-medium leading-tight text-[var(--color-gold-soft)]">Sudatta&apos;s Admin</p>
+            <h1 className="truncate font-display text-2xl leading-tight text-[var(--color-on-deep)] md:text-[1.7rem]">{title}</h1>
           </div>
 
           <div className="ml-auto flex shrink-0 items-center gap-1.5">

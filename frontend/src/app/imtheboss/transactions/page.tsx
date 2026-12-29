@@ -160,19 +160,19 @@ export default function AdminTransactionsPage() {
               value={newUserId}
               onChange={(e) => setNewUserId(e.target.value)}
               placeholder="User ID"
-              className="h-10 max-w-[8rem] rounded-lg text-[15px]"
+              className="max-w-[8rem]"
             />
             <Input
               value={newAmountRupees}
               onChange={(e) => setNewAmountRupees(e.target.value)}
               placeholder="Amount (₹)"
-              className="h-10 max-w-[10rem] rounded-lg text-[15px]"
+              className="max-w-[10rem]"
             />
             <Input
               value={newType}
               onChange={(e) => setNewType(e.target.value)}
               placeholder="Type (e.g. payment, refund)"
-              className="h-10 max-w-[13rem] rounded-lg text-[15px]"
+              className="max-w-[13rem]"
             />
             <Button
               type="button"

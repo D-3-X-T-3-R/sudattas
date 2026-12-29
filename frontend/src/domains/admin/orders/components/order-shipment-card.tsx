@@ -123,13 +123,13 @@ export function OrderShipmentCard({ orderId }: OrderShipmentCardProps) {
               value={awbDraft}
               onChange={(e) => setAwbDraft(e.target.value)}
               placeholder="AWB code"
-              className="h-10 max-w-[12rem] rounded-lg text-[15px]"
+              className="max-w-[12rem]"
             />
             <Input
               value={carrierDraft}
               onChange={(e) => setCarrierDraft(e.target.value)}
               placeholder="Carrier"
-              className="h-10 max-w-[12rem] rounded-lg text-[15px]"
+              className="max-w-[12rem]"
             />
             <Button
               type="button"

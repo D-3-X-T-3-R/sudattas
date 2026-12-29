@@ -14,13 +14,12 @@ import {
   fetchOrderStatuses,
   fetchCategories,
 } from "@/lib/admin-queries";
+import { CHART_OTHER, CHART_CATEGORIES } from "@/lib/chart-colors";
 
 /**
  * Validated categorical palette (dataviz skill, `references/palette.md`), fixed order.
  * Assigned in sequence per chart — never cycled, never re-keyed to a specific category.
  */
-const CATEGORICAL = ["#2a78d6", "#008300", "#e87ba4", "#eda100", "#1baf7a", "#eb6834", "#4a3aa7", "#e34948"];
-const OTHER_GRAY = "#c3c2b7";
 
 export interface Slice {
   id: string;
@@ -38,11 +37,11 @@ function toSlices(counts: Map<string, number>, cap = 6): Slice[] {
     id: label,
     label,
     value,
-    color: CATEGORICAL[i % CATEGORICAL.length],
+    color: CHART_CATEGORIES[i % CHART_CATEGORIES.length],
   }));
   const otherTotal = tail.reduce((s, [, v]) => s + v, 0);
   if (otherTotal > 0) {
-    slices.push({ id: "Other", label: "Other", value: otherTotal, color: OTHER_GRAY });
+    slices.push({ id: "Other", label: "Other", value: otherTotal, color: CHART_OTHER });
   }
   return slices;
 }

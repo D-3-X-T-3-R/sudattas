@@ -91,7 +91,7 @@ export function SectionHeading({
   );
 }
 
-const kickerVariants = cva("inline-flex items-center gap-2 text-[11px] uppercase tracking-[0.24em] font-semibold", {
+const kickerVariants = cva("inline-flex items-center gap-2 text-xs uppercase tracking-[0.24em] font-semibold", {
   variants: {
     tone: {
       default: "text-[var(--color-muted)]",

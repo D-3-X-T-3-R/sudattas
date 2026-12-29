@@ -38,7 +38,7 @@
     padding-block: 0.75rem 0;
   }
   .profile-account-grid { display: flex; flex-direction: column; height: 100%; min-height: 0; }
-  .profile-account-header { flex: none; background: #EAF4F1; }
+  .profile-account-header { flex: none; background: var(--color-surface-mint); }
   .profile-mobile-content { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior-y: contain; }
   .profile-mobile-content[data-addresses="true"] { padding-bottom: 5.5rem; }
   .profile-add-address {
@@ -49,7 +49,6 @@
     z-index: 30;
     width: calc(100% - 2 * var(--gutter-mobile));
     max-width: 28rem;
-    border-radius: 999px;
     box-shadow: var(--shadow-soft);
   }
 }

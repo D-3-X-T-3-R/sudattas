@@ -80,7 +80,7 @@ export function BagLineCard({
                 </p>
               </Link>
               {descriptor ? (
-                <p className="mt-1 line-clamp-1 text-[10px] font-semibold uppercase tracking-[0.16em] text-[var(--color-muted)] lg:tracking-[0.18em]">
+                <p className="mt-1 line-clamp-1 text-xs font-semibold uppercase tracking-[0.16em] text-[var(--color-muted)] lg:tracking-[0.18em]">
                   {descriptor}
                 </p>
               ) : null}
@@ -129,7 +129,7 @@ export function BagLineCard({
           type="button"
           onClick={() => onRemove(id)}
           aria-label={`Remove ${product.name} from bag`}
-          className="inline-flex min-h-11 items-center justify-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-[var(--color-error)] hover:opacity-80 lg:justify-start lg:text-[11px]"
+          className="inline-flex min-h-11 items-center justify-center gap-1.5 text-xs font-semibold uppercase tracking-[0.14em] text-[var(--color-error)] hover:opacity-80 lg:justify-start"
         >
           <TrashIcon className="h-3.5 w-3.5 lg:h-4 lg:w-4" />
           Remove
@@ -138,7 +138,7 @@ export function BagLineCard({
           type="button"
           onClick={() => onMoveToWishlist(line)}
           aria-label={`Move to wishlist: ${product.name}`}
-          className="inline-flex min-h-11 items-center justify-center gap-1.5 pl-2 text-[10px] font-semibold uppercase tracking-[0.14em] text-[var(--color-green)] hover:text-[var(--color-green-2)] lg:justify-start lg:pl-0 lg:text-[11px]"
+          className="inline-flex min-h-11 items-center justify-center gap-1.5 pl-2 text-xs font-semibold uppercase tracking-[0.14em] text-[var(--color-green)] hover:text-[var(--color-green-2)] lg:justify-start lg:pl-0"
         >
           <HeartIcon className="h-3.5 w-3.5 lg:h-4 lg:w-4" />
           Move To Wishlist

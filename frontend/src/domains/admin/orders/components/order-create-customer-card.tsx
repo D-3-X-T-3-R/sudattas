@@ -113,7 +113,7 @@ export function OrderCreateCustomerCard({
             value={customerSearch}
             onChange={(e) => setCustomerSearch(e.target.value)}
             placeholder="Search by name, email, or username…"
-            className="rounded-lg text-[15px]"
+           
           />
           {customerSearch.trim() && (
             <div className="mt-2 max-h-48 overflow-y-auto rounded-lg border border-[var(--color-line)]">

@@ -11,6 +11,7 @@ import { Input } from "@/components/ui/input";
 import { AdminTableCard } from "@/components/admin/admin-cards";
 import { createInventoryLog, deleteInventoryLog, type InventoryLogRow } from "@/lib/admin-queries";
 import type { VariantLabelMap } from "@/domains/admin/inventory/types";
+import { NativeSelect } from "@/components/ui/native-select";
 
 function formatLogTime(raw: string): string {
   const d = new Date(raw);
@@ -103,15 +104,15 @@ export function InventoryLogsCard({ logs, isLoading, isError, variantLabels }: I
                     <td className="py-3 pr-4 text-[var(--color-ink)]"><AdminNumber value={log.changeQuantity} /></td>
                     <td className="py-3 pr-4 text-[var(--color-muted)]">{log.reason}</td>
                     <td className="py-3 text-right">
-                      <button data-destructive={true}
+                      <Button data-destructive={true}
                         type="button"
                         onClick={() => deleteMutation.mutate(log.logId)}
                         disabled={deleteMutation.isPending}
                         aria-label="Delete log entry"
-                        className="rounded-md p-1.5 text-[var(--color-muted)] hover:bg-[var(--color-error)]/10 hover:text-[var(--color-error)]"
+                        variant="ghost" size="icon" className="text-[var(--color-muted)] hover:bg-[var(--color-error)]/10 hover:text-[var(--color-error)]"
                       >
                         <Trash2 className="h-4 w-4" />
-                      </button>
+                      </Button>
                     </td>
                   </tr>
                 );
@@ -124,10 +125,10 @@ export function InventoryLogsCard({ logs, isLoading, isError, variantLabels }: I
       <div className="mt-4 border-t border-[var(--color-line)] pt-4">
         <p className="mb-2 text-sm font-medium text-[var(--color-muted)]">Add a manual entry</p>
         <div className="flex flex-wrap items-end gap-2.5">
-          <select
+          <NativeSelect
             value={variantId}
             onChange={(e) => setVariantId(e.target.value)}
-            className="h-10 min-w-[14rem] rounded-lg border border-[var(--color-line)] bg-white px-3 text-[15px] focus:outline-none focus:ring-2 focus:ring-[var(--color-focus)]"
+            className="w-auto min-w-[14rem]"
           >
             <option value="">Select variant…</option>
             {variantOptions.map(([id, label]) => (
@@ -135,18 +136,18 @@ export function InventoryLogsCard({ logs, isLoading, isError, variantLabels }: I
                 {label.productName} ({label.sizeName})
               </option>
             ))}
-          </select>
+          </NativeSelect>
           <Input
             value={changeQuantity}
             onChange={(e) => setChangeQuantity(e.target.value)}
             placeholder="Change (e.g. -2 or 10)"
-            className="h-10 max-w-[9rem] rounded-lg text-[15px]"
+            className="max-w-[9rem]"
           />
           <Input
             value={reason}
             onChange={(e) => setReason(e.target.value)}
             placeholder="Reason (e.g. Manual recount)"
-            className="h-10 max-w-[14rem] rounded-lg text-[15px]"
+            className="max-w-[14rem]"
           />
           <Button
             type="button"

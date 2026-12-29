@@ -102,7 +102,7 @@ export function ProductCard({
             e.stopPropagation();
             onToggleWish(product);
           }}
-          className="absolute right-3 top-3 h-11 w-11 rounded-full border-white/50 bg-[var(--color-surface)]/85 backdrop-blur-sm hover:border-[var(--color-gold)]"
+          className="absolute right-3 top-3 border-white/50 bg-[var(--color-surface)]/85 backdrop-blur-sm hover:border-[var(--color-gold)]"
           aria-label={wished ? "Remove from wishlist" : "Add to wishlist"}
         >
           <Heart

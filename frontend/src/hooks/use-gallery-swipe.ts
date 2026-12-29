@@ -5,12 +5,17 @@ import { useEffect, useRef, useState, type TouchEvent } from "react";
 const SETTLE_MS = 220;
 type Gesture = { x: number; y: number; width: number; axis: "x" | "y" | null };
 
-export function useGallerySwipe(count: number, selectedIndex: number, onSelect: (index: number) => void) {
+export function useGallerySwipe(count: number, selectedIndex: number, onSelect: (index: number, direction: 1 | -1) => void, { measureStep, settleMs = SETTLE_MS }: {
+  /** Distance between two photos, when it is not the full gallery width. */
+  measureStep?: (viewport: HTMLElement) => number;
+  settleMs?: number;
+} = {}) {
   const start = useRef<Gesture | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const offset = useRef(0);
   const dragged = useRef(false);
-  const [motion, setMotion] = useState({ index: selectedIndex, count, offset: 0, animated: false, duration: SETTLE_MS });
+  const [motion, setMotion] = useState({ index: selectedIndex, count, offset: 0, width: 1, animated: false, duration: settleMs });
+  const viewport = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
     start.current = null;
@@ -22,16 +27,20 @@ export function useGallerySwipe(count: number, selectedIndex: number, onSelect: 
     };
   }, [count, selectedIndex]);
 
-  function settle(target: number, nextIndex?: number) {
+  function widthOf(element: HTMLElement) {
+    return measureStep?.(element) || element.clientWidth || element.getBoundingClientRect().width || window.innerWidth;
+  }
+
+  function settle(target: number, direction?: 1 | -1, width = motion.width) {
     if (target === 0 && offset.current === 0) return;
-    const duration = window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : SETTLE_MS;
+    const duration = window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : settleMs;
     offset.current = target;
-    setMotion({ index: selectedIndex, count, offset: target, animated: true, duration });
+    setMotion({ index: selectedIndex, count, offset: target, width, animated: true, duration });
     timer.current = setTimeout(() => {
       timer.current = null;
       offset.current = 0;
-      setMotion({ index: selectedIndex, count, offset: 0, animated: false, duration });
-      if (nextIndex !== undefined) onSelect(nextIndex);
+      setMotion({ index: selectedIndex, count, offset: 0, width, animated: false, duration });
+      if (direction) onSelect((selectedIndex + direction + count) % count, direction);
     }, duration);
   }
 
@@ -49,9 +58,22 @@ export function useGallerySwipe(count: number, selectedIndex: number, onSelect: 
     willChange: "transform",
   };
 
+  /** Slide to the previous or next photo, for taps on a neighbouring photo. */
+  function go(direction: 1 | -1) {
+    if (timer.current || count < 2 || !viewport.current) return;
+    const width = widthOf(viewport.current);
+    settle(-direction * width, direction, width);
+  }
+
   return {
     trackStyle,
+    go,
+    /** How far the photos have moved, where 1 is one whole photo. */
+    progress: currentMotion.offset / currentMotion.width,
+    animated: currentMotion.animated,
+    duration: currentMotion.duration,
     viewportProps: {
+      ref: viewport as React.RefObject<HTMLDivElement | null>,
       "data-gallery-swipe": true,
       "data-no-back-swipe": true,
       style: { touchAction: "pan-y pinch-zoom" as const },
@@ -68,10 +90,10 @@ export function useGallerySwipe(count: number, selectedIndex: number, onSelect: 
         if (count < 2 || event.touches.length > 1) return;
         const touch = event.changedTouches[0];
         if (!touch) return;
-        const width = event.currentTarget.clientWidth || event.currentTarget.getBoundingClientRect().width || window.innerWidth;
+        const width = widthOf(event.currentTarget);
         start.current = { x: touch.clientX, y: touch.clientY, width, axis: null };
         offset.current = 0;
-        setMotion({ index: selectedIndex, count, offset: 0, animated: false, duration: SETTLE_MS });
+        setMotion({ index: selectedIndex, count, offset: 0, width, animated: false, duration: settleMs });
       },
       onTouchMove(event: TouchEvent<HTMLElement>) {
         if (event.touches.length > 1) { cancel(); return; }
@@ -87,7 +109,7 @@ export function useGallerySwipe(count: number, selectedIndex: number, onSelect: 
         }
         if (origin.axis !== "x") return;
         offset.current = Math.max(-origin.width, Math.min(dx, origin.width));
-        setMotion({ index: selectedIndex, count, offset: offset.current, animated: false, duration: SETTLE_MS });
+        setMotion({ index: selectedIndex, count, offset: offset.current, width: origin.width, animated: false, duration: settleMs });
       },
       onTouchCancel: cancel,
       onTouchEnd(event: TouchEvent<HTMLElement>) {
@@ -100,7 +122,7 @@ export function useGallerySwipe(count: number, selectedIndex: number, onSelect: 
         const dy = touch.clientY - origin.y;
         if (origin.axis === "y" || Math.abs(dx) < 40 || Math.abs(dx) <= Math.abs(dy) * 1.25) { settle(0); return; }
         const direction = dx < 0 ? 1 : -1;
-        settle(-direction * origin.width, (selectedIndex + direction + count) % count);
+        settle(-direction * origin.width, direction, origin.width);
       },
     },
   };

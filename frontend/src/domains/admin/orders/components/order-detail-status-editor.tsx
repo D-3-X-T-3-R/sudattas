@@ -10,9 +10,9 @@ import {
   type AdminOrderDetail,
 } from "@/lib/admin-order-detail";
 import { DeleteEntityDialog } from "@/components/admin/delete-entity-dialog";
-import { cn } from "@/lib/utils";
 import { filterStatusesForTransition } from "@/domains/admin/orders/order-status-transitions";
 import { formatOrderStatusName, getStatusLabel } from "@/domains/admin/orders/utils";
+import { NativeSelect } from "@/components/ui/native-select";
 
 function formatStatusMutationError(err: unknown): string {
   if (!(err instanceof Error)) return "Could not update status.";
@@ -132,11 +132,8 @@ export function OrderDetailStatusEditor({
       ) : null}
 
       <div className="flex flex-wrap items-end gap-3">
-        <select
-          className={cn(
-            "h-11 min-w-[13rem] rounded-lg border border-[var(--color-line)] bg-white px-3 text-[15px]",
-            "focus:outline-none focus:ring-2 focus:ring-[var(--color-focus)]"
-          )}
+        <NativeSelect
+          className="w-auto min-w-[13rem]"
           value={statusDraft}
           onChange={(e) => setStatusDraft(e.target.value)}
           disabled={statusMutation.isPending}
@@ -155,7 +152,7 @@ export function OrderDetailStatusEditor({
               ) : null}
             </>
           )}
-        </select>
+        </NativeSelect>
 
         <Button
           type="button"

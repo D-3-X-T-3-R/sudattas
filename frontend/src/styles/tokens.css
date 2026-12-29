@@ -1,0 +1,92 @@
+/* Single source for shared design tokens. Rules: design-system/MASTER.md. */
+/* Brand: green #184A39 and gold #C6AA62, on ivory #F6F3EA. Maroon #7A1F2B is the only red. */
+:root {
+  --color-bg-ivory: #F6F3EA;
+  --color-bg-parchment: #F3EEE4;
+  --color-bg-muted: #EFE8DC;
+  --color-surface: #FBF9F4;
+  --color-surface-soft: #F8F5EE;
+  --color-line: #DED7C8;
+  --color-line-strong: #CFC6B4;
+  --color-ink: #2D2A26;
+  --color-muted: #6B6257;
+  --color-green: #184A39;
+  --color-error: #7A1F2B;
+  /* Maroon is unreadable on green, so errors on dark surfaces use soft gold. */
+  --color-error-on-deep: var(--color-gold-soft);
+  --color-green-nav: var(--color-green);
+  --color-green-2: #1E5B43;
+  --color-gold: #C6AA62;
+  /* Text accents vary by surface; artwork and decorative gold stay unchanged. */
+  --color-gold-text: #7C5C20;
+  --color-gold-on-green: #E0C889;
+  --color-gold-rgb: 198, 170, 98;
+  --color-gold-soft: #E7CF82;
+  --color-gold-dark: #A37D34;
+  --color-focus: rgba(24,74,57, 0.32);
+
+  --color-ivory: var(--color-bg-ivory);
+  --color-warm-white: var(--color-surface);
+  --color-accent-green: var(--color-green-2);
+  --color-accent-brown: #715A36;
+  --color-accent-gold: var(--color-gold);
+  --color-surface-muted: var(--color-surface-soft);
+  --color-paper: var(--color-surface);
+
+  /* Tonal layering for alternating section rhythm */
+  --color-surface-mint: #EAF4F1;
+  --color-surface-mint-soft: #F7FAF6;
+  --color-section-alt: #F1E9D8;
+  --color-deep: var(--color-green);
+  --color-deep-2: var(--color-green-nav);
+  --color-on-deep: #F3EFE3;
+  --color-on-deep-muted: rgba(243, 239, 227, 0.68);
+
+  --radius-xs: 0.125rem;
+  --radius-sm: 0.25rem;
+  --radius-md: 0.375rem;
+  --radius-lg: 0.5rem;
+  --radius-xl: 0.75rem;
+
+  /* Controls: identical on desktop and mobile. Never override these per breakpoint. */
+  --radius-control: var(--radius-md);
+  --radius-panel: var(--radius-lg);
+  --control-height: 2.75rem;
+  --control-height-lg: 3rem;
+  --control-pad-sm: 0.75rem;
+  --control-pad: 1.25rem;
+  --control-pad-lg: 1.5rem;
+  --control-pad-y: 0.5rem;
+  --control-font: 0.8125rem;
+  --control-font-sm: 0.75rem;
+  --control-tracking: 0.14em;
+
+  /* Spacing scale (matches Tailwind's 4px steps). */
+  --space-xs: 0.25rem;
+  --space-sm: 0.5rem;
+  --space-md: 1rem;
+  --space-lg: 1.5rem;
+  --space-xl: 2rem;
+  --space-2xl: 3rem;
+  --space-3xl: 4rem;
+
+  --shadow-soft: 0 8px 24px rgba(45, 42, 38, 0.06);
+  --shadow-subtle: 0 2px 10px rgba(45, 42, 38, 0.05);
+  --shadow-action: 0 10px 24px rgba(24,74,57, 0.12);
+  --shadow-photo: 0 14px 28px rgba(45, 42, 38, 0.22), 0 3px 8px rgba(45, 42, 38, 0.12);
+  --color-photo-shade: rgba(45, 42, 38, 0.38);
+  --shadow-lift: 0 22px 48px rgba(24,74,57, 0.14);
+
+  --container-max: 2560px;
+  --gutter-mobile: 16px;
+  --gutter-tablet: 16px;
+
+  --background: var(--color-bg-ivory);
+  --foreground: var(--color-ink);
+
+  --admin-surface: var(--color-green);
+  --admin-field-border: #8C8271;
+  --admin-surface-muted: #FBF8F2;
+  --admin-border-subtle: rgba(var(--color-gold-rgb), 0.32);
+  --admin-card-shadow: 0 10px 26px rgba(45, 42, 38, 0.08);
+}

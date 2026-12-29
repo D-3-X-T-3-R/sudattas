@@ -12,7 +12,8 @@ export function ButtonPressFeedback() {
     function animatePress(event: MouseEvent) {
       if (reducedMotion.matches || !(event.target instanceof Element)) return;
       const button = event.target.closest<HTMLElement>(PRESS_TARGETS);
-      if (!button?.animate || button.closest(':disabled, [aria-disabled="true"]')) return;
+      // Large surfaces such as product photos opt out: shrinking them exposes the card behind.
+      if (!button?.animate || button.closest(':disabled, [aria-disabled="true"], [data-no-button-press]')) return;
 
       animations.get(button)?.cancel();
       const animation = button.animate(

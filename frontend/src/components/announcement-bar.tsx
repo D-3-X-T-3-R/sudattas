@@ -7,7 +7,7 @@ export function AnnouncementBar() {
   if (!settings) return null;
   return (
     <div
-      className="relative border-b border-[var(--color-line)] text-[11px] text-[var(--color-muted)]"
+      className="relative border-b border-[var(--color-line)] text-xs text-[var(--color-muted)]"
     >
       <div className="mx-auto flex max-w-[2000px] items-center justify-between px-4 py-2.5 pl-6 lg:pl-4">
         <span className="flex items-center gap-2">

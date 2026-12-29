@@ -10,6 +10,8 @@ import { Footer } from "@/components/footer";
 import { CatalogSectionSkeleton } from "@/components/page-skeletons";
 import { useToast } from "@/components/ui/toast";
 import { finishProductReturnTransition, navigateToProductWithTransition } from "@/lib/product-page-transition";
+import { Button } from "@/components/ui/button";
+import { X } from "lucide-react";
 
 export function StorefrontExploreListingPage({ discovery }: { discovery?: React.ReactNode }) {
   const router = useRouter();
@@ -35,14 +37,14 @@ export function StorefrontExploreListingPage({ discovery }: { discovery?: React.
               <strong>Catalog temporarily unavailable.</strong> We could not load products right
               now. {catalog.productsError}
             </p>
-            <button
+            <Button
               type="button"
               onClick={() => catalog.setProductsBannerDismissed(true)}
-              className="shrink-0 rounded p-1 hover:bg-amber-200/50"
+              variant="ghost" size="icon" className="-my-2 hover:bg-amber-200/50"
               aria-label="Dismiss"
             >
-              x
-            </button>
+              <X aria-hidden="true" />
+            </Button>
           </div>
         </div>
       ) : null}
