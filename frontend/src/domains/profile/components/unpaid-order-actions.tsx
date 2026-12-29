@@ -1,5 +1,6 @@
 "use client";
 
+import type { ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { useRazorpayCheckout } from "@/hooks/use-razorpay-checkout";
@@ -10,15 +11,17 @@ type UnpaidOrderActionsProps = {
   payableUntil: string | null;
   /** Called when payment didn't go through, so the order can be reloaded. */
   onChanged: () => void;
+  /** Shown beside "Pay now", such as "Cancel order". */
+  children?: ReactNode;
 };
 
-export function UnpaidOrderActions({ orderId, payableUntil, onChanged }: UnpaidOrderActionsProps) {
+export function UnpaidOrderActions({ orderId, payableUntil, onChanged, children }: UnpaidOrderActionsProps) {
   const router = useRouter();
   const { paymentMessage, paymentError, paymentLoading, resumePayment } = useRazorpayCheckout();
 
   if (!payableUntil) {
     return (
-      <p className="mt-3 text-sm text-[var(--color-muted)]">
+      <p className="pb-2 text-sm text-[var(--color-muted)]">
         The hold has ended. This order is being cancelled and its items are going back to your bag.
       </p>
     );
@@ -36,16 +39,19 @@ export function UnpaidOrderActions({ orderId, payableUntil, onChanged }: UnpaidO
   };
 
   return (
-    <div className="mt-3">
+    <div>
       <p className="text-sm text-[var(--color-ink)]">We&apos;re holding this order until {heldUntil}.</p>
       {paymentError && paymentMessage ? (
         <p role="alert" className="mt-2 text-sm text-[var(--color-error)]">
           {paymentMessage}
         </p>
       ) : null}
-      <Button type="button" size="sm" className="mr-2 mt-2" onClick={() => void payNow()} disabled={paymentLoading}>
-        {paymentLoading ? "Opening payment..." : "Pay now"}
-      </Button>
+      <div className="mt-2 flex flex-wrap items-center gap-x-5 pb-2">
+        <Button type="button" size="sm" onClick={() => void payNow()} disabled={paymentLoading}>
+          {paymentLoading ? "Opening payment..." : "Pay now"}
+        </Button>
+        {children}
+      </div>
     </div>
   );
 }

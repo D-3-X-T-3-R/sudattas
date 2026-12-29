@@ -36,8 +36,6 @@
   --color-paper: var(--color-surface);
 
   /* Tonal layering for alternating section rhythm */
-  --color-surface-mint: #EAF4F1;
-  --color-surface-mint-soft: #F7FAF6;
   --color-section-alt: #F1E9D8;
   --color-deep: var(--color-green);
   --color-deep-2: var(--color-green-nav);

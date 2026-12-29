@@ -1,46 +1,17 @@
 /* Shared storefront utilities are generated once in globals.css. */
 
+/* Phones: the page scrolls as usual; only the tabs stay, just below the site header. */
 @media (width < 64rem) {
-  .profile-mobile-content {
-    --profile-tab-panel: rgba(251, 249, 244, 0.74);
+  /* No box of its own, so the tabs stick for the whole page and not just this header. */
+  .profile-account-header { display: contents; }
+  .profile-tabs {
+    position: sticky;
+    top: calc(var(--site-header-h) + 0.5rem);
+    z-index: 20;
   }
-
-  .account-mobile-tabs {
-    align-items: center;
-  }
-
-  .profile-mobile-content {
-    background: var(--profile-tab-panel);
-    border-radius: 1.25rem;
-    padding: 0.75rem 1rem 1rem;
-  }
-
-  .profile-mobile-tab {
-    height: 3.5rem;
-    margin-top: 0;
-    position: relative;
-    z-index: 1;
-  }
-
-  .profile-mobile-tab[aria-current="page"] {
-    align-items: center;
-    height: 3.5rem;
-    margin-top: 0;
-    padding-top: 0;
-    transform: none;
-  }
-}
-
-@media (width < 64rem) {
-  .storefront-page-content:has(.profile-account-shell) { padding-block: 0; }
-  .profile-account-shell {
-    height: calc(100dvh - var(--site-header-h) - var(--mobile-dock-offset));
-    padding-block: 0.75rem 0;
-  }
-  .profile-account-grid { display: flex; flex-direction: column; height: 100%; min-height: 0; }
-  .profile-account-header { flex: none; background: var(--color-surface-mint); }
-  .profile-mobile-content { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior-y: contain; }
-  .profile-mobile-content[data-addresses="true"] { padding-bottom: 5.5rem; }
+  .profile-content { padding-top: 1rem; scroll-margin-top: 4rem; }
+  /* Room for the pinned "Add address" button. */
+  .profile-content[data-addresses="true"] { padding-bottom: 4.5rem; }
   .profile-add-address {
     position: fixed;
     bottom: calc(var(--mobile-dock-offset) + 0.5rem);

@@ -641,7 +641,8 @@ test("critical commerce browser journey", async ({ page }) => {
   await page.getByRole("button", { name: "Orders" }).click();
   await expect(page.locator("body")).toContainText("Order #9001");
   await expect.poll(() => mocks.orderListLoads).toBeGreaterThan(0);
-  await page.getByRole("button", { name: /Refresh tracking/i }).click();
+  await page.getByText("Track order").first().click();
+  await page.getByRole("button", { name: /Refresh tracking/i }).first().click();
   await expect(page.locator("body")).toContainText("AWB AWB-123");
   await expect.poll(() => mocks.orderDetailLoads).toBeGreaterThan(0);
 });

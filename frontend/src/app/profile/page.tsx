@@ -11,14 +11,14 @@ import { notifyCartChanged } from "@/lib/cart-events";
 import { profileUpdateSchema } from "@/lib/validation-schemas";
 import { toRouteFailureUi, type RouteFailureUi } from "@/lib/route-state";
 import { useLiveAnnouncer } from "@/components/ui/live-announcer";
-import { PageShell } from "@/components/ui/page-shell";
+import { EmptyState, PageShell, SectionHeader } from "@/components/ui/page-shell";
 import { ProfileAuthenticatedContent } from "@/domains/profile/components/profile-authenticated-content";
 import type {
   AccountOrderDetailPayload,
   AccountOrderRow,
   AccountProfileRow,
   ShippingAddressRow,
-} from "@/domains/profile/components/profile-authenticated-content";
+} from "@/domains/profile/order-types";
 import type { AddressFormState, ProfileFormState } from "@/domains/profile/types";
 import { EMPTY_ADDRESS, parseAddressForm } from "@/components/address-form";
 import { Button } from "@/components/ui/button";
@@ -120,22 +120,11 @@ function useAccountDataLoader({
 
 function UnauthenticatedProfile({ openLogin }: { openLogin: (returnTo?: string) => void }) {
   return (
-    <section className="storefront-state-panel rounded-lg border border-[var(--color-line)] bg-[var(--color-surface)] shadow-[var(--shadow-soft)]">
-      <span className="inline-block rounded-md border border-[var(--color-line)] bg-[var(--color-surface-soft)] px-3 py-1.5 text-xs font-semibold uppercase tracking-[0.18em] text-[var(--color-muted)]">
-        Account
-      </span>
-      <h2 className="mt-4 font-display text-3xl font-semibold text-[var(--color-ink)] lg:text-4xl">Your Profile</h2>
-      <p className="mt-3 max-w-md text-sm leading-relaxed text-[var(--color-muted)]">
-        Sign in to see your account, saved addresses, and order history in the premium Sudatta&apos;s dashboard.
-      </p>
-      <Button
-        type="button"
-        onClick={() => openLogin("/profile")}
-        className="mt-6"
-      >
-        Sign in
-      </Button>
-    </section>
+    <EmptyState
+      title="Sign in to your account"
+      description="See your orders, addresses and details."
+      action={<Button type="button" onClick={() => openLogin("/profile")}>Sign in</Button>}
+    />
   );
 }
 
@@ -563,8 +552,11 @@ export default function ProfilePage() {
 
   return (
     <div className="storefront-page bg-[var(--background)] text-[var(--foreground)]">
-      <PageShell wide className="max-lg:bg-[var(--color-surface-mint)]" containerClassName="max-lg:px-0">
-        <h1 className="sr-only">Your Profile</h1>
+      <PageShell wide>
+        {/* Signed in, the title sits inside the account layout so it stays put on phones. */}
+        {authenticated && !loadingSession ? null : (
+          <SectionHeader headingAs="h1" title="Your Profile" className="border-b-0 pb-4 lg:pb-5" />
+        )}
         {loadingSession ? (
           <FormSkeleton label="Loading profile" />
         ) : !authenticated ? (

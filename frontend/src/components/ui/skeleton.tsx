@@ -45,7 +45,7 @@ export function FormSkeleton({ label = "Loading details", className }: { label?:
   return <SkeletonRegion label={label} className={cn("py-4", className)}><div className="space-y-5">
     <Skeleton className="h-6 w-2/3 max-w-80" /><div className="grid gap-5 lg:grid-cols-2">
       {Array.from({ length: 4 }, (_, i) => <div key={i} className="space-y-2"><Skeleton className="h-3 w-24" /><Skeleton className="h-11 w-full" /></div>)}
-    </div><Skeleton className="h-10 w-32 rounded-full" />
+    </div><Skeleton className="h-11 w-32 rounded-[var(--radius-control)]" />
   </div></SkeletonRegion>;
 }
 

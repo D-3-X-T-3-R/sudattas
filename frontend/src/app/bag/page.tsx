@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useReducedMotion } from "framer-motion";
 import { useSession } from "next-auth/react";
+import { AddressBlock } from "@/components/address-block";
 import { useToast } from "@/components/ui/toast";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { AddressForm, EMPTY_ADDRESS, parseAddressForm } from "@/components/address-form";
@@ -16,7 +17,7 @@ import { getGuestSessionId } from "@/lib/session";
 import { fetchApiEnvelope } from "@/lib/api-envelope";
 import { BagEmptyState } from "@/domains/bag/components/bag-empty-state";
 import {
-  AddressBlock, DeliverySection, PaymentSection, checkoutNote, type PaymentMode, type ShippingAddressRow,
+  DeliverySection, PaymentSection, checkoutNote, type PaymentMode, type ShippingAddressRow,
 } from "@/domains/bag/components/bag-delivery-payment";
 import { BagContent } from "@/domains/bag/components/bag-content";
 import { BagMobileCheckoutBar } from "@/domains/bag/components/bag-mobile-checkout-bar";

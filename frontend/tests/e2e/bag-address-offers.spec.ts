@@ -55,16 +55,15 @@ test("bag address and offer dialogs stay bounded on mobile", async ({ page }) =>
   await page.goto("/profile");
   await page.getByRole("button", { name: "Addresses", exact: true }).click();
   await expect(page.getByLabel("Recipient name", { exact: true })).toHaveCount(0);
-  const profileHeader = page.locator(".profile-account-header");
+  const profileTabs = page.getByRole("navigation", { name: "Account sections" });
   const addAddress = page.getByRole("button", { name: "Add address", exact: true });
-  const headerBefore = await profileHeader.boundingBox();
   const addBefore = await addAddress.boundingBox();
   const dock = await page.getByRole("navigation", { name: "Mobile utilities" }).boundingBox();
   expect(addBefore!.y + addBefore!.height).toBeLessThan(dock!.y);
-  await page.locator(".profile-mobile-content").evaluate(element => { element.scrollTop = element.scrollHeight; });
-  expect((await profileHeader.boundingBox())!.y).toBe(headerBefore!.y);
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  await expect(page.getByRole("heading", { name: "Your Profile" })).not.toBeInViewport();
+  await expect(profileTabs).toBeInViewport({ ratio: 1 });
   expect((await addAddress.boundingBox())!.y).toBe(addBefore!.y);
-  expect(await page.locator(".profile-mobile-content").evaluate(element => element.scrollTop)).toBeGreaterThan(0);
   await page.getByRole("button", { name: "Add address", exact: true }).click();
   const addressDialog = page.getByRole("dialog", { name: "Add address", exact: true });
   await addressDialog.getByLabel("Phone number", { exact: true }).fill("9".repeat(30));
@@ -86,9 +85,8 @@ test("bag address and offer dialogs stay bounded on mobile", async ({ page }) =>
   await expect(editDialog.getByLabel("City", { exact: true })).toHaveValue("Bengaluru");
   await editDialog.getByRole("button", { name: "Cancel", exact: true }).click();
   await page.getByRole("button", { name: "Support", exact: true }).click();
-  await page.getByRole("button", { name: "Create support email draft", exact: true }).click();
-  await expect(page.getByLabel("Support message")).toBeFocused();
-  expect(await page.getByLabel("Support message").evaluate((element: HTMLTextAreaElement) => element.checkValidity())).toBe(false);
+  await page.getByRole("button", { name: "Write email", exact: true }).click();
+  await expect(page.getByLabel("Message", { exact: true })).toHaveAttribute("aria-invalid", "true");
 });
 
 test("desktop bag keeps selection controls clear and animates payment changes", async ({ page }) => {

@@ -1,4 +1,5 @@
 import type { Ref } from "react";
+import { AddressBlock, joinAddress } from "@/components/address-block";
 import { RowsSkeleton } from "@/components/ui/skeleton";
 import { SlidingTabIndicator } from "@/components/ui/sliding-tab-indicator";
 import { cn } from "@/lib/utils";
@@ -23,25 +24,10 @@ const PAYMENT_MODES: { id: PaymentMode; label: string }[] = [
   { id: "cod", label: "Cash on delivery" },
 ];
 
-const joined = (parts: (string | null | undefined)[]) => parts.filter((part) => part?.trim()).join(", ");
-
-export function AddressBlock({ address, className }: { address: ShippingAddressRow; className?: string }) {
-  const street = joined([address.apartmentNoOrName, address.road]);
-  const region = joined([address.city, address.stateRegion, address.postalCode]);
-  return (
-    <div className={cn("text-sm leading-relaxed", className)}>
-      <p className="font-semibold text-[var(--color-ink)]">{address.recipientName}</p>
-      {street ? <p className="text-[var(--color-ink)]">{street}</p> : null}
-      {region ? <p className="text-[var(--color-muted)]">{region}</p> : null}
-      {address.phoneNumber ? <p className="text-[var(--color-muted)]">{address.phoneNumber}</p> : null}
-    </div>
-  );
-}
-
 /** One line for the mobile checkout bar, so the address is never a surprise after tapping. */
 export function checkoutNote(address: ShippingAddressRow | null, paymentMode: PaymentMode): string | null {
   if (!address) return null;
-  const to = joined([address.recipientName, address.postalCode]) || address.city;
+  const to = joinAddress([address.recipientName, address.postalCode]) || address.city;
   return `To ${to} · ${PAYMENT_MODES.find((mode) => mode.id === paymentMode)?.label}`;
 }
 
