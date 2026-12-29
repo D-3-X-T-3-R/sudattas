@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { ProfileSection } from "@/domains/profile/components/profile-section";
-import { TextAction } from "@/domains/profile/components/text-action";
+import { TextAction } from "@/components/ui/text-action";
 import type { ProfileFormState } from "@/domains/profile/types";
 
 const labelClass = "mb-1 block text-xs text-[var(--color-muted)]";

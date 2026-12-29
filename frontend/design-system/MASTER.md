@@ -79,6 +79,10 @@ Corners are always 6px (`--radius-control`). No pill-shaped action buttons.
 
 **Profile page:** four tabs: Profile, Orders, Addresses, Support. The current one has the same soft green pill as the bottom bar (`--color-green` at 10%, fully rounded, sliding): text tabs in a rounded track on phones, an icon and label sidebar on desktop. On phones the page scrolls normally and only the tabs stay, below the site header. "Your Profile" is the only script heading, as on the bag and wishlist; section names are plain 16px headings. Saved addresses use `AddressBlock` from `src/components/address-block.tsx`, shared with the bag. Item names are green links to the product, as in the bag. Signed out, show `EmptyState`. Each section is one card with lines between its parts, and secondary actions are text links (`TextAction`). Orders use one card per order, never one per item, with the timeline folded under "Track order". Don't repeat order, shipping or payment facts in Support.
 
+**Product page facts:** delivery, box contents and exchanges sit in one gold-edged `ProductFactsPanel`. State each fact once; longer policy text goes in the fold-out sections. Leave out details the product doesn't have; never show "N/A".
+
+**After payment:** use `PaymentResult` for every outcome: what happened, one solid button, then "What happens next".
+
 **Wishlist heart:** use `WishlistHeart` from `src/components/ui/wishlist-heart.tsx` in a `ghost` icon button, with no border. Call `popWishlistHeart` when saving, never when removing. Saved is filled with `--color-heart`; unsaved is a charcoal outline. It is 28px beside "Add to bag" and 24px on photos, inside a 44px tap area. On photos pass `onPhoto`: a pale edge keeps it visible without a box.
 
 **Fly to bag / wishlist:** use `flyToIcon` from `src/lib/fly-to-icon.ts`. Call it for the bag only after the add succeeds. Mark new bag or wishlist icons with `data-fly-target`. It is off for reduced motion. Bag and wishlist changes show no success message; only customers with reduced motion see one. Errors always show a message, and screen readers always hear the change.
@@ -113,6 +117,7 @@ These match Tailwind's scale, so `gap-2` equals `--space-sm` and `p-4` equals `-
 
 - **Allura:** section headings. **Playfair Display:** homepage hero and display text. **Montserrat:** everything else.
 - Use `HeroHeading`, `SectionHeading` and `Kicker` from `@/components/ui/typography`.
+- **Hierarchy, largest to smallest:** (1) one page title per page: `SectionHeading as="h1"`, or the product name on product pages. Messages after payment use Playfair instead, because script is hard to read in a sentence that matters. (2) Section headings: Playfair 20px, 24px on desktop, on reading pages (About, policies); Montserrat 16px semibold inside cards and panels. (3) Labels in a card: 14px semibold. (4) Body 14-16px, muted. 12px capitals are only for a kicker above a title, never for a heading. No section heading is larger than the page title.
 - Text is at least 12px (`text-xs`). The "New" and "Out of stock" photo ribbons are the only exception.
 
 ## 6. Layout

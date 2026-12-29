@@ -8,7 +8,7 @@ import { cn } from "@/lib/utils";
 import type { ExchangeRequestContext } from "@/domains/profile/components/exchange-dialog";
 import { OrderTracking } from "@/domains/profile/components/order-tracking";
 import { ReturnRequestForm } from "@/domains/profile/components/return-request-form";
-import { TextAction, textActionClass } from "@/domains/profile/components/text-action";
+import { TextAction, textActionClass } from "@/components/ui/text-action";
 import { UnpaidOrderActions } from "@/domains/profile/components/unpaid-order-actions";
 import type { AccountOrderDetailPayload, AccountOrderDetailRow, AccountOrderRow } from "@/domains/profile/order-types";
 import {

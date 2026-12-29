@@ -6,13 +6,13 @@ import Image from "next/image";
 import { bypassProductImageOptimization } from "@/lib/product-image-policy";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ShieldCheck, Truck } from "lucide-react";
+import { ShieldCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Accordion } from "@/components/ui/accordion";
 import { ScrollCarousel } from "@/components/ui/carousel";
 import { Kicker, SectionHeading } from "@/components/ui/typography";
 import { ProductCard } from "@/components/product-card";
-import { ProductInTheBox } from "@/components/product-in-the-box";
+import { ProductDispatch, ProductFactsPanel, ProductInTheBox } from "@/components/product-in-the-box";
 import { ProductExchangePolicy } from "@/components/product-exchange-policy";
 import { ProductPurchaseActions } from "@/components/product-purchase-actions";
 import { ProductPhotoViewer } from "@/components/product-photo-viewer";
@@ -28,11 +28,6 @@ import { flyToIcon } from "@/lib/fly-to-icon";
 import { selectedVariantProduct } from "@/lib/variant-price";
 
 const FALLBACK_SIZE_NAMES = ["Free Size", "XS", "S", "M", "L", "XL", "XXL", "3XL"];
-
-const TRUST_POINTS = [
-  { icon: ShieldCheck, text: "Secure checkout and protected payments." },
-  { icon: Truck, text: "Delivery timelines confirmed at checkout for your pincode." },
-] as const;
 
 type VariantStockRow = { sizeName: string; quantity: number };
 
@@ -107,35 +102,27 @@ function ProductGallery({
   );
 }
 
+const helpLinkClass = "font-semibold text-[var(--color-ink)] underline";
+
 function ProductDetails({ product }: { product: Product }) {
+  const facts = [
+    { label: "Material", value: product.fabric?.trim() },
+    { label: "Occasion", value: product.occasion?.trim() },
+  ].filter((fact) => fact.value);
   return (
     <div>
-      <Accordion title="Product Details" defaultOpen>
-        <div className="grid gap-2">
-          <div className="flex justify-between gap-2">
-            <span>Material</span>
-            <span className="text-[var(--color-ink)]">{product.fabric || "N/A"}</span>
-          </div>
-          <div className="flex justify-between gap-2">
-            <span>Occasion</span>
-            <span className="min-w-0 break-words text-right text-[var(--color-ink)]">{product.occasion || "N/A"}</span>
-          </div>
-        </div>
-      </Accordion>
-
-      <Accordion title="Delivery & Returns">
-        <p className="leading-relaxed">
-          Delivery timelines are confirmed at checkout for your pincode. Read our{" "}
-          <Link href="/shipping-policy" className="font-semibold text-[var(--color-ink)] underline">
-            Shipping Policy
-          </Link>{" "}
-          and{" "}
-          <Link href="/returns-exchanges" className="font-semibold text-[var(--color-ink)] underline">
-            Returns &amp; Exchanges
-          </Link>{" "}
-          for eligibility and process details.
-        </p>
-      </Accordion>
+      {facts.length > 0 ? (
+        <Accordion title="Product Details" defaultOpen>
+          <dl className="grid gap-2">
+            {facts.map(({ label, value }) => (
+              <div key={label} className="flex justify-between gap-2">
+                <dt>{label}</dt>
+                <dd className="min-w-0 break-words text-right text-[var(--color-ink)]">{value}</dd>
+              </div>
+            ))}
+          </dl>
+        </Accordion>
+      ) : null}
 
       {product.careInstructions?.trim() && (
         <Accordion title="Care Instructions">
@@ -143,13 +130,23 @@ function ProductDetails({ product }: { product: Product }) {
         </Accordion>
       )}
 
+      <Accordion title="Delivery & Returns">
+        <div className="space-y-2 leading-relaxed">
+          <p>
+            We ship within India. Delivery times and charges are confirmed at checkout for your pincode. See our{" "}
+            <Link href="/shipping-policy" className={helpLinkClass}>Shipping Policy</Link>.
+          </p>
+          <p>
+            We don&apos;t offer general returns. Eligible size exchanges and damaged or incorrect items are covered by{" "}
+            <Link href="/returns-exchanges" className={helpLinkClass}>Returns &amp; Exchanges</Link>.
+          </p>
+        </div>
+      </Accordion>
+
       <Accordion title="Need Help?">
         <p className="leading-relaxed">
-          Have a question about this piece? Our{" "}
-          <Link href="/contact" className="font-semibold text-[var(--color-ink)] underline">
-            Customer Support
-          </Link>{" "}
-          team is happy to help.
+          Check our <Link href="/size-fit-guide" className={helpLinkClass}>sizing advice</Link>, or{" "}
+          <Link href="/contact" className={helpLinkClass}>contact us</Link> about this piece.
         </p>
       </Accordion>
     </div>
@@ -330,19 +327,17 @@ export function ProductDetailView({
           </Button>
         </ProductPurchaseActions>
 
-        <ProductInTheBox product={product} />
-        <ProductExchangePolicy exchangeEligible={product.exchangeEligible} />
+        <ProductFactsPanel>
+          <ProductDispatch />
+          <ProductInTheBox product={product} />
+          <ProductExchangePolicy exchangeEligible={product.exchangeEligible} />
+        </ProductFactsPanel>
+        <p className="mt-4 flex items-center gap-2 text-xs text-[var(--color-muted)]">
+          <ShieldCheck className="h-4 w-4 shrink-0 text-[var(--color-gold-text)]" strokeWidth={1.75} aria-hidden="true" />
+          Secure checkout and protected payments
+        </p>
 
-        <ul className="mt-6 grid gap-3">
-          {TRUST_POINTS.map(({ icon: Icon, text }) => (
-            <li key={text} className="flex items-start gap-2.5 text-xs leading-relaxed text-[var(--color-muted)]">
-              <Icon className="mt-0.5 h-4 w-4 shrink-0 text-[var(--color-gold)]" strokeWidth={1.75} />
-              <span>{text}</span>
-            </li>
-          ))}
-        </ul>
-
-        <div className="mt-8">
+        <div className="mt-4">
           <ProductDetails product={product} />
         </div>
       </div>
@@ -351,7 +346,7 @@ export function ProductDetailView({
     {relatedProducts.length > 0 ? (
       <div className="mt-16 border-t border-[var(--color-line)] pt-12 lg:mt-24 lg:pt-16">
         <Kicker tone="accent">Complete the Look</Kicker>
-        <SectionHeading size="lg" className="mt-2">
+        <SectionHeading className="mt-2 text-2xl lg:text-4xl">
           Pair It With
         </SectionHeading>
         <ScrollCarousel className="mt-8">

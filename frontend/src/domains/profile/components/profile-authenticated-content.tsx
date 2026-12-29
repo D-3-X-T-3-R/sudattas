@@ -9,7 +9,7 @@ import { ProfileDetails } from "@/domains/profile/components/profile-details";
 import { ProfileNav, type ProfileNavId } from "@/domains/profile/components/profile-nav";
 import { ProfileOrders } from "@/domains/profile/components/profile-orders";
 import { ProfileSupport } from "@/domains/profile/components/profile-support";
-import { TextAction } from "@/domains/profile/components/text-action";
+import { TextAction } from "@/components/ui/text-action";
 import { sortOrdersLatestFirst } from "@/domains/profile/order-helpers";
 import type {
   AccountOrderDetailPayload,

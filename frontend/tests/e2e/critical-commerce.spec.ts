@@ -682,7 +682,7 @@ test("pending payment state routes to pending copy without verified language", a
   await page.getByRole("button", { name: /^Proceed To Checkout$/i }).first().click();
 
   await expect(page).toHaveURL(/payment=pending/);
-  await expect(page.locator("body")).toContainText("We're confirming your payment. Please don't place another order yet.");
+  await expect(page.locator("body")).toContainText("Please don't place another order yet.");
   await expect(page.locator("body")).not.toContainText("payment is verified");
   await expect(page.getByRole("link", { name: /Download Invoice/i })).toHaveCount(0);
 });

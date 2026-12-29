@@ -169,13 +169,16 @@ describe("ProductDetailView", () => {
     render(<ProductDetailView product={{ ...product, hasBlousePiece: included }}
       wished={false} onToggleWish={vi.fn()} onAddToCart={vi.fn()} />);
     expect(screen.getByRole("heading", { name: "In the box" })).toBeVisible();
-    if (included) {
-      expect(screen.getByText("A blouse piece comes with the saree")).toBeVisible();
-      expect(screen.getByText("Saree only")).toBeVisible();
-    } else {
-      expect(screen.getByText("Saree only")).toBeVisible();
-      expect(screen.queryByText("Comes with")).not.toBeInTheDocument();
-    }
+    expect(screen.getByText("Saree only")).toBeVisible();
+    if (included) expect(screen.getByText("A blouse piece comes with the saree")).toBeVisible();
+    else expect(screen.queryByText("Comes with")).not.toBeInTheDocument();
+  });
+  it("leaves out details the product does not have", () => {
+    render(<ProductDetailView product={{ ...product, fabric: "", occasion: "Festive" }}
+      wished={false} onToggleWish={vi.fn()} onAddToCart={vi.fn()} />);
+    expect(screen.getByText("Festive")).toBeInTheDocument();
+    expect(screen.queryByText("Material")).not.toBeInTheDocument();
+    expect(screen.queryByText("N/A")).not.toBeInTheDocument();
   });
 
   it("uses the actual category for non-saree package contents", () => {
@@ -183,7 +186,6 @@ describe("ProductDetailView", () => {
       wished={false} onToggleWish={vi.fn()} onAddToCart={vi.fn()} />);
     expect(screen.getByText("Jewellery", { selector: "p" })).toBeVisible();
     expect(screen.queryByText("Saree only")).not.toBeInTheDocument();
-    expect(screen.queryByText("Comes with")).not.toBeInTheDocument();
   });
   it("shows the selected blouse size price and only product-specific sizes", async () => {
     const user = userEvent.setup();

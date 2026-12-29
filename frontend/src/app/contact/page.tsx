@@ -1,68 +1,51 @@
 import Link from "next/link";
+import { SUPPORT_EMAIL, SUPPORT_HOURS, SupportFaq } from "@/components/support-info";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { PageShell, SectionHeader } from "@/components/ui/page-shell";
+import { textActionClass } from "@/components/ui/text-action";
 import { pageMetadata } from "@/lib/page-metadata";
 
 export const metadata = pageMetadata("Contact & Order Support | Sudatta's Boutique", "Contact Sudatta's Designer Boutique for styling questions and order assistance. Find help with delivery, cancellations, refunds and your shopping experience.", "/contact");
-import { PageShell, SectionHeader } from "@/components/ui/page-shell";
-import { Button } from "@/components/ui/button";
 
-const SUPPORT_CARDS = [
-  {
-    heading: "Fastest order support",
-    body: "Open Profile > Orders for cancellation eligibility, refund status, courier updates, and support request options tied to your order.",
-  },
-  {
-    heading: "Styling and bulk enquiries",
-    body: (
-      <>
-        Email{" "}
-        <a className="break-all font-semibold text-[var(--color-green)] hover:text-[var(--color-green-2)]" href="mailto:sudattasdesignerboutique@gmail.com">
-          sudattasdesignerboutique@gmail.com
-        </a>{" "}
-        with your event date, order reference if available, and the assistance you need.
-      </>
-    ),
-  },
-];
+const headingClass = "text-base font-semibold text-[var(--color-ink)]";
+const textClass = "text-sm leading-relaxed text-[var(--color-muted)]";
 
 export default function ContactSupportPage() {
   return (
     <PageShell>
-      <SectionHeader headingAs="h1"
-        label="Contact Support"
-        title="Contact us for order and styling help."
-        description="For delivery updates, cancellation questions, refund status, or styling assistance, start with the order detail page in your profile. That gives our team the exact order context immediately."
-        className="max-w-4xl"
+      <SectionHeader
+        headingAs="h1"
+        title="Contact Us"
+        description="Questions about an order, sizing or styling? We're happy to help."
+        className="border-b-0 pb-5 lg:pb-6"
       />
-
-      <div className="mt-8 grid gap-4 lg:grid-cols-2">
-        {SUPPORT_CARDS.map((card) => (
-          <div key={card.heading} className="rounded-[var(--radius-md)] border border-[var(--color-line)] bg-[var(--color-surface-soft)] p-5 lg:p-6">
-            <h2 className="text-xs font-semibold uppercase tracking-[0.24em] text-[var(--color-accent-gold)]">
-              {card.heading}
-            </h2>
-            <p className="mt-3 text-sm leading-7 text-[var(--color-muted)]">{card.body}</p>
+      <Card className="max-w-4xl divide-y divide-[var(--color-line)] p-0 *:p-4 lg:*:p-6">
+        <section className="lg:flex lg:items-center lg:justify-between lg:gap-8" aria-labelledby="contact-email">
+          <div>
+            <h2 id="contact-email" className={headingClass}>Email us</h2>
+            <a href={`mailto:${SUPPORT_EMAIL}`} className={`${textActionClass} break-all`}>{SUPPORT_EMAIL}</a>
+            <p className={textClass}>Add your order number or event date if you have one.</p>
+            <p className={textClass}>{SUPPORT_HOURS}</p>
           </div>
-        ))}
-      </div>
-
-      <div className="mt-8 flex flex-col gap-3 border-t border-[var(--color-line)] pt-8 lg:flex-row">
-        <Button asChild>
-          <Link
-            href="/profile"
-            data-button-press
-          >
-            Go To Orders
-          </Link>
-        </Button>
-        <Button asChild variant="outline">
-          <Link
-            href="/returns-exchanges"
-            data-button-press
-          >
-            Returns &amp; Exchanges
-          </Link>
-        </Button>
-      </div>
+          <Button asChild className="mt-4 w-full lg:mt-0 lg:w-auto lg:shrink-0">
+            <a href={`mailto:${SUPPORT_EMAIL}`} data-button-press>Write to us</a>
+          </Button>
+        </section>
+        <section className="lg:flex lg:items-center lg:justify-between lg:gap-8" aria-labelledby="contact-orders">
+          <div>
+            <h2 id="contact-orders" className={headingClass}>Already ordered?</h2>
+            <p className={`mt-1 ${textClass}`}>Track, cancel or exchange an order from your profile. It&apos;s usually the quickest way.</p>
+          </div>
+          <Button asChild variant="outline" className="mt-4 w-full lg:mt-0 lg:w-auto lg:shrink-0">
+            <Link href="/profile" data-button-press>Go to orders</Link>
+          </Button>
+        </section>
+        <section aria-labelledby="contact-faq">
+          <h2 id="contact-faq" className={headingClass}>Common questions</h2>
+          <SupportFaq />
+        </section>
+      </Card>
     </PageShell>
   );
 }

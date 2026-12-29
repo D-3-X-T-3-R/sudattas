@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 import { ChevronDown } from "lucide-react";
-import { TextAction } from "@/domains/profile/components/text-action";
+import { TextAction } from "@/components/ui/text-action";
 import { formatCourierStepTime, fulfillmentTrackingSteps, parseShipmentTrackingJson } from "@/domains/profile/order-helpers";
 
 type OrderTrackingProps = {

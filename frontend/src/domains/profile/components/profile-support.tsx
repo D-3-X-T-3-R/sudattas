@@ -1,18 +1,15 @@
 import { useState, type FormEvent } from "react";
-import Link from "next/link";
-import { Accordion } from "@/components/ui/accordion";
+import { SUPPORT_EMAIL, SUPPORT_HOURS, SupportFaq } from "@/components/support-info";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { NativeSelect } from "@/components/ui/native-select";
 import { Textarea } from "@/components/ui/textarea";
 import { ProfileSection } from "@/domains/profile/components/profile-section";
-import { textActionClass } from "@/domains/profile/components/text-action";
+import { textActionClass } from "@/components/ui/text-action";
 
-const SUPPORT_EMAIL = "sudattasdesignerboutique@gmail.com";
 const TOPICS = ["Order", "Payment", "Refund", "Shipping", "Account"];
 const labelClass = "mb-1 block text-xs text-[var(--color-muted)]";
 const headingClass = "text-base font-semibold text-[var(--color-ink)]";
-const inlineLinkClass = "text-[var(--color-green)] underline underline-offset-2";
 
 /** How to reach us, a message form, then common questions. */
 export function ProfileSupport({ displayName, displayEmail, orderIds }: {
@@ -51,7 +48,7 @@ export function ProfileSupport({ displayName, displayEmail, orderIds }: {
             <a href="tel:+919073764577" className={textActionClass}>Phone / WhatsApp: +91 90737 64577</a>
             <a href={`mailto:${SUPPORT_EMAIL}`} className={`${textActionClass} break-all`}>{SUPPORT_EMAIL}</a>
           </div>
-          <p className="text-sm text-[var(--color-muted)]">Mon-Sat, 10 AM to 7 PM IST. We usually reply within 24 hours.</p>
+          <p className="text-sm text-[var(--color-muted)]">{SUPPORT_HOURS}</p>
         </section>
 
         <form noValidate onSubmit={writeEmail} aria-labelledby="support-message-heading">
@@ -91,12 +88,7 @@ export function ProfileSupport({ displayName, displayEmail, orderIds }: {
 
         <section aria-labelledby="support-faq">
           <h3 id="support-faq" className={headingClass}>Common questions</h3>
-          <div className="[&>details:last-child]:border-b-0">
-            <Accordion title="Where is my order?">Open Orders and tap &ldquo;Track order&rdquo; to see the latest courier update.</Accordion>
-            <Accordion title="Can I cancel an order?">Yes, for a short time after ordering. If you can still cancel, the option is shown on the order. After that, you can refuse the parcel at delivery or contact us.</Accordion>
-            <Accordion title="When will my refund arrive?">Usually 3-7 business days after it is processed.</Accordion>
-            <Accordion title="How do exchanges work?">See our <Link href="/returns-exchanges" className={inlineLinkClass}>returns and exchanges policy</Link>.</Accordion>
-          </div>
+          <SupportFaq />
         </section>
       </Card>
     </ProfileSection>

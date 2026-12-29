@@ -4,9 +4,11 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Clock3, ShieldAlert, type LucideIcon } from "lucide-react";
-import { StatusTimeline, type TimelineStep } from "@/components/status-timeline";
+import type { TimelineStep } from "@/components/status-timeline";
 import { Button } from "@/components/ui/button";
+import { textActionClass } from "@/components/ui/text-action";
 import { useToast } from "@/components/ui/toast";
+import { PaymentResult } from "@/domains/checkout/components/payment-result";
 import { useRazorpayCheckout } from "@/hooks/use-razorpay-checkout";
 import { fetchApiEnvelope } from "@/lib/api-envelope";
 import { notifyCartChanged } from "@/lib/cart-events";
@@ -14,7 +16,7 @@ import { checkoutResultHandlers } from "@/lib/checkout-result";
 import { formatHoldTime, type UnpaidOrderState } from "@/lib/unpaid-order";
 
 type ViewState = UnpaidOrderState | "loading" | "error" | "no_order";
-type Copy = { badge: string; heading: string; body: string; icon: LucideIcon; steps: TimelineStep[] };
+type Copy = { badge?: string; heading: string; body: string; icon: LucideIcon; steps: TimelineStep[] };
 
 const REVIEW_STEPS: TimelineStep[] = [
   { label: "Order created", state: "done" },
@@ -44,21 +46,18 @@ const COPY: Record<ViewState, Copy> = {
   },
   payable: { badge: NOT_COMPLETED, heading: "Your items are on hold", body: "", icon: Clock3, steps: PAYABLE_STEPS },
   confirming: {
-    badge: "Payment pending",
     heading: "We're confirming your payment",
     body: "Please don't pay again or place another order. We'll update this order as soon as it's confirmed.",
     icon: Clock3,
     steps: REVIEW_STEPS,
   },
   needs_review: {
-    badge: "Payment under review",
     heading: "Our team is checking your payment",
     body: "Please don't pay again. We'll contact you about this order.",
     icon: ShieldAlert,
     steps: REVIEW_STEPS,
   },
   paid: {
-    badge: "Payment received",
     heading: "This order is already paid",
     body: "You can follow it from your orders.",
     icon: Clock3,
@@ -90,7 +89,6 @@ const COPY: Record<ViewState, Copy> = {
     steps: PAYABLE_STEPS,
   },
   no_order: {
-    badge: NOT_COMPLETED,
     heading: "We could not complete your payment",
     body: "Go back to your bag to try again.",
     icon: ShieldAlert,
@@ -187,7 +185,6 @@ export function UnpaidOrderView({ orderId, reason: initialReason = "" }: UnpaidO
   };
 
   const copy = COPY[state];
-  const Icon = copy.icon;
   const busy = paymentLoading || cancelling;
   const body =
     state === "payable"
@@ -196,56 +193,34 @@ export function UnpaidOrderView({ orderId, reason: initialReason = "" }: UnpaidO
   const problem = cancelError || (paymentError ? paymentMessage : "") || (state === "payable" ? reason : "");
 
   return (
-    <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_380px]">
-      <article className="rounded-lg border border-[var(--color-line)] bg-[var(--color-surface)] p-5 shadow-[var(--shadow-subtle)] lg:p-6">
-        <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full border border-[var(--color-green)] bg-[var(--color-green)] text-white">
-          <Icon className="h-6 w-6" aria-hidden="true" />
-        </div>
-        <p className="mt-4 text-center text-xs font-semibold uppercase tracking-[0.2em] text-[var(--color-muted)]">
-          {copy.badge}
+    <PaymentResult
+      icon={copy.icon}
+      badge={copy.badge}
+      heading={copy.heading}
+      body={body}
+      orderLabel={orderId ? `${state === "payable" || state === "loading" ? "Unpaid order" : "Order"} ${orderId}` : undefined}
+      alert={problem ? (
+        <p
+          role="alert"
+          className="mt-4 rounded-md border border-[var(--color-error)] bg-[var(--color-error)]/10 px-4 py-3 text-sm text-[var(--color-error)]"
+        >
+          {problem}
         </p>
-        <h1 className="mt-2 text-center font-display text-[2rem] leading-[1.2] text-[var(--color-ink)] lg:text-[2.4rem]">
-          {copy.heading}
-        </h1>
-        <p className="mx-auto mt-3 max-w-lg text-center text-sm leading-relaxed text-[var(--color-muted)]">{body}</p>
-
-        {problem ? (
-          <p
-            role="alert"
-            className="mx-auto mt-4 max-w-md rounded-md border border-[var(--color-error)] bg-[var(--color-error)]/10 px-4 py-3 text-center text-sm text-[var(--color-error)]"
-          >
-            {problem}
-          </p>
-        ) : null}
-        {orderId ? (
-          <p className="mx-auto mt-4 max-w-md rounded-md border border-[var(--color-line)] bg-[var(--color-surface-soft)] px-4 py-3 text-center text-sm font-semibold text-[var(--color-ink)]">
-            {state === "payable" || state === "loading" ? "Unpaid order" : "Order"} {orderId}
-          </p>
-        ) : null}
-
-        <div className="mx-auto mt-6 grid max-w-xl gap-2 lg:grid-cols-2">
-          <Actions
-            state={state}
-            busy={busy}
-            paying={paymentLoading}
-            cancelling={cancelling}
-            onPay={() => void payNow()}
-            onCancel={() => void cancelOrder()}
-            onRetry={() => void refresh()}
-          />
-          <Button asChild variant="ghost" className="lg:col-span-2">
-            <Link href="/contact">Contact support</Link>
-          </Button>
-        </div>
-      </article>
-
-      <aside className="rounded-lg border border-[var(--color-line)] bg-[var(--color-surface)] p-5 shadow-[var(--shadow-subtle)] lg:p-6">
-        <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[var(--color-muted)]">What happens next</p>
-        <div className="mt-4">
-          <StatusTimeline steps={copy.steps} />
-        </div>
-      </aside>
-    </div>
+      ) : null}
+      actions={
+        <Actions
+          state={state}
+          busy={busy}
+          paying={paymentLoading}
+          cancelling={cancelling}
+          onPay={() => void payNow()}
+          onCancel={() => void cancelOrder()}
+          onRetry={() => void refresh()}
+        />
+      }
+      links={<Link href="/contact" className={textActionClass}>Contact support</Link>}
+      steps={copy.steps}
+    />
   );
 }
 
@@ -275,7 +250,7 @@ function Actions({ state, busy, paying, cancelling, onPay, onCancel, onRetry }: 
   }
   if (state === "released" || state === "no_order") {
     return (
-      <Button asChild size="lg" className="lg:col-span-2">
+      <Button asChild size="lg">
         <Link href="/bag">Go to bag</Link>
       </Button>
     );
@@ -287,7 +262,7 @@ function Actions({ state, busy, paying, cancelling, onPay, onCancel, onRetry }: 
           Try again
         </Button>
       ) : null}
-      <Button asChild size="lg" variant={state === "error" ? "outline" : "default"} className={state === "error" ? "" : "lg:col-span-2"}>
+      <Button asChild size="lg" variant={state === "error" ? "outline" : "default"}>
         <Link href="/profile">View orders</Link>
       </Button>
     </>

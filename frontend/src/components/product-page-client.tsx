@@ -2,7 +2,6 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ProductDetailView } from "@/components/product-detail-view";
@@ -59,12 +58,6 @@ export function ProductPageClient({ product, sizes, relatedProducts }: ProductPa
           relatedProducts={relatedProducts}
           relatedWishlist={wishlist}
         />
-        <section className="mt-10 border-t border-[var(--color-line)] pt-6 text-sm leading-7">
-          <h2 className="font-display text-xl">Delivery, exchanges and shopping help</h2>
-          <p>We ship within India, with delivery options and charges quoted for your address at checkout. Read our <Link className="underline" href="/shipping-policy">shipping policy</Link> before ordering.</p>
-          <p>General returns are not offered. Eligible size exchanges and damaged or incorrect items are covered by our <Link className="underline" href="/returns-exchanges">returns and exchanges policy</Link>.</p>
-          <p>Check the <Link className="underline" href="/size-fit-guide">size and fit guide</Link>, explore <Link className="underline" href="/collections">other collections</Link>, or <Link className="underline" href="/contact">contact support</Link> for help.</p>
-        </section>
       </div>
     </main>
   );

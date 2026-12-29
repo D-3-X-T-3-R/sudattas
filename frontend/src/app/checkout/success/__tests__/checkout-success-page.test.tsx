@@ -11,11 +11,10 @@ describe("CheckoutSuccessPage payment-state messaging", () => {
 
     expect(screen.getByText("We're confirming your payment")).toBeInTheDocument();
     expect(
-      screen.getByText("We're confirming your payment. Please don't place another order yet.")
+      screen.getByText(/^Please don't place another order yet\./)
     ).toBeInTheDocument();
     expect(screen.queryByText(/payment is verified/i)).not.toBeInTheDocument();
     expect(screen.queryByRole("link", { name: /download invoice/i })).not.toBeInTheDocument();
-    expect(screen.getByText("Invoice will be available after confirmation.")).toBeInTheDocument();
   });
 
   it("does not show verified success copy for needs_review payments", async () => {
@@ -32,7 +31,6 @@ describe("CheckoutSuccessPage payment-state messaging", () => {
     ).toBeInTheDocument();
     expect(screen.queryByText(/payment is verified/i)).not.toBeInTheDocument();
     expect(screen.queryByRole("link", { name: /download invoice/i })).not.toBeInTheDocument();
-    expect(screen.getByText("Invoice will be available after confirmation.")).toBeInTheDocument();
   });
 
   it("shows invoice CTA only when invoice is marked available", async () => {
@@ -42,7 +40,6 @@ describe("CheckoutSuccessPage payment-state messaging", () => {
     render(noInvoicePage);
 
     expect(screen.queryByRole("link", { name: /download invoice/i })).not.toBeInTheDocument();
-    expect(screen.getByText("Invoice will be available after confirmation.")).toBeInTheDocument();
 
     const withInvoicePage = await CheckoutSuccessPage({
       searchParams: Promise.resolve({ orderId: "9001", payment: "paid", invoice: "available" }),

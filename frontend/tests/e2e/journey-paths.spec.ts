@@ -277,7 +277,7 @@ test("bucket: payment_states representative harness (failed)", async ({ page }) 
 test("bucket: payment_states representative harness (pending)", async ({ page }) => {
   await runCheckoutFlowToCompletion(page, { verifyPaymentState: "pending", verifyOrderUiState: "pending" });
   await expect(page).toHaveURL(/payment=pending/);
-  await expect(page.locator("body")).toContainText("We're confirming your payment. Please don't place another order yet.");
+  await expect(page.locator("body")).toContainText("Please don't place another order yet.");
   await expect(page.locator("body")).not.toContainText(/payment is verified/i);
 });
 

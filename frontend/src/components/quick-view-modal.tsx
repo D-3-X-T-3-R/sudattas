@@ -8,7 +8,7 @@ import { Truck } from "lucide-react";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Accordion } from "@/components/ui/accordion";
-import { ProductInTheBox } from "@/components/product-in-the-box";
+import { ProductDispatch, ProductFactsPanel, ProductInTheBox } from "@/components/product-in-the-box";
 import { SwipePhotoGallery } from "@/components/swipe-photo-gallery";
 import { formatProductPrice } from "@/lib/money";
 import type { Product } from "@/lib/schemas";
@@ -143,7 +143,10 @@ function QuickViewActions({
       </div>
       <div className="mt-4 flex items-center gap-2 text-sm text-[var(--color-muted)]"><Truck className="h-4 w-4 shrink-0" /><span>Delivery timeline is confirmed during checkout for your pincode and selected items.</span></div>
 
-      <ProductInTheBox product={product} />
+      <ProductFactsPanel>
+        <ProductDispatch />
+        <ProductInTheBox product={product} />
+      </ProductFactsPanel>
 
       <div className="mt-8">
         <Accordion title="Product Details" defaultOpen>

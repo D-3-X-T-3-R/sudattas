@@ -6,7 +6,7 @@ import { Card } from "@/components/ui/card";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { RowsSkeleton } from "@/components/ui/skeleton";
 import { ProfileSection } from "@/domains/profile/components/profile-section";
-import { TextAction } from "@/domains/profile/components/text-action";
+import { TextAction } from "@/components/ui/text-action";
 import type { ShippingAddressRow } from "@/domains/profile/order-types";
 import type { AddressFormState } from "@/domains/profile/types";
 
