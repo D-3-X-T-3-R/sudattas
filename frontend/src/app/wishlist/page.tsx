@@ -6,6 +6,7 @@ import { useEffect, useMemo, useState } from "react";
 import type { CatalogSize } from "@/components/wishlist-grid";
 import { WishlistGrid } from "@/components/wishlist-grid";
 import { PageShell, SectionHeader } from "@/components/ui/page-shell";
+import { flyToIcon, productPhoto } from "@/lib/fly-to-icon";
 import { useStorefront } from "@/context/storefront-context";
 import { ensureGuestSession, getGuestSessionId } from "@/lib/session";
 import type { Product } from "@/lib/schemas";
@@ -114,7 +115,9 @@ export default function WishlistPage() {
             products={wishedProducts}
             catalogSizes={catalogSizes}
             onRemove={toggleWish}
-            onAddToBag={(p, sizeName) => void addToCart(p, 1, sizeName)}
+            onAddToBag={async (p, sizeName) => {
+              if (await addToCart(p, 1, sizeName)) flyToIcon("bag", productPhoto(p.id));
+            }}
           />
         )}
       </div>

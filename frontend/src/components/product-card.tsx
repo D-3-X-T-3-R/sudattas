@@ -12,6 +12,7 @@ import { formatProductPrice } from "@/lib/money";
 import { productKnownStock } from "@/lib/product-stock";
 import type { Product } from "@/lib/schemas";
 import { cn } from "@/lib/utils";
+import { flyToIcon } from "@/lib/fly-to-icon";
 import { isDesktopViewport } from "@/lib/breakpoints";
 
 const PLACEHOLDER_IMAGE =
@@ -100,6 +101,7 @@ export function ProductCard({
           onClick={(e) => {
             e.preventDefault();
             e.stopPropagation();
+            if (!wished) flyToIcon("wishlist", e.currentTarget.parentElement, e.currentTarget);
             onToggleWish(product);
           }}
           className="absolute right-3 top-3 border-white/50 bg-[var(--color-surface)]/85 backdrop-blur-sm hover:border-[var(--color-gold)]"

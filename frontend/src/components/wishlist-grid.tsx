@@ -148,7 +148,7 @@ function WishlistCard({
   return (
     <article className="group flex flex-col">
       <div className="relative aspect-[2/3] overflow-hidden rounded-[var(--radius-md)] border border-[var(--color-line)] bg-[var(--color-surface-soft)]">
-        <Link href={productPath(p)} className="block h-full w-full" aria-label={`View ${p.name}`}>
+        <Link data-product-photo={p.id} href={productPath(p)} className="block h-full w-full" aria-label={`View ${p.name}`}>
           <Image
             src={p.image || PLACEHOLDER_IMAGE}
             alt={p.imageAlt || p.name}

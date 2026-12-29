@@ -24,7 +24,6 @@ export function MobileBottomBar({
   onSearchOpen,
 }: MobileBottomBarProps) {
   const pathname = usePathname();
-  if (pathname?.startsWith("/product/")) return null;
   const current = pathname === "/" || pathname === "/wishlist" ||
     pathname === "/bag" || (authenticated && pathname === "/profile") ? pathname : undefined;
   const itemClass =
@@ -79,6 +78,7 @@ export function MobileBottomBar({
           href="/wishlist"
           data-button-press
           data-tab-id="/wishlist"
+          data-fly-target="wishlist"
           className={cn(itemClass, wishCount > 0 && "text-[var(--color-gold-text)]")}
           aria-label={wishCount > 0 ? `Wishlist, ${wishCount} ${wishCount === 1 ? "item" : "items"}` : "Wishlist"}
           aria-current={current === "/wishlist" ? "page" : undefined}
@@ -97,6 +97,7 @@ export function MobileBottomBar({
           href="/bag"
           data-button-press
           data-tab-id="/bag"
+          data-fly-target="bag"
           className={cn(itemClass, cartCount > 0 && "text-[var(--color-gold-text)]")}
           aria-label={cartCount > 0 ? `Bag, ${cartCount} ${cartCount === 1 ? "item" : "items"}` : "Bag"}
           aria-current={current === "/bag" ? "page" : undefined}

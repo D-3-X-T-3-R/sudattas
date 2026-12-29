@@ -55,15 +55,19 @@ export function useStorefrontCart({ showToast, announce }: UseStorefrontCartProp
   const inFlightRef = useRef<Set<string>>(new Set());
   const cartRef = useRef<CartState>({});
   const queueRef = useRef(Promise.resolve());
-  const enqueue = useCallback((operation: () => Promise<void>) => {
+  const enqueue = useCallback(<T,>(operation: () => Promise<T>): Promise<T> => {
     const next = queueRef.current.then(operation);
-    queueRef.current = next.catch(() => undefined);
+    queueRef.current = next.then(() => undefined, () => undefined);
     return next;
   }, []);
   const applyCart = useCallback((next: CartState) => {
     cartRef.current = next;
     setCart(next);
   }, []);
+  /** Add and update replies hold only the changed line, so merge them into the bag. Delete replies hold every remaining line. */
+  const mergeCartLines = useCallback((lines: CartLineMapped[]) => {
+    applyCart({ ...cartRef.current, ...cartLinesToState(lines) });
+  }, [applyCart]);
 
   useEffect(() => {
     cartRef.current = cart;
@@ -85,14 +89,14 @@ export function useStorefrontCart({ showToast, announce }: UseStorefrontCartProp
   }, [reloadCartFromBackend]);
 
   const addToCart = useCallback(
-    async (product: Product, qty = 1, sizeName?: string | null) => {
+    async (product: Product, qty = 1, sizeName?: string | null): Promise<boolean> => {
       const variantId = getVariantId(product, sizeName);
       const sessionId = (await ensureGuestSession()) ?? getGuestSessionId();
 
       if (variantId && sessionId) {
         const lines = await addCartItem(variantId, qty, sessionId);
         if (lines) {
-          applyCart(cartLinesToState(lines));
+          mergeCartLines(lines);
           const now = Date.now();
           const toastKey = `cart-add-${product.id}`;
           const last = lastToastRef.current;
@@ -101,7 +105,7 @@ export function useStorefrontCart({ showToast, announce }: UseStorefrontCartProp
             announce(`Added ${product.name} to bag.`);
             lastToastRef.current = { key: toastKey, at: now };
           }
-          return;
+          return true;
         }
       }
 
@@ -111,8 +115,9 @@ export function useStorefrontCart({ showToast, announce }: UseStorefrontCartProp
         variant: "error", description: "Could not update bag right now. Please retry.",
       });
       announce("Could not update bag right now. Please retry.", "assertive");
+      return false;
     },
-    [announce, applyCart, showToast]
+    [announce, mergeCartLines, showToast]
   );
 
   const finalizeOp = (opKey: string) => {
@@ -120,12 +125,12 @@ export function useStorefrontCart({ showToast, announce }: UseStorefrontCartProp
   };
 
   const addToCartWrapped = useCallback(
-    async (product: Product, qty = 1, sizeName?: string | null) => {
+    async (product: Product, qty = 1, sizeName?: string | null): Promise<boolean> => {
       const opKey = `add:${product.id}:${sizeName ?? "free"}`;
-      if (inFlightRef.current.has(opKey)) return;
+      if (inFlightRef.current.has(opKey)) return false;
       inFlightRef.current.add(opKey);
       try {
-        await enqueue(() => addToCart(product, qty, sizeName));
+        return await enqueue(() => addToCart(product, qty, sizeName));
       } finally {
         finalizeOp(opKey);
       }
@@ -157,7 +162,7 @@ export function useStorefrontCart({ showToast, announce }: UseStorefrontCartProp
                 return;
               }
               const lines = await updateCartItem(id, variantId, newQty, sessionId);
-              if (lines) applyCart(cartLinesToState(lines));
+              if (lines) mergeCartLines(lines);
               else showToast({ group: "cart", title: "Bag", variant: "error", description: "Could not update bag right now. Please retry." });
             }
             return;
@@ -178,7 +183,7 @@ export function useStorefrontCart({ showToast, announce }: UseStorefrontCartProp
         finalizeOp(opKey);
       }
     },
-    [applyCart, enqueue, showToast]
+    [applyCart, enqueue, mergeCartLines, showToast]
   );
 
   const incCart = useCallback(
@@ -196,7 +201,7 @@ export function useStorefrontCart({ showToast, announce }: UseStorefrontCartProp
             const variantId = getVariantId(line.product, line.sizeName);
             if (!variantId) return;
             const lines = await updateCartItem(id, variantId, line.qty + 1, sessionId);
-            if (lines) applyCart(cartLinesToState(lines));
+            if (lines) mergeCartLines(lines);
             else showToast({ group: "cart", title: "Bag", variant: "error", description: "Could not update bag right now. Please retry." });
             return;
           }
@@ -211,7 +216,7 @@ export function useStorefrontCart({ showToast, announce }: UseStorefrontCartProp
         finalizeOp(opKey);
       }
     },
-    [applyCart, enqueue, showToast]
+    [enqueue, mergeCartLines, showToast]
   );
 
   const removeCart = useCallback(

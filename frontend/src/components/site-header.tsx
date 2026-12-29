@@ -19,7 +19,12 @@ import { goTo } from "@/hooks/use-scroll-to";
 /** Global storefront header. Admin routes opt out in this component. */
 export function SiteHeader() {
   const pathname = usePathname() ?? "";
-  const { cartCount, wishCount } = useStorefront();
+  const { cartCount, wishCount, cartLoading } = useStorefront();
+  const productPage = pathname.startsWith("/product/");
+  // Counting a loading bag as filled stops the mobile bar flashing up before checkout appears.
+  const bagCheckout = pathname === "/bag" && (cartCount > 0 || cartLoading);
+  // These pages pin their own action to the bottom on phones, so the header takes over from the mobile bar.
+  const hasBottomAction = productPage || bagCheckout;
   const { status, data: session } = useSession();
   const { openLogin } = useStorefrontLogin();
   const [query, setQuery] = useState("");
@@ -68,9 +73,10 @@ export function SiteHeader() {
     }
 
     document.documentElement.classList.add(className);
-    document.documentElement.classList.toggle("storefront-product-page", pathname.startsWith("/product/"));
-    return () => document.documentElement.classList.remove(className, "storefront-product-page");
-  }, [pathname]);
+    document.documentElement.classList.toggle("storefront-product-page", productPage);
+    document.documentElement.classList.toggle("storefront-bag-checkout", bagCheckout);
+    return () => document.documentElement.classList.remove(className, "storefront-product-page", "storefront-bag-checkout");
+  }, [pathname, productPage, bagCheckout]);
 
   const firstName = useMemo(() => {
     const rawName = session?.user?.name?.trim() ?? "";
@@ -97,6 +103,7 @@ export function SiteHeader() {
         searchOpen={searchOpen}
         setSearchOpen={setSearchOpen}
         navUseHashLinks={pathname !== "/"}
+        mobileActions={hasBottomAction}
         authEnabled
         authButtons={
           status === "authenticated" ? (
@@ -127,15 +134,17 @@ export function SiteHeader() {
         onClose={closeMenu}
         onExitComplete={() => { if (!menuOpen) setMenuPresent(false); }}
         reduceMotion={reduceMotion}
+        authenticated={status === "authenticated"}
+        onSignIn={() => openLogin(pathname || "/")}
       />
-      <MobileBottomBar
+      {!hasBottomAction && <MobileBottomBar
         wishCount={wishCount}
         cartCount={cartCount}
         authenticated={status === "authenticated"}
         searchOpen={searchOpen}
         onProfileOpen={() => openLogin(pathname || "/")}
         onSearchOpen={() => setSearchOpen((open) => !open)}
-      />
+      />}
     </>
   );
 }

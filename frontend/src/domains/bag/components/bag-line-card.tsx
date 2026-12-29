@@ -60,6 +60,7 @@ export function BagLineCard({
     >
       <div className="grid grid-cols-[5.5rem_minmax(0,1fr)] gap-3 lg:grid-cols-[140px_minmax(0,1fr)] lg:gap-4 lg:pr-12">
         <Link
+          data-product-photo={product.id}
           href={productPath(product)}
           className="block aspect-[2/3] w-full overflow-hidden rounded-[var(--radius-md)] border border-[var(--color-line)] bg-[var(--color-surface-soft)]"
         >

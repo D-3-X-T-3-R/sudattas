@@ -75,7 +75,7 @@ describe("useStorefrontCart in-flight dedupe", () => {
     const { result } = renderHook(() => useStorefrontCart({ showToast, announce }));
 
     await act(async () => {
-      await result.current.addToCart(product as never, 1, "S");
+      expect(await result.current.addToCart(product as never, 1, "S")).toBe(true);
     });
 
     expect(result.current.cartLines).toHaveLength(1);
@@ -119,6 +119,65 @@ describe("useStorefrontCart in-flight dedupe", () => {
     await act(async () => {
       addDef.resolve([]);
       await Promise.resolve();
+    });
+  });
+
+  describe("with other items already in the bag", () => {
+    const line = (id: string, qty: number) => ({
+      id,
+      product: { id: `p${id}`, name: `Saree ${id}`, variantStock: [{ variantId: `v${id}`, sizeId: "s", sizeName: "S", quantity: 9 }] },
+      qty,
+      sizeName: "S",
+    });
+    const setup = async (...lines: ReturnType<typeof line>[]) => {
+      mocks.fetchCartLines.mockResolvedValue(lines as never);
+      const { result } = renderHook(() => useStorefrontCart({ showToast: vi.fn(), announce: vi.fn() }));
+      await act(async () => {});
+      const quantities = () => result.current.cartLines.map(({ id, qty }) => [id, qty]);
+      expect(quantities()).toEqual(lines.map(({ id, qty }) => [id, qty]));
+      return { result, quantities };
+    };
+
+    // The backend answers add and update with the changed line only.
+    it("keeps them when a new item is added", async () => {
+      const { result, quantities } = await setup(line("1", 1));
+      mocks.addCartItem.mockResolvedValueOnce([line("2", 1)]);
+      await act(async () => { await result.current.addToCart(line("2", 1).product as never, 1, "S"); });
+      expect(quantities()).toEqual([["1", 1], ["2", 1]]);
+    });
+
+    it("raises the quantity when the same item is added again", async () => {
+      const { result, quantities } = await setup(line("1", 1), line("2", 1));
+      mocks.addCartItem.mockResolvedValueOnce([line("1", 2)]);
+      await act(async () => { await result.current.addToCart(line("1", 1).product as never, 1, "S"); });
+      expect(quantities()).toEqual([["1", 2], ["2", 1]]);
+    });
+
+    it("keeps them when a quantity goes up or down", async () => {
+      const { result, quantities } = await setup(line("1", 1), line("2", 1));
+      mocks.updateCartItem.mockResolvedValueOnce([line("1", 2)]);
+      await act(async () => { await result.current.incCart("1"); });
+      expect(quantities()).toEqual([["1", 2], ["2", 1]]);
+
+      mocks.updateCartItem.mockResolvedValueOnce([line("1", 1)]);
+      await act(async () => { await result.current.decCart("1"); });
+      expect(quantities()).toEqual([["1", 1], ["2", 1]]);
+      expect(mocks.updateCartItem).toHaveBeenLastCalledWith("1", "v1", 1, "guest-1");
+    });
+
+    // Delete answers with every remaining line, so the removed one must go.
+    it("drops only the removed item", async () => {
+      const { result, quantities } = await setup(line("1", 1), line("2", 1));
+      mocks.deleteCartItem.mockResolvedValueOnce([line("2", 1)]);
+      await act(async () => { await result.current.removeCart("1"); });
+      expect(quantities()).toEqual([["2", 1]]);
+    });
+
+    it("drops an item lowered from one to zero", async () => {
+      const { result, quantities } = await setup(line("1", 1), line("2", 1));
+      mocks.deleteCartItem.mockResolvedValueOnce([line("2", 1)]);
+      await act(async () => { await result.current.decCart("1"); });
+      expect(quantities()).toEqual([["2", 1]]);
     });
   });
 });

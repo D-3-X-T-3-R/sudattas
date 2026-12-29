@@ -23,6 +23,7 @@ import { ProductCoverflow } from "@/components/product-coverflow";
 import { formatProductPrice } from "@/lib/money";
 import type { Product } from "@/lib/schemas";
 import { cn } from "@/lib/utils";
+import { flyToIcon } from "@/lib/fly-to-icon";
 import { selectedVariantProduct } from "@/lib/variant-price";
 
 const FALLBACK_SIZE_NAMES = ["Free Size", "XS", "S", "M", "L", "XL", "XXL", "3XL"];
@@ -159,7 +160,7 @@ export interface ProductDetailViewProps {
   sizes?: { sizeId: string; sizeName: string }[];
   wished: boolean;
   onToggleWish: (p: Product) => void;
-  onAddToCart: (p: Product, qty?: number, sizeName?: string | null) => void;
+  onAddToCart: (p: Product, qty?: number, sizeName?: string | null) => Promise<boolean>;
   relatedProducts?: Product[];
   relatedWishlist?: Record<string, boolean>;
 }
@@ -304,13 +305,19 @@ export function ProductDetailView({
         </div>
 
         <ProductPurchaseActions>
-          <Button variant="outline" size="icon" onClick={() => onToggleWish(product)} className="product-wishlist-action" aria-pressed={wished}
+          <Button variant="outline" size="icon" onClick={(event) => {
+            if (!wished) flyToIcon("wishlist", document.getElementById("pdp-main-image"), event.currentTarget);
+            onToggleWish(product);
+          }} className="product-wishlist-action" aria-pressed={wished}
             style={{ gridColumn: 1, gridRow: 1, justifySelf: "start", margin: 0 }}>
             <Heart className={cn(wished && "fill-current")} style={{ width: "1.25rem", height: "1.25rem" }} aria-hidden="true" />
             <span className="sr-only">{wished ? "Wishlisted" : "Add to Wishlist"}</span>
           </Button>
           <Button
-            onClick={() => onAddToCart(product, safeQuantity, selectedSize)}
+            onClick={async (event) => {
+              const button = event.currentTarget;
+              if (await onAddToCart(product, safeQuantity, selectedSize)) flyToIcon("bag", document.getElementById("pdp-main-image"), button);
+            }}
             disabled={maxQuantity < 1}
             className="product-bag-action w-full"
             style={{ gridColumn: 2, gridRow: 1, minWidth: 0 }}

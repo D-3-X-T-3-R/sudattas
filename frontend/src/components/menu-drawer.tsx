@@ -16,6 +16,8 @@ export interface MenuDrawerProps {
   onClose: () => void;
   onExitComplete?: () => void;
   reduceMotion?: boolean;
+  authenticated?: boolean;
+  onSignIn?: () => void;
 }
 
 type DrawerNavItem =
@@ -47,6 +49,8 @@ export function MenuDrawer({
   onClose,
   onExitComplete,
   reduceMotion = false,
+  authenticated = false,
+  onSignIn,
 }: MenuDrawerProps) {
   const pathname = usePathname();
   const router = useRouter();
@@ -154,6 +158,18 @@ export function MenuDrawer({
                 <ChevronRight className="size-[calc(var(--utility-icon-size)*0.75)] shrink-0 text-[var(--color-gold)] opacity-65 transition-transform group-hover:translate-x-0.5 group-hover:opacity-100" />
               </button>
             )
+          )}
+          {/* Pages without the mobile bar still need a way to the account. */}
+          {authenticated ? (
+            <Link href="/profile" onClick={onClose} className="group flex min-h-[3.45rem] w-full items-center justify-between py-3.5 text-left">
+              <span className="font-display text-[clamp(1rem,calc(0.5rem_+_2vw),1.375rem)] leading-tight text-[var(--color-green)]">Profile</span>
+              <ChevronRight aria-hidden="true" className="size-[calc(var(--utility-icon-size)*0.75)] shrink-0 text-[var(--color-gold)] opacity-65 transition-transform group-hover:translate-x-0.5 group-hover:opacity-100" />
+            </Link>
+          ) : (
+            <button type="button" onClick={() => { onClose(); onSignIn?.(); }} className="group flex min-h-[3.45rem] w-full items-center justify-between py-3.5 text-left">
+              <span className="font-display text-[clamp(1rem,calc(0.5rem_+_2vw),1.375rem)] leading-tight text-[var(--color-green)]">Sign In</span>
+              <ChevronRight aria-hidden="true" className="size-[calc(var(--utility-icon-size)*0.75)] shrink-0 text-[var(--color-gold)] opacity-65 transition-transform group-hover:translate-x-0.5 group-hover:opacity-100" />
+            </button>
           )}
         </nav>
 

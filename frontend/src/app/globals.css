@@ -78,6 +78,7 @@
   .pdp-coverflow-slide, .pdp-coverflow-shade {
     transition: transform var(--settle) cubic-bezier(0.22, 1, 0.36, 1), opacity var(--settle) cubic-bezier(0.22, 1, 0.36, 1);
   }
+  html.storefront-bag-checkout { --mobile-dock-offset: 0px; }
   html.storefront-product-page {
     --mobile-dock-offset: 0px;
     --checkout-bar-height: calc(4.5rem + env(safe-area-inset-bottom));
@@ -311,6 +312,10 @@ body:has([data-storefront-header]) {
 
   html.storefront-mobile-utilities .storefront-root {
     padding-bottom: calc(var(--mobile-dock-offset) + var(--checkout-bar-height));
+  }
+  /* The checkout bar hides beside the order summary; keep the page end clear of the phone's home bar. */
+  html.storefront-bag-checkout .storefront-root {
+    padding-bottom: max(var(--checkout-bar-height), env(safe-area-inset-bottom));
   }
 }
 

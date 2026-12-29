@@ -3,6 +3,7 @@ import type { CartLine } from "@/lib/schemas";
 import { BagSelectionHeader } from "@/domains/bag/components/bag-selection-header";
 import { BagLineCard } from "@/domains/bag/components/bag-line-card";
 import { TrustStrip } from "@/components/trust-strip";
+import { flyToIcon, productPhoto } from "@/lib/fly-to-icon";
 
 type CatalogSize = { sizeId: string; sizeName: string };
 
@@ -25,7 +26,7 @@ type BagContentProps = {
     product: CartLine["product"],
     qty?: number,
     sizeName?: string | null
-  ) => Promise<void> | void;
+  ) => Promise<unknown> | void;
 };
 
 export function BagContent({
@@ -71,6 +72,7 @@ export function BagContent({
               onRemove={onRemoveCart}
               onMoveToWishlist={async (currentLine) => {
                 if (!wishlist[currentLine.product.id]) {
+                  flyToIcon("wishlist", productPhoto(currentLine.product.id));
                   onToggleWish(currentLine.product);
                 }
                 await onRemoveCart(currentLine.id);

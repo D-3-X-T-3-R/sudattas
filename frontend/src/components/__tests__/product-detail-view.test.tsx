@@ -45,7 +45,26 @@ const product: Product = {
   ],
 };
 
+const { flyToIcon } = vi.hoisted(() => ({ flyToIcon: vi.fn() }));
+vi.mock("@/lib/fly-to-icon", () => ({ flyToIcon }));
+
 describe("ProductDetailView", () => {
+  it("flies the photo to the bag only after the item was added", async () => {
+    const onAddToCart = vi.fn().mockResolvedValueOnce(false).mockResolvedValueOnce(true);
+    flyToIcon.mockClear();
+    render(<ProductDetailView product={product} wished={false} onToggleWish={vi.fn()} onAddToCart={onAddToCart} />);
+    const add = screen.getByRole("button", { name: "ADD TO BAG" });
+    await userEvent.click(add);
+    expect(flyToIcon).not.toHaveBeenCalled();
+    await userEvent.click(add);
+    expect(flyToIcon).toHaveBeenCalledWith("bag", document.getElementById("pdp-main-image"), add);
+  });
+  it.each([[false, 1], [true, 0]])("flies to the wishlist only when adding (already wished: %s)", async (wished, flights) => {
+    flyToIcon.mockClear();
+    render(<ProductDetailView product={product} wished={wished} onToggleWish={vi.fn()} onAddToCart={vi.fn()} />);
+    await userEvent.click(screen.getByRole("button", { name: /wishlist/i }));
+    expect(flyToIcon).toHaveBeenCalledTimes(flights);
+  });
   it.each([true, false, undefined])("shows category-based exchange eligibility (%s) beside the box contents", (exchangeEligible) => {
     render(<ProductDetailView product={{ ...product, exchangeEligible }}
       wished={false} onToggleWish={vi.fn()} onAddToCart={vi.fn()} />);

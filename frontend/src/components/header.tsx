@@ -36,26 +36,38 @@ export interface HeaderProps {
   searchOpen: boolean;
   setSearchOpen: (open: boolean) => void;
   navUseHashLinks?: boolean;
+  /** Pages with their own bottom action hide the mobile bar, so the phone header carries search, wishlist and bag. */
+  mobileActions?: boolean;
   authEnabled?: boolean;
   authButtons?: React.ReactNode;
 }
 
-function WishlistLink({ wishCount, desktop = false }: { wishCount: number; desktop?: boolean }) {
+const ICON_LINKS = {
+  wishlist: { href: "/wishlist", label: "Wishlist", Icon: Heart },
+  bag: { href: "/bag", label: "Bag", Icon: ShoppingBag },
+} as const;
+
+/** Wishlist or bag icon with its item count. Compact keeps the count beside the icon on phones. */
+function CountedIconLink({ kind, count, compact = false }: { kind: keyof typeof ICON_LINKS; count: number; compact?: boolean }) {
+  const { href, label, Icon } = ICON_LINKS[kind];
   return (
     <Link
-      href="/wishlist"
+      href={href}
       data-button-press
+      data-fly-target={kind}
       className={cn(
         "relative inline-flex size-[var(--header-control-size)] shrink-0 items-center justify-center rounded-md text-[var(--color-gold-on-green)] transition-colors hover:text-[var(--color-gold-soft)]",
-        desktop && "border border-transparent hover:border-[var(--color-line)]",
-        wishCount > 0 && "text-[var(--color-gold-on-green)]"
+        !compact && "border border-transparent hover:border-[var(--color-line)]"
       )}
-      aria-label={wishCount > 0 ? `Wishlist, ${wishCount} ${wishCount === 1 ? "item" : "items"}` : "Wishlist"}
+      aria-label={count > 0 ? `${label}, ${count} ${count === 1 ? "item" : "items"}` : label}
     >
-      <Heart className="size-[var(--header-icon-size)]" />
-      {wishCount > 0 && (
-        <span className="absolute right-[calc(var(--utility-badge-size)*-0.2)] top-[calc(var(--utility-badge-size)*-0.2)] flex h-[var(--utility-badge-size)] min-w-[var(--utility-badge-size)] items-center justify-center rounded-sm bg-[var(--color-gold-on-green)] px-[calc(var(--utility-badge-size)*0.2)] text-[length:var(--utility-badge-font)] font-semibold leading-none text-[var(--color-green)]">
-          {wishCount}
+      <Icon className="size-[var(--header-icon-size)]" />
+      {count > 0 && (
+        <span className={cn(
+          "absolute flex h-[var(--utility-badge-size)] min-w-[var(--utility-badge-size)] items-center justify-center rounded-sm bg-[var(--color-gold-on-green)] px-[calc(var(--utility-badge-size)*0.2)] text-[length:var(--utility-badge-font)] font-semibold leading-none text-[var(--color-green)]",
+          compact ? "right-0.5 top-0.5" : "right-[calc(var(--utility-badge-size)*-0.2)] top-[calc(var(--utility-badge-size)*-0.2)]"
+        )}>
+          {count > 99 ? "99+" : count}
         </span>
       )}
     </Link>
@@ -104,6 +116,7 @@ export function Header({
   searchOpen,
   setSearchOpen,
   navUseHashLinks = false,
+  mobileActions = false,
   authEnabled,
   authButtons,
 }: HeaderProps) {
@@ -140,24 +153,45 @@ export function Header({
       {/* Mobile */}
       <div className="pt-[env(safe-area-inset-top)] lg:hidden">
         <div className="relative mx-auto flex h-[calc(var(--header-logo-height)_+_clamp(0.5rem,calc(0.25rem_+_1vw),1rem))] min-h-11 w-full max-w-[var(--container-max)] items-center justify-between px-[var(--header-gutter)]">
-          <button
-            type="button"
-            id="mobile-menu-toggle"
-            onClick={() => setMenuOpen(!menuOpen)}
-            aria-label={menuOpen ? "Close menu" : "Open menu"}
-            aria-expanded={menuOpen}
-            className="inline-flex size-[var(--header-control-size)] shrink-0 items-center justify-center text-[var(--color-gold-on-green)] transition-colors hover:text-[var(--color-gold-soft)]"
-          >
-            <span aria-hidden="true" className="relative size-[var(--header-icon-size)]">
-              <span className={cn("absolute left-0 top-[15%] h-0.5 w-full rounded-full bg-current transition-transform duration-200 motion-reduce:transition-none", menuOpen && "translate-y-[calc(var(--header-icon-size)*0.3)] rotate-45")} />
-              <span className={cn("absolute left-0 top-[45%] h-0.5 w-full rounded-full bg-current transition-opacity duration-200 motion-reduce:transition-none", menuOpen && "opacity-0")} />
-              <span className={cn("absolute left-0 top-[75%] h-0.5 w-full rounded-full bg-current transition-transform duration-200 motion-reduce:transition-none", menuOpen && "-translate-y-[calc(var(--header-icon-size)*0.3)] -rotate-45")} />
-            </span>
-          </button>
+          <div className="flex shrink-0 items-center">
+            <button
+              type="button"
+              id="mobile-menu-toggle"
+              onClick={() => setMenuOpen(!menuOpen)}
+              aria-label={menuOpen ? "Close menu" : "Open menu"}
+              aria-expanded={menuOpen}
+              className="inline-flex size-[var(--header-control-size)] shrink-0 items-center justify-center text-[var(--color-gold-on-green)] transition-colors hover:text-[var(--color-gold-soft)]"
+            >
+              <span aria-hidden="true" className="relative size-[var(--header-icon-size)]">
+                <span className={cn("absolute left-0 top-[15%] h-0.5 w-full rounded-full bg-current transition-transform duration-200 motion-reduce:transition-none", menuOpen && "translate-y-[calc(var(--header-icon-size)*0.3)] rotate-45")} />
+                <span className={cn("absolute left-0 top-[45%] h-0.5 w-full rounded-full bg-current transition-opacity duration-200 motion-reduce:transition-none", menuOpen && "opacity-0")} />
+                <span className={cn("absolute left-0 top-[75%] h-0.5 w-full rounded-full bg-current transition-transform duration-200 motion-reduce:transition-none", menuOpen && "-translate-y-[calc(var(--header-icon-size)*0.3)] -rotate-45")} />
+              </span>
+            </button>
+            {mobileActions ? (
+              <button
+                type="button"
+                onClick={() => setSearchOpen(!searchOpen)}
+                data-site-search
+                className="inline-flex size-[var(--header-control-size)] shrink-0 items-center justify-center text-[var(--color-gold-on-green)] transition-colors hover:text-[var(--color-gold-soft)]"
+                aria-label="Search"
+                aria-expanded={searchOpen}
+              >
+                <Search className="size-[var(--header-icon-size)]" />
+              </button>
+            ) : null}
+          </div>
 
           <BrandLogo className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2" />
 
-          <span className="size-[var(--header-control-size)] shrink-0" aria-hidden />
+          {mobileActions ? (
+            <div className="flex shrink-0 items-center">
+              <CountedIconLink kind="wishlist" count={wishCount} compact />
+              <CountedIconLink kind="bag" count={cartCount} compact />
+            </div>
+          ) : (
+            <span className="size-[var(--header-control-size)] shrink-0" aria-hidden />
+          )}
         </div>
       </div>
 
@@ -213,23 +247,8 @@ export function Header({
               >
                 <Search className="size-[var(--header-icon-size)]" />
               </button>
-              <WishlistLink wishCount={wishCount} desktop />
-              <Link
-                href="/bag"
-                data-button-press
-                className={cn(
-                  "relative inline-flex size-[var(--header-control-size)] shrink-0 items-center justify-center rounded-md border border-transparent text-[var(--color-gold-on-green)] transition-colors hover:border-[var(--color-line)] hover:text-[var(--color-gold-soft)]",
-                  cartCount > 0 && "text-[var(--color-gold-on-green)]"
-                )}
-                aria-label={cartCount > 0 ? `Bag, ${cartCount} ${cartCount === 1 ? "item" : "items"}` : "Bag"}
-              >
-                <ShoppingBag className="size-[var(--header-icon-size)]" />
-                {cartCount > 0 && (
-                  <span className="absolute right-[calc(var(--utility-badge-size)*-0.2)] top-[calc(var(--utility-badge-size)*-0.2)] flex h-[var(--utility-badge-size)] min-w-[var(--utility-badge-size)] items-center justify-center rounded-sm bg-[var(--color-gold-on-green)] px-[calc(var(--utility-badge-size)*0.2)] text-[length:var(--utility-badge-font)] font-semibold leading-none text-[var(--color-green)]">
-                    {cartCount}
-                  </span>
-                )}
-              </Link>
+              <CountedIconLink kind="wishlist" count={wishCount} />
+              <CountedIconLink kind="bag" count={cartCount} />
             </div>
           </div>
 

@@ -72,6 +72,10 @@ Corners are always 6px (`--radius-control`). No pill-shaped action buttons.
 
 **Product photos:** the mobile product page uses the coverflow in `src/components/product-coverflow.tsx` (25° tilt, side photos at 90% size, gold-dark active dot). Photos are never cropped, the side photos loop, and the tilt is off for reduced motion. Desktop keeps one framed photo with thumbnails.
 
+**Pages with their own bottom action (mobile):** product pages, and the bag while it has items, hide the bottom bar. An empty bag keeps it. The rule is `hasBottomAction` in `src/components/site-header.tsx`. On these pages the header carries menu and search on the left, wishlist and bag with item counts on the right. The logo stays centred, as on every other mobile page. Profile or Sign In is in the menu. The page's own bar sits at the bottom edge with safe-area padding.
+
+**Fly to bag / wishlist:** use `flyToIcon` from `src/lib/fly-to-icon.ts`. Call it for the bag only after the add succeeds. Mark new bag or wishlist icons with `data-fly-target`. It is off for reduced motion.
+
 ## 3. Forms
 
 - Use `Input`, `NativeSelect`, `Select`, `Textarea` and `PhoneNumberInput`. Never write a raw `<select>` or `<textarea>`. Fields are 44px high with the same 6px corners as buttons. Raw `<input>` is only for checkboxes, radios, sliders, file pickers and hidden fields.

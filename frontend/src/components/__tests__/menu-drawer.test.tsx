@@ -41,3 +41,15 @@ it("queues a selected mood and returns to the homepage product section", () => {
   expect(mocks.push).toHaveBeenCalledWith("/");
   expect(onClose).toHaveBeenCalledOnce();
 });
+
+it("offers the profile when signed in and sign in otherwise", () => {
+  const onClose = vi.fn();
+  const onSignIn = vi.fn();
+  const { rerender } = render(<MenuDrawer open onClose={onClose} onSignIn={onSignIn} />);
+  fireEvent.click(screen.getByRole("button", { name: "Sign In" }));
+  expect(onClose).toHaveBeenCalledOnce();
+  expect(onSignIn).toHaveBeenCalledOnce();
+  rerender(<MenuDrawer open onClose={onClose} onSignIn={onSignIn} authenticated />);
+  expect(screen.getByRole("link", { name: "Profile" })).toHaveAttribute("href", "/profile");
+  expect(screen.queryByRole("button", { name: "Sign In" })).not.toBeInTheDocument();
+});
