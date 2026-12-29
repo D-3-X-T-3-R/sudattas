@@ -6,7 +6,7 @@ import Image from "next/image";
 import { bypassProductImageOptimization } from "@/lib/product-image-policy";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Heart, ShieldCheck, Truck } from "lucide-react";
+import { ShieldCheck, Truck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Accordion } from "@/components/ui/accordion";
 import { ScrollCarousel } from "@/components/ui/carousel";
@@ -23,6 +23,7 @@ import { ProductCoverflow } from "@/components/product-coverflow";
 import { formatProductPrice } from "@/lib/money";
 import type { Product } from "@/lib/schemas";
 import { cn } from "@/lib/utils";
+import { popWishlistHeart, WishlistHeart } from "@/components/ui/wishlist-heart";
 import { flyToIcon } from "@/lib/fly-to-icon";
 import { selectedVariantProduct } from "@/lib/variant-price";
 
@@ -305,12 +306,15 @@ export function ProductDetailView({
         </div>
 
         <ProductPurchaseActions>
-          <Button variant="outline" size="icon" onClick={(event) => {
-            if (!wished) flyToIcon("wishlist", document.getElementById("pdp-main-image"), event.currentTarget);
+          <Button variant="ghost" size="icon" onClick={(event) => {
+            if (!wished) {
+              popWishlistHeart(event.currentTarget);
+              flyToIcon("wishlist", document.getElementById("pdp-main-image"), event.currentTarget);
+            }
             onToggleWish(product);
-          }} className="product-wishlist-action" aria-pressed={wished}
+          }} className="product-wishlist-action hover:bg-transparent" aria-pressed={wished}
             style={{ gridColumn: 1, gridRow: 1, justifySelf: "start", margin: 0 }}>
-            <Heart className={cn(wished && "fill-current")} style={{ width: "1.25rem", height: "1.25rem" }} aria-hidden="true" />
+            <WishlistHeart wished={wished} />
             <span className="sr-only">{wished ? "Wishlisted" : "Add to Wishlist"}</span>
           </Button>
           <Button

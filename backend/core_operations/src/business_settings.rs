@@ -14,6 +14,9 @@ pub const SETTINGS_KEY: &str = "business.settings";
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct BusinessSettings {
     pub cancel_window_hours: i64,
+    /// Settings saved before this field existed must still load.
+    #[serde(default = "default_unpaid_order_hold_minutes")]
+    pub unpaid_order_hold_minutes: i64,
     pub return_window_days: i64,
     pub pickup_delay_hours: i64,
     pub free_shipping_threshold_minor: i64,
@@ -28,10 +31,15 @@ pub struct BusinessSettings {
     pub store_display_name: String,
 }
 
+fn default_unpaid_order_hold_minutes() -> i64 {
+    30
+}
+
 impl Default for BusinessSettings {
     fn default() -> Self {
         Self {
             cancel_window_hours: 12,
+            unpaid_order_hold_minutes: default_unpaid_order_hold_minutes(),
             return_window_days: 7,
             pickup_delay_hours: 48,
             free_shipping_threshold_minor: 1_500_000,
@@ -52,6 +60,9 @@ impl BusinessSettings {
     pub fn validate(&self) -> Result<(), &'static str> {
         if !(1..=8760).contains(&self.cancel_window_hours) {
             return Err("Cancellation window must be 1–8760 hours");
+        }
+        if !(5..=1440).contains(&self.unpaid_order_hold_minutes) {
+            return Err("Unpaid order hold must be 5–1440 minutes");
         }
         if !(1..=365).contains(&self.return_window_days) {
             return Err("Return window must be 1–365 days");
@@ -141,6 +152,10 @@ fn legacy_defaults() -> BusinessSettings {
             .unwrap_or(default)
     };
     settings.cancel_window_hours = integer("CANCEL_WINDOW_HOURS", settings.cancel_window_hours);
+    settings.unpaid_order_hold_minutes = integer(
+        "UNPAID_ORDER_HOLD_MINUTES",
+        settings.unpaid_order_hold_minutes,
+    );
     settings.return_window_days = integer("RETURN_WINDOW_DAYS", settings.return_window_days);
     settings.pickup_delay_hours = integer("PICKUP_DELAY_HOURS", settings.pickup_delay_hours);
     settings.free_shipping_threshold_minor = std::env::var("FREE_SHIPPING_THRESHOLD_MINOR")
@@ -281,6 +296,47 @@ mod tests {
         settings.notification_emails.clear();
         settings.free_shipping_threshold_minor = 0;
         assert!(settings.validate().is_ok());
+    }
+
+    #[test]
+    fn unpaid_order_hold_must_be_five_minutes_to_one_day() {
+        for (minutes, valid) in [
+            (0, false),
+            (4, false),
+            (5, true),
+            (1440, true),
+            (1441, false),
+        ] {
+            let settings = BusinessSettings {
+                unpaid_order_hold_minutes: minutes,
+                ..BusinessSettings::default()
+            };
+            assert_eq!(settings.validate().is_ok(), valid, "{minutes} minutes");
+        }
+    }
+
+    #[tokio::test]
+    async fn settings_saved_before_the_unpaid_order_hold_still_load() {
+        let mut saved = serde_json::to_value(BusinessSettings {
+            cancel_window_hours: 24,
+            ..BusinessSettings::default()
+        })
+        .unwrap();
+        saved
+            .as_object_mut()
+            .unwrap()
+            .remove("unpaidOrderHoldMinutes")
+            .expect("field is saved in camelCase");
+        let db = MockDatabase::new(DbBackend::MySql)
+            .append_query_results([vec![app_settings::Model {
+                setting_key: SETTINGS_KEY.into(),
+                setting_value: saved.to_string(),
+                updated_at: Utc::now(),
+            }]])
+            .into_connection();
+        let settings = load(&db).await.unwrap();
+        assert_eq!(settings.unpaid_order_hold_minutes, 30);
+        assert_eq!(settings.cancel_window_hours, 24);
     }
 
     #[tokio::test]

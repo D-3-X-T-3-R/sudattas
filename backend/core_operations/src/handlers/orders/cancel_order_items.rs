@@ -4,6 +4,7 @@ use crate::handlers::orders::order_response;
 use crate::handlers::outbox::enqueue_admin_alert;
 use crate::handlers::shipments::logistics_workflow;
 use crate::notifications::admin_alert::AdminAlert;
+use crate::procedures::unpaid_order_cart_return;
 use chrono::Utc;
 use core_db_entities::entity::sea_orm_active_enums::FulfillmentStatus;
 use core_db_entities::entity::{
@@ -165,6 +166,21 @@ pub async fn cancel_order_items(
         return Err(Status::failed_precondition(
             "One or more order items already have an active return request",
         ));
+    }
+
+    let remaining_active = order_details::Entity::find()
+        .filter(order_details::Column::OrderId.eq(req.order_id))
+        .filter(order_details::Column::ItemStatus.eq("active"))
+        .filter(order_details::Column::OrderDetailId.is_not_in(requested_ids.iter().copied()))
+        .count(txn)
+        .await
+        .map_err(map_db_error_to_status)?;
+    if !is_admin_override
+        && remaining_active == 0
+        && unpaid_order_cart_return::is_unpaid_prepaid_order(txn, &order, &order_status_name)
+            .await?
+    {
+        unpaid_order_cart_return::return_active_items_to_cart(txn, &order).await?;
     }
 
     let mut changed = 0_u64;

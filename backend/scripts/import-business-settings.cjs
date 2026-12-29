@@ -23,6 +23,7 @@ function readEnv(file) {
 }
 const keys = {
   CANCEL_WINDOW_HOURS: ['cancelWindowHours', 12], RETURN_WINDOW_DAYS: ['returnWindowDays', 7],
+  UNPAID_ORDER_HOLD_MINUTES: ['unpaidOrderHoldMinutes', 30],
   PICKUP_DELAY_HOURS: ['pickupDelayHours', 48], FREE_SHIPPING_THRESHOLD_MINOR: ['freeShippingThresholdMinor', 1500000],
   SHIPROCKET_PICKUP_LOCATION: ['pickupLocation', 'Primary'], SHIPROCKET_PICKUP_POSTCODE: ['pickupPostcode', ''],
   SHIPROCKET_DEFAULT_WEIGHT_KG: ['defaultWeightKg', 0.7], SHIPROCKET_PACKAGE_LENGTH_CM: ['packageLengthCm', 10],
@@ -55,6 +56,7 @@ try {
   }));
   // Validate using the same bounds as the application before touching data.
   if (!Number.isInteger(settings.cancelWindowHours) || settings.cancelWindowHours < 1 || settings.cancelWindowHours > 8760 ||
+      !Number.isInteger(settings.unpaidOrderHoldMinutes) || settings.unpaidOrderHoldMinutes < 5 || settings.unpaidOrderHoldMinutes > 1440 ||
       !Number.isInteger(settings.returnWindowDays) || settings.returnWindowDays < 1 || settings.returnWindowDays > 365 ||
       !Number.isInteger(settings.pickupDelayHours) || settings.pickupDelayHours < settings.cancelWindowHours || settings.pickupDelayHours > 8760 ||
       !Number.isInteger(settings.freeShippingThresholdMinor) || settings.freeShippingThresholdMinor < 0 || settings.freeShippingThresholdMinor > 2147483647 ||
@@ -72,7 +74,8 @@ try {
   sql(`INSERT INTO AppSettings (setting_key, setting_value, updated_at) VALUES ('business.settings', CONVERT(0x${payload} USING utf8mb4), UTC_TIMESTAMP()) ON DUPLICATE KEY UPDATE setting_key = setting_key;`);
   const saved = JSON.parse(sql("SELECT setting_value FROM AppSettings WHERE setting_key = 'business.settings';"));
   // A pre-existing document must match the full supported shape for compatibility.
-  if (Object.keys(settings).some(key => !(key in saved))) throw new Error('Existing settings are incomplete; environment files were not changed.');
+  // The backend defaults unpaidOrderHoldMinutes when an older document lacks it.
+  if (Object.keys(settings).some(key => key !== 'unpaidOrderHoldMinutes' && !(key in saved))) throw new Error('Existing settings are incomplete; environment files were not changed.');
   if (JSON.stringify(saved) !== JSON.stringify(settings)) {
     console.log('Preserved existing database settings. Environment files retained for review.');
     process.exit(0);

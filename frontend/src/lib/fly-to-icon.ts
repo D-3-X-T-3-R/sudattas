@@ -1,3 +1,5 @@
+import { prefersReducedMotion } from "@/lib/reduced-motion";
+
 type FlyTarget = "bag" | "wishlist";
 
 const DURATION_MS = 780;
@@ -20,10 +22,11 @@ function visiblePart(rect: DOMRect) {
 
 /**
  * Send a small copy of a product photo to the bag or wishlist icon.
- * Decorative only: the count and the spoken announcement come from the storefront hooks.
+ * It replaces the "Added to…" message, which the storefront hooks show only for reduced motion.
+ * The count and the spoken announcement also come from those hooks.
  */
 export function flyToIcon(target: FlyTarget, photo: Element | null, pressed?: Element | null): void {
-  if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  if (prefersReducedMotion()) return;
   const icon = visibleIcon(target);
   const image = photo?.querySelector("img");
   if (!icon?.animate || !photo || !image) return;

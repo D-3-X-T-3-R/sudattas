@@ -13,6 +13,8 @@ vi.mock("next-auth/react", () => ({
   signOut: vi.fn(),
 }));
 
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
+
 vi.mock("@/components/site-header", () => ({
   SiteHeader: () => <div>SiteHeader</div>,
 }));
@@ -290,6 +292,38 @@ describe("ProfilePage", () => {
     await waitFor(() => {
       expect(screen.getByText("Profile updated successfully.")).toBeInTheDocument();
     });
+  });
+
+  function unpaidDetail(payableUntil: string | null) {
+    return {
+      ...makeOrderDetailPayload(),
+      statusName: "pending",
+      shipments: [],
+      fulfillmentState: "not_shipped",
+      awaitingPayment: { payableUntil },
+    };
+  }
+  const unpaidOrder = { statusName: "pending", orderDate: new Date().toISOString() };
+
+  it("lets the customer pay or cancel a whole unpaid order", async () => {
+    const user = userEvent.setup();
+    await renderOrdersWithDetail(unpaidDetail(new Date(Date.now() + 20 * 60_000).toISOString()), unpaidOrder);
+    expect(await screen.findByRole("button", { name: "Pay now" })).toBeEnabled();
+    expect(screen.getByText("Awaiting payment")).toBeInTheDocument();
+    expect(screen.getByText(/holding this order until/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Cancel item" })).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Cancel order" }));
+    expect(screen.getByText(/puts the items back in your bag/)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Cancel Order" }));
+    await waitFor(() =>
+      expect(fetchApiEnvelopeMock).toHaveBeenCalledWith("/api/account/orders/7001/cancel", { method: "POST" })
+    );
+  });
+
+  it("doesn't offer payment once the hold has ended", async () => {
+    await renderOrdersWithDetail(unpaidDetail(null), unpaidOrder);
+    expect(await screen.findByText(/The hold has ended/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Pay now" })).not.toBeInTheDocument();
   });
 
   // Skipped while RETURNS_ENABLED = false in profile-authenticated-content.tsx (2026-09-12,

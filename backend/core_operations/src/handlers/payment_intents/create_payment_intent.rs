@@ -168,7 +168,8 @@ pub async fn create_payment_intent(
         }
     };
 
-    let expires_at = Utc::now() + chrono::Duration::hours(24);
+    let expires_at =
+        Utc::now() + chrono::Duration::minutes(crate::order_policy::unpaid_order_hold_minutes());
 
     if let Some(existing) = payment_intents::Entity::find()
         .filter(payment_intents::Column::OrderId.eq(req.order_id))

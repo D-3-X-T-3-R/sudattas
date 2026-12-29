@@ -12,6 +12,7 @@ import {
   statusNameFromId,
 } from "@/lib/order-state";
 import { formatInrFromPaise } from "@/lib/money";
+import { resolveUnpaidOrder } from "@/lib/unpaid-order";
 
 type OrderDetailRow = {
   orderDetailId: string;
@@ -60,6 +61,7 @@ type PaymentIntentRow = {
   status: string;
   razorpayPaymentId?: string | null;
   createdAt: string;
+  expiresAt?: string | null;
 };
 
 type ShipmentRow = {
@@ -104,6 +106,8 @@ type AccountOrderDetailResponse = {
   events: OrderEventRow[];
   fulfillmentState: string;
   paymentState: string;
+  /** Set while an online order waits for payment. `payableUntil` is null once the hold has ended. */
+  awaitingPayment: { payableUntil: string | null } | null;
   returnWindowDays: number;
   exchangeRequests: Array<{
     exchangeId: string;
@@ -249,6 +253,7 @@ const PAYMENT_QUERY = `query AccountOrderPayments($input: GetPaymentIntent!) {
     status
     razorpayPaymentId
     createdAt
+    expiresAt
   }
 }`;
 
@@ -531,6 +536,7 @@ export async function GET(
       breakdownAvailable = true;
     }
   }
+  const unpaid = resolveUnpaidOrder({ statusName, paymentMethod: order.paymentMethod }, paymentIntents);
   const payload: AccountOrderDetailResponse = {
     order,
     statusName,
@@ -539,6 +545,10 @@ export async function GET(
     shipments,
     events,
     paymentState: derivePaymentStateFromIntents(paymentIntents),
+    awaitingPayment:
+      unpaid.state === "payable" || (unpaid.state === "released" && !statusName.includes("cancel"))
+        ? { payableUntil: unpaid.payableUntil }
+        : null,
     fulfillmentState: deriveShipmentState(shipments),
     returnRequests,
     exchangeRequests,

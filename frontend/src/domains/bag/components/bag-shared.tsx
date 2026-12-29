@@ -1,8 +1,16 @@
 import type { SVGProps } from "react";
-import type { Product } from "@/lib/schemas";
+import type { CartLine, Product } from "@/lib/schemas";
 
 type CatalogSize = { sizeId: string; sizeName: string };
 type IconProps = SVGProps<SVGSVGElement>;
+
+/** Why this line can't be ordered right now, or null when it can. */
+export function stockProblem(line: CartLine): string | null {
+  const variant = (line.product.variantStock ?? []).find((row) => row.sizeName === line.sizeName);
+  if (!variant || variant.quantity >= line.qty) return null;
+  if (variant.quantity <= 0) return "Out of stock";
+  return `Only ${variant.quantity} left. Reduce the quantity to order.`;
+}
 
 /** Only sizes that are in stock for this product. */
 export function buildSizeOptions(product: Product, catalog: CatalogSize[]): CatalogSize[] {

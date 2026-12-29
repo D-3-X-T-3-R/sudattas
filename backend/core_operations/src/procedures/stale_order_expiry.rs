@@ -1,7 +1,9 @@
 use crate::handlers::db_errors::map_db_error_to_status;
 use crate::handlers::order_events::create_order_event;
 use crate::order_state_machine::{self, OrderState};
-use chrono::{DateTime, Utc};
+use crate::procedures::unpaid_order_cart_return;
+use crate::razorpay::{self, OrderPaymentLookupError, OrderPaymentState};
+use chrono::{DateTime, Duration, Utc};
 use core_db_entities::entity::sea_orm_active_enums::{
     FulfillmentStatus, PaymentStatus, Status as PaymentIntentStatus,
 };
@@ -39,10 +41,18 @@ impl ExpirySkipReason {
     }
 }
 
+/// If Razorpay can't be reached we don't know whether the customer paid, so keep the stock a
+/// little longer. After this, release it anyway: a late capture still goes to manual review.
+const LOOKUP_UNAVAILABLE_GRACE_MINUTES: i64 = 60;
+/// An authorised payment is normally captured within minutes. Never hold stock for it past a day.
+const AUTHORIZED_GRACE_MINUTES: i64 = 24 * 60;
+
 #[derive(Debug, Default)]
 struct ExpiryRunStats {
     claimed: u64,
     expired: u64,
+    deferred: u64,
+    paid: u64,
     skipped: u64,
     failed: u64,
 }
@@ -76,7 +86,9 @@ fn is_system_expiry_eligible(
         return Err(ExpirySkipReason::FulfillmentAlreadyStarted);
     }
     let pending_state = order_status_name.eq_ignore_ascii_case("active_sale")
-        || order_status_name.eq_ignore_ascii_case("pending");
+        || order_status_name.eq_ignore_ascii_case("pending")
+        // Still unpaid (checked above) with some lines cancelled: the rest must be released too.
+        || order_status_name.eq_ignore_ascii_case("partially_cancelled");
     if !pending_state {
         return Err(ExpirySkipReason::NonPendingOrderState);
     }
@@ -138,10 +150,10 @@ async fn load_order_status_name(
 }
 
 async fn claim_expired_pending_intent_ids(
-    txn: &sea_orm::DatabaseTransaction,
+    db: &DatabaseConnection,
     batch_limit: u64,
 ) -> Result<Vec<i64>, Status> {
-    let rows = txn
+    let rows = db
         .query_all(Statement::from_sql_and_values(
             sea_orm::DbBackend::MySql,
             r#"SELECT intent_id
@@ -154,7 +166,7 @@ async fn claim_expired_pending_intent_ids(
                  AND LOWER(COALESCE(o.payment_method, 'prepaid')) <> 'cod'
                  AND COALESCE(o.payment_status, 'pending') <> 'captured'
                  AND o.fulfillment_status = 'not_created'
-                 AND os.StatusName IN ('active_sale', 'pending')
+                 AND os.StatusName IN ('active_sale', 'pending', 'partially_cancelled')
                ORDER BY pi.expires_at ASC
                LIMIT ?
                "#,
@@ -226,6 +238,10 @@ async fn system_expire_stale_unpaid_order(
         return Ok(false);
     }
 
+    if unpaid_order_cart_return::is_unpaid_prepaid_order(txn, &order, &from_status_name).await? {
+        unpaid_order_cart_return::return_active_items_to_cart(txn, &order).await?;
+    }
+
     txn.execute(Statement::from_sql_and_values(
         sea_orm::DbBackend::MySql,
         r#"UPDATE OrderDetails
@@ -269,36 +285,135 @@ async fn system_expire_stale_unpaid_order(
     Ok(true)
 }
 
+fn within_grace(expires_at: DateTime<Utc>, now: DateTime<Utc>, grace_minutes: i64) -> bool {
+    now < expires_at + Duration::minutes(grace_minutes)
+}
+
+#[derive(Debug, PartialEq, Eq)]
+enum ReleaseDecision {
+    Release,
+    Defer,
+}
+
+fn decide_release(
+    lookup: &Result<OrderPaymentState, OrderPaymentLookupError>,
+    expires_at: DateTime<Utc>,
+    now: DateTime<Utc>,
+) -> ReleaseDecision {
+    let defer = match lookup {
+        // The caller records captures as paid; if that failed, never release the stock.
+        Ok(OrderPaymentState::Captured(_)) => true,
+        Ok(OrderPaymentState::Authorized) => {
+            within_grace(expires_at, now, AUTHORIZED_GRACE_MINUTES)
+        }
+        Err(OrderPaymentLookupError::Unavailable) => {
+            within_grace(expires_at, now, LOOKUP_UNAVAILABLE_GRACE_MINUTES)
+        }
+        Ok(OrderPaymentState::Unpaid)
+        | Err(OrderPaymentLookupError::NotConfigured | OrderPaymentLookupError::UnknownOrder) => {
+            false
+        }
+    };
+    if defer {
+        ReleaseDecision::Defer
+    } else {
+        ReleaseDecision::Release
+    }
+}
+
+async fn record_capture(
+    db: &DatabaseConnection,
+    payment: &razorpay::PaymentEvidence,
+) -> Result<(), Status> {
+    let txn = db.begin().await.map_err(map_db_error_to_status)?;
+    match crate::handlers::payment_intents::capture_evidence::apply_captured_evidence(
+        &txn,
+        &payment.order_id,
+        &payment.id,
+        payment.amount,
+        &payment.currency,
+    )
+    .await
+    {
+        Ok(()) => txn.commit().await.map_err(map_db_error_to_status),
+        Err(err) => {
+            txn.rollback().await.map_err(map_db_error_to_status)?;
+            Err(err)
+        }
+    }
+}
+
+/// Each order gets its own transaction, so one failure can't leave another half cancelled.
+async fn expire_one(
+    db: &DatabaseConnection,
+    intent: &payment_intents::Model,
+) -> Result<bool, Status> {
+    let txn = db.begin().await.map_err(map_db_error_to_status)?;
+    match system_expire_stale_unpaid_order(&txn, intent).await {
+        Ok(expired) => {
+            txn.commit().await.map_err(map_db_error_to_status)?;
+            Ok(expired)
+        }
+        Err(err) => {
+            txn.rollback().await.map_err(map_db_error_to_status)?;
+            Err(err)
+        }
+    }
+}
+
 pub async fn expire_stale_pending_orders(
     db: &DatabaseConnection,
     batch_limit: u64,
 ) -> Result<u64, Status> {
-    let txn = db.begin().await.map_err(map_db_error_to_status)?;
     let mut stats = ExpiryRunStats::default();
-    let claimed_intent_ids = claim_expired_pending_intent_ids(&txn, batch_limit).await?;
+    let claimed_intent_ids = claim_expired_pending_intent_ids(db, batch_limit).await?;
     stats.claimed = claimed_intent_ids.len() as u64;
     info!(
         claimed = stats.claimed,
         "stale_order_expiry: selected expired unpaid prepaid intent candidates"
     );
     if claimed_intent_ids.is_empty() {
-        txn.commit().await.map_err(map_db_error_to_status)?;
         return Ok(0);
     }
 
-    let mut expired_intents = payment_intents::Entity::find()
+    let expired_intents = payment_intents::Entity::find()
         .filter(payment_intents::Column::IntentId.is_in(claimed_intent_ids))
-        .all(&txn)
+        .all(db)
         .await
         .map_err(map_db_error_to_status)?;
-    // Process in sorted OrderID order (not DB return order, which is unspecified without an
-    // ORDER BY) so that if this batch ever overlaps with another transaction locking multiple
-    // Orders rows, the per-order `FOR UPDATE` locks taken below are always acquired in the same
-    // order, avoiding an InnoDB deadlock (error 1213).
-    expired_intents.sort_by_key(|intent| intent.order_id);
 
+    let mut provider_down = false;
     for intent in expired_intents {
-        match system_expire_stale_unpaid_order(&txn, &intent).await {
+        // The webhook may be late. Ask Razorpay before giving away stock that was paid for.
+        // This runs outside any transaction, so no row is locked during the network call.
+        let lookup = if provider_down {
+            Err(OrderPaymentLookupError::Unavailable)
+        } else {
+            razorpay::fetch_order_payment_state(&intent.razorpay_order_id).await
+        };
+        if matches!(lookup, Err(OrderPaymentLookupError::Unavailable)) {
+            provider_down = true;
+        }
+        if let Ok(OrderPaymentState::Captured(payment)) = &lookup {
+            match record_capture(db, payment).await {
+                Ok(()) => stats.paid += 1,
+                Err(err) => {
+                    stats.failed += 1;
+                    warn!(
+                        intent_id = intent.intent_id,
+                        order_id = ?intent.order_id,
+                        error = %err,
+                        "stale_order_expiry: captured payment could not be recorded; keeping stock"
+                    );
+                }
+            }
+            continue;
+        }
+        if decide_release(&lookup, intent.expires_at, Utc::now()) == ReleaseDecision::Defer {
+            stats.deferred += 1;
+            continue;
+        }
+        match expire_one(db, &intent).await {
             Ok(true) => stats.expired += 1,
             Ok(false) => stats.skipped += 1,
             Err(err) => {
@@ -313,10 +428,11 @@ pub async fn expire_stale_pending_orders(
         }
     }
 
-    txn.commit().await.map_err(map_db_error_to_status)?;
     info!(
         claimed = stats.claimed,
         expired = stats.expired,
+        paid = stats.paid,
+        deferred = stats.deferred,
         skipped = stats.skipped,
         failed = stats.failed,
         "stale_order_expiry: run completed"
@@ -326,7 +442,11 @@ pub async fn expire_stale_pending_orders(
 
 #[cfg(test)]
 mod tests {
-    use super::{is_prepaid_like, is_system_expiry_eligible, ExpirySkipReason};
+    use super::{
+        decide_release, is_prepaid_like, is_system_expiry_eligible, ExpirySkipReason,
+        ReleaseDecision,
+    };
+    use crate::razorpay::{OrderPaymentLookupError, OrderPaymentState};
     use chrono::{Duration, Utc};
     use core_db_entities::entity::sea_orm_active_enums::{
         FulfillmentStatus, PaymentStatus, Status as PaymentIntentStatus,
@@ -422,6 +542,48 @@ mod tests {
             is_system_expiry_eligible(&order, "active_sale", &intent, now).is_ok(),
             "stale unpaid prepaid order should be eligible regardless of cancel window timestamps"
         );
+    }
+
+    #[test]
+    fn expiry_releases_the_rest_of_a_partially_cancelled_unpaid_order() {
+        let now = Utc::now();
+        let order = sample_order(
+            Some("prepaid"),
+            Some(PaymentStatus::Pending),
+            FulfillmentStatus::NotCreated,
+        );
+        let intent = sample_intent(PaymentIntentStatus::Pending, now - Duration::minutes(1));
+        assert!(is_system_expiry_eligible(&order, "partially_cancelled", &intent, now).is_ok());
+    }
+
+    #[test]
+    fn stock_is_released_only_when_no_payment_can_be_in_flight() {
+        use ReleaseDecision::{Defer, Release};
+        let now = Utc::now();
+        let just_expired = now - Duration::minutes(1);
+        let long_expired = now - Duration::hours(25);
+        for (lookup, soon, later) in [
+            (Ok(OrderPaymentState::Unpaid), Release, Release),
+            (Ok(OrderPaymentState::Authorized), Defer, Release),
+            (Err(OrderPaymentLookupError::Unavailable), Defer, Release),
+            (Err(OrderPaymentLookupError::UnknownOrder), Release, Release),
+            (
+                Err(OrderPaymentLookupError::NotConfigured),
+                Release,
+                Release,
+            ),
+        ] {
+            assert_eq!(
+                decide_release(&lookup, just_expired, now),
+                soon,
+                "{lookup:?}"
+            );
+            assert_eq!(
+                decide_release(&lookup, long_expired, now),
+                later,
+                "{lookup:?}"
+            );
+        }
     }
 
     #[test]

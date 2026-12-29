@@ -1,3 +1,4 @@
+import { prefersReducedMotion } from "@/lib/reduced-motion";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Product } from "@/lib/schemas";
 import { getGuestSessionId, ensureGuestSession } from "@/lib/session";
@@ -101,7 +102,8 @@ export function useStorefrontCart({ showToast, announce }: UseStorefrontCartProp
           const toastKey = `cart-add-${product.id}`;
           const last = lastToastRef.current;
           if (!last || last.key !== toastKey || now - last.at > 200) {
-            showToast({ group: "cart", title: "Bag", description: "Added to bag." });
+            // Otherwise the flying photo confirms it.
+            if (prefersReducedMotion()) showToast({ group: "cart", title: "Bag", description: "Added to bag." });
             announce(`Added ${product.name} to bag.`);
             lastToastRef.current = { key: toastKey, at: now };
           }

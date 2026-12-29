@@ -16,6 +16,7 @@ import {
   type SetStateAction,
   type SVGProps,
 } from "react";
+import { UnpaidOrderActions } from "@/domains/profile/components/unpaid-order-actions";
 import type { AddressFormState, ProfileFormState } from "@/domains/profile/types";
 import { formatInrFromPaise, formatInrDisplay } from "@/lib/money";
 import { Check, MapPin, X } from "lucide-react";
@@ -136,6 +137,8 @@ export type AccountOrderDetailPayload = {
   }>;
   fulfillmentState: string;
   paymentState: string;
+  /** Set while an online order waits for payment. `payableUntil` is null once the hold has ended. */
+  awaitingPayment?: { payableUntil: string | null } | null;
   returnWindowDays: number;
   exchangeRequests: Array<{
     exchangeId: string;
@@ -312,6 +315,7 @@ function customerOrderStatusHeadline(
 ): string {
   const base = (statusName ?? "").trim();
   const sn = base.toLowerCase();
+  if (detail?.awaitingPayment) return "Awaiting payment";
   if (sn.includes("partially_cancelled")) return "Partially cancelled";
   if (sn.includes("cancel_pending")) return "Cancellation in progress · awaiting courier";
   const paid =
@@ -958,6 +962,9 @@ export function ProfileAuthenticatedContent({
     }
   };
 
+  const cancellingUnpaidOrder =
+    !!cancelDialogOrderId && !!orderDetailsById[cancelDialogOrderId]?.awaitingPayment;
+
   const toggleReturnSelection = (orderId: string, orderDetailId: string) => {
     setReturnSelectionByOrder((prev) => {
       const next = { ...prev };
@@ -1184,9 +1191,13 @@ export function ProfileAuthenticatedContent({
                       const activeLineCount = (detail?.order?.orderDetails ?? []).filter(
                         (row) => !((row.itemStatus ?? "").toLowerCase().includes("cancel"))
                       ).length;
-                      const showFullOrderCancel = isFirstForOrder && orderCanCancel && activeLineCount > 1;
+                      const awaitingPayment = detail?.awaitingPayment ?? null;
+                      // An unpaid order is paid or cancelled as a whole: its amount is fixed at Razorpay.
+                      const showFullOrderCancel =
+                        isFirstForOrder && orderCanCancel && (!!awaitingPayment || activeLineCount > 1);
                       const showCancel =
                         !!line &&
+                        !awaitingPayment &&
                         !((line.itemStatus ?? "").toLowerCase().includes("cancel")) &&
                         orderCanCancel;
                       const itemCancelDisabled =
@@ -1333,7 +1344,7 @@ export function ProfileAuthenticatedContent({
                                   ? "Cancelling..."
                                   : "Cancel item"}
                               </Button>
-                            ) : line && !deliveredForReturns ? (
+                            ) : line && !awaitingPayment && !deliveredForReturns ? (
                               // "Refuse delivery" only makes sense before delivery actually
                               // happens (still shipped/in-transit) — showCancel being false
                               // doesn't mean that on its own, it's also false once delivered.
@@ -1394,6 +1405,13 @@ export function ProfileAuthenticatedContent({
                                 Request exchange
                               </Button>
                             ) : null}
+                            {awaitingPayment && isFirstForOrder ? (
+                              <UnpaidOrderActions
+                                orderId={o.orderId}
+                                payableUntil={awaitingPayment.payableUntil}
+                                onChanged={() => void refreshOrderDetail(o.orderId)}
+                              />
+                            ) : null}
                             {showFullOrderCancel ? (
                               <Button data-destructive={true}
                                 type="button"
@@ -1401,7 +1419,7 @@ export function ProfileAuthenticatedContent({
                                 disabled={orderCancelDisabled}
                                 variant="outline" size="sm" className="mt-2"
                               >
-                                {cancellingOrderId === o.orderId ? "Cancelling..." : "Cancel full order"}
+                                {cancellingOrderId === o.orderId ? "Cancelling..." : awaitingPayment ? "Cancel order" : "Cancel full order"}
                               </Button>
                             ) : null}
                             {RETURNS_ENABLED && isFirstForOrder && eligibleLineIdsForOrder.length > 0 ? (
@@ -1448,6 +1466,8 @@ export function ProfileAuthenticatedContent({
                               </p>
                             ) : null}
                           </div>
+                          {/* Nothing ships until the order is paid. */}
+                          {awaitingPayment ? null : (
                           <div className="col-span-2 flex shrink-0 flex-col items-stretch gap-2 lg:min-w-[180px]">
                             {showRefundTracking ? (
                               <RefundTrackingPanel state={refundTrackingState} />
@@ -1484,6 +1504,7 @@ export function ProfileAuthenticatedContent({
                               </Button>
                             ) : null}
                           </div>
+                          )}
                         </article>
                       );
                     })}
@@ -1963,12 +1984,14 @@ export function ProfileAuthenticatedContent({
           contentClassName="space-y-6 px-6 pb-8 pt-2 lg:px-8"
         >
           <h2 className="text-center font-display text-2xl font-semibold leading-tight tracking-tight text-[var(--color-ink)] lg:text-[1.65rem]">
-            Wait! We&apos;re sad to see you go.
+            {cancellingUnpaidOrder ? "Cancel this unpaid order?" : "Wait! We're sad to see you go."}
           </h2>
           <p className="text-center text-sm leading-[1.7] text-[var(--color-muted)] lg:text-[0.9375rem]">
             {cancelDialogItem
               ? "Only this item will be cancelled. Shipping will not be refunded unless all items in this order are cancelled."
-              : `Each piece at Sudatta's is carefully prepared to ensure it reaches you in perfect condition. If there's a specific reason for your cancellation, such as a change in size or a delivery timing concern, please let us know. We'd love the chance to make it right before we halt the process.`}
+              : cancellingUnpaidOrder
+                ? "You haven't paid for this order. Cancelling it puts the items back in your bag."
+                : `Each piece at Sudatta's is carefully prepared to ensure it reaches you in perfect condition. If there's a specific reason for your cancellation, such as a change in size or a delivery timing concern, please let us know. We'd love the chance to make it right before we halt the process.`}
           </p>
           <div className="flex flex-col gap-3 lg:flex-row lg:gap-4">
             <Button data-destructive={true}
@@ -1980,7 +2003,7 @@ export function ProfileAuthenticatedContent({
               }}
             >
               <Check className="h-5 w-5 shrink-0" strokeWidth={2.25} aria-hidden />
-              Keep My Selection
+              {cancellingUnpaidOrder ? "Keep Order" : "Keep My Selection"}
             </Button>
             <Button data-destructive={true}
               type="button"
@@ -1990,7 +2013,7 @@ export function ProfileAuthenticatedContent({
               disabled={!cancelDialogOrderId && !cancelDialogItem}
             >
               <X className="h-5 w-5 shrink-0 opacity-80" strokeWidth={2} aria-hidden />
-              Continue with Cancellation
+              {cancellingUnpaidOrder ? "Cancel Order" : "Continue with Cancellation"}
             </Button>
           </div>
         </DialogContent>

@@ -56,6 +56,11 @@ pub fn webhook_reclaim_timeout_minutes() -> i64 {
     )
 }
 
+/// How long an unpaid prepaid order keeps its stock reserved before the expiry worker cancels it.
+pub fn unpaid_order_hold_minutes() -> i64 {
+    crate::business_settings::current().unpaid_order_hold_minutes
+}
+
 /// Number of times the refund worker will retry a gateway-failing refund attempt before
 /// giving up and marking it `needs_review` for manual handling, instead of retrying forever.
 pub fn refund_max_attempts() -> i64 {

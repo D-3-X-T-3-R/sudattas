@@ -40,7 +40,7 @@ const allura = Allura({
 
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl()),
-  ...pageMetadata("Sarees & Kurtis | Sudatta's Designer Boutique", "Discover sarees, kurtis and Indian occasion wear at Sudatta's Designer Boutique. Explore our collections, product details and styling options online.", "/"),
+  ...pageMetadata("Indian Sarees & Ethnic Wear | Sudatta's Designer Boutique", "Discover Indian sarees and ethnic wear at Sudatta's Designer Boutique. Explore our collections, product details and styling options online.", "/"),
 };
 
 export default async function RootLayout({

@@ -16,6 +16,7 @@ const fields: { key: keyof BusinessSettings; label: string; group: string; text?
   { key: "storeDisplayName", label: "Store display name", group: "Store", text: true },
   { key: "notificationEmails", label: "Notification email recipients (comma separated)", group: "Store", text: true },
   { key: "cancelWindowHours", label: "Cancellation window (hours)", group: "Orders", min: 1, max: 8760 },
+  { key: "unpaidOrderHoldMinutes", label: "Unpaid order hold (minutes, new orders only)", group: "Orders", min: 5, max: 1440 },
   { key: "returnWindowDays", label: "Return and exchange window (days)", group: "Orders", min: 1, max: 365 },
   { key: "freeShippingThresholdMinor", label: "Free shipping threshold (₹, 0 for all orders)", group: "Orders", min: 0, step: "0.01" },
   { key: "pickupDelayHours", label: "Pickup delay (hours)", group: "Shipping", min: 1, max: 8760 },

@@ -5,7 +5,7 @@ import type { CartLine, Product } from "@/lib/schemas";
 import { cn } from "@/lib/utils";
 import { formatInrFromPaise } from "@/lib/money";
 import { BagSizeDropdown } from "@/domains/bag/components/bag-size-dropdown";
-import { CheckIcon, HeartIcon, TrashIcon, buildSizeOptions } from "@/domains/bag/components/bag-shared";
+import { CheckIcon, HeartIcon, TrashIcon, buildSizeOptions, stockProblem } from "@/domains/bag/components/bag-shared";
 
 type CatalogSize = { sizeId: string; sizeName: string };
 
@@ -41,6 +41,7 @@ export function BagLineCard({
   const { id, product, qty, sizeName } = line;
   const options = buildSizeOptions(product as Product, catalogSizes);
   const hasCurrent = !!sizeName && options.some((option) => option.sizeName === sizeName);
+  const problem = stockProblem(line);
   const descriptor = [product.collection, product.fabric]
     .map((value) => value?.trim())
     .filter(Boolean)
@@ -90,6 +91,10 @@ export function BagLineCard({
               {formatInrFromPaise(qty * (product.pricePaise ?? Math.round(product.price * 100)))}
             </p>
           </div>
+
+          {problem ? (
+            <p className="mt-2 text-sm font-semibold text-[var(--color-error)]">{problem}</p>
+          ) : null}
 
           <div className="mt-2 flex flex-wrap items-center gap-2 lg:mt-4">
             {options.length > 0 ? (
@@ -149,13 +154,15 @@ export function BagLineCard({
       <button
         type="button"
         onClick={onSelect}
-        aria-label={`Select ${product.name}`}
+        disabled={!!problem}
+        aria-label={problem ? `${product.name} can't be selected: ${problem}` : `Select ${product.name}`}
         aria-pressed={isSelected}
         className={cn(
           "absolute right-2 top-2 z-10 flex h-11 w-11 items-center justify-center rounded-[var(--radius-sm)] border shadow-[0_2px_8px_rgba(45,42,38,0.08)] lg:left-auto lg:right-4 lg:top-4",
           isSelected
             ? "border-[var(--color-green)] bg-[var(--color-green)] text-white"
-            : "border-[var(--color-line-strong)] bg-[var(--color-surface)] text-transparent"
+            : "border-[var(--color-line-strong)] bg-[var(--color-surface)] text-transparent",
+          problem && "cursor-not-allowed opacity-50"
         )}
       >
         <CheckIcon className="h-3.5 w-3.5" />

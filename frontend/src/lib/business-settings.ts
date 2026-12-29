@@ -2,6 +2,8 @@ import { z } from "zod";
 
 const baseSchema = z.object({
   cancelWindowHours: z.number().int().min(1).max(8760),
+  // Default covers a backend or saved settings from before this field existed.
+  unpaidOrderHoldMinutes: z.number().int().min(5).max(1440).default(30),
   returnWindowDays: z.number().int().min(1).max(365),
   pickupDelayHours: z.number().int().min(1).max(8760),
   freeShippingThresholdMinor: z.number().int().min(0).max(2147483647),

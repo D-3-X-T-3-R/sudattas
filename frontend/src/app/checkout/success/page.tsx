@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Check, Clock3, ShieldAlert } from "lucide-react";
 import { StatusTimeline, type TimelineStep } from "@/components/status-timeline";
 import { TrustStrip } from "@/components/trust-strip";
+import { RefreshBag } from "@/components/refresh-bag";
 import { PageShell } from "@/components/ui/page-shell";
 import { Button } from "@/components/ui/button";
 
@@ -94,6 +95,7 @@ export default async function CheckoutSuccessPage({
 
   return (
     <PageShell containerClassName="max-w-[1280px] space-y-6 lg:px-6">
+        <RefreshBag />
         <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_380px]">
           <article className="rounded-lg border border-[var(--color-line)] bg-[var(--color-surface)] p-5 shadow-[var(--shadow-subtle)] lg:p-6">
             <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full border border-[var(--color-green)] bg-[var(--color-green)] text-white">

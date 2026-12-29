@@ -7,6 +7,7 @@ import { signOut, useSession } from "next-auth/react";
 import { RouteFailureBanner } from "@/components/route-failure-banner";
 import { useStorefrontLogin } from "@/context/storefront-login-context";
 import { fetchApiEnvelope } from "@/lib/api-envelope";
+import { notifyCartChanged } from "@/lib/cart-events";
 import { profileUpdateSchema } from "@/lib/validation-schemas";
 import { toRouteFailureUi, type RouteFailureUi } from "@/lib/route-state";
 import { useLiveAnnouncer } from "@/components/ui/live-announcer";
@@ -333,6 +334,7 @@ export default function ProfilePage() {
           `/api/account/orders/${encodeURIComponent(orderId)}/cancel`,
           { method: "POST" }
         );
+        notifyCartChanged();
         await loadAccountData();
         announce("Order cancelled.");
       } catch (e) {

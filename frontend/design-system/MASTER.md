@@ -18,6 +18,7 @@ The brand colors are **green and gold**, on an ivory background. Maroon is the o
 | Gold (brand) | `#C6AA62` | `--color-gold` | Gold buttons, dividers, borders, icons |
 | Ivory | `#F6F3EA` | `--color-bg-ivory` | Page background |
 | Maroon | `#7A1F2B` | `--color-error` | Errors, invalid fields, destructive actions |
+| Heart red | `#B3261E` | `--color-heart` | Saved wishlist hearts only |
 
 Every other color is a supporting neutral or a shade of these four, and already has a token: `--color-surface`, `--color-line`, `--color-ink`, `--color-muted`, `--color-green-2` (green hover), `--color-gold-soft` (gold hover), `--color-gold-text` (gold text on light backgrounds).
 
@@ -74,7 +75,9 @@ Corners are always 6px (`--radius-control`). No pill-shaped action buttons.
 
 **Pages with their own bottom action (mobile):** product pages, and the bag while it has items, hide the bottom bar. An empty bag keeps it. The rule is `hasBottomAction` in `src/components/site-header.tsx`. On these pages the header carries menu and search on the left, wishlist and bag with item counts on the right. The logo stays centred, as on every other mobile page. Profile or Sign In is in the menu. The page's own bar sits at the bottom edge with safe-area padding.
 
-**Fly to bag / wishlist:** use `flyToIcon` from `src/lib/fly-to-icon.ts`. Call it for the bag only after the add succeeds. Mark new bag or wishlist icons with `data-fly-target`. It is off for reduced motion.
+**Wishlist heart:** use `WishlistHeart` from `src/components/ui/wishlist-heart.tsx` in a `ghost` icon button, with no border. Call `popWishlistHeart` when saving, never when removing. Saved is filled with `--color-heart`; unsaved is a charcoal outline. It is 28px beside "Add to bag" and 24px on photos, inside a 44px tap area. On photos pass `onPhoto`: a pale edge keeps it visible without a box.
+
+**Fly to bag / wishlist:** use `flyToIcon` from `src/lib/fly-to-icon.ts`. Call it for the bag only after the add succeeds. Mark new bag or wishlist icons with `data-fly-target`. It is off for reduced motion. Bag and wishlist changes show no success message; only customers with reduced motion see one. Errors always show a message, and screen readers always hear the change.
 
 ## 3. Forms
 

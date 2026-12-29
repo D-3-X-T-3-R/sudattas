@@ -8,3 +8,4 @@ pub mod outbox_worker;
 pub mod products;
 pub mod refund_attempts_worker;
 pub mod stale_order_expiry;
+pub mod unpaid_order_cart_return;

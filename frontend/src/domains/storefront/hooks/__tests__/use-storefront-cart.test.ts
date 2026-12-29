@@ -80,9 +80,16 @@ describe("useStorefrontCart in-flight dedupe", () => {
 
     expect(result.current.cartLines).toHaveLength(1);
     expect(result.current.cartLines[0]?.id).toBe("1");
-    expect(showToast).toHaveBeenCalledWith(
-      expect.objectContaining({ description: "Added to bag." })
-    );
+    // The flying photo confirms it on screen; screen readers still hear it.
+    expect(showToast).not.toHaveBeenCalled();
+    expect(announce).toHaveBeenCalledWith("Added Saree to bag.");
+
+    // Without the animation, the message takes its place.
+    vi.stubGlobal("matchMedia", () => ({ matches: true }));
+    mocks.addCartItem.mockResolvedValueOnce([{ id: "1", product, qty: 2, sizeName: "S" }]);
+    await act(async () => { await result.current.addToCart({ ...product, id: "p2" } as never, 1, "S"); });
+    vi.unstubAllGlobals();
+    expect(showToast).toHaveBeenCalledWith(expect.objectContaining({ description: "Added to bag." }));
   });
 
   it("prevents duplicate addToCart calls on rapid double click", async () => {

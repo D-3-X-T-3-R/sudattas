@@ -13,6 +13,7 @@ import type { CartLine, Product } from "@/lib/schemas";
 import { useToast } from "@/components/ui/toast";
 import { useLiveAnnouncer } from "@/components/ui/live-announcer";
 import { paiseToRupeesNumber } from "@/lib/money";
+import { CART_CHANGED_EVENT } from "@/lib/cart-events";
 import { useStorefrontWishlist } from "@/domains/storefront/hooks/use-storefront-wishlist";
 import { useStorefrontCart } from "@/domains/storefront/hooks/use-storefront-cart";
 
@@ -75,11 +76,15 @@ function StorefrontProviderActive({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (typeof window === "undefined") return;
-    const onAuthChanged = () => {
+    const reloadCart = () => {
       void reloadCartFromBackend();
     };
-    window.addEventListener("sudattas-auth-changed", onAuthChanged);
-    return () => window.removeEventListener("sudattas-auth-changed", onAuthChanged);
+    window.addEventListener("sudattas-auth-changed", reloadCart);
+    window.addEventListener(CART_CHANGED_EVENT, reloadCart);
+    return () => {
+      window.removeEventListener("sudattas-auth-changed", reloadCart);
+      window.removeEventListener(CART_CHANGED_EVENT, reloadCart);
+    };
   }, [reloadCartFromBackend]);
 
   const cartCount = useMemo(

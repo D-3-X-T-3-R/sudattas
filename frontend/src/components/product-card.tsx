@@ -5,7 +5,7 @@ import Image from "next/image";
 import { bypassProductImageOptimization } from "@/lib/product-image-policy";
 import Link from "next/link";
 import { useId } from "react";
-import { Heart } from "lucide-react";
+import { popWishlistHeart, WishlistHeart } from "@/components/ui/wishlist-heart";
 import { Button } from "@/components/ui/button";
 import { ProductStatusRibbon } from "@/components/product-status-ribbon";
 import { formatProductPrice } from "@/lib/money";
@@ -95,24 +95,22 @@ export function ProductCard({
           ) : null}
         </Link>
 
-        <Button data-destructive={wished}
-          variant="outline"
+        <Button
+          variant="ghost"
           size="icon"
           onClick={(e) => {
             e.preventDefault();
             e.stopPropagation();
-            if (!wished) flyToIcon("wishlist", e.currentTarget.parentElement, e.currentTarget);
+            if (!wished) {
+              popWishlistHeart(e.currentTarget);
+              flyToIcon("wishlist", e.currentTarget.parentElement, e.currentTarget);
+            }
             onToggleWish(product);
           }}
-          className="absolute right-3 top-3 border-white/50 bg-[var(--color-surface)]/85 backdrop-blur-sm hover:border-[var(--color-gold)]"
+          className="absolute right-1 top-1 hover:bg-transparent"
           aria-label={wished ? "Remove from wishlist" : "Add to wishlist"}
         >
-          <Heart
-            className={cn(
-              "h-4 w-4",
-              wished && "fill-[var(--color-error)] text-[var(--color-error)]"
-            )}
-          />
+          <WishlistHeart wished={!!wished} onPhoto />
         </Button>
 
       </div>

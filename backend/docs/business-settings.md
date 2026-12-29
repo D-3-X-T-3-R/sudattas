@@ -21,7 +21,7 @@ existing settings document.
 After confirming the imported values in Admin Settings, manually remove these backend
 environment keys:
 
-- `CANCEL_WINDOW_HOURS`, `RETURN_WINDOW_DAYS`, `PICKUP_DELAY_HOURS`
+- `CANCEL_WINDOW_HOURS`, `UNPAID_ORDER_HOLD_MINUTES`, `RETURN_WINDOW_DAYS`, `PICKUP_DELAY_HOURS`
 - `FREE_SHIPPING_THRESHOLD_MINOR`, `STORE_DISPLAY_NAME`, `ADMIN_NOTIFY_EMAILS`
 - `SHIPROCKET_PICKUP_LOCATION`, `SHIPROCKET_PICKUP_POSTCODE`
 - `SHIPROCKET_DEFAULT_WEIGHT_KG`, `SHIPROCKET_PACKAGE_LENGTH_CM`
@@ -30,6 +30,12 @@ environment keys:
 Remove the duplicate frontend keys `CANCEL_WINDOW_HOURS`, `PICKUP_DELAY_HOURS`,
 `RETURN_WINDOW_DAYS` (if present), and `NEXT_PUBLIC_FREE_SHIPPING_THRESHOLD_MINOR`.
 Do not remove `ADMIN_ALLOWED_EMAILS`, which controls access, or provider credentials.
+
+The unpaid order hold (`unpaidOrderHoldMinutes`, 5–1440 minutes) applies to orders placed
+after the change; existing orders keep the end time they were given. Settings saved before
+this field existed load with 30 minutes, whatever the environment says. Deploy
+core_operations before the frontend: an older backend rejects settings containing this
+field, so rolling back also requires removing it from the saved document.
 
 Saves validate and atomically persist the whole document before updating the local
 cache. Other backend instances refresh within five seconds; open storefront tabs

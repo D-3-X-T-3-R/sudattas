@@ -1,3 +1,4 @@
+import { prefersReducedMotion } from "@/lib/reduced-motion";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { fetchApiEnvelope } from "@/lib/api-envelope";
 import type { Product } from "@/lib/schemas";
@@ -68,6 +69,13 @@ export function useStorefrontWishlist({
     };
   }, [status, accountKey, showToast]);
 
+  /** The heart and the flying photo show the change, so a message appears only for reduced motion. */
+  const confirmChange = useCallback((wished: boolean) => {
+    const description = wished ? "Added to wishlist." : "Removed from wishlist.";
+    if (prefersReducedMotion()) showToast({ group: "wishlist", title: "Wishlist", description });
+    announce(description);
+  }, [announce, showToast]);
+
   const toggleWish = useCallback(
     (product: Product) => {
       if (status === "authenticated") {
@@ -92,12 +100,7 @@ export function useStorefrontWishlist({
             if (signal.aborted) return;
             committed.current[id] = nextWished;
             if (signal.aborted || pending.current.get(id) !== operation) return;
-            showToast({
-              group: "wishlist",
-              title: "Wishlist",
-              description: nextWished ? "Added to wishlist." : "Removed from wishlist.",
-            });
-            announce(nextWished ? "Added to wishlist." : "Removed from wishlist.");
+            confirmChange(nextWished);
           } catch {
             if (pending.current.get(id) !== operation) return;
             setWishlist((prev) => ({ ...prev, [id]: committed.current[id] }));
@@ -126,17 +129,12 @@ export function useStorefrontWishlist({
         const toastKey = `wish-${product.id}-${nextWished ? "on" : "off"}`;
         const last = lastToastRef.current;
         if (!last || last.key !== toastKey || now - last.at > 200) {
-          showToast({
-            group: "wishlist",
-            title: "Wishlist",
-            description: nextWished ? "Added to wishlist." : "Removed from wishlist.",
-          });
-          announce(nextWished ? "Added to wishlist." : "Removed from wishlist.");
+          confirmChange(nextWished);
           lastToastRef.current = { key: toastKey, at: now };
         }
       });
     },
-    [announce, showToast, status, wishlist]
+    [announce, confirmChange, showToast, status, wishlist]
   );
 
   return { wishlist, toggleWish };

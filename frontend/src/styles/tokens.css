@@ -12,6 +12,8 @@
   --color-muted: #6B6257;
   --color-green: #184A39;
   --color-error: #7A1F2B;
+  /* Saved wishlist hearts only. Never for errors or buttons. */
+  --color-heart: #B3261E;
   /* Maroon is unreadable on green, so errors on dark surfaces use soft gold. */
   --color-error-on-deep: var(--color-gold-soft);
   --color-green-nav: var(--color-green);

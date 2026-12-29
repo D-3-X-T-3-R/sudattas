@@ -12,6 +12,13 @@ See [.env.example](.env.example) for the full list of required and optional vari
 - Empty or unset means no backend admin privileges are granted.
 - This is an explicit temporary allowlist control until role-based backend authorization is fully wired through `user_roles`.
 
+### Unpaid order hold
+
+- **Admin > Settings > Business settings > Unpaid order hold (minutes)** (default `30`, range `5`–`1440`): how long an unpaid online order keeps its stock reserved. `UNPAID_ORDER_HOLD_MINUTES` is only read when no business settings have been saved yet; see [business settings](docs/business-settings.md). When it ends, the expiry worker cancels the order, returns the stock and puts the items back in the customer's bag. The website closes the Razorpay window at the same time. Changing it affects new orders only.
+- Before releasing stock, the worker asks Razorpay whether the order was paid. A captured payment confirms the order. An authorised payment keeps the stock for up to 24 more hours, and an unreachable Razorpay for up to 60 more minutes.
+- A payment that arrives after the stock was released is marked `needs_review` for a manual refund or fulfilment.
+- The worker is controlled by `STALE_ORDER_EXPIRY_DISABLE_WORKER`, `STALE_ORDER_EXPIRY_POLL_INTERVAL_SEC` (default `60`) and `STALE_ORDER_EXPIRY_BATCH_LIMIT` (default `25`).
+
 ## Health endpoints (GraphQL service)
 
 For orchestrators (e.g. Kubernetes):

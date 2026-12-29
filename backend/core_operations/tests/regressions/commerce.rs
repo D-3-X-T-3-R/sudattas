@@ -118,6 +118,8 @@ struct ProviderState {
     timeout_order_once: bool,
     timeout_refund_once: bool,
     refund_pending: bool,
+    order_payments: Vec<Value>,
+    order_lookup_down: bool,
 }
 struct Provider {
     state: Arc<Mutex<ProviderState>>,
@@ -156,6 +158,19 @@ impl Provider {
                                 s.orders.push(id.clone()); // Acceptance happens BEFORE response loss.
                                 let timeout = std::mem::take(&mut s.timeout_order_once);
                                 (json!({"id":id}), timeout)
+                            } else if p.starts_with("/v1/orders/") && p.ends_with("/payments") {
+                                let gateway = p.split('/').nth(3).unwrap_or_default();
+                                let body = if s.order_lookup_down {
+                                    json!({"unexpected": "outage page"})
+                                } else {
+                                    let items: Vec<_> = s
+                                        .order_payments
+                                        .iter()
+                                        .filter(|payment| payment["order_id"] == gateway)
+                                        .collect();
+                                    json!({"entity":"collection","items":items})
+                                };
+                                (body, false)
                             } else if p.ends_with("/refund") {
                                 let key = key.unwrap_or_default();
                                 s.refunds.push(key.clone());
@@ -1258,4 +1273,485 @@ async fn ambiguous_refund_recovers_by_webhook_without_resubmitting() {
     refund_totals(&db, &f, 1, 1000).await;
     worker(&db).await;
     assert_eq!(p.state.lock().unwrap().refunds.len(), 1);
+}
+
+// ---- Unpaid order hold: the item is reserved for 30 minutes, then goes back on sale. ----
+
+struct Hold {
+    order: i64,
+    variant: i64,
+    user: i64,
+    gateway: String,
+}
+
+async fn held_order(db: &DatabaseConnection) -> Hold {
+    let (payload, variant) = checkout_fixture(db).await;
+    held_order_for(db, payload, variant).await
+}
+
+async fn held_order_for(db: &DatabaseConnection, payload: PlaceOrderRequest, variant: i64) -> Hold {
+    let txn = db.begin().await.unwrap();
+    for name in ["cancelled", "partially_cancelled", "needs_review"] {
+        ensure_order_status_row(&txn, name).await;
+    }
+    txn.commit().await.unwrap();
+    let user = payload.user_id;
+    let order = checkout(db, payload, &uuid::Uuid::new_v4().to_string())
+        .await
+        .unwrap();
+    let gateway = intent_of(db, order).await.razorpay_order_id;
+    Hold {
+        order,
+        variant,
+        user,
+        gateway,
+    }
+}
+
+async fn run_sql(db: &DatabaseConnection, sql: &str, values: Vec<sea_orm::Value>) {
+    db.execute(Statement::from_sql_and_values(
+        sea_orm::DbBackend::MySql,
+        sql,
+        values,
+    ))
+    .await
+    .unwrap();
+}
+
+async fn intent_of(
+    db: &DatabaseConnection,
+    order: i64,
+) -> core_db_entities::entity::payment_intents::Model {
+    use core_db_entities::entity::payment_intents;
+    payment_intents::Entity::find()
+        .filter(payment_intents::Column::OrderId.eq(order))
+        .one(db)
+        .await
+        .unwrap()
+        .unwrap()
+}
+
+async fn hold_ended(db: &DatabaseConnection, order: i64, minutes_ago: i64) {
+    run_sql(
+        db,
+        "UPDATE PaymentIntents SET expires_at = DATE_SUB(UTC_TIMESTAMP(), INTERVAL ? MINUTE) WHERE order_id = ?",
+        vec![minutes_ago.into(), order.into()],
+    )
+    .await;
+}
+
+async fn run_expiry(db: &DatabaseConnection) {
+    core_operations::procedures::stale_order_expiry::expire_stale_pending_orders(db, 25)
+        .await
+        .unwrap();
+}
+
+async fn bag_quantity(db: &DatabaseConnection, user: i64, variant: i64) -> i64 {
+    db.query_one(Statement::from_sql_and_values(
+        sea_orm::DbBackend::MySql,
+        "SELECT CAST(COALESCE(SUM(Quantity), 0) AS SIGNED) AS n FROM Cart WHERE UserID = ? AND VariantID = ?",
+        [user.into(), variant.into()],
+    ))
+    .await
+    .unwrap()
+    .unwrap()
+    .try_get("", "n")
+    .unwrap()
+}
+
+async fn order_status(db: &DatabaseConnection, order: i64) -> String {
+    db.query_one(Statement::from_sql_and_values(
+        sea_orm::DbBackend::MySql,
+        "SELECT s.StatusName AS name FROM Orders o JOIN OrderStatus s ON s.StatusID = o.StatusID WHERE o.OrderID = ?",
+        [order.into()],
+    ))
+    .await
+    .unwrap()
+    .unwrap()
+    .try_get("", "name")
+    .unwrap()
+}
+
+async fn add_to_bag(db: &DatabaseConnection, user: i64, variant: i64, quantity: i64) -> i64 {
+    let txn = db.begin().await.unwrap();
+    let id = core_operations::handlers::cart::create_cart_item(
+        &txn,
+        Request::new(CreateCartItemRequest {
+            user_id: Some(user),
+            session_id: None,
+            variant_id: variant,
+            quantity,
+        }),
+    )
+    .await
+    .unwrap()
+    .into_inner()
+    .items[0]
+        .cart_id;
+    txn.commit().await.unwrap();
+    id
+}
+
+async fn cancel(
+    db: &DatabaseConnection,
+    order: i64,
+    acting_user_id: Option<i64>,
+) -> Result<(), tonic::Status> {
+    let txn = db.begin().await.unwrap();
+    let result = core_operations::handlers::orders::delete_order(
+        &txn,
+        Request::new(proto::proto::core::DeleteOrderRequest {
+            order_id: order,
+            acting_user_id,
+        }),
+    )
+    .await;
+    match result {
+        Ok(_) => {
+            txn.commit().await.unwrap();
+            Ok(())
+        }
+        Err(err) => {
+            txn.rollback().await.unwrap();
+            Err(err)
+        }
+    }
+}
+
+fn provider_payment(hold: &Hold, status: &str) -> Value {
+    json!({"id":format!("pay_{}", uuid::Uuid::new_v4().simple()),"order_id":hold.gateway,
+        "amount":1000,"currency":"INR","status":status,"captured":status == "captured"})
+}
+
+fn as_payment_fixture(hold: &Hold, intent: i64) -> PaymentFixture {
+    PaymentFixture {
+        order: hold.order,
+        user: hold.user,
+        intent,
+        gateway: hold.gateway.clone(),
+        payment: format!("pay_{}", uuid::Uuid::new_v4().simple()),
+    }
+}
+
+#[tokio::test]
+#[ignore = "isolated MySQL"]
+async fn hold_lasts_thirty_minutes_then_stock_and_bag_come_back_once() {
+    let _lock = ENV_LOCK.lock().await;
+    let db = isolated_db().await;
+    let _provider = Provider::start().await;
+    let hold = held_order(&db).await;
+    assert_eq!(stock(&db, hold.variant).await, 4);
+    assert_eq!(bag_quantity(&db, hold.user, hold.variant).await, 0);
+    let left = intent_of(&db, hold.order).await.expires_at - chrono::Utc::now();
+    assert!(
+        (28..=30).contains(&left.num_minutes()),
+        "hold should be 30 minutes, got {left}"
+    );
+
+    run_expiry(&db).await;
+    assert_eq!(
+        stock(&db, hold.variant).await,
+        4,
+        "a running hold keeps the stock"
+    );
+
+    hold_ended(&db, hold.order, 1).await;
+    run_expiry(&db).await;
+    run_expiry(&db).await;
+    assert_eq!(order_status(&db, hold.order).await, "cancelled");
+    assert_eq!(stock(&db, hold.variant).await, 5);
+    assert_eq!(bag_quantity(&db, hold.user, hold.variant).await, 1);
+}
+
+#[tokio::test]
+#[ignore = "isolated MySQL"]
+async fn hold_length_follows_the_saved_setting_for_new_orders_only() {
+    use core_operations::business_settings::{current, load, publish, save};
+    let _lock = ENV_LOCK.lock().await;
+    let db = isolated_db().await;
+    let _provider = Provider::start().await;
+    let original = current();
+    let before = held_order(&db).await;
+    let before_expiry = intent_of(&db, before.order).await.expires_at;
+
+    let mut changed = original.clone();
+    changed.unpaid_order_hold_minutes = 45;
+    save(&db, &serde_json::to_string(&changed).unwrap())
+        .await
+        .unwrap();
+    publish(load(&db).await.unwrap());
+    let after = held_order(&db).await;
+    let left = intent_of(&db, after.order).await.expires_at - chrono::Utc::now();
+    let before_expiry_now = intent_of(&db, before.order).await.expires_at;
+
+    save(&db, &serde_json::to_string(&original).unwrap())
+        .await
+        .unwrap();
+    publish(original);
+    assert!(
+        (43..=45).contains(&left.num_minutes()),
+        "hold should be 45 minutes, got {left}"
+    );
+    assert_eq!(before_expiry_now, before_expiry);
+}
+
+#[tokio::test]
+#[ignore = "isolated MySQL"]
+async fn hold_return_does_not_add_to_an_item_already_back_in_the_bag() {
+    let _lock = ENV_LOCK.lock().await;
+    let db = isolated_db().await;
+    let _provider = Provider::start().await;
+    let hold = held_order(&db).await;
+    add_to_bag(&db, hold.user, hold.variant, 3).await;
+    hold_ended(&db, hold.order, 1).await;
+    run_expiry(&db).await;
+    assert_eq!(bag_quantity(&db, hold.user, hold.variant).await, 3);
+}
+
+#[tokio::test]
+#[ignore = "isolated MySQL"]
+async fn hold_last_piece_goes_to_one_customer_then_the_next() {
+    let _lock = ENV_LOCK.lock().await;
+    let db = isolated_db().await;
+    let _provider = Provider::start().await;
+    let (a, variant) = checkout_fixture(&db).await;
+    let (mut b, _) = checkout_fixture(&db).await;
+    b.selected_cart_ids = vec![add_to_bag(&db, b.user_id, variant, 1).await];
+    let txn = db.begin().await.unwrap();
+    for name in ["cancelled", "needs_review"] {
+        ensure_order_status_row(&txn, name).await;
+    }
+    txn.commit().await.unwrap();
+    run_sql(
+        &db,
+        "UPDATE Inventory SET QuantityAvailable = 1 WHERE VariantID = ?",
+        vec![variant.into()],
+    )
+    .await;
+
+    let (first, second) = tokio::join!(
+        checkout(&db, a.clone(), "last-piece-a"),
+        checkout(&db, b.clone(), "last-piece-b")
+    );
+    assert!(
+        first.is_ok() ^ second.is_ok(),
+        "exactly one customer gets it"
+    );
+    assert_eq!(stock(&db, variant).await, 0);
+    let (winner_order, winner, loser) = match (first, second) {
+        (Ok(order), Err(_)) => (order, a, b),
+        (Err(_), Ok(order)) => (order, b, a),
+        _ => unreachable!(),
+    };
+    assert_eq!(
+        bag_quantity(&db, loser.user_id, variant).await,
+        1,
+        "the other customer keeps it in their bag"
+    );
+
+    hold_ended(&db, winner_order, 1).await;
+    run_expiry(&db).await;
+    let loser_order = checkout(&db, loser.clone(), "last-piece-second-chance")
+        .await
+        .expect("released piece can be bought");
+    assert_eq!(stock(&db, variant).await, 0);
+    assert_eq!(bag_quantity(&db, winner.user_id, variant).await, 1);
+
+    // The first customer's money turns up after the piece was sold to someone else.
+    let intent = intent_of(&db, winner_order).await;
+    let late = PaymentFixture {
+        order: winner_order,
+        user: winner.user_id,
+        intent: intent.intent_id,
+        gateway: intent.razorpay_order_id,
+        payment: format!("pay_{}", uuid::Uuid::new_v4().simple()),
+    };
+    ingest(
+        &db,
+        webhook_request(capture_body(&late), &format!("late-{winner_order}")),
+    )
+    .await
+    .unwrap();
+    assert_unpaid(&db, &late).await;
+    assert_eq!(
+        intent_of(&db, winner_order).await.status,
+        core_db_entities::entity::sea_orm_active_enums::Status::NeedsReview
+    );
+    assert_eq!(stock(&db, variant).await, 0, "never oversold");
+    assert_eq!(
+        order_status(&db, loser_order).await,
+        "active_sale",
+        "the second customer's order is untouched"
+    );
+}
+
+#[tokio::test]
+#[ignore = "isolated MySQL"]
+async fn hold_paid_order_is_confirmed_when_the_webhook_is_late() {
+    let _lock = ENV_LOCK.lock().await;
+    let db = isolated_db().await;
+    let provider = Provider::start().await;
+    let hold = held_order(&db).await;
+    provider.state.lock().unwrap().order_payments.extend([
+        provider_payment(&hold, "failed"),
+        provider_payment(&hold, "captured"),
+    ]);
+    hold_ended(&db, hold.order, 1).await;
+    run_expiry(&db).await;
+    let intent = intent_of(&db, hold.order).await.intent_id;
+    assert_paid_once(&db, &as_payment_fixture(&hold, intent)).await;
+    assert_eq!(stock(&db, hold.variant).await, 4);
+    assert_eq!(bag_quantity(&db, hold.user, hold.variant).await, 0);
+}
+
+#[tokio::test]
+#[ignore = "isolated MySQL"]
+async fn hold_waits_while_payment_is_uncertain_but_not_forever() {
+    let _lock = ENV_LOCK.lock().await;
+    let db = isolated_db().await;
+    let provider = Provider::start().await;
+
+    let authorized = held_order(&db).await;
+    provider
+        .state
+        .lock()
+        .unwrap()
+        .order_payments
+        .push(provider_payment(&authorized, "authorized"));
+    hold_ended(&db, authorized.order, 1).await;
+    run_expiry(&db).await;
+    assert_eq!(stock(&db, authorized.variant).await, 4);
+    hold_ended(&db, authorized.order, 24 * 60 + 1).await;
+    run_expiry(&db).await;
+    assert_eq!(stock(&db, authorized.variant).await, 5);
+
+    let outage = held_order(&db).await;
+    provider.state.lock().unwrap().order_lookup_down = true;
+    hold_ended(&db, outage.order, 1).await;
+    run_expiry(&db).await;
+    assert_eq!(stock(&db, outage.variant).await, 4);
+    hold_ended(&db, outage.order, 61).await;
+    run_expiry(&db).await;
+    assert_eq!(stock(&db, outage.variant).await, 5);
+}
+
+#[tokio::test]
+#[ignore = "isolated MySQL"]
+async fn hold_customer_cancel_returns_the_bag_but_admin_or_paid_cancel_does_not() {
+    let _lock = ENV_LOCK.lock().await;
+    let db = isolated_db().await;
+    let _provider = Provider::start().await;
+
+    let own = held_order(&db).await;
+    cancel(&db, own.order, Some(own.user)).await.unwrap();
+    assert_eq!(order_status(&db, own.order).await, "cancelled");
+    assert_eq!(stock(&db, own.variant).await, 5);
+    assert_eq!(bag_quantity(&db, own.user, own.variant).await, 1);
+
+    let admin = held_order(&db).await;
+    cancel(&db, admin.order, None).await.unwrap();
+    assert_eq!(stock(&db, admin.variant).await, 5);
+    assert_eq!(bag_quantity(&db, admin.user, admin.variant).await, 0);
+
+    let signed = held_order(&db).await;
+    callback(&db, &as_payment_fixture(&signed, 0))
+        .await
+        .unwrap();
+    cancel(&db, signed.order, Some(signed.user)).await.unwrap();
+    assert_eq!(bag_quantity(&db, signed.user, signed.variant).await, 0);
+}
+
+#[tokio::test]
+#[ignore = "isolated MySQL"]
+async fn hold_cancel_and_expiry_together_restore_stock_once() {
+    let _lock = ENV_LOCK.lock().await;
+    let db = isolated_db().await;
+    let _provider = Provider::start().await;
+    let hold = held_order(&db).await;
+    hold_ended(&db, hold.order, 1).await;
+    let (_, _, cancelled) = tokio::join!(
+        run_expiry(&db),
+        run_expiry(&db),
+        cancel(&db, hold.order, Some(hold.user))
+    );
+    let _ = cancelled; // Either side may win; the outcome must be the same.
+    run_expiry(&db).await;
+    assert_eq!(order_status(&db, hold.order).await, "cancelled");
+    assert_eq!(stock(&db, hold.variant).await, 5);
+    assert_eq!(bag_quantity(&db, hold.user, hold.variant).await, 1);
+}
+
+#[tokio::test]
+#[ignore = "isolated MySQL"]
+async fn hold_releases_the_rest_of_a_partly_cancelled_order() {
+    let _lock = ENV_LOCK.lock().await;
+    let db = isolated_db().await;
+    let _provider = Provider::start().await;
+    let (mut payload, kept) = checkout_fixture(&db).await;
+    let (_, dropped) = checkout_fixture(&db).await;
+    payload
+        .selected_cart_ids
+        .push(add_to_bag(&db, payload.user_id, dropped, 1).await);
+    let hold = held_order_for(&db, payload, kept).await;
+    let detail = count(
+        &db,
+        &format!("SELECT OrderDetailID AS n FROM OrderDetails WHERE OrderID = ? AND VariantID = {dropped}"),
+        hold.order,
+    )
+    .await;
+    let txn = db.begin().await.unwrap();
+    core_operations::handlers::orders::cancel_order_items(
+        &txn,
+        Request::new(proto::proto::core::CancelOrderItemsRequest {
+            order_id: hold.order,
+            order_detail_ids: vec![detail],
+            acting_user_id: Some(hold.user),
+        }),
+    )
+    .await
+    .unwrap();
+    txn.commit().await.unwrap();
+    assert_eq!(order_status(&db, hold.order).await, "partially_cancelled");
+
+    hold_ended(&db, hold.order, 1).await;
+    run_expiry(&db).await;
+    assert_eq!(order_status(&db, hold.order).await, "cancelled");
+    assert_eq!(stock(&db, kept).await, 5);
+    assert_eq!(stock(&db, dropped).await, 5);
+    assert_eq!(bag_quantity(&db, hold.user, kept).await, 1);
+    assert_eq!(bag_quantity(&db, hold.user, dropped).await, 0);
+}
+
+#[tokio::test]
+#[ignore = "isolated MySQL"]
+async fn hold_payment_finished_after_release_goes_to_review() {
+    use core_db_entities::entity::sea_orm_active_enums::Status as IntentStatus;
+    let _lock = ENV_LOCK.lock().await;
+    let db = isolated_db().await;
+    let _provider = Provider::start().await;
+    let hold = held_order(&db).await;
+    hold_ended(&db, hold.order, 1).await;
+    run_expiry(&db).await;
+    let late = as_payment_fixture(&hold, 0);
+    callback(&db, &late).await.unwrap();
+    let intent = intent_of(&db, hold.order).await;
+    assert_eq!(intent.status, IntentStatus::NeedsReview);
+    assert_eq!(intent.razorpay_payment_id.as_ref(), Some(&late.payment));
+    ingest(
+        &db,
+        webhook_request(capture_body(&late), &format!("after-{}", hold.order)),
+    )
+    .await
+    .unwrap();
+    assert_unpaid(&db, &late).await;
+    assert_eq!(
+        orders::Entity::find_by_id(hold.order)
+            .one(&db)
+            .await
+            .unwrap()
+            .unwrap()
+            .payment_status,
+        Some(PaymentStatus::NeedsReview)
+    );
+    assert_eq!(stock(&db, hold.variant).await, 5);
 }

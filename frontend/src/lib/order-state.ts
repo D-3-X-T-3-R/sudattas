@@ -42,7 +42,8 @@ export function deriveOrderUiState(statusName?: string | null): string {
 export function normalizePaymentState(rawStatus?: string | null): string {
   const status = normalize(rawStatus);
   if (!status) return "pending";
-  if (status.includes("needs_review")) return "needs_review";
+  // The backend also sends this without the underscore.
+  if (/needs_?review/.test(status)) return "needs_review";
   if (status.includes("refunded")) return "refunded";
   if (status.includes("captured") || status.includes("processed") || status.includes("paid")) {
     return "paid";

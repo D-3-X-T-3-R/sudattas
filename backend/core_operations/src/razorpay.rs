@@ -45,6 +45,87 @@ pub async fn fetch_payment(payment_id: &str) -> Result<PaymentEvidence, String> 
         .map_err(|_| "Invalid payment evidence".into())
 }
 
+/// What the provider says about every payment attempted against one Razorpay order.
+#[derive(Debug)]
+pub enum OrderPaymentState {
+    Captured(PaymentEvidence),
+    /// Money is reserved at the bank but not captured yet.
+    Authorized,
+    Unpaid,
+}
+
+#[derive(Debug, PartialEq, Eq)]
+pub enum OrderPaymentLookupError {
+    /// No provider credentials, so no payment can have been taken through them.
+    NotConfigured,
+    /// The provider does not recognise this order.
+    UnknownOrder,
+    /// Outage, timeout or refusal: the answer is unknown.
+    Unavailable,
+}
+
+#[derive(Deserialize)]
+struct OrderPayments {
+    items: Vec<PaymentEvidence>,
+}
+
+/// Read-only: has anything been paid against this Razorpay order?
+pub async fn fetch_order_payment_state(
+    razorpay_order_id: &str,
+) -> Result<OrderPaymentState, OrderPaymentLookupError> {
+    load_env_once();
+    if !razorpay_order_id.starts_with("order_")
+        || !razorpay_order_id
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || c == '_')
+    {
+        return Err(OrderPaymentLookupError::UnknownOrder);
+    }
+    let (Ok(key), Ok(secret)) = (
+        std::env::var("RAZORPAY_KEY_ID"),
+        std::env::var("RAZORPAY_KEY_SECRET"),
+    ) else {
+        return Err(OrderPaymentLookupError::NotConfigured);
+    };
+    let response = http_client()
+        .get(format!(
+            "{}/{razorpay_order_id}/payments",
+            razorpay_orders_url()
+        ))
+        .basic_auth(key, Some(secret))
+        .send()
+        .await
+        .map_err(|_| OrderPaymentLookupError::Unavailable)?;
+    if matches!(response.status().as_u16(), 400 | 404) {
+        return Err(OrderPaymentLookupError::UnknownOrder);
+    }
+    let payments: OrderPayments = response
+        .error_for_status()
+        .map_err(|_| OrderPaymentLookupError::Unavailable)?
+        .json()
+        .await
+        .map_err(|_| OrderPaymentLookupError::Unavailable)?;
+    Ok(order_payment_state(payments.items, razorpay_order_id))
+}
+
+fn order_payment_state(items: Vec<PaymentEvidence>, razorpay_order_id: &str) -> OrderPaymentState {
+    let mut authorized = false;
+    for payment in items {
+        if payment.order_id != razorpay_order_id {
+            continue;
+        }
+        if payment.captured && payment.status == "captured" {
+            return OrderPaymentState::Captured(payment);
+        }
+        authorized |= payment.status == "authorized";
+    }
+    if authorized {
+        OrderPaymentState::Authorized
+    } else {
+        OrderPaymentState::Unpaid
+    }
+}
+
 /// Shared HTTP client for all Razorpay calls. `reqwest`'s defaults have no timeout,
 /// so a hung/slow Razorpay endpoint would otherwise block checkout/refund/verification
 /// flows indefinitely.

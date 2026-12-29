@@ -24,3 +24,14 @@ it("serializes a product's writes and keeps the latest choice after an older fai
   expect(result.current.wishlist["101"]).toBe(true);
   expect(showToast).not.toHaveBeenCalledWith(expect.objectContaining({ description: expect.stringMatching(/Could not update/) }));
 });
+
+it.each([[false, 0], [true, 1]])("confirms with a message only for reduced motion (%s)", async (reduced, messages) => {
+  vi.stubGlobal("matchMedia", () => ({ matches: reduced }));
+  const showToast = vi.fn();
+  const announce = vi.fn();
+  const { result } = renderHook(() => useStorefrontWishlist({ status: "unauthenticated", showToast, announce }));
+  await act(async () => { result.current.toggleWish({ id: "101" } as Product); });
+  expect(announce).toHaveBeenCalledWith("Added to wishlist.");
+  expect(showToast).toHaveBeenCalledTimes(messages);
+  vi.unstubAllGlobals();
+});

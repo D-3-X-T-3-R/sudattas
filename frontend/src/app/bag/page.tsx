@@ -25,7 +25,8 @@ import { useShippingEstimate } from "@/domains/bag/hooks/use-shipping-estimate";
 import { BagSkeleton } from "@/components/page-skeletons";
 import { RowsSkeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
-import { CheckIcon } from "@/domains/bag/components/bag-shared";
+import { CheckIcon, stockProblem } from "@/domains/bag/components/bag-shared";
+import { checkoutResultHandlers } from "@/lib/checkout-result";
 
 type CatalogSize = { sizeId: string; sizeName: string };
 
@@ -142,20 +143,22 @@ export default function BagPage() {
     [cartLines]
   );
 
+  // Sold-out lines can't be ordered, so they never join the selection.
+  const availableLines = useMemo(() => cartLines.filter((line) => !stockProblem(line)), [cartLines]);
   const previousLineIdsRef = useRef<Set<string>>(new Set());
 
   useEffect(() => {
-    const currentIds = new Set(cartLines.map((line) => line.id));
+    const currentIds = new Set(availableLines.map((line) => line.id));
     const previousIds = previousLineIdsRef.current;
     setSelectedLineIds((prev) => {
       const next = new Set([...prev].filter((id) => currentIds.has(id)));
-      for (const line of cartLines) {
+      for (const line of availableLines) {
         if (!previousIds.has(line.id)) next.add(line.id);
       }
       return next;
     });
     previousLineIdsRef.current = currentIds;
-  }, [cartLines]);
+  }, [availableLines]);
 
   useEffect(() => {
     const summaryNode = orderSummaryRef.current;
@@ -223,7 +226,7 @@ export default function BagPage() {
     setDiscountAmount,
   });
 
-  const allSelected = cartLines.length > 0 && selectedLineIds.size === cartLines.length;
+  const allSelected = selectedLineIds.size > 0 && selectedLineIds.size === availableLines.length;
 
   const handleSaveAddress = async () => {
     const parsed = parseAddressForm(newAddress);
@@ -312,30 +315,7 @@ export default function BagPage() {
       selectedCartLineIds: [...selectedLineIds],
       couponCode: appliedCouponCode && !freshRow?.note ? appliedCouponCode : undefined,
       paymentMode,
-      onSuccess: ({ orderId, checkoutState }) => {
-        const params = new URLSearchParams();
-        params.set("orderId", orderId);
-        params.set("payment", checkoutState === "cod" ? "cod" : "paid");
-        router.push(`/checkout/success?${params.toString()}`);
-      },
-      onPending: ({ orderId }) => {
-        const params = new URLSearchParams();
-        params.set("orderId", orderId);
-        params.set("payment", "pending");
-        router.push(`/checkout/success?${params.toString()}`);
-      },
-      onNeedsReview: ({ orderId }) => {
-        const params = new URLSearchParams();
-        params.set("orderId", orderId);
-        params.set("payment", "needs_review");
-        router.push(`/checkout/success?${params.toString()}`);
-      },
-      onFailure: ({ orderId, reason }) => {
-        const params = new URLSearchParams();
-        if (orderId) params.set("orderId", orderId);
-        if (reason) params.set("reason", reason);
-        router.push(`/checkout/failed?${params.toString()}`);
-      },
+      ...checkoutResultHandlers(router.push),
     });
   };
 
@@ -455,7 +435,7 @@ export default function BagPage() {
                   reduceMotion={reduceMotion}
                   wishlist={wishlist}
                   onToggleAll={() =>
-                    setSelectedLineIds(allSelected ? new Set() : new Set(cartLines.map((line) => line.id)))
+                    setSelectedLineIds(allSelected ? new Set() : new Set(availableLines.map((line) => line.id)))
                   }
                   onToggleOne={(id) =>
                     setSelectedLineIds((prev) => {
