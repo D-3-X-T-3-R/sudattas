@@ -3,9 +3,9 @@ import { ArrowLeftRight } from "lucide-react";
 
 export function ProductExchangePolicy({ exchangeEligible }: { exchangeEligible?: boolean }) {
   return (
-    <section aria-label="Exchanges" className="mt-4 border-l-2 border-pink-500 bg-[var(--color-surface-soft)] px-3 py-3.5">
+    <section aria-label="Exchanges" className="mt-4 border-l-2 border-[var(--color-gold)] bg-[var(--color-surface-soft)] px-3 py-3.5">
       <h2 className="flex items-center gap-2 text-xs font-normal uppercase tracking-[0.12em] text-[var(--color-muted)]">
-        <ArrowLeftRight className="h-3.5 w-3.5 text-pink-500" aria-hidden="true" />
+        <ArrowLeftRight className="h-3.5 w-3.5 text-[var(--color-gold-text)]" aria-hidden="true" />
         Exchanges
       </h2>
       <p className="mt-1.5 text-sm text-[var(--color-ink)]">

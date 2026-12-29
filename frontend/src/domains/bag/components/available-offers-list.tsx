@@ -2,7 +2,6 @@
 
 import { useState } from "react";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
-import { RowsSkeleton } from "@/components/ui/skeleton";
 
 import { formatInrFromPaise } from "@/lib/money";
 import type { ActiveCouponRow } from "@/lib/active-coupons";
@@ -30,12 +29,12 @@ interface AvailableOffersListProps {
  * hand; this list is just a discovery convenience. */
 export function AvailableOffersList({ offers, isLoading, appliedCouponCode, onSelect }: AvailableOffersListProps) {
   const [open, setOpen] = useState(false);
-  if (isLoading) return <RowsSkeleton label="Loading available offers" rows={2} />;
-  if (offers.length === 0) return null;
+  // The link simply appears once offers arrive; a placeholder here would only add noise.
+  if (isLoading || offers.length === 0) return null;
 
   return (
-    <div className="mt-4 border-t border-[var(--color-line)] pt-4">
-      <button type="button" onClick={() => setOpen(true)} className="min-h-11 text-xs font-semibold uppercase tracking-[0.14em] text-[var(--color-green)] underline">Check offers</button>
+    <>
+      <button type="button" onClick={() => setOpen(true)} className="min-h-11 text-sm text-[var(--color-green)] hover:underline">Check offers</button>
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent title="Check offers" className="max-w-lg" contentClassName="max-h-[65dvh] overflow-y-auto overscroll-contain touch-pan-y">
       <ul className="space-y-2">
@@ -67,6 +66,6 @@ export function AvailableOffersList({ offers, isLoading, appliedCouponCode, onSe
       </ul>
         </DialogContent>
       </Dialog>
-    </div>
+    </>
   );
 }

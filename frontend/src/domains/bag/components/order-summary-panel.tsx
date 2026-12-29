@@ -1,18 +1,21 @@
 import { INR } from "@/lib/constants";
-import { formatInrFromPaise } from "@/lib/money";
-import type { CartLine } from "@/lib/schemas";
+import type { ReactNode, Ref } from "react";
+import { Lock } from "lucide-react";
 import type { ActiveCouponRow } from "@/lib/active-coupons";
-import { SummaryCard } from "@/components/ui/page-shell";
-import { GoldDivider } from "@/domains/bag/components/bag-shared";
+import { Card } from "@/components/ui/card";
 import { CouponCodeField } from "@/domains/bag/components/coupon-code-field";
 import { AvailableOffersList } from "@/domains/bag/components/available-offers-list";
 import { Button } from "@/components/ui/button";
 
 type OrderSummaryPanelProps = {
-  cartLines: CartLine[];
+  /** Delivery and payment choices, shown above the totals in the same panel. */
+  children: ReactNode;
+  checkoutRef: Ref<HTMLDivElement>;
   cartSubtotal: number;
   cartCount: number;
   shippingAmount: number;
+  /** False until shipping has really been worked out, so 0 is never mistaken for free. */
+  shippingQuoted: boolean;
   shippingLoading: boolean;
   shippingNote?: string | null;
   shippingError?: boolean;
@@ -30,15 +33,27 @@ type OrderSummaryPanelProps = {
   offersLoading?: boolean;
   onSelectOffer?: (code: string) => void;
   checkoutLoading?: boolean;
-  showMobileCheckoutCta?: boolean;
   onCheckout: () => void;
 };
 
+function ShippingValue({ amount, quoted, loading }: { amount: number; quoted: boolean; loading: boolean }) {
+  if (loading) return <span className="text-[var(--color-ink)]">Calculating...</span>;
+  if (amount > 0) return <span className="text-[var(--color-ink)]">{INR.format(amount)}</span>;
+  if (!quoted) return <span className="text-[var(--color-muted)]">&mdash;</span>;
+  return (
+    <span className="rounded-[var(--radius-sm)] bg-[rgba(var(--color-gold-rgb),0.24)] px-2 py-0.5 font-semibold text-[var(--color-green)]">
+      Free
+    </span>
+  );
+}
+
 export function OrderSummaryPanel({
-  cartLines,
+  children,
+  checkoutRef,
   cartSubtotal,
   cartCount,
   shippingAmount,
+  shippingQuoted,
   shippingLoading,
   shippingNote,
   shippingError = false,
@@ -56,30 +71,13 @@ export function OrderSummaryPanel({
   offersLoading = false,
   onSelectOffer,
   checkoutLoading = false,
-  showMobileCheckoutCta = false,
   onCheckout,
 }: OrderSummaryPanelProps) {
   const totalAmount = Math.max(0, cartSubtotal - discountAmount + shippingAmount);
 
   return (
-    <SummaryCard
-      title="Order Summary"
-      subtitle={`${cartCount} ${cartCount === 1 ? "item" : "items"} selected`}
-      className="lg:sticky lg:top-24"
-    >
-      <div className="space-y-3">
-        {cartLines.map(({ id, product, qty, sizeName }) => (
-          <div key={id} className="flex items-start justify-between gap-3 text-sm">
-            <p className="min-w-0 text-[var(--color-muted)]">
-              <span className="font-sans font-normal text-[var(--color-ink)]">{product.name}</span>
-              {sizeName && sizeName.toLowerCase() !== "free size" ? ` / ${sizeName}` : ""} &times; {qty}
-            </p>
-            <p className="shrink-0 font-medium text-[var(--color-ink)]">
-              {formatInrFromPaise(qty * (product.pricePaise ?? Math.round(product.price * 100)))}
-            </p>
-          </div>
-        ))}
-      </div>
+    <Card className="min-w-0 divide-y divide-[var(--color-line)] p-0 *:p-4 lg:sticky lg:top-[calc(var(--site-header-h)+1rem)] lg:*:px-6">
+      {children}
 
       <CouponCodeField
         value={couponInput}
@@ -89,61 +87,57 @@ export function OrderSummaryPanel({
         applying={couponApplying}
         onApply={onApplyCoupon}
         onRemove={onRemoveCoupon}
+        offers={onSelectOffer ? (
+          <AvailableOffersList
+            offers={activeOffers}
+            isLoading={offersLoading}
+            appliedCouponCode={appliedCouponCode}
+            onSelect={onSelectOffer}
+          />
+        ) : null}
       />
 
-      {onSelectOffer ? (
-        <AvailableOffersList
-          offers={activeOffers}
-          isLoading={offersLoading}
-          appliedCouponCode={appliedCouponCode}
-          onSelect={onSelectOffer}
-        />
-      ) : null}
-
-      <div className="mt-5 space-y-2.5 border-t border-[var(--color-line)] pt-5 text-sm">
-        <div className="flex items-center justify-between">
-          <span className="text-[var(--color-muted)]">Subtotal</span>
-          <span className="font-medium text-[var(--color-ink)]">{INR.format(cartSubtotal)}</span>
-        </div>
-        {discountAmount > 0 ? (
-          <div className="flex items-center justify-between">
-            <span className="text-[var(--color-muted)]">Coupon discount</span>
-            <span className="font-medium text-[var(--color-green)]">&minus;{INR.format(discountAmount)}</span>
+      <section aria-labelledby="bag-summary-heading">
+        <h2 id="bag-summary-heading" className="text-base font-semibold text-[var(--color-ink)]">Order summary</h2>
+        <div className="mt-2 space-y-2 text-sm tabular-nums">
+          <div className="flex items-center justify-between gap-3">
+            <span className="text-[var(--color-muted)]">Subtotal ({cartCount} {cartCount === 1 ? "item" : "items"})</span>
+            <span className="text-[var(--color-ink)]">{INR.format(cartSubtotal)}</span>
           </div>
-        ) : null}
-        <div className="flex items-center justify-between">
-          <span className="text-[var(--color-muted)]">Shipping</span>
-          <span className="font-medium text-[var(--color-ink)]">
-            {shippingLoading ? "Calculating..." : INR.format(shippingAmount)}
-          </span>
+          {discountAmount > 0 ? (
+            <div className="flex items-center justify-between gap-3">
+              <span className="text-[var(--color-muted)]">Coupon discount</span>
+              <span className="text-[var(--color-green)]">&minus;{INR.format(discountAmount)}</span>
+            </div>
+          ) : null}
+          <div className="flex items-center justify-between gap-3">
+            <span className="text-[var(--color-muted)]">Shipping</span>
+            <ShippingValue amount={shippingAmount} quoted={shippingQuoted} loading={shippingLoading} />
+          </div>
+          {shippingNote ? <p data-error={shippingError} role={shippingError ? "alert" : "status"} className="text-xs leading-relaxed text-[var(--color-muted)]">{shippingNote}</p> : null}
+          <div className="flex items-baseline justify-between gap-3 pt-2">
+            <span className="text-base font-semibold text-[var(--color-ink)]">Total</span>
+            <span className="text-xl font-semibold text-[var(--color-green)]">{INR.format(totalAmount)}</span>
+          </div>
+          {paymentMessage ? <p data-error={paymentError} role={paymentError ? "alert" : "status"} className="text-sm leading-relaxed text-[var(--color-muted)]">{paymentMessage}</p> : null}
         </div>
-        {shippingNote ? <p data-error={shippingError} role={shippingError ? "alert" : "status"} className="text-xs leading-relaxed text-[var(--color-muted)]">{shippingNote}</p> : null}
-        {paymentMessage ? <p data-error={paymentError} role={paymentError ? "alert" : "status"} className="text-xs leading-relaxed text-[var(--color-muted)]">{paymentMessage}</p> : null}
-      </div>
 
-      <div className="mt-4">
-        <GoldDivider />
-        <div className="mt-4 flex items-center justify-between">
-          <span className="text-sm font-semibold uppercase tracking-[0.12em] text-[var(--color-ink)]">Total</span>
-          <span className="font-sans text-xl font-semibold text-[var(--color-green)] lg:text-2xl">
-            {INR.format(totalAmount)}
-          </span>
+        <div ref={checkoutRef} className="mt-4">
+          <Button
+            type="button"
+            onClick={onCheckout}
+            disabled={checkoutLoading || cartCount === 0}
+            aria-busy={checkoutLoading}
+            size="lg" className="w-full"
+          >
+            {checkoutLoading ? "Processing..." : "Proceed To Checkout"}
+          </Button>
         </div>
-      </div>
-
-      <Button
-        type="button"
-        onClick={onCheckout}
-        disabled={checkoutLoading || cartCount === 0}
-        aria-busy={checkoutLoading}
-        size="lg" className={`mt-6 w-full lg:inline-flex ${showMobileCheckoutCta ? "inline-flex" : "hidden"}`}
-      >
-        {checkoutLoading ? "Processing..." : "Proceed To Checkout"}
-      </Button>
-
-      <p className="mt-3 text-center text-xs font-medium uppercase tracking-[0.14em] text-[var(--color-muted)] lg:mt-3">
-        Secure payments and verified order updates
-      </p>
-    </SummaryCard>
+        <p className="mt-3 flex items-center justify-center gap-1.5 text-xs text-[var(--color-muted)]">
+          <Lock className="h-3.5 w-3.5" aria-hidden="true" />
+          Secure payment
+        </p>
+      </section>
+    </Card>
   );
 }

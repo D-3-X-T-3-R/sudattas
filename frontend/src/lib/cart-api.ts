@@ -29,6 +29,7 @@ export interface CartProductDetail {
   formatted: string;
   categoryId?: string | null;
   fabric?: string | null;
+  weave?: string | null;
   occasion?: string | null;
   images?: { url?: string | null; thumbnailUrl?: string | null }[] | null;
   variantStock?: ProductVariantStockRow[] | null;
@@ -51,6 +52,7 @@ function mapCartProductToProduct(d: CartProductDetail, categoryName?: string): P
     rating: 4.5,
     reviews: 0,
     fabric: d.fabric ?? "",
+    weave: d.weave ?? undefined,
     occasion: d.occasion ?? "",
     description: d.description ?? "",
     image: allUrls[0] ?? "",
@@ -92,6 +94,7 @@ const GET_CART_ITEMS = `query GetCartItems($userId: String, $sessionId: String) 
       formatted
       categoryId
       fabric
+      weave
       occasion
       images { url thumbnailUrl }
       variantStock { variantId sizeId sizeName colorId additionalPricePaise quantity }
@@ -113,6 +116,7 @@ const ADD_CART_ITEM = `mutation AddCartItem($input: NewCart!) {
       formatted
       categoryId
       fabric
+      weave
       occasion
       images { url thumbnailUrl }
       variantStock { variantId sizeId sizeName colorId additionalPricePaise quantity }
@@ -134,6 +138,7 @@ const UPDATE_CART_ITEM = `mutation UpdateCartItem($input: CartMutation!) {
       formatted
       categoryId
       fabric
+      weave
       occasion
       images { url thumbnailUrl }
       variantStock { variantId sizeId sizeName colorId additionalPricePaise quantity }
@@ -155,6 +160,7 @@ const DELETE_CART_ITEM = `mutation DeleteCartItem($input: DeleteCartItem!) {
       formatted
       categoryId
       fabric
+      weave
       occasion
       images { url thumbnailUrl }
       variantStock { variantId sizeId sizeName colorId additionalPricePaise quantity }

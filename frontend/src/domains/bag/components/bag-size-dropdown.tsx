@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
 
 type BagSizeOption = { sizeId: string; sizeName: string };
@@ -18,6 +18,7 @@ export function BagSizeDropdown({
   onSelectSize,
   onOpenChange,
 }: BagSizeDropdownProps) {
+  const id = useId();
   const [open, setOpen] = useState(false);
   const [openUpward, setOpenUpward] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
@@ -50,7 +51,7 @@ export function BagSizeDropdown({
     return () => onOpenChangeRef.current?.(false);
   }, [open]);
 
-  const display = hasCurrent && sizeName ? sizeName : "Choose";
+  const display = hasCurrent && sizeName ? sizeName : "Pick";
 
   const handleToggle = () => {
     if (!open) {
@@ -68,74 +69,76 @@ export function BagSizeDropdown({
   };
 
   return (
-    <div ref={rootRef} className="relative inline-flex w-fit max-w-full">
-      <button
-        type="button"
-        aria-expanded={open}
-        aria-haspopup="listbox"
-        onClick={handleToggle}
-        className="relative inline-flex min-h-11 w-fit max-w-full items-center gap-1.5 rounded-md border border-[var(--color-line)] bg-[var(--color-surface-soft)] pl-3 pr-8 text-left transition-shadow hover:shadow-sm"
-      >
-        <span className="shrink-0 text-xs font-medium uppercase leading-none tracking-[0.14em] text-[var(--color-muted)]">
-          Size:
-        </span>
-        <span className="shrink-0 text-sm font-bold leading-none tracking-tight text-[var(--color-ink)]">
-          {display}
-        </span>
-        <svg
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="2"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          aria-hidden="true"
-          className={cn(
-            "pointer-events-none absolute right-2 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[var(--color-muted)] transition-transform duration-200",
-            open && "rotate-180"
-          )}
+    <div>
+      <span id={`${id}-label`} className="mb-1 block text-xs text-[var(--color-muted)]">Size</span>
+      <div ref={rootRef} className="relative inline-flex w-fit max-w-full">
+        <button
+          type="button"
+          aria-expanded={open}
+          aria-haspopup="listbox"
+          aria-labelledby={`${id}-label ${id}-value`}
+          onClick={handleToggle}
+          className="relative inline-flex min-h-[2.875rem] w-fit min-w-[4.5rem] max-w-full items-center rounded-[var(--radius-control)] border border-[var(--color-line)] pl-3 pr-6 text-left transition-colors hover:bg-[var(--color-surface-soft)]"
         >
-          <path d="m6 9 6 6 6-6" />
-        </svg>
-      </button>
+          <span id={`${id}-value`} className="shrink-0 text-sm font-semibold leading-none text-[var(--color-ink)]">
+            {display}
+          </span>
+          <svg
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden="true"
+            className={cn(
+              "pointer-events-none absolute right-2 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[var(--color-muted)] transition-transform duration-200",
+              open && "rotate-180"
+            )}
+          >
+            <path d="m6 9 6 6 6-6" />
+          </svg>
+        </button>
 
-      {open && (
-        <ul
-          role="listbox"
-          className={cn(
-            "absolute left-0 z-50 max-h-72 w-full overflow-y-auto rounded-md border border-[var(--color-line)] bg-[var(--color-surface)] py-1.5 shadow-[var(--shadow-soft)] [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden",
-            openUpward ? "bottom-[calc(100%+6px)]" : "top-[calc(100%+6px)]"
-          )}
-        >
-          {!hasCurrent && (
-            <li className="px-4 py-2 text-xs uppercase tracking-[0.12em] text-[var(--color-muted)]">
-              Choose size
-            </li>
-          )}
-          {options.map((option) => {
-            const selected = sizeName === option.sizeName;
-            return (
-              <li key={option.sizeId} role="option" aria-selected={selected}>
-                <button
-                  type="button"
-                  className={cn(
-                    "flex w-full items-center px-4 py-3 text-left text-base font-semibold tracking-wide text-[var(--color-ink)] transition-colors",
-                    selected
-                      ? "bg-[var(--color-surface-soft)] text-[var(--color-green)]"
-                      : "hover:bg-[var(--color-surface-soft)]"
-                  )}
-                  onClick={() => {
-                    setOpen(false);
-                    void onSelectSize(option.sizeName);
-                  }}
-                >
-                  {option.sizeName}
-                </button>
+        {open && (
+          <ul
+            role="listbox"
+            aria-labelledby={`${id}-label`}
+            className={cn(
+              "absolute left-0 z-50 max-h-72 w-max min-w-full overflow-y-auto rounded-md border border-[var(--color-line)] bg-[var(--color-surface)] py-1.5 shadow-[var(--shadow-soft)] [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden",
+              openUpward ? "bottom-[calc(100%+6px)]" : "top-[calc(100%+6px)]"
+            )}
+          >
+            {!hasCurrent && (
+              <li className="px-4 py-2 text-xs uppercase tracking-[0.12em] text-[var(--color-muted)]">
+                Choose size
               </li>
-            );
-          })}
-        </ul>
-      )}
+            )}
+            {options.map((option) => {
+              const selected = sizeName === option.sizeName;
+              return (
+                <li key={option.sizeId} role="option" aria-selected={selected}>
+                  <button
+                    type="button"
+                    className={cn(
+                      "flex w-full items-center px-4 py-3 text-left text-base font-semibold tracking-wide text-[var(--color-ink)] transition-colors",
+                      selected
+                        ? "bg-[var(--color-surface-soft)] text-[var(--color-green)]"
+                        : "hover:bg-[var(--color-surface-soft)]"
+                    )}
+                    onClick={() => {
+                      setOpen(false);
+                      void onSelectSize(option.sizeName);
+                    }}
+                  >
+                    {option.sizeName}
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </div>
     </div>
   );
 }

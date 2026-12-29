@@ -7,6 +7,7 @@ type BagMobileCheckoutBarProps = {
   shippingAmount: number;
   discountAmount?: number;
   selectedCount: number;
+  note?: string | null;
   checkoutLoading?: boolean;
   visible?: boolean;
   onCheckout: () => void;
@@ -17,6 +18,7 @@ export function BagMobileCheckoutBar({
   shippingAmount,
   discountAmount = 0,
   selectedCount,
+  note,
   checkoutLoading = false,
   visible = true,
   onCheckout,
@@ -44,10 +46,11 @@ export function BagMobileCheckoutBar({
         visible ? "translate-y-0 opacity-100" : "pointer-events-none translate-y-3 opacity-0"
       }`}
     >
+      {note ? <p className="mb-2 truncate text-xs text-[var(--color-muted)]">{note}</p> : null}
       <div className="flex items-center justify-between gap-4">
         <div>
-          <p className="text-xs uppercase tracking-[0.18em] text-[var(--color-muted)]">Total</p>
-          <p className="font-sans text-base font-bold text-[var(--color-green)]">{INR.format(total)}</p>
+          <p className="text-xs text-[var(--color-muted)]">Total</p>
+          <p className="text-base font-semibold tabular-nums text-[var(--color-green)]">{INR.format(total)}</p>
         </div>
         <Button
           type="button"

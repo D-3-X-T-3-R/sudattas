@@ -2,7 +2,7 @@ import { AnimatePresence } from "framer-motion";
 import type { CartLine } from "@/lib/schemas";
 import { BagSelectionHeader } from "@/domains/bag/components/bag-selection-header";
 import { BagLineCard } from "@/domains/bag/components/bag-line-card";
-import { TrustStrip } from "@/components/trust-strip";
+import { Card } from "@/components/ui/card";
 import { flyToIcon, productPhoto } from "@/lib/fly-to-icon";
 
 type CatalogSize = { sizeId: string; sizeName: string };
@@ -47,15 +47,17 @@ export function BagContent({
   onAddToCart,
 }: BagContentProps) {
   return (
-    <div className="space-y-4">
-      <BagSelectionHeader
-        allSelected={allSelected}
-        selectedCount={selectedLineIds.size}
-        totalCount={cartLines.length}
-        onToggleAll={onToggleAll}
-      />
+    <Card className="min-w-0 p-0">
+      {cartLines.length > 1 ? (
+        <BagSelectionHeader
+          allSelected={allSelected}
+          selectedCount={selectedLineIds.size}
+          totalCount={cartLines.length}
+          onToggleAll={onToggleAll}
+        />
+      ) : null}
 
-      <div className="space-y-3 lg:space-y-4">
+      <div className="divide-y divide-[var(--color-line)]">
         <AnimatePresence initial={false} mode="popLayout">
           {cartLines.map((line) => (
             <BagLineCard
@@ -86,8 +88,6 @@ export function BagContent({
           ))}
         </AnimatePresence>
       </div>
-
-      <TrustStrip className="hidden lg:block" />
-    </div>
+    </Card>
   );
 }

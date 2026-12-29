@@ -16,13 +16,11 @@ test("bag address and offer dialogs stay bounded on mobile", async ({ page }) =>
   const consent = page.getByRole("button", { name: "Necessary only", exact: true });
   if (await consent.isVisible()) await consent.click();
 
-  const card = page.getByRole("button", { name: "Select Amber Saree", exact: true }).locator("..");
-  await expect(card.locator("img")).toHaveCount(1);
-  const image = await card.locator("img").boundingBox();
-  const select = await page.getByRole("button", { name: "Select Amber Saree", exact: true }).boundingBox();
-  expect(image).toBeTruthy();
-  expect(select).toBeTruthy();
-  expect(select!.y + select!.height).toBeLessThanOrEqual(image!.y);
+  // Items come first; delivery, payment and the total follow in one panel.
+  const items = await page.getByRole("button", { name: "Select Amber Saree", exact: true }).boundingBox();
+  const delivery = await page.getByRole("heading", { name: "Deliver to", exact: true }).boundingBox();
+  expect(items!.width).toBeGreaterThanOrEqual(44);
+  expect(items!.y).toBeLessThan(delivery!.y);
   await expect(page.getByRole("button", { name: "Remove Amber Saree from bag" })).toHaveCSS("color", "rgb(122, 31, 43)");
 
   await page.getByRole("button", { name: "Change", exact: true }).click();
@@ -43,8 +41,8 @@ test("bag address and offer dialogs stay bounded on mobile", async ({ page }) =>
   await expect.poll(() => list.evaluate(element => element.scrollTop)).toBeGreaterThan(0);
   await page.getByRole("button", { name: "Close", exact: true }).click();
 
-  await page.getByRole("button", { name: "Cash on Delivery", exact: true }).click();
-  await expect(page.getByRole("button", { name: "Cash on Delivery", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await page.getByRole("button", { name: "Cash on delivery", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Cash on delivery", exact: true })).toHaveAttribute("aria-pressed", "true");
   await page.getByRole("button", { name: "Check offers", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "Check offers" });
   await expect(dialog.getByText("OFFER20", { exact: false })).toBeAttached();
@@ -100,12 +98,12 @@ test("desktop bag keeps selection controls clear and animates payment changes", 
   const consent = page.getByRole("button", { name: "Necessary only", exact: true });
   if (await consent.isVisible()) await consent.click();
   const select = page.getByRole("button", { name: "Select Amber Saree", exact: true });
-  await expect(select.locator("..").locator("img")).toHaveCount(1);
-  const image = await select.locator("..").locator("img").boundingBox();
-  const checkbox = await select.boundingBox();
-  expect(checkbox!.x).toBeGreaterThanOrEqual(image!.x + image!.width);
-  const prepaid = page.getByRole("button", { name: "Prepaid", exact: true });
-  const cod = page.getByRole("button", { name: "Cash on Delivery", exact: true });
+  await expect(select).toHaveAttribute("aria-pressed", "true");
+  await select.click();
+  await expect(select).toHaveAttribute("aria-pressed", "false");
+  await expect(page.getByText("1 of 2 selected")).toBeVisible();
+  const prepaid = page.getByRole("button", { name: "Pay online", exact: true });
+  const cod = page.getByRole("button", { name: "Cash on delivery", exact: true });
   const indicator = prepaid.locator("..").locator("[data-sliding-tab-indicator]");
   const before = await indicator.boundingBox();
   await cod.click();

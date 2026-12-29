@@ -33,14 +33,14 @@ export function ProductPageSkeleton() {
 }
 
 export function BagSkeleton() {
-  return <SkeletonRegion label="Loading bag"><Skeleton className="my-6 h-10 w-64 max-w-full" />
-    <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_400px]">
-      <div className="space-y-5"><Skeleton className="h-32 w-full" />
-        {[0, 1].map(i => <div key={i} className="flex gap-4 rounded-lg border border-[var(--color-line)] p-4">
-          <Skeleton className="aspect-[2/3] w-24 shrink-0 lg:w-32" /><div className="min-w-0 flex-1 space-y-4"><Skeleton className="h-5 w-4/5" /><Skeleton className="h-4 w-1/2" /><Skeleton className="h-9 w-24" /></div>
+  return <SkeletonRegion label="Loading bag"><Skeleton className="mb-5 h-10 w-40 max-w-full" />
+    <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_24rem] lg:gap-8">
+      <div className="divide-y divide-[var(--color-line)] rounded-[var(--radius-panel)] border border-[var(--color-line)]">
+        {[0, 1].map(i => <div key={i} className="flex gap-3 p-4 lg:gap-6 lg:p-6">
+          <Skeleton className="aspect-[2/3] w-22 shrink-0 lg:w-30" /><div className="min-w-0 flex-1 space-y-4"><Skeleton className="h-5 w-4/5" /><Skeleton className="h-4 w-1/2" /><Skeleton className="h-9 w-24" /></div>
         </div>)}
       </div>
-      <div className="space-y-5 rounded-lg border border-[var(--color-line)] p-5"><Skeleton className="h-6 w-40" /><Skeleton className="h-32 w-full" /><Skeleton className="h-12 w-full rounded-full" /></div>
+      <div className="space-y-5 rounded-lg border border-[var(--color-line)] p-5"><Skeleton className="h-16 w-full" /><Skeleton className="h-11 w-full" /><Skeleton className="h-24 w-full" /><Skeleton className="h-12 w-full rounded-[var(--radius-control)]" /></div>
     </div>
   </SkeletonRegion>;
 }

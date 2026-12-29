@@ -8,8 +8,19 @@ type IconProps = SVGProps<SVGSVGElement>;
 export function stockProblem(line: CartLine): string | null {
   const variant = (line.product.variantStock ?? []).find((row) => row.sizeName === line.sizeName);
   if (!variant || variant.quantity >= line.qty) return null;
-  if (variant.quantity <= 0) return "Out of stock";
+  if (variant.quantity <= 0) {
+    // A sold-out size is missing from the size box, so the message has to name it.
+    return variant.sizeName.toLowerCase() === "free size" ? "Out of stock" : `Size ${variant.sizeName} is out of stock`;
+  }
   return `Only ${variant.quantity} left. Reduce the quantity to order.`;
+}
+
+/** "Silk · Banarasi", or whichever of the two the product has. */
+export function fabricAndWeave(product: Pick<Product, "fabric" | "weave">): string {
+  const fabric = product.fabric?.trim() ?? "";
+  const weave = product.weave?.trim() ?? "";
+  if (fabric.toLowerCase() === weave.toLowerCase()) return fabric;
+  return [fabric, weave].filter(Boolean).join(" · ");
 }
 
 /** Only sizes that are in stock for this product. */
@@ -60,41 +71,11 @@ export function BagIcon(props: IconProps) {
   );
 }
 
-export function HeartIcon(props: IconProps) {
-  return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" {...props}>
-      <path d="M12 20s-6.7-4.35-9-8.2C1.3 8.6 3.1 5 7 5c2.2 0 3.6 1.2 5 3 1.4-1.8 2.8-3 5-3 3.9 0 5.7 3.6 4 6.8-2.3 3.85-9 8.2-9 8.2Z" />
-    </svg>
-  );
-}
-
-export function TrashIcon(props: IconProps) {
-  return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" {...props}>
-      <path d="M3 6h18" />
-      <path d="M8 6V4h8v2" />
-      <path d="m19 6-1 14H6L5 6" />
-      <path d="M10 11v6" />
-      <path d="M14 11v6" />
-    </svg>
-  );
-}
-
 export function ArrowRightIcon(props: IconProps) {
   return (
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" {...props}>
       <path d="M5 12h14" />
       <path d="m13 5 7 7-7 7" />
     </svg>
-  );
-}
-
-export function GoldDivider() {
-  return (
-    <div className="flex items-center gap-3">
-      <div className="h-px flex-1 bg-gradient-to-r from-transparent via-[var(--color-gold)]/65 to-transparent" />
-      <div className="h-1.5 w-1.5 rounded-full bg-[var(--color-gold)]" />
-      <div className="h-px flex-1 bg-gradient-to-r from-transparent via-[var(--color-gold)]/65 to-transparent" />
-    </div>
   );
 }

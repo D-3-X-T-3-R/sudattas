@@ -8,7 +8,6 @@ import { useToast } from "@/components/ui/toast";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { AddressForm, EMPTY_ADDRESS, parseAddressForm } from "@/components/address-form";
 import type { AddressFormState } from "@/domains/profile/types";
-import { SlidingTabIndicator } from "@/components/ui/sliding-tab-indicator";
 import { SectionHeader } from "@/components/ui/page-shell";
 import { cn } from "@/lib/utils";
 import { useStorefront } from "@/context/storefront-context";
@@ -16,6 +15,9 @@ import { useStorefrontLogin } from "@/context/storefront-login-context";
 import { getGuestSessionId } from "@/lib/session";
 import { fetchApiEnvelope } from "@/lib/api-envelope";
 import { BagEmptyState } from "@/domains/bag/components/bag-empty-state";
+import {
+  AddressBlock, DeliverySection, PaymentSection, checkoutNote, type PaymentMode, type ShippingAddressRow,
+} from "@/domains/bag/components/bag-delivery-payment";
 import { BagContent } from "@/domains/bag/components/bag-content";
 import { BagMobileCheckoutBar } from "@/domains/bag/components/bag-mobile-checkout-bar";
 import { OrderSummaryPanel } from "@/domains/bag/components/order-summary-panel";
@@ -29,53 +31,6 @@ import { CheckIcon, stockProblem } from "@/domains/bag/components/bag-shared";
 import { checkoutResultHandlers } from "@/lib/checkout-result";
 
 type CatalogSize = { sizeId: string; sizeName: string };
-
-type ShippingAddressRow = {
-  shippingAddressId: string;
-  recipientName?: string | null;
-  phoneNumber?: string | null;
-  isDefault?: boolean;
-  country: string;
-  stateRegion: string;
-  city: string;
-  postalCode: string;
-  road?: string | null;
-  apartmentNoOrName?: string | null;
-};
-
-function AddressBlock({ address, className }: { address: ShippingAddressRow | null; className?: string }) {
-  if (!address) {
-    return <p className={cn("text-sm text-[var(--color-ink)]", className)}>Select a delivery address</p>;
-  }
-  const street = [address.apartmentNoOrName, address.road].filter((v) => v && v.trim()).join(", ");
-  const region = [address.city, address.stateRegion, address.postalCode].filter((v) => v && v.trim()).join(", ");
-
-  return (
-    <div className={className}>
-      <p className="text-sm font-semibold text-[var(--color-ink)]">
-        {address.recipientName}
-        {address.phoneNumber ? (
-          <span className="ml-2 font-normal text-[var(--color-muted)]">{address.phoneNumber}</span>
-        ) : null}
-      </p>
-      {street ? <p className="mt-1 text-sm leading-relaxed text-[var(--color-ink)]">{street}</p> : null}
-      {region || address.country ? (
-        <p className="mt-1 text-xs leading-relaxed text-[var(--color-muted)]">
-          {[region, address.country].filter((v) => v && v.trim()).join(" · ")}
-        </p>
-      ) : null}
-    </div>
-  );
-}
-
-function formatCompactDeliveryAddress(a: ShippingAddressRow | null): string {
-  if (!a) return "Select delivery address";
-  const recipient = a.recipientName?.trim() || "Selected Address";
-  const pincode = a.postalCode?.trim();
-  if (pincode) return `${recipient}, ${pincode}`;
-  const parts = [recipient, a.city?.trim(), a.stateRegion?.trim()].filter(Boolean);
-  return parts.join(", ") || "Selected Address";
-}
 
 // eslint-disable-next-line max-lines-per-function
 export default function BagPage() {
@@ -98,8 +53,8 @@ export default function BagPage() {
   const [addAddressOpen, setAddAddressOpen] = useState(false);
   const [savingAddress, setSavingAddress] = useState(false);
   const [addressError, setAddressError] = useState<string | null>(null);
-  const addAddressTriggerRef = useRef<HTMLElement | null>(null);
-  const orderSummaryRef = useRef<HTMLDivElement | null>(null);
+  const deliveryButtonRef = useRef<HTMLButtonElement | null>(null);
+  const checkoutRef = useRef<HTMLDivElement | null>(null);
   const [newAddress, setNewAddress] = useState<AddressFormState>(EMPTY_ADDRESS);
 
   const [checkoutRevalidating, setCheckoutRevalidating] = useState(false);
@@ -136,8 +91,8 @@ export default function BagPage() {
     handleApplyCoupon,
     handleRemoveCoupon,
   } = useCouponFlow(status, selectedSubtotal * 100);
-  const [paymentMode, setPaymentMode] = useState<"prepaid" | "cod">("prepaid");
-  const [orderSummaryInView, setOrderSummaryInView] = useState(false);
+  const [paymentMode, setPaymentMode] = useState<PaymentMode>("prepaid");
+  const [checkoutInView, setCheckoutInView] = useState(false);
   const cartSignature = useMemo(
     () => cartLines.map((line) => `${line.id}:${line.qty}`).join("|"),
     [cartLines]
@@ -161,19 +116,20 @@ export default function BagPage() {
   }, [availableLines]);
 
   useEffect(() => {
-    const summaryNode = orderSummaryRef.current;
-    if (!summaryNode || typeof IntersectionObserver === "undefined") return;
+    // The bar at the bottom of the screen steps aside once the page's own checkout button shows.
+    const checkoutNode = checkoutRef.current;
+    if (!checkoutNode || typeof IntersectionObserver === "undefined") return;
 
     const observer = new IntersectionObserver(
-      ([entry]) => setOrderSummaryInView(entry.isIntersecting),
+      ([entry]) => setCheckoutInView(entry.isIntersecting),
       {
         root: null,
-        rootMargin: "0px 0px -28% 0px",
-        threshold: 0.12,
+        rootMargin: "0px 0px -96px 0px",
+        threshold: 0.5,
       },
     );
 
-    observer.observe(summaryNode);
+    observer.observe(checkoutNode);
     return () => observer.disconnect();
   }, [cartLines.length]);
 
@@ -214,7 +170,7 @@ export default function BagPage() {
     [addresses, selectedAddressId]
   );
 
-  const { shippingAmount, shippingLoading, shippingNote, shippingError, refreshEstimate } = useShippingEstimate({
+  const { shippingAmount, shippingQuoted, shippingLoading, shippingNote, shippingError, refreshEstimate } = useShippingEstimate({
     status,
     selectedAddressId,
     cartLinesLength: cartLines.length,
@@ -254,8 +210,7 @@ export default function BagPage() {
     }
   };
 
-  const openAddAddressDialog = useCallback((trigger?: HTMLElement | null) => {
-    addAddressTriggerRef.current = trigger ?? null;
+  const openAddAddressDialog = useCallback(() => {
     setAddressError(null);
     setAddAddressOpen(true);
   }, []);
@@ -263,7 +218,7 @@ export default function BagPage() {
   const closeAddAddressDialog = useCallback(() => {
     setAddAddressOpen(false);
     setAddressError(null);
-    window.setTimeout(() => addAddressTriggerRef.current?.focus(), 0);
+    window.setTimeout(() => deliveryButtonRef.current?.focus(), 0);
   }, []);
 
   const makeDefaultAddress = useCallback(async (address: ShippingAddressRow) => {
@@ -294,7 +249,8 @@ export default function BagPage() {
       return;
     }
     if (!selectedAddressId) {
-      setAddressPickerOpen(true);
+      if (addresses.length === 0 && !addressesLoading) openAddAddressDialog();
+      else setAddressPickerOpen(true);
       return;
     }
 
@@ -322,165 +278,77 @@ export default function BagPage() {
   return (
     <div className="storefront-page bg-[var(--background)] text-[var(--foreground)]">
       <main
-        className="storefront-page-content mx-auto w-full max-w-[1600px] px-[var(--gutter-mobile)] lg:px-[var(--gutter-tablet)]"
+        className="storefront-page-content mx-auto w-full max-w-[1200px] px-[var(--gutter-mobile)] lg:px-[var(--gutter-tablet)]"
       >
-        <h1 className="sr-only">Your Shopping Bag</h1>
         {cartLoading && cartLines.length === 0 ? <BagSkeleton /> : cartLines.length === 0 ? (
           <BagEmptyState />
         ) : (
           <>
-            <SectionHeader title="Review Your Selection" className="pb-4 lg:pb-5" />
+            <SectionHeader headingAs="h1" title="Your Bag" className="border-b-0 pb-4 lg:pb-5" />
 
-            <div className="mt-6 grid grid-cols-[minmax(0,1fr)] items-start gap-6 lg:grid-cols-[minmax(0,1fr)_400px]">
-              <div className="min-w-0 space-y-4">
-                <section className="rounded-lg border border-[var(--color-line)] bg-[var(--color-surface)] p-4 shadow-[var(--shadow-subtle)] lg:p-6">
-                  <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[var(--color-muted)]">
-                    Delivery & Payment
-                  </p>
-
-                  <div className="mt-3 flex flex-col gap-3 border-b border-[var(--color-line)] pb-4 lg:flex-row lg:items-start lg:justify-between">
-                    <div className="min-w-0 flex-1">
-                      {status === "loading" || (addressesLoading && addresses.length === 0) ? <RowsSkeleton label="Loading delivery address" rows={1} /> : <>
-                      <p className="text-sm leading-relaxed text-[var(--color-ink)] lg:hidden">
-                        {status === "authenticated"
-                          ? formatCompactDeliveryAddress(selectedAddress)
-                          : "Sign in to choose a delivery address"}
-                      </p>
-                      <div className="hidden lg:block">
-                        {status === "authenticated" ? (
-                          <AddressBlock address={selectedAddress} />
-                        ) : (
-                          <p className="text-sm text-[var(--color-ink)]">Sign in to choose a delivery address</p>
-                        )}
-                      </div>
-                      </>}
-                    </div>
-                    <div className="flex shrink-0 items-center gap-3 text-xs font-semibold uppercase tracking-[0.14em]">
-                      {status === "authenticated" ? (
-                        <>
-                          <button
-                            type="button"
-                            onClick={() => setAddressPickerOpen(true)}
-                            className="inline-flex min-h-11 items-center text-[var(--color-green)] underline decoration-[var(--color-gold)] decoration-1 underline-offset-4 hover:text-[var(--color-green-2)]"
-                          >
-                            Change
-                          </button>
-                          <span className="text-[var(--color-line-strong)]" aria-hidden="true">
-                            |
-                          </span>
-                          <button
-                            type="button"
-                            onClick={(event) => openAddAddressDialog(event.currentTarget)}
-                            className="inline-flex min-h-11 items-center text-[var(--color-green)] underline decoration-[var(--color-gold)] decoration-1 underline-offset-4 hover:text-[var(--color-green-2)]"
-                          >
-                            Add New
-                          </button>
-                        </>
-                      ) : (
-                        <button
-                          type="button"
-                          onClick={() => openLogin("/bag")}
-                          className="inline-flex min-h-11 items-center text-[var(--color-green)] underline decoration-[var(--color-gold)] decoration-1 underline-offset-4 hover:text-[var(--color-green-2)]"
-                        >
-                          Sign In
-                        </button>
-                      )}
-                    </div>
-                  </div>
-
-                  <div className="mt-4">
-                    <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[var(--color-muted)]">
-                      Payment Mode
-                    </p>
-                    <div className="relative mt-2 inline-flex w-full gap-1 rounded-full border border-[var(--color-line)] bg-[var(--color-surface-soft)] p-1 lg:w-auto">
-                      <button
-                        type="button"
-                        disabled={paymentLoading}
-                        data-tab-id="prepaid" onClick={() => setPaymentMode("prepaid")}
-                        aria-pressed={paymentMode === "prepaid"}
-                        className={cn(
-                          "relative z-10 min-h-11 flex-1 rounded-full px-4 py-2 text-xs font-semibold uppercase tracking-[0.14em] transition-colors disabled:opacity-50 lg:flex-none",
-                          paymentMode === "prepaid"
-                            ? "text-white"
-                            : "text-[var(--color-muted)] hover:text-[var(--color-ink)]"
-                        )}
-                      >
-                        Prepaid
-                      </button>
-                      <button
-                        type="button"
-                        disabled={paymentLoading}
-                        data-tab-id="cod" onClick={() => setPaymentMode("cod")}
-                        aria-pressed={paymentMode === "cod"}
-                        className={cn(
-                          "relative z-10 min-h-11 flex-1 rounded-full px-4 py-2 text-xs font-semibold uppercase tracking-[0.14em] transition-colors disabled:opacity-50 lg:flex-none",
-                          paymentMode === "cod"
-                            ? "text-white"
-                            : "text-[var(--color-muted)] hover:text-[var(--color-ink)]"
-                        )}
-                      >
-                        Cash on Delivery
-                      </button>
-                      <SlidingTabIndicator activeId={paymentMode} className="rounded-full bg-[var(--color-green)] shadow-[var(--shadow-subtle)]" />
-                    </div>
-                  </div>
-                </section>
-
-                <BagContent
-                  cartLines={cartLines}
-                  selectedLineIds={selectedLineIds}
-                  allSelected={allSelected}
-                  catalogSizes={catalogSizes}
-                  openSizeForId={openSizeForId}
-                  reduceMotion={reduceMotion}
-                  wishlist={wishlist}
-                  onToggleAll={() =>
-                    setSelectedLineIds(allSelected ? new Set() : new Set(availableLines.map((line) => line.id)))
-                  }
-                  onToggleOne={(id) =>
-                    setSelectedLineIds((prev) => {
-                      const next = new Set(prev);
-                      if (next.has(id)) next.delete(id);
-                      else next.add(id);
-                      return next;
-                    })
-                  }
-                  onSetOpenSizeForId={setOpenSizeForId}
-                  onDecCart={decCart}
-                  onIncCart={incCart}
-                  onRemoveCart={removeCart}
-                  onToggleWish={toggleWish}
-                  onAddToCart={addToCart}
+            <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-4 lg:grid-cols-[minmax(0,1fr)_24rem] lg:gap-8">
+              <BagContent
+                cartLines={cartLines}
+                selectedLineIds={selectedLineIds}
+                allSelected={allSelected}
+                catalogSizes={catalogSizes}
+                openSizeForId={openSizeForId}
+                reduceMotion={reduceMotion}
+                wishlist={wishlist}
+                onToggleAll={() =>
+                  setSelectedLineIds(allSelected ? new Set() : new Set(availableLines.map((line) => line.id)))
+                }
+                onToggleOne={(id) =>
+                  setSelectedLineIds((prev) => {
+                    const next = new Set(prev);
+                    if (next.has(id)) next.delete(id);
+                    else next.add(id);
+                    return next;
+                  })
+                }
+                onSetOpenSizeForId={setOpenSizeForId}
+                onDecCart={decCart}
+                onIncCart={incCart}
+                onRemoveCart={removeCart}
+                onToggleWish={toggleWish}
+                onAddToCart={addToCart}
+              />
+              <OrderSummaryPanel
+                checkoutRef={checkoutRef}
+                cartSubtotal={selectedSubtotal}
+                cartCount={selectedCount}
+                shippingAmount={shippingAmount}
+                shippingQuoted={shippingQuoted}
+                shippingLoading={shippingLoading}
+                shippingNote={shippingNote}
+                shippingError={shippingError}
+                paymentMessage={paymentMessage}
+                paymentError={paymentError}
+                discountAmount={discountAmount}
+                couponInput={couponInput}
+                onCouponInputChange={setCouponInput}
+                appliedCouponCode={appliedCouponCode}
+                couponMessage={couponMessage}
+                couponApplying={couponApplying}
+                onApplyCoupon={handleApplyCoupon}
+                onRemoveCoupon={handleRemoveCoupon}
+                activeOffers={activeOffers}
+                offersLoading={offersLoading}
+                onSelectOffer={applyCouponCode}
+                checkoutLoading={paymentLoading || checkoutRevalidating}
+                onCheckout={handleCheckout}
+              >
+                <DeliverySection
+                  signedIn={status === "authenticated"}
+                  loading={status === "loading" || (addressesLoading && addresses.length === 0)}
+                  address={selectedAddress}
+                  buttonRef={deliveryButtonRef}
+                  onSignIn={() => openLogin("/bag")}
+                  onChange={() => setAddressPickerOpen(true)}
+                  onAdd={openAddAddressDialog}
                 />
-              </div>
-
-              <div ref={orderSummaryRef} className="min-w-0">
-                <OrderSummaryPanel
-                  cartLines={selectedLines}
-                  cartSubtotal={selectedSubtotal}
-                  cartCount={selectedCount}
-                  shippingAmount={shippingAmount}
-                  shippingLoading={shippingLoading}
-                  shippingNote={shippingNote}
-                  shippingError={shippingError}
-                  paymentMessage={paymentMessage}
-                  paymentError={paymentError}
-                  discountAmount={discountAmount}
-                  couponInput={couponInput}
-                  onCouponInputChange={setCouponInput}
-                  appliedCouponCode={appliedCouponCode}
-                  couponMessage={couponMessage}
-                  couponApplying={couponApplying}
-                  onApplyCoupon={handleApplyCoupon}
-                  onRemoveCoupon={handleRemoveCoupon}
-                  activeOffers={activeOffers}
-                  offersLoading={offersLoading}
-                  onSelectOffer={applyCouponCode}
-                  checkoutLoading={paymentLoading || checkoutRevalidating}
-                  showMobileCheckoutCta={orderSummaryInView}
-                  onCheckout={handleCheckout}
-                />
-              </div>
+                <PaymentSection value={paymentMode} disabled={paymentLoading} onChange={setPaymentMode} />
+              </OrderSummaryPanel>
             </div>
           </>
         )}
@@ -493,7 +361,8 @@ export default function BagPage() {
           discountAmount={discountAmount}
           selectedCount={selectedCount}
           checkoutLoading={paymentLoading || checkoutRevalidating}
-          visible={!orderSummaryInView}
+          note={checkoutNote(selectedAddress, paymentMode)}
+          visible={!checkoutInView}
           onCheckout={handleCheckout}
         />
       )}
@@ -502,9 +371,9 @@ export default function BagPage() {
         <DialogContent title="Choose address" className="max-w-xl" footer={
             <Button
               type="button"
-              onClick={(event) => {
+              onClick={() => {
                 setAddressPickerOpen(false);
-                openAddAddressDialog(event.currentTarget);
+                openAddAddressDialog();
               }}
               variant="outline"
             >

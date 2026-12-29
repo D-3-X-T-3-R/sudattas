@@ -707,9 +707,9 @@ test("bag address modal keeps focus and exposes explicit form labels", async ({ 
   const mocks = await installCommerceMocks(page);
   await prepareAuthenticatedBag(page, mocks);
 
-  const addAddressButton = page.getByRole("button", { name: "Add New" }).first();
-  await addAddressButton.focus();
-  await addAddressButton.click();
+  const changeAddressButton = page.getByRole("button", { name: "Change", exact: true });
+  await changeAddressButton.click();
+  await page.getByRole("button", { name: "Add new address" }).click();
 
   await expect(page.getByLabel("Recipient name")).toBeVisible();
   await expect(page.getByLabel("Phone")).toBeVisible();
@@ -734,5 +734,5 @@ test("bag address modal keeps focus and exposes explicit form labels", async ({ 
   await expect(page.locator("body")).toContainText("This field is required.");
 
   await page.keyboard.press("Escape");
-  await expect(addAddressButton).toBeFocused();
+  await expect(changeAddressButton).toBeFocused();
 });

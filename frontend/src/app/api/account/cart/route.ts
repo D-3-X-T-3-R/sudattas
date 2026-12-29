@@ -26,6 +26,7 @@ const CART_FIELDS = `
     formatted
     categoryId
     fabric
+    weave
     occasion
     images { url thumbnailUrl }
     variantStock { variantId sizeId sizeName colorId additionalPricePaise quantity }

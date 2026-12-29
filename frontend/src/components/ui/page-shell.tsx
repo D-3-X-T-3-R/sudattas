@@ -80,25 +80,6 @@ export function SectionHeader({
   );
 }
 
-type SummaryCardProps = {
-  title: string;
-  subtitle?: string;
-  children: ReactNode;
-  className?: string;
-};
-
-export function SummaryCard({ title, subtitle, children, className }: SummaryCardProps) {
-  return (
-    <section className={cn("min-w-0 rounded-lg border border-[var(--color-line)] bg-[var(--color-surface)] p-4 shadow-[var(--shadow-subtle)] lg:p-5", className)}>
-      <div className="border-b border-[var(--color-line)] pb-3">
-        <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[var(--color-muted)]">{title}</p>
-        {subtitle ? <p className="mt-1 text-sm text-[var(--color-muted)]">{subtitle}</p> : null}
-      </div>
-      <div className="pt-4">{children}</div>
-    </section>
-  );
-}
-
 type EmptyStateProps = {
   title: string;
   description: string;

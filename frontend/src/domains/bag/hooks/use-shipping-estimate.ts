@@ -42,6 +42,8 @@ export function useShippingEstimate({
   setDiscountAmount,
 }: UseShippingEstimateParams) {
   const [shippingAmount, setShippingAmount] = useState(0);
+  /** True only after a real quote. Until then an amount of 0 means "not known", not "free". */
+  const [shippingQuoted, setShippingQuoted] = useState(false);
   const [shippingLoading, setShippingLoading] = useState(false);
   const [shippingError, setShippingError] = useState(false);
   const [shippingNote, setShippingNote] = useState<string | null>(null);
@@ -50,6 +52,7 @@ export function useShippingEstimate({
     async (signal?: AbortSignal): Promise<ShippingEstimate | null> => {
       if (status !== "authenticated" || !selectedAddressId || cartLinesLength === 0) {
         setShippingAmount(0);
+        setShippingQuoted(false);
         setDiscountAmount(0);
         setShippingNote(status === "authenticated" ? "Select address to calculate shipping." : "Sign in to calculate shipping.");
         return null;
@@ -57,6 +60,7 @@ export function useShippingEstimate({
       const selectedCartLineIds = [...selectedLineIds];
       if (selectedCartLineIds.length === 0) {
         setShippingAmount(0);
+        setShippingQuoted(false);
         setDiscountAmount(0);
         setShippingNote("Select at least one bag item to calculate shipping.");
         return null;
@@ -76,6 +80,7 @@ export function useShippingEstimate({
         });
         const paise = Number.parseInt(row.shippingAmountPaise, 10);
         setShippingAmount(Number.isFinite(paise) ? paise / 100 : 0);
+        setShippingQuoted(row.quoteAvailable && Number.isFinite(paise));
         // When a coupon is applied, `note` is a rejection reason meant for the coupon field, not
         // the shipping line — keep the shipping note clean in that case.
         setShippingNote(appliedCouponCode ? null : row.note ?? null);
@@ -95,6 +100,7 @@ export function useShippingEstimate({
       } catch (e) {
         if (e instanceof DOMException && e.name === "AbortError") return null;
         setShippingAmount(0);
+        setShippingQuoted(false);
         setDiscountAmount(0);
         setShippingNote("Unable to fetch live shipping right now.");
         setShippingError(true);
@@ -130,5 +136,5 @@ export function useShippingEstimate({
     // it doesn't change selectedLineIds identity.
   }, [refreshEstimate, cartSignature]);
 
-  return { shippingAmount, shippingLoading, shippingNote, shippingError, refreshEstimate };
+  return { shippingAmount, shippingQuoted, shippingLoading, shippingNote, shippingError, refreshEstimate };
 }
