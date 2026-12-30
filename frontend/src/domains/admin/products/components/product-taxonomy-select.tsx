@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { normalizeCatalogLabel } from "@/lib/catalog-labels";
@@ -45,19 +46,18 @@ export function ProductTaxonomySelect({ field, value, options, onChange, onAdd, 
   return (
     <div className="min-w-0">
       {multiple ? <fieldset>
-        <legend className="mb-1.5 block text-[15px] font-medium text-[var(--color-ink)]">Occasions</legend>
-        <div className="grid max-h-44 grid-cols-1 gap-2 overflow-y-auto rounded-lg border border-[var(--color-line)] bg-white p-3 sm:grid-cols-2">
-          {choices.length ? choices.map(choice => <label key={choice} className="flex min-h-9 items-center gap-2 text-sm">
-            <input type="checkbox" name={field} value={choice} checked={selected.includes(choice)} disabled={!selected.includes(choice) && selected.length >= MAX_PRODUCT_OCCASIONS}
-              onChange={event => onChange(encodeOccasions(event.target.checked ? [...selected, choice] : selected.filter(item => item !== choice)))}
-              className="h-4 w-4 accent-[var(--color-green)]" />
+        <legend className="mb-1.5 block text-sm font-medium text-[var(--color-ink)]">Occasions</legend>
+        <div className="grid max-h-56 grid-cols-1 gap-x-4 overflow-y-auto rounded-lg border border-[var(--color-line)] bg-white px-3 py-1 sm:grid-cols-2">
+          {choices.length ? choices.map(choice => <label key={choice} className="flex min-h-11 cursor-pointer items-center gap-3 text-sm has-disabled:cursor-not-allowed">
+            <Checkbox name={field} value={choice} checked={selected.includes(choice)} disabled={!selected.includes(choice) && selected.length >= MAX_PRODUCT_OCCASIONS}
+              onChange={event => onChange(encodeOccasions(event.target.checked ? [...selected, choice] : selected.filter(item => item !== choice)))} />
             {choice}
           </label>) : <p className="text-sm text-[var(--color-muted)]">No occasions added yet.</p>}
         </div>
         <p className="mt-1.5 text-xs text-[var(--color-muted)]">Select all that apply (up to {MAX_PRODUCT_OCCASIONS}).</p>
         <Button type="button" size="sm" variant="outline" className="mt-2" disabled={selected.length >= MAX_PRODUCT_OCCASIONS} onClick={() => { setName(""); setError(""); setOpen(true); }}>+ Add occasion</Button>
       </fieldset> : <>
-      <label htmlFor={id} className="mb-1.5 block text-[15px] font-medium capitalize text-[var(--color-ink)]">{field}</label>
+      <label htmlFor={id} className="mb-1.5 block text-sm font-medium capitalize text-[var(--color-ink)]">{field}</label>
       <NativeSelect id={id} name={field} value={normalizeCatalogLabel(value)} onChange={(event) => {
         if (event.target.value !== "__add__") {
           onChange(event.target.value);

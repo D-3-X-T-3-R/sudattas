@@ -2,6 +2,7 @@
 
 import { formatInrFromPaise } from "@/lib/money";
 import { cn } from "@/lib/utils";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from "@/components/ui/select";
 
 export type StorefrontFilterOption = { value: string; label: string; count: number };
@@ -82,13 +83,11 @@ export function CheckboxGroup({
             key={option.value}
             className={cn("flex min-h-11 cursor-pointer items-center justify-between gap-3 rounded-md px-1.5 py-2 text-sm text-[var(--color-ink)] hover:bg-[var(--color-surface-soft)]", singleRow && "shrink-0 whitespace-nowrap")}
           >
-            <span className="flex min-w-0 items-center gap-2">
-              <input
-                type="checkbox"
+            <span className="flex min-w-0 items-center gap-3">
+              <Checkbox
                 name={title}
                 checked={selected.includes(option.value)}
                 onChange={() => onToggle(option.value)}
-                className="h-4 w-4 shrink-0 rounded border-[var(--color-line-strong)] accent-[var(--color-green)]"
               />
               <span className="min-w-0 break-words">{option.label}</span>
             </span>

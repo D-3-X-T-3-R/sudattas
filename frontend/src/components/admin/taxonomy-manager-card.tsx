@@ -45,6 +45,7 @@ function TaxonomyRow({
     return (
       <div className="flex items-center gap-2 p-2.5">
         <Input maxLength={128}
+          aria-label={`New name for ${item.name}`}
           value={editingName}
           onChange={(e) => setEditingName(e.target.value)}
           className="min-w-0 flex-1"
@@ -65,32 +66,33 @@ function TaxonomyRow({
     );
   }
   return (
-    <div className="flex flex-wrap items-center gap-2 p-2.5">
-      <span className="min-w-0 flex-1 truncate text-[15px] text-[var(--color-ink)]">{item.name}</span>
-      {actions}
-      <Button
-        type="button"
-        onClick={onBeginEdit}
-        aria-label={`Rename ${item.name}`}
-        variant="ghost" size="icon" className="text-[var(--color-muted)] hover:bg-[var(--color-surface-soft)] hover:text-[var(--color-ink)]"
-      >
-        <Pencil className="h-4 w-4" />
-      </Button>
-      <Button data-destructive={true}
-        type="button"
-        onClick={onRequestDelete}
-        aria-label={`Delete ${item.name}`}
-        variant="ghost" size="icon" className="text-[var(--color-muted)] hover:bg-[var(--color-error)]/10 hover:text-[var(--color-error)]"
-      >
-        <Trash2 className="h-4 w-4" />
-      </Button>
+    <div className="flex flex-wrap items-center gap-1 py-1 pl-3 pr-1">
+      <span className="min-w-20 flex-1 break-words py-1 text-sm text-[var(--color-ink)]">{item.name}</span>
+      <div className="ml-auto flex items-center gap-1">
+        {actions}
+        <Button
+          type="button"
+          onClick={onBeginEdit}
+          aria-label={`Rename ${item.name}`}
+          variant="ghost" size="icon" className="text-[var(--color-muted)] hover:bg-[var(--color-surface-soft)] hover:text-[var(--color-ink)]"
+        >
+          <Pencil className="h-4 w-4" />
+        </Button>
+        <Button
+          type="button"
+          onClick={onRequestDelete}
+          aria-label={`Delete ${item.name}`}
+          variant="ghost" size="icon" className="text-[var(--color-error)] hover:bg-[var(--color-error)]/10"
+        >
+          <Trash2 className="h-4 w-4" />
+        </Button>
+      </div>
     </div>
   );
 }
 
 interface TaxonomyManagerCardProps {
   title: string;
-  icon: ReactNode;
   /** react-query key for the list this card reads — invalidated after create/rename/delete. */
   queryKey: unknown[];
   items: TaxonomyItem[];
@@ -113,7 +115,6 @@ interface TaxonomyManagerCardProps {
  */
 export function TaxonomyManagerCard({
   title,
-  icon,
   queryKey,
   items,
   isLoading,
@@ -181,7 +182,7 @@ export function TaxonomyManagerCard({
   };
 
   return (
-    <AdminTableCard title={title} icon={icon}>
+    <AdminTableCard title={title}>
       {headerContent}
       {isLoading ? (
         <RowsSkeleton label="Loading" />
@@ -195,7 +196,7 @@ export function TaxonomyManagerCard({
           {items.length === 0 ? (
             <p className="py-4 text-sm text-[var(--color-muted)]">None yet. Add one below.</p>
           ) : (
-            <div className="divide-y divide-[var(--color-line)] rounded-lg border border-[var(--color-line)]">
+            <div className="max-h-96 divide-y divide-[var(--color-line)] overflow-y-auto rounded-lg border border-[var(--color-line)]">
               {items.map((item) => (
                 <TaxonomyRow
                   key={item.id}
@@ -233,7 +234,7 @@ export function TaxonomyManagerCard({
             </p>
           )}
 
-          <div className="mt-3 flex flex-wrap items-center gap-2">
+          <div className="mt-3 flex items-center gap-2">
             <Input maxLength={128}
               value={newName}
               onChange={(e) => {
@@ -247,8 +248,9 @@ export function TaxonomyManagerCard({
                   if (name) createMutation.mutate(name);
                 }
               }}
+              aria-label={`New ${noun}`}
               placeholder={namePlaceholder}
-              className="max-w-[12rem]"
+              className="min-w-0 flex-1"
             />
             <Button
               type="button"

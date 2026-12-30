@@ -30,7 +30,7 @@ export function DeleteEntityDialog({
   return (
     <Dialog open={!!entity} onOpenChange={(open) => !open && onClose()}>
       <DialogContent className="sm:max-w-md">
-        <p className="text-[15px] leading-relaxed text-[var(--color-ink)]">
+        <p className="text-sm leading-relaxed text-[var(--color-ink)]">
           Delete {label} <strong>{entity?.name ?? ""}</strong>?{" "}
           {warning ?? "This cannot be undone."}
         </p>

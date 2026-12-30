@@ -5,7 +5,6 @@ import { RowsSkeleton } from "@/components/ui/skeleton";
 import { AdminNumber } from "@/components/admin/admin-number";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Repeat } from "lucide-react";
 import { AdminPageShell } from "@/components/admin/admin-page-shell";
 import { AdminTableCard } from "@/components/admin/admin-cards";
 import { Button } from "@/components/ui/button";
@@ -121,7 +120,7 @@ function ExchangeEmptyState({
 function ExchangeItemDetails({ ex }: { ex: ExchangeRequestRow }) {
   return (
     <div className="mt-2.5 overflow-x-auto">
-      <table className="w-full min-w-[420px] border-collapse text-sm">
+      <table className="admin-table w-full border-collapse text-sm md:min-w-[420px]">
         <thead>
           <tr className="border-b border-[var(--color-line)] text-left text-[var(--color-muted)]">
             <th className="pb-1.5 pr-4 font-medium">Order item</th>
@@ -132,10 +131,10 @@ function ExchangeItemDetails({ ex }: { ex: ExchangeRequestRow }) {
         </thead>
         <tbody>
           <tr>
-            <td className="py-1.5 pr-4 text-[var(--color-ink)]">#{ex.orderDetailId}</td>
-            <td className="py-1.5 pr-4 text-[var(--color-muted)]"><AdminNumber value={ex.quantity} /></td>
-            <td className="py-1.5 pr-4 text-[var(--color-ink)]">#{ex.desiredVariantId}</td>
-            <td className="py-1.5 text-[var(--color-muted)]">
+            <td data-label="Order item" className="py-1.5 pr-4 text-[var(--color-ink)]">#{ex.orderDetailId}</td>
+            <td data-label="Qty" className="py-1.5 pr-4 text-[var(--color-muted)]"><AdminNumber value={ex.quantity} /></td>
+            <td data-label="Wants" className="py-1.5 pr-4 text-[var(--color-ink)]">#{ex.desiredVariantId}</td>
+            <td data-label="Replaced by" className="py-1.5 text-[var(--color-muted)]">
               {ex.replacementOrderId ? `#${ex.replacementOrderId}` : "N/A"}
             </td>
           </tr>
@@ -159,7 +158,7 @@ export default function AdminExchangesPage() {
 
   return (
     <AdminPageShell>
-      <AdminTableCard title="Exchange requests" icon={<Repeat className="h-4 w-4 text-[var(--color-green)]" />}>
+      <AdminTableCard title="Exchange requests" titleHidden>
         <ExchangeEmptyState
           isLoading={exchangesQuery.isLoading}
           isError={exchangesQuery.isError}
@@ -186,7 +185,7 @@ export default function AdminExchangesPage() {
                 <div key={ex.exchangeId} className="rounded-lg border border-[var(--color-line)] p-3.5">
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div>
-                      <p className="text-[15px] font-medium text-[var(--color-ink)]">
+                      <p className="text-sm font-medium text-[var(--color-ink)]">
                         Exchange #{ex.exchangeId} · Order #{ex.orderId}
                       </p>
                       <p className="mt-0.5 text-sm text-[var(--color-muted)]">
@@ -297,7 +296,7 @@ export default function AdminExchangesPage() {
                     </div>
                     ) : null}
                   {needsReceivedRetry ? (
-                    <p className="mt-2 text-sm text-amber-700">
+                    <p className="mt-2 text-sm text-[var(--color-gold-text)]">
                       Item received but the replacement order hasn&apos;t been created yet (likely the
                       desired size is out of stock). Click &ldquo;Mark received&rdquo; again to retry
                       once stock is available.

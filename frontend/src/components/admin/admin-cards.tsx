@@ -5,39 +5,14 @@ import { SlidersHorizontal } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogTrigger } from "@/components/ui/dialog";
 import { FilterDialog } from "@/components/ui/filter-dialog";
-import { Card, CardContent, CardTitle } from "@/components/ui/card";
+import { Card } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
 
-function AdminCardBase({
-  title,
-  icon,
-  children,
-  className,
-  contentClassName,
-}: {
-  title: string;
-  icon?: ReactNode;
-  children: ReactNode;
-  className?: string;
-  contentClassName?: string;
-}) {
-  return (
-    <Card className={cn("rounded-2xl border-[var(--color-line)] bg-[var(--admin-surface-muted)] p-5 shadow-[var(--admin-card-shadow)] md:p-6", className)}>
-      <CardTitle className="flex items-center gap-2.5 text-sm font-semibold normal-case tracking-normal text-[var(--color-ink)] md:text-[15px]">
-        {icon}
-        {title}
-      </CardTitle>
-      <CardContent className={cn("mt-4", contentClassName)}>{children}</CardContent>
-    </Card>
-  );
-}
+export const adminCardTitleClass = "text-base font-semibold normal-case tracking-normal text-[var(--color-ink)]";
 
 export function AdminFilterCard(props: {
   title?: string;
-  icon?: ReactNode;
   children: ReactNode;
-  className?: string;
-  contentClassName?: string;
   preview?: ReactNode;
   actions?: ReactNode;
   onOpen?: () => void;
@@ -46,8 +21,7 @@ export function AdminFilterCard(props: {
 }) {
   const [open, setOpen] = useState(false);
   return (
-    <div className={cn("rounded-2xl border border-[var(--color-line)] bg-[var(--admin-surface-muted)] p-4", props.className)}>
-      <Dialog open={open} onOpenChange={(next) => { if (next) props.onOpen?.(); setOpen(next); }}>
+    <Dialog open={open} onOpenChange={(next) => { if (next) props.onOpen?.(); setOpen(next); }}>
         <div className="flex flex-wrap items-end gap-3">
           {props.preview}
           <DialogTrigger asChild><Button type="button" variant="outline" size="icon" className="shrink-0" aria-label="Filters">
@@ -62,25 +36,40 @@ export function AdminFilterCard(props: {
           {props.children}
         </FilterDialog>
       </Dialog>
-    </div>
   );
 }
 
-export function AdminTableCard(props: {
+export function AdminTableCard({
+  title,
+  titleHidden = false,
+  action,
+  children,
+  className,
+}: {
   title: string;
-  icon?: ReactNode;
+  /** For a card that is the whole page: the page title already says this. */
+  titleHidden?: boolean;
+  action?: ReactNode;
   children: ReactNode;
   className?: string;
-  contentClassName?: string;
 }) {
   return (
-    <AdminCardBase
-      title={props.title}
-      icon={props.icon}
-      className={props.className}
-      contentClassName={props.contentClassName}
-    >
-      {props.children}
-    </AdminCardBase>
+    <Card className={cn("p-4 md:p-6", className)}>
+      <div className={cn("mb-4 flex flex-wrap items-center justify-between gap-3", titleHidden && !action && "sr-only")}>
+        <h2 className={cn(adminCardTitleClass, titleHidden && "sr-only")}>{title}</h2>
+        {action}
+      </div>
+      {children}
+    </Card>
+  );
+}
+
+/** Label above any small form control. */
+export function AdminField({ label, className, children }: { label: string; className?: string; children: ReactNode }) {
+  return (
+    <label className={cn("block w-full text-sm font-medium text-[var(--color-muted)]", className)}>
+      <span className="mb-1.5 block">{label}</span>
+      {children}
+    </label>
   );
 }

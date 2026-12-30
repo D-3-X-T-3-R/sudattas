@@ -62,7 +62,7 @@ export default function AdminInventoryPage() {
 
   return (
     <AdminPageShell>
-      <div className="space-y-6">
+      <div className="space-y-5 lg:space-y-6">
         <InventoryStockCard
           rows={stockRows}
           isLoading={productsQuery.isLoading || inventoryQuery.isLoading}

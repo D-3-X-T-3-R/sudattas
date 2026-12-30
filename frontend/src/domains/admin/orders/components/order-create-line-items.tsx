@@ -5,7 +5,7 @@ import { RowsSkeleton } from "@/components/ui/skeleton";
 import { AdminAmount, AdminNumber } from "@/components/admin/admin-number";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Trash2, Package } from "lucide-react";
+import { Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { AdminTableCard } from "@/components/admin/admin-cards";
@@ -56,7 +56,7 @@ export function OrderCreateLineItems({ lines, onAdd, onRemove }: OrderCreateLine
     && rupeesInputToPaise(unitPriceInput) > 0 && rupeesInputToPaise(unitPriceInput) * Number(quantity) <= MAX_MONEY_PAISE;
 
   return (
-    <AdminTableCard title="Line items" icon={<Package className="h-4 w-4 text-[var(--color-green)]" />}>
+    <AdminTableCard title="Line items">
       <div className="space-y-3 rounded-lg border border-[var(--color-line)] p-3">
         <Input
           value={search}
@@ -65,6 +65,7 @@ export function OrderCreateLineItems({ lines, onAdd, onRemove }: OrderCreateLine
             setSelectedProductId("");
             setSelectedVariantId("");
           }}
+          aria-label="Search products"
           placeholder="Search products by name…"
          
         />
@@ -86,7 +87,7 @@ export function OrderCreateLineItems({ lines, onAdd, onRemove }: OrderCreateLine
                         setSelectedVariantId("");
                         setUnitPriceInput(paiseToRupeesInput(p.amountPaise));
                       }}
-                      className={`w-full px-2.5 py-2 text-left text-[15px] hover:bg-[var(--color-surface-soft)] ${
+                      className={`w-full px-2.5 py-2 text-left text-sm hover:bg-[var(--color-surface-soft)] ${
                         selectedProductId === p.productId ? "bg-[var(--color-surface-soft)] font-medium" : ""
                       }`}
                     >
@@ -165,7 +166,7 @@ export function OrderCreateLineItems({ lines, onAdd, onRemove }: OrderCreateLine
 
       {lines.length > 0 ? (
         <div className="mt-4 overflow-x-auto">
-          <table className="w-full min-w-[560px] border-collapse text-[15px]">
+          <table className="admin-table w-full border-collapse text-sm md:min-w-[560px]">
             <caption className="sr-only">Order line items</caption>
             <thead>
               <tr className="border-b border-[var(--color-line)] text-left text-sm text-[var(--color-muted)]">
@@ -180,21 +181,21 @@ export function OrderCreateLineItems({ lines, onAdd, onRemove }: OrderCreateLine
             <tbody>
               {lines.map((l) => (
                 <tr key={l.key} className="border-b border-[var(--color-line)] last:border-0">
-                  <td className="py-2.5 pr-4 text-[var(--color-ink)]">{l.productName}</td>
-                  <td className="py-2.5 pr-4 text-[var(--color-muted)]">{l.sizeName}</td>
-                  <td className="py-2.5 pr-4 text-[var(--color-ink)]"><AdminNumber value={l.quantity} /></td>
-                  <td className="py-2.5 pr-4 text-[var(--color-ink)]">
+                  <td data-label="Product" className="py-2.5 pr-4 text-[var(--color-ink)]">{l.productName}</td>
+                  <td data-label="Size" className="py-2.5 pr-4 text-[var(--color-muted)]">{l.sizeName}</td>
+                  <td data-label="Qty" className="py-2.5 pr-4 text-[var(--color-ink)]"><AdminNumber value={l.quantity} /></td>
+                  <td data-label="Unit price" className="py-2.5 pr-4 text-[var(--color-ink)]">
                     <AdminAmount paise={Number(l.unitPricePaise) || 0} />
                   </td>
-                  <td className="py-2.5 pr-4 text-[var(--color-ink)]">
+                  <td data-label="Line total" className="py-2.5 pr-4 text-[var(--color-ink)]">
                     <AdminAmount paise={(Number(l.unitPricePaise) || 0) * (Number(l.quantity) || 0)} />
                   </td>
-                  <td className="py-2.5 text-right">
-                    <Button data-destructive={true}
+                  <td data-actions className="py-2.5 text-right">
+                    <Button
                       type="button"
                       onClick={() => onRemove(l.key)}
                       aria-label={`Remove ${l.productName} (${l.sizeName})`}
-                      variant="ghost" size="icon" className="text-[var(--color-muted)] hover:bg-[var(--color-error)]/10 hover:text-[var(--color-error)]"
+                      variant="ghost" size="icon" className="text-[var(--color-error)] hover:bg-[var(--color-error)]/10"
                     >
                       <Trash2 className="h-4 w-4" />
                     </Button>
@@ -203,7 +204,7 @@ export function OrderCreateLineItems({ lines, onAdd, onRemove }: OrderCreateLine
               ))}
             </tbody>
           </table>
-          <p className="mt-3 text-right text-[15px] font-semibold text-[var(--color-ink)]">
+          <p className="mt-3 text-right text-sm font-semibold text-[var(--color-ink)]">
             Subtotal: <AdminAmount paise={subtotalPaise} animateFromZero />
           </p>
         </div>

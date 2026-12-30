@@ -31,7 +31,7 @@ export function ProductVariantDetails({ product, loading, error, onRetry }: {
         const status = variant.quantity <= 0 ? "Out of stock"
           : variant.quantity <= (variant.reorderLevel ?? 0) ? "Low stock" : "In stock";
         return <article key={variant.variantId ?? index} aria-label={`Variant ${variant.variantId ?? index + 1}`}
-          className="min-w-0 rounded-xl border border-[var(--color-line)] bg-white/50 p-4">
+          className="min-w-0 rounded-[var(--radius-panel)] border border-[var(--color-line)] bg-white/50 p-4">
           <h4 className="break-words font-semibold text-[var(--color-ink)]">{variant.sizeName || "Free Size"} &middot; {color}</h4>
           <p className="mt-1 text-xs text-[var(--color-muted)]">Variant #{variant.variantId ?? index + 1} &middot; {status}</p>
           <dl className="mt-3 grid grid-cols-2 gap-x-3 gap-y-3 text-sm">

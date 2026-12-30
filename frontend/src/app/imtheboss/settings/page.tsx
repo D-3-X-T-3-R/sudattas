@@ -1,11 +1,11 @@
 "use client";
 
+import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Palette, Shirt, Waves, PartyPopper, Settings, ShieldCheck } from "lucide-react";
 import { SizeManagerCard } from "@/components/admin/size-manager-card";
 import { CategoryManagerCard } from "@/components/admin/category-manager-card";
 import { AdminPageShell } from "@/components/admin/admin-page-shell";
-import { AdminTableCard } from "@/components/admin/admin-cards";
+import { AdminTabButton, AdminTabStrip } from "@/components/admin/admin-tab-strip";
 import { TaxonomyManagerCard } from "@/components/admin/taxonomy-manager-card";
 import { ShippingMethodsCard } from "@/components/admin/shipping-methods-card";
 import { AbandonedCartSettingsCard } from "@/components/admin/abandoned-cart-settings-card";
@@ -30,7 +30,16 @@ import {
 } from "@/lib/admin-queries";
 import { fetchUserRoles, createUserRole, updateUserRole, deleteUserRole } from "@/lib/admin-roles";
 
+const SECTIONS = [
+  { id: "store", label: "Store" },
+  { id: "products", label: "Product options" },
+  { id: "delivery", label: "Delivery" },
+  { id: "emails", label: "Cart emails" },
+  { id: "staff", label: "Staff roles" },
+] as const;
+
 export default function AdminSettingsPage() {
+  const [section, setSection] = useState<(typeof SECTIONS)[number]["id"]>("store");
   const colorsQuery = useQuery({ queryKey: ["admin", "colors"], queryFn: fetchColors });
   const fabricsQuery = useQuery({ queryKey: ["admin", "fabrics"], queryFn: fetchFabrics });
   const weavesQuery = useQuery({ queryKey: ["admin", "weaves"], queryFn: fetchWeaves });
@@ -39,14 +48,20 @@ export default function AdminSettingsPage() {
 
   return (
     <AdminPageShell>
-      <div className="mb-6"><BusinessSettingsCard /></div>
-      <div className="grid gap-6 lg:grid-cols-2">
+      <AdminTabStrip activeId={section} role="group" aria-label="Settings sections">
+        {SECTIONS.map(({ id, label }) => (
+          <AdminTabButton key={id} tabId={id} active={section === id} onClick={() => setSection(id)}>{label}</AdminTabButton>
+        ))}
+      </AdminTabStrip>
+
+      {/* Sections stay mounted so switching never discards an unsaved change. */}
+      <div hidden={section !== "store"}><BusinessSettingsCard /></div>
+      <div hidden={section !== "products"}><div className="grid items-start gap-5 lg:grid-cols-2 lg:gap-6">
         <CategoryManagerCard />
         <SizeManagerCard />
 
         <TaxonomyManagerCard
           title="Colors"
-          icon={<Palette className="h-4 w-4 text-[var(--color-green)]" />}
           queryKey={["admin", "colors"]}
           items={colorsQuery.data?.map((c) => ({ id: c.colorId, name: c.colorName })) ?? []}
           isLoading={colorsQuery.isLoading}
@@ -60,7 +75,6 @@ export default function AdminSettingsPage() {
 
         <TaxonomyManagerCard
           title="Fabrics"
-          icon={<Shirt className="h-4 w-4 text-[var(--color-green)]" />}
           queryKey={["admin", "fabrics"]}
           items={fabricsQuery.data?.map((f) => ({ id: f.fabricId, name: f.fabricName })) ?? []}
           isLoading={fabricsQuery.isLoading}
@@ -74,7 +88,6 @@ export default function AdminSettingsPage() {
 
         <TaxonomyManagerCard
           title="Weaves"
-          icon={<Waves className="h-4 w-4 text-[var(--color-green)]" />}
           queryKey={["admin", "weaves"]}
           items={weavesQuery.data?.map((w) => ({ id: w.weaveId, name: w.weaveName })) ?? []}
           isLoading={weavesQuery.isLoading}
@@ -88,7 +101,6 @@ export default function AdminSettingsPage() {
 
         <TaxonomyManagerCard
           title="Occasions"
-          icon={<PartyPopper className="h-4 w-4 text-[var(--color-green)]" />}
           queryKey={["admin", "occasions"]}
           items={occasionsQuery.data?.map((o) => ({ id: o.occasionId, name: o.occasionName })) ?? []}
           isLoading={occasionsQuery.isLoading}
@@ -99,10 +111,12 @@ export default function AdminSettingsPage() {
           onUpdate={(id, name) => updateOccasion(id, name)}
           onDelete={(id) => deleteOccasion(id)}
         />
-
+      </div></div>
+      <div hidden={section !== "delivery"}><ShippingMethodsCard /></div>
+      <div hidden={section !== "emails"} className="max-w-2xl"><AbandonedCartSettingsCard /></div>
+      <div hidden={section !== "staff"} className="max-w-2xl">
         <TaxonomyManagerCard
           title="Staff roles"
-          icon={<ShieldCheck className="h-4 w-4 text-[var(--color-green)]" />}
           queryKey={["admin", "roles"]}
           items={rolesQuery.data?.map((r) => ({ id: r.roleId, name: r.roleName })) ?? []}
           isLoading={rolesQuery.isLoading}
@@ -114,24 +128,6 @@ export default function AdminSettingsPage() {
           onDelete={(id) => deleteUserRole(id)}
         />
       </div>
-
-      <div className="mt-6">
-        <ShippingMethodsCard />
-      </div>
-
-      <div className="mt-6 max-w-xl">
-        <AbandonedCartSettingsCard />
-      </div>
-
-      <AdminTableCard
-        title="Coming soon"
-        icon={<Settings className="h-4 w-4 text-[var(--color-green)]" />}
-        className="mt-6 max-w-3xl"
-      >
-        <div className="space-y-3 text-[15px] leading-relaxed text-[var(--color-muted)]">
-          <p>Payment options and tax rules will appear here once ready.</p>
-        </div>
-      </AdminTableCard>
     </AdminPageShell>
   );
 }

@@ -3,6 +3,7 @@
 import { validatedRupeesToPaise, validatedWholeNumber } from "@/lib/admin-form-validation";
 import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { AdminField, AdminTableCard } from "@/components/admin/admin-cards";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { createCouponAdmin } from "@/lib/admin-coupons";
@@ -61,76 +62,78 @@ export function CouponCreateForm() {
   const canSubmit = code.trim().length > 0 && discountValue.trim().length > 0 && startsAt.trim().length > 0;
 
   return (
-    <div className="mt-4 border-t border-[var(--color-line)] pt-4">
-      <p className="mb-2 text-sm font-medium text-[var(--color-muted)]">Create a coupon</p>
-      <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
-        <Input
-          maxLength={64}
-          value={code}
-          onChange={(e) => setCode(e.target.value.toUpperCase())}
-          placeholder="Code (e.g. WELCOME20)"
-          className="uppercase"
-        />
-        <NativeSelect
-          value={discountType}
-          onChange={(e) => setDiscountType(e.target.value as "percentage" | "fixed_amount")}
-          className="w-auto"
-        >
-          <option value="percentage">Percentage off</option>
-          <option value="fixed_amount">Fixed amount off</option>
-        </NativeSelect>
-        <Input
-          value={discountValue}
-          onChange={(e) => setDiscountValue(e.target.value)}
-          placeholder={discountType === "percentage" ? "Discount % (e.g. 10)" : "Discount ₹ (e.g. 200)"}
-          inputMode="decimal"
-         
-        />
-        <Input
-          value={minOrderValue}
-          onChange={(e) => setMinOrderValue(e.target.value)}
-          placeholder="Min order ₹ (optional)"
-          inputMode="decimal"
-         
-        />
-        <Input
-          inputMode="numeric" maxLength={10}
-          value={usageLimit}
-          onChange={(e) => setUsageLimit(e.target.value)}
-          placeholder="Total usage limit (optional)"
-         
-        />
-        <Input
-          value={maxUsesPerCustomer}
-          onChange={(e) => setMaxUsesPerCustomer(e.target.value)}
-          placeholder="Max uses per customer (optional)"
-          inputMode="numeric"
-         
-        />
-        <label className="flex flex-col gap-1 text-xs text-[var(--color-muted)]">
-          Starts at
+    <AdminTableCard title="Create a coupon">
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <AdminField label="Code">
+          <Input
+            maxLength={64}
+            value={code}
+            onChange={(e) => setCode(e.target.value.toUpperCase())}
+            placeholder="e.g. WELCOME20"
+            className="uppercase"
+          />
+        </AdminField>
+        <AdminField label="Discount type">
+          <NativeSelect
+            value={discountType}
+            onChange={(e) => setDiscountType(e.target.value as "percentage" | "fixed_amount")}
+          >
+            <option value="percentage">Percentage off</option>
+            <option value="fixed_amount">Fixed amount off</option>
+          </NativeSelect>
+        </AdminField>
+        <AdminField label={discountType === "percentage" ? "Discount (%)" : "Discount (₹)"}>
+          <Input
+            value={discountValue}
+            onChange={(e) => setDiscountValue(e.target.value)}
+            placeholder="e.g. 10"
+            inputMode="decimal"
+          />
+        </AdminField>
+        <AdminField label="Minimum order (₹, optional)">
+          <Input
+            value={minOrderValue}
+            onChange={(e) => setMinOrderValue(e.target.value)}
+            placeholder="e.g. 2000"
+            inputMode="decimal"
+          />
+        </AdminField>
+        <AdminField label="Total uses (optional)">
+          <Input
+            inputMode="numeric" maxLength={10}
+            value={usageLimit}
+            onChange={(e) => setUsageLimit(e.target.value)}
+            placeholder="e.g. 100"
+          />
+        </AdminField>
+        <AdminField label="Uses per customer (optional)">
+          <Input
+            value={maxUsesPerCustomer}
+            onChange={(e) => setMaxUsesPerCustomer(e.target.value)}
+            placeholder="e.g. 1"
+            inputMode="numeric"
+          />
+        </AdminField>
+        <AdminField label="Starts at">
           <Input
             type="datetime-local"
             value={startsAt}
             onChange={(e) => setStartsAt(e.target.value)}
            
           />
-        </label>
-        <label className="flex flex-col gap-1 text-xs text-[var(--color-muted)]">
-          Ends at (optional)
+        </AdminField>
+        <AdminField label="Ends at (optional)">
           <Input
             type="datetime-local"
             value={endsAt}
             onChange={(e) => setEndsAt(e.target.value)}
            
           />
-        </label>
+        </AdminField>
       </div>
       <Button
         type="button"
-        variant="outline"
-        size="sm"
-        className="mt-3"
+        className="mt-4"
         disabled={!canSubmit || createMutation.isPending}
         onClick={() => createMutation.mutate()}
       >
@@ -141,6 +144,6 @@ export function CouponCreateForm() {
           {error}
         </p>
       )}
-    </div>
+    </AdminTableCard>
   );
 }

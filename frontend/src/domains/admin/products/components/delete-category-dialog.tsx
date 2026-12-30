@@ -22,7 +22,7 @@ export function DeleteCategoryDialog({
   return (
     <Dialog open={!!category} onOpenChange={(open) => !open && onClose()}>
       <DialogContent className="sm:max-w-md">
-        <p className="text-[15px] leading-relaxed text-[var(--color-ink)]">
+        <p className="text-sm leading-relaxed text-[var(--color-ink)]">
           Delete category <strong>{category?.name ?? ""}</strong>? This cannot be undone. Products
           still assigned to it must be moved to another category first.
         </p>

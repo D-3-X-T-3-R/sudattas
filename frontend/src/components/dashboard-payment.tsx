@@ -156,7 +156,7 @@ export function PaymentTrendChart({ trend }: { trend: { month: string; cod: numb
         useMesh
         enableSlices="x"
         sliceTooltip={({ slice }) => (
-          <div className="rounded-lg border border-[var(--color-line)] bg-white px-3.5 py-2.5 shadow-[0_8px_24px_rgba(45,42,38,0.12)]">
+          <div className="rounded-lg border border-[var(--color-line)] bg-white px-3.5 py-2.5 shadow-[var(--shadow-soft)]">
             <p className="text-sm text-[var(--color-muted)]">{String(slice.points[0]?.data.x ?? "")}</p>
             {slice.points.map((p) => (
               <p key={p.seriesId} className="mt-1 flex items-center gap-1.5 text-base font-semibold text-[var(--color-ink)]">
@@ -195,7 +195,7 @@ export function PaymentModeCard({
   stats: ModeStats;
 }) {
   return (
-    <Card className="rounded-2xl border-[var(--color-line)] bg-white p-5 shadow-[var(--admin-card-shadow)]">
+    <Card className="p-4 md:p-5">
       <div className="flex items-center gap-2.5">
         <span
           className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg"
@@ -203,7 +203,7 @@ export function PaymentModeCard({
         >
           {icon}
         </span>
-        <p className="text-[15px] font-semibold text-[var(--color-ink)]">{label}</p>
+        <h3 className="text-sm font-semibold text-[var(--color-ink)]">{label}</h3>
       </div>
       <dl className="mt-4 grid grid-cols-2 gap-4">
         <div>
@@ -232,25 +232,25 @@ export function DashboardPayment() {
   const { donutSlices, trend, cod, prepaid, isLoading, isError } = usePaymentData();
 
   return (
-    <div className="mt-10 space-y-4">
+    <div className="space-y-4">
       <div>
-        <p className="text-base font-semibold text-[var(--color-on-deep)]">Payment behavior</p>
-        <p className="mt-1 text-sm text-[var(--color-on-deep-muted)]">How customers choose to pay, and how that&apos;s trending.</p>
+        <h2 className="text-base font-semibold text-[var(--color-ink)]">Payment behavior</h2>
+        <p className="mt-0.5 text-sm text-[var(--color-muted)]">How customers choose to pay, and how that&apos;s trending.</p>
       </div>
 
       {isError ? (
-        <div data-error="true" className="rounded-md border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
+        <div data-error="true" className="rounded-md border border-[var(--color-gold)] bg-[var(--color-gold)]/15 px-4 py-3 text-sm text-[var(--color-gold-text)]">
           Could not load payment data.
         </div>
       ) : isLoading ? (
         <ChartSkeleton label="Loading payment data" />
       ) : (
         <>
-          <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_2fr]">
+          <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_2fr]">
             <DonutCard title="Payment mode split" subtitle="Cash on delivery vs. paid online" slices={donutSlices} />
-            <Card className="overflow-hidden rounded-2xl border-[var(--color-line)] bg-white shadow-[var(--admin-card-shadow)]">
-              <div className="p-5 pb-0">
-                <p className="text-[15px] font-semibold text-[var(--color-ink)]">Payment mode trend</p>
+            <Card className="overflow-hidden p-4 md:p-5">
+              <div>
+                <h3 className="text-sm font-semibold text-[var(--color-ink)]">Payment mode trend</h3>
                 <p className="mt-0.5 text-sm text-[var(--color-muted)]">Orders by mode, last 12 months</p>
               </div>
               <CardContent className="mt-2 pt-2">
@@ -259,7 +259,7 @@ export function DashboardPayment() {
             </Card>
           </div>
 
-          <div className="grid grid-cols-1 gap-6 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
             <PaymentModeCard label="Cash on delivery" icon={<Banknote className="h-5 w-5" />} color={CHART_COD} stats={cod} />
             <PaymentModeCard label="Prepaid" icon={<CreditCard className="h-5 w-5" />} color={CHART_PREPAID} stats={prepaid} />
           </div>

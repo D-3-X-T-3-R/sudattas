@@ -42,8 +42,66 @@
   --foreground: var(--color-ink);
 }
 
+/* Space taken by the fixed phone/tablet nav. Pinned action bars sit above it. */
 html:has(.admin-root) {
-  scroll-padding-top: 72px;
+  --admin-dock: calc(4.75rem + env(safe-area-inset-bottom));
+  scroll-padding-top: 4.5rem;
+  scroll-padding-bottom: var(--admin-dock);
+}
+@media (min-width: 64rem) {
+  html:has(.admin-root) {
+    --admin-dock: 0px;
+    scroll-padding-top: 1rem;
+  }
+}
+
+.admin-root :is(input[type="checkbox"], input[type="radio"]) { accent-color: var(--color-green); }
+
+.admin-tab-strip { scrollbar-width: none; }
+.admin-tab-strip::-webkit-scrollbar { display: none; }
+
+/* Tables stay tables from 768px. Below that, each row reads as a labelled card. */
+.admin-table tbody tr:last-child { border-bottom: 0; }
+@media (max-width: 47.99rem) {
+  .admin-table, .admin-table tbody, .admin-table tr, .admin-table td { display: block; }
+  .admin-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .admin-table tr { padding-block: 0.875rem; }
+  .admin-table tbody tr:first-child { padding-top: 0; }
+  .admin-table td {
+    display: flow-root;
+    max-width: none;
+    min-height: 1.75rem;
+    padding: 0.25rem 0 0.25rem 7.5rem;
+    overflow: visible;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    text-align: left;
+    font-size: 0.875rem;
+    line-height: 1.25rem;
+  }
+  .admin-table td::before {
+    content: attr(data-label);
+    float: left;
+    width: 7rem;
+    margin-left: -7.5rem;
+    color: var(--color-muted);
+    font-weight: 400;
+  }
+  .admin-table td:first-child {
+    padding-left: 0;
+    font-size: 1rem;
+    font-weight: 600;
+    color: var(--color-ink);
+  }
+  .admin-table td:first-child::before { content: none; }
+  .admin-table td[data-actions] { padding: 0.625rem 0 0; }
+  .admin-table td[data-actions]:empty { display: none; }
 }
 
 html:has(.admin-root) :is(

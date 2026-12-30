@@ -7,7 +7,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { ArrowLeft, ListOrdered, Package } from "lucide-react";
+import { ArrowLeft, Package } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardTitle } from "@/components/ui/card";
 import { fetchOrderStatuses } from "@/lib/admin-queries";
@@ -21,6 +21,7 @@ import { OrderTimelineCard } from "@/domains/admin/orders/components/order-timel
 import { OrderShipmentCard } from "@/domains/admin/orders/components/order-shipment-card";
 import { toRouteFailureUi } from "@/lib/route-state";
 import { formatOrderDate, getStatusLabel } from "@/domains/admin/orders/utils";
+import { adminCardTitleClass } from "@/components/admin/admin-cards";
 import { AdminPageShell } from "@/components/admin/admin-page-shell";
 import { StatusBadge } from "@/components/admin/status-badge";
 import { Input } from "@/components/ui/input";
@@ -119,21 +120,21 @@ export default function AdminOrderDetailPage() {
     <AdminPageShell
       action={
         <Button variant="outline" size="sm" asChild>
-          <Link href="/imtheboss/orders" className="gap-1">
+          <Link href="/imtheboss/orders" className="gap-1" aria-label="Back to orders">
             <ArrowLeft className="h-4 w-4" />
-            Back to orders
+            Orders
           </Link>
         </Button>
       }
     >
-      {!orderId ? <p className="text-sm text-[var(--color-on-deep)]">Invalid order link.</p> : null}
+      {!orderId ? <p className="text-sm text-[var(--color-muted)]">Invalid order link.</p> : null}
 
       {isLoading && orderId ? (
         <FormSkeleton label="Loading order" />
       ) : null}
 
       {isError && errorUi ? (
-        <div className="rounded-md border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
+        <div className="rounded-md border border-[var(--color-gold)] bg-[var(--color-gold)]/15 px-4 py-3 text-sm text-[var(--color-gold-text)]">
           <p className="font-medium">{errorUi.title}</p>
           <p className="mt-1 text-xs">{errorUi.message}</p>
           <Button type="button" variant="outline" size="sm" className="mt-3" onClick={() => refetch()}>
@@ -155,12 +156,10 @@ export default function AdminOrderDetailPage() {
       ) : null}
 
       {order ? (
-        <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_360px]">
-          <div className="space-y-6">
-            <Card className="bg-[var(--admin-surface-muted)]">
+        <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_340px] lg:grid-rows-[auto_1fr] lg:gap-6">
+            <Card className="p-4 md:p-6">
               <div className="flex flex-wrap items-center justify-between gap-3">
-                <CardTitle className="flex items-center gap-2.5 text-sm font-semibold normal-case tracking-normal text-[var(--color-ink)] md:text-[15px]">
-                  <ListOrdered className="h-4 w-4 text-[var(--color-green)]" />
+                <CardTitle className={adminCardTitleClass}>
                   Summary
                 </CardTitle>
                 <StatusBadge label={getStatusLabel(order.statusId, statuses)} />
@@ -176,7 +175,7 @@ export default function AdminOrderDetailPage() {
                     <p className="text-base text-[var(--color-ink)]">{formatOrderDate(order.orderDate)}</p>
                   </div>
                 </div>
-                <dl className="mt-4 grid gap-3 text-sm sm:grid-cols-2">
+                <dl className="mt-4 grid grid-cols-2 gap-3 text-sm sm:grid-cols-3">
                   <div>
                     <dt className="text-[var(--color-muted)]">Order ID</dt>
                     <dd className="mt-0.5 text-[var(--color-ink)]">{order.orderId}</dd>
@@ -186,7 +185,7 @@ export default function AdminOrderDetailPage() {
                     <dd className="mt-0.5 text-[var(--color-ink)]">{order.userId}</dd>
                   </div>
                   <div>
-                    <dt className="text-[var(--color-muted)]">Shipping address ID</dt>
+                    <dt className="text-[var(--color-muted)]">Address ID</dt>
                     <dd className="mt-0.5 text-[var(--color-ink)]">{order.shippingAddressId}</dd>
                   </div>
                 </dl>
@@ -200,74 +199,10 @@ export default function AdminOrderDetailPage() {
               </CardContent>
             </Card>
 
-            <Card className="bg-[var(--admin-surface-muted)]">
-              <CardTitle className="flex items-center gap-2.5 text-sm font-semibold normal-case tracking-normal text-[var(--color-ink)] md:text-[15px]">
-                <Package className="h-4 w-4 text-[var(--color-green)]" />
-                Line items
-              </CardTitle>
-              <CardContent className="mt-4">
-                {order.lines.length === 0 ? (
-                  <p className="py-6 text-center text-sm text-[var(--color-muted)]">No line items.</p>
-                ) : (
-                  <div className="overflow-x-auto">
-                    <table className="w-full min-w-[640px] border-collapse text-[15px]">
-                      <caption className="sr-only">Order line items</caption>
-                      <thead>
-                        <tr className="border-b border-[var(--color-line)] text-left text-sm text-[var(--color-muted)]">
-                          <th className="pb-2 pr-4 font-medium">Product</th>
-                          <th className="pb-2 pr-4 font-medium">Variant</th>
-                          <th className="pb-2 pr-4 font-medium">Qty</th>
-                          <th className="pb-2 font-medium">Line total</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {order.lines.map((line) => (
-                          <tr key={line.orderDetailId} className="border-b border-[var(--color-line)] last:border-0">
-                            <td className="py-3.5 pr-4 text-[var(--color-ink)]">
-                              <div className="flex items-center gap-3">
-                                <span className="relative flex h-14 w-11 shrink-0 items-center justify-center overflow-hidden rounded border border-[var(--color-line)] bg-[var(--color-surface-soft)]">
-                                  <Package aria-hidden="true" className="h-4 w-4 text-[var(--color-muted)]" />
-                                  {line.imageUrl && (
-                                    // eslint-disable-next-line @next/next/no-img-element
-                                    <img src={line.imageUrl} alt="" loading="lazy" className="absolute inset-0 h-full w-full object-cover"
-                                      onError={(event) => {
-                                        const image = event.currentTarget;
-                                        if (line.imageFallbackUrl && image.getAttribute("src") !== line.imageFallbackUrl) {
-                                          image.src = line.imageFallbackUrl;
-                                        } else {
-                                          image.hidden = true;
-                                        }
-                                      }} />
-                                  )}
-                                </span>
-                                <span>
-                                  {line.productName ?? "–"}
-                                  {line.productId && (
-                                    <span className="mt-0.5 block text-xs text-[var(--color-muted)]">Product #{line.productId}</span>
-                                  )}
-                                </span>
-                              </div>
-                            </td>
-                            <td className="py-3.5 pr-4 text-xs text-[var(--color-muted)]">{line.variantId}</td>
-                            <td className="py-3.5 pr-4 text-[var(--color-ink)]"><AdminNumber value={line.quantity} /></td>
-                            <td className="py-3.5 text-[var(--color-ink)]"><AdminAmount formatted={line.priceFormatted} /></td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                )}
-              </CardContent>
-            </Card>
-
-            <OrderShipmentCard orderId={order.orderId} />
-
-            <OrderTimelineCard orderId={order.orderId} events={order.events} />
-          </div>
-
-          <div className="space-y-6">
-            <Card className="bg-[var(--admin-surface-muted)]">
-              <CardTitle className="text-sm font-semibold normal-case tracking-normal text-[var(--color-ink)] md:text-[15px]">
+          {/* Second in reading order so it follows the summary on phones. */}
+          <div className="space-y-5 lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:space-y-6">
+            <Card className="p-4 md:p-6">
+              <CardTitle className={adminCardTitleClass}>
                 Change status
               </CardTitle>
               <CardContent className="mt-4">
@@ -283,24 +218,27 @@ export default function AdminOrderDetailPage() {
               </CardContent>
             </Card>
 
-            <Card className="bg-[var(--admin-surface-muted)]">
-              <CardTitle className="text-sm font-semibold normal-case tracking-normal text-[var(--color-ink)] md:text-[15px]">
-                Lifecycle timestamps
+            <Card className="p-4 md:p-6">
+              <CardTitle className={adminCardTitleClass}>
+                Schedule
               </CardTitle>
-              <CardContent className="mt-4 space-y-2 text-[15px] text-[var(--color-ink)]">
-                <p>
-                  Cancel window ends: <span>{order.cancelWindowEndsAt ? formatOrderDate(order.cancelWindowEndsAt) : "N/A"}</span>
+              <CardContent className="mt-4 space-y-2 text-sm text-[var(--color-ink)]">
+                <p className="flex justify-between gap-4">
+                  <span className="text-[var(--color-muted)]">Cancel window ends</span>
+                  <span className="text-right">{order.cancelWindowEndsAt ? formatOrderDate(order.cancelWindowEndsAt) : "N/A"}</span>
                 </p>
-                <p>
-                  Earliest booking at: <span>{order.earliestBookingAt ? formatOrderDate(order.earliestBookingAt) : "N/A"}</span>
+                <p className="flex justify-between gap-4">
+                  <span className="text-[var(--color-muted)]">Earliest booking</span>
+                  <span className="text-right">{order.earliestBookingAt ? formatOrderDate(order.earliestBookingAt) : "N/A"}</span>
                 </p>
-                <p>
-                  Pickup target: <span>{order.pickupTargetAt ? formatOrderDate(order.pickupTargetAt) : "N/A"}</span>
+                <p className="flex justify-between gap-4">
+                  <span className="text-[var(--color-muted)]">Pickup target</span>
+                  <span className="text-right">{order.pickupTargetAt ? formatOrderDate(order.pickupTargetAt) : "N/A"}</span>
                 </p>
 
                 <div className="mt-4 grid gap-3">
                   <label className="text-sm font-medium text-[var(--color-muted)]">
-                    Pickup target
+                    New pickup target
                     <Input
                       type="datetime-local"
                       value={pickupTargetValue}
@@ -325,6 +263,7 @@ export default function AdminOrderDetailPage() {
 
                   <Button
                     type="button"
+                    variant="outline"
                     disabled={pickupTargetMutation.isPending || !pickupTargetValue.trim()}
                     onClick={() => pickupTargetMutation.mutate()}
                   >
@@ -342,6 +281,72 @@ export default function AdminOrderDetailPage() {
               </CardContent>
             </Card>
           </div>
+
+          <div className="min-w-0 space-y-5 lg:space-y-6">
+            <Card className="p-4 md:p-6">
+              <CardTitle className={adminCardTitleClass}>
+                Line items
+              </CardTitle>
+              <CardContent className="mt-4">
+                {order.lines.length === 0 ? (
+                  <p className="py-6 text-center text-sm text-[var(--color-muted)]">No line items.</p>
+                ) : (
+                  <div className="overflow-x-auto">
+                    <table className="admin-table w-full border-collapse text-sm md:min-w-[640px]">
+                      <caption className="sr-only">Order line items</caption>
+                      <thead>
+                        <tr className="border-b border-[var(--color-line)] text-left text-sm text-[var(--color-muted)]">
+                          <th className="pb-2 pr-4 font-medium">Product</th>
+                          <th className="pb-2 pr-4 font-medium">Variant</th>
+                          <th className="pb-2 pr-4 font-medium">Qty</th>
+                          <th className="pb-2 font-medium">Line total</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {order.lines.map((line) => (
+                          <tr key={line.orderDetailId} className="border-b border-[var(--color-line)] last:border-0">
+                            <td data-label="Product" className="py-3.5 pr-4 text-[var(--color-ink)]">
+                              <div className="flex items-center gap-3">
+                                <span className="relative flex h-14 w-11 shrink-0 items-center justify-center overflow-hidden rounded border border-[var(--color-line)] bg-[var(--color-surface-soft)]">
+                                  <Package aria-hidden="true" className="h-4 w-4 text-[var(--color-muted)]" />
+                                  {line.imageUrl && (
+                                    // eslint-disable-next-line @next/next/no-img-element
+                                    <img src={line.imageUrl} alt="" loading="lazy" className="absolute inset-0 h-full w-full object-cover"
+                                      onError={(event) => {
+                                        const image = event.currentTarget;
+                                        if (line.imageFallbackUrl && image.getAttribute("src") !== line.imageFallbackUrl) {
+                                          image.src = line.imageFallbackUrl;
+                                        } else {
+                                          image.hidden = true;
+                                        }
+                                      }} />
+                                  )}
+                                </span>
+                                <span>
+                                  {line.productName ?? "–"}
+                                  {line.productId && (
+                                    <span className="mt-0.5 block text-xs text-[var(--color-muted)]">Product #{line.productId}</span>
+                                  )}
+                                </span>
+                              </div>
+                            </td>
+                            <td data-label="Variant" className="py-3.5 pr-4 text-xs text-[var(--color-muted)]">{line.variantId}</td>
+                            <td data-label="Qty" className="py-3.5 pr-4 text-[var(--color-ink)]"><AdminNumber value={line.quantity} /></td>
+                            <td data-label="Line total" className="py-3.5 text-[var(--color-ink)]"><AdminAmount formatted={line.priceFormatted} /></td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+
+            <OrderShipmentCard orderId={order.orderId} />
+
+            <OrderTimelineCard orderId={order.orderId} events={order.events} />
+          </div>
+
         </div>
       ) : null}
     </AdminPageShell>

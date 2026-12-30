@@ -89,7 +89,8 @@ Corners are always 6px (`--radius-control`). No pill-shaped action buttons.
 
 ## 3. Forms
 
-- Use `Input`, `NativeSelect`, `Select`, `Textarea` and `PhoneNumberInput`. Never write a raw `<select>` or `<textarea>`. Fields are 44px high with the same 6px corners as buttons. Raw `<input>` is only for checkboxes, radios, sliders, file pickers and hidden fields.
+- Use `Input`, `NativeSelect`, `Select`, `Textarea` and `PhoneNumberInput`. Never write a raw `<select>` or `<textarea>`. Fields are 44px high with the same 6px corners as buttons. Raw `<input>` is only for radios, sliders, file pickers and hidden fields.
+- Everywhere, use `Checkbox` to pick several options from a list, and `Switch` or `SwitchRow` for a single yes/no. Never use chips for these. On is green with a tick that draws in; the animation takes about 0.25s and is off for reduced motion. Rows are at least 44px high and the whole label can be tapped.
 - For addresses, always use `AddressForm` from `@/components/address-form`. The bag and profile share it.
 - Every field has a visible `<label>`: `mb-1 block text-xs text-[var(--color-muted)]`. A placeholder is not a label.
 - Show errors below the field. Mark only the fields that are wrong with `aria-invalid`.
@@ -133,6 +134,20 @@ These match Tailwind's scale, so `gap-2` equals `--space-sm` and `p-4` equals `-
 - Respect `prefers-reduced-motion`.
 - Use Lucide icons, not emoji.
 - Never show state by color alone. Add text, an icon, or `aria-pressed`.
+
+## 8. Admin panel
+
+The admin uses the same colors, buttons, fields and fonts as the storefront. Only the layout differs.
+
+- **Navigation:** green sidebar from 1024px. Below that, a floating bottom bar with Home, Orders, Products, Payments and More. "More" opens the full menu. Both read from `src/lib/admin-nav-groups.ts`.
+- **Page title:** one display heading per page, with at most one main button beside it (`AdminPageShell action`).
+- **Tabs:** `AdminTabStrip`, a rounded bar with a soft green pill. It scrolls sideways when it doesn't fit.
+- **Tables:** add the `admin-table` class and give every `td` a `data-label` (about 14 characters or fewer) or `data-actions`. Below 768px each row becomes a labelled card.
+- **Status:** use `StatusBadge`. Green is done, gold needs action, neutral is in progress, maroon failed or was cancelled.
+- **Delete in a row:** a maroon icon with no box. Filled maroon buttons are only for actions with words.
+- **Step-by-step forms:** "Next" checks only the current step, "Back" keeps what was typed, and the final action appears on the last step only. Editing an existing item keeps "Update" on every step.
+- **Pinned bars:** sit above `var(--admin-dock)` so the bottom bar never covers them.
+- **Charts:** colors come from `src/lib/chart-colors.ts`. The category order was checked for color blindness, so keep the order and always show labels.
 
 ## Checklist before finishing
 

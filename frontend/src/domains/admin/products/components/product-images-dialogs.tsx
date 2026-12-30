@@ -205,6 +205,8 @@ function SortablePhotos({ photos, onMove, getImageUrl }: {
 type ProductImagesDialogsProps = {
   imageDialogOpen: boolean;
   setImageDialogOpen: (open: boolean) => void;
+  /** Closes the review without keeping the photos that were just picked. */
+  onCancelReview: () => void;
   reorderImagesOpen: boolean;
   setReorderImagesOpen: (open: boolean) => void;
   existingProductImages: ProductImageListItem[];
@@ -255,6 +257,7 @@ function ReviewImagesDialog(props: ProductImagesDialogsProps) {
   const {
     imageDialogOpen,
     setImageDialogOpen,
+    onCancelReview,
     existingProductImages,
     imagePreviews,
     imageFiles,
@@ -269,16 +272,16 @@ function ReviewImagesDialog(props: ProductImagesDialogsProps) {
   const reviewList = reviewImagesList.length > 0 ? reviewImagesList : buildCombinedList(existingProductImages, imagePreviews, imageFiles);
 
   return (
-    <Dialog open={imageDialogOpen} onOpenChange={setImageDialogOpen}>
-      <DialogContent title="Review images" className="flex max-h-[calc(100dvh-1rem)] flex-col" contentClassName="min-h-0 overflow-y-auto" showClose onEscapeKeyDown={() => setImageDialogOpen(false)} onPointerDownOutside={() => setImageDialogOpen(false)}>
-        <div className="space-y-4 text-[15px] text-[var(--color-muted)]">
+    <Dialog open={imageDialogOpen} onOpenChange={(open) => { if (!open) onCancelReview(); }}>
+      <DialogContent title="Review images" className="flex max-h-[calc(100dvh-1rem)] flex-col" contentClassName="min-h-0 overflow-y-auto" showClose onEscapeKeyDown={onCancelReview} onPointerDownOutside={onCancelReview}>
+        <div className="space-y-4 text-sm text-[var(--color-muted)]">
           <p className="font-medium text-[var(--color-ink)]">Drag photos to change their order. The first photo is the thumbnail.</p>
           {reviewList.length > 0 && (
             <SortablePhotos photos={reviewList} getImageUrl={getImageUrlWithCacheBuster}
               onMove={(from, to) => setReviewImagesList((prev) => movePhoto(prev.length ? prev : reviewList, from, to))} />
           )}
           <div className="flex justify-end gap-2 pt-2">
-            <Button type="button" variant="outline" className="border-[var(--color-line)]" onClick={() => setImageDialogOpen(false)}>Cancel</Button>
+            <Button type="button" variant="outline" className="border-[var(--color-line)]" onClick={onCancelReview}>Cancel</Button>
             <Button
               type="button"
               className="bg-[var(--color-ink)] text-white hover:bg-[var(--color-ink)]/90"

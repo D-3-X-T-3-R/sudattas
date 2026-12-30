@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Textarea } from "@/components/ui/textarea";
 
 /** Pick items and give one reason for returning them. */
@@ -29,13 +30,11 @@ export function ReturnRequestForm({ orderId, items, onSubmit }: {
     <div className="space-y-3 p-4 text-sm lg:px-6">
       <p className="font-semibold text-[var(--color-ink)]">Request return</p>
       {items.map((item) => (
-        <label key={item.orderDetailId} className="flex min-h-11 cursor-pointer items-center gap-2 text-[var(--color-ink)]">
-          <input
-            type="checkbox"
+        <label key={item.orderDetailId} className="flex min-h-11 cursor-pointer items-center gap-3 text-[var(--color-ink)]">
+          <Checkbox
             checked={selected.includes(item.orderDetailId)}
             onChange={() => toggle(item.orderDetailId)}
             disabled={submitting}
-            className="h-4 w-4 accent-[var(--color-green)]"
           />
           {item.name}
         </label>

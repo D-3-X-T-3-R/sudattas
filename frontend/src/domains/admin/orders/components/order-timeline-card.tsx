@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { History } from "lucide-react";
+import { adminCardTitleClass } from "@/components/admin/admin-cards";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardTitle } from "@/components/ui/card";
 import { createAdminOrderNote, type AdminOrderEvent } from "@/lib/admin-order-detail";
@@ -42,9 +42,8 @@ export function OrderTimelineCard({ orderId, events }: OrderTimelineCardProps) {
   });
 
   return (
-    <Card className="bg-[var(--admin-surface-muted)]">
-      <CardTitle className="flex items-center gap-2.5 text-sm font-semibold normal-case tracking-normal text-[var(--color-ink)] md:text-[15px]">
-        <History className="h-4 w-4 text-[var(--color-green)]" />
+    <Card className="p-4 md:p-6">
+      <CardTitle className={adminCardTitleClass}>
         Timeline
       </CardTitle>
       <CardContent className="mt-4">
@@ -55,7 +54,7 @@ export function OrderTimelineCard({ orderId, events }: OrderTimelineCardProps) {
             {events.map((event) => (
               <li key={event.eventId} className="relative">
                 <span className="absolute -left-[1.35rem] top-1 h-2 w-2 rounded-full bg-[var(--color-green)]" />
-                <p className="text-[15px] font-medium text-[var(--color-ink)]">{eventSummary(event)}</p>
+                <p className="text-sm font-medium text-[var(--color-ink)]">{eventSummary(event)}</p>
                 <p className="mt-0.5 text-xs text-[var(--color-muted)]">
                   {formatOrderDate(event.createdAt)} &middot; {actorLabel(event.actorType)}
                 </p>
@@ -81,7 +80,7 @@ export function OrderTimelineCard({ orderId, events }: OrderTimelineCardProps) {
           />
           <Button
             type="button"
-            size="sm"
+            variant="outline"
             className="mt-2"
             disabled={addNoteMutation.isPending || !noteDraft.trim()}
             onClick={() => addNoteMutation.mutate(noteDraft.trim())}

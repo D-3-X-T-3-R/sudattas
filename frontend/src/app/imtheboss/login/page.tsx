@@ -54,18 +54,18 @@ function AdminLoginForm() {
   }, [accessDenied]);
 
   return (
-    <div className="flex min-h-dvh flex-col items-center justify-center gap-6 bg-[var(--admin-surface)] px-4 py-10">
+    <div className="flex min-h-dvh flex-col items-center justify-center gap-6 bg-[var(--color-green)] px-4 py-10">
       <Image
         {...BRAND_LOGO_IMAGE}
         alt="Sudatta's"
         className="h-12 w-auto max-w-full object-contain"
       />
-      <section className="w-full max-w-md rounded-2xl border border-[var(--color-line)] bg-[var(--color-surface)] p-9 text-center shadow-[var(--shadow-soft)]">
+      <section className="w-full max-w-md rounded-[var(--radius-panel)] border border-[var(--color-line)] bg-[var(--color-surface)] p-6 text-center sm:p-9 shadow-[var(--shadow-soft)]">
         <Kicker>Admin Access</Kicker>
         <SectionHeading size="default" className="mt-2">
           {accessDenied ? "Access denied" : "Sign in to continue"}
         </SectionHeading>
-        <p className="mt-3 text-[15px] leading-relaxed text-[var(--color-muted)]">
+        <p className="mt-3 text-sm leading-relaxed text-[var(--color-muted)]">
           {accessDenied
             ? "This account doesn't have admin access yet."
             : "Use your Google account to open the Sudatta's admin panel."}
@@ -85,7 +85,7 @@ export default function AdminLoginPage() {
   return (
     <Suspense
       fallback={
-        <div className="flex min-h-dvh items-center justify-center bg-[var(--admin-surface)]">
+        <div className="flex min-h-dvh items-center justify-center bg-[var(--color-green)]">
           <FormSkeleton label="Loading sign in" className="max-w-md px-6" />
         </div>
       }

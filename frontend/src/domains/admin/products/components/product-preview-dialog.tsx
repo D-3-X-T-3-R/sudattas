@@ -102,9 +102,9 @@ export function ProductPreviewDialog({
               <p className="text-lg font-medium text-[var(--color-ink)]"><AdminAmount paise={product.amountPaise} formatted={product.formatted} /></p>
             </div>
             {product.description ? (
-              <p className="text-[15px] text-[var(--color-muted)]">{product.description}</p>
+              <p className="text-sm text-[var(--color-muted)]">{product.description}</p>
             ) : null}
-            <div className="grid grid-cols-2 gap-x-4 gap-y-2.5 rounded-lg border border-[var(--color-line)] p-4 text-[15px]">
+            <div className="grid grid-cols-2 gap-x-4 gap-y-2.5 rounded-lg border border-[var(--color-line)] p-4 text-sm">
               <div>
                 <p className="text-sm text-[var(--color-muted)]">Category</p>
                 <p className="text-[var(--color-ink)]">{categoryNameById[product.categoryId ?? ""] ?? product.categoryId ?? "N/A"}</p>

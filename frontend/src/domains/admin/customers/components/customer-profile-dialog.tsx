@@ -140,7 +140,7 @@ function CustomerStatusConfirmation({
       onOpenChange={(open) => !open && !statusMutation.isPending && setStatusConfirmOpen(false)}
     >
       <DialogContent className="sm:max-w-md">
-        <p className="text-[15px] leading-relaxed text-[var(--color-ink)]">
+        <p className="text-sm leading-relaxed text-[var(--color-ink)]">
           {isDeactivated ? (
             <>
               Reactivate <strong>{customer.fullName ?? customer.username ?? customer.email}</strong>?
@@ -172,7 +172,7 @@ function CustomerStatusConfirmation({
             variant="outline"
             className={
               isDeactivated
-                ? "border-emerald-200 text-emerald-700 hover:bg-emerald-50"
+                ? "border-[var(--color-green)]/30 text-[var(--color-green)] hover:bg-[var(--color-green)]/10"
                 : "border-[var(--color-error)] text-[var(--color-error)] hover:bg-[var(--color-error)]/10"
             }
             onClick={() => statusMutation.mutate()}
@@ -209,7 +209,7 @@ function CustomerProfileDialogBody({
   } = profile;
 
   return (
-    <div className="space-y-4 text-[15px]">
+    <div className="space-y-4 text-sm">
       <div className="flex items-center gap-3 border-b border-[var(--color-line)] pb-4">
         <div className="flex h-14 w-14 items-center justify-center rounded-full bg-[var(--color-line)]/40">
           <User className="h-7 w-7 text-[var(--color-muted)]" />
@@ -222,7 +222,7 @@ function CustomerProfileDialogBody({
           <CustomerStatusBadge status={customer.userStatus} />
         </div>
       </div>
-      <div className="flex gap-4 rounded-xl bg-[var(--color-surface)] p-4">
+      <div className="flex gap-4 rounded-[var(--radius-panel)] bg-[var(--color-surface)] p-4">
         <div>
           <p className="text-sm text-[var(--color-muted)]">Orders</p>
           <p className="text-xl font-semibold text-[var(--color-ink)]">
@@ -346,7 +346,7 @@ function CustomerProfileDialogBody({
             variant="outline"
             className={
               isDeactivated
-                ? "border-emerald-200 text-emerald-700 hover:bg-emerald-50"
+                ? "border-[var(--color-green)]/30 text-[var(--color-green)] hover:bg-[var(--color-green)]/10"
                 : "border-[var(--color-error)] text-[var(--color-error)] hover:bg-[var(--color-error)]/10"
             }
             onClick={() => {

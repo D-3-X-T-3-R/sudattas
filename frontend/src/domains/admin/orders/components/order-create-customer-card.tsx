@@ -4,7 +4,6 @@ import { RowsSkeleton } from "@/components/ui/skeleton";
 
 import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { User } from "lucide-react";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -86,11 +85,11 @@ export function OrderCreateCustomerCard({
   });
 
   return (
-    <AdminTableCard title="Customer" icon={<User className="h-4 w-4 text-[var(--color-green)]" />}>
+    <AdminTableCard title="Customer">
       {selectedCustomer ? (
         <div className="flex items-center justify-between gap-3 rounded-lg border border-[var(--color-line)] bg-[var(--color-surface-soft)] p-3">
           <div>
-            <p className="text-[15px] font-medium text-[var(--color-ink)]">
+            <p className="text-sm font-medium text-[var(--color-ink)]">
               {selectedCustomer.fullName || selectedCustomer.username}
             </p>
             <p className="text-sm text-[var(--color-muted)]">{selectedCustomer.email}</p>
@@ -128,7 +127,7 @@ export function OrderCreateCustomerCard({
                       <button
                         type="button"
                         onClick={() => setSelectedCustomer(c)}
-                        className="w-full px-2.5 py-2 text-left text-[15px] hover:bg-[var(--color-surface-soft)]"
+                        className="w-full px-2.5 py-2 text-left text-sm hover:bg-[var(--color-surface-soft)]"
                       >
                         <span className="font-medium text-[var(--color-ink)]">
                           {c.fullName || c.username}

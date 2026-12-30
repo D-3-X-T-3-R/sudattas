@@ -13,7 +13,7 @@ it("confirms a new product's photo order after a touch drag", async () => {
       { type: "new", file: second, previewUrl: "blob:second" },
     ]);
     return <ProductImagesDialogs
-      imageDialogOpen setImageDialogOpen={() => {}}
+      imageDialogOpen setImageDialogOpen={() => {}} onCancelReview={() => {}}
       reorderImagesOpen={false} setReorderImagesOpen={() => {}}
       existingProductImages={[]} imagePreviews={["blob:first", "blob:second"]} imageFiles={[first, second]}
       reviewImagesList={reviewImagesList} setReviewImagesList={setReviewImagesList}

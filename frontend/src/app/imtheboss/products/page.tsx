@@ -1,6 +1,6 @@
 "use client";
 import { encodeOccasions, occasionValues, productOccasions } from "@/lib/product-occasions";
-import { generateProductCode, previewProductSku, productCodeFromSku, MAX_PRODUCT_CODE_LENGTH } from "@/lib/product-sku";
+import { generateProductCode, previewProductSku, productCodeFromSku, MAX_PRODUCT_CODE_LENGTH, MAX_SKU_COST_PAISE } from "@/lib/product-sku";
 /* eslint-disable max-lines */
 /* eslint-disable max-lines-per-function */
 
@@ -83,12 +83,13 @@ import { ProductMoodsSection } from "@/domains/admin/products/components/product
 import { ProductImagesSection } from "@/domains/admin/products/components/product-images-section";
 import { ProductTaxonomySelect } from "@/domains/admin/products/components/product-taxonomy-select";
 import { ProductFormPreview } from "@/domains/admin/products/components/product-form-preview";
+import { adminCardTitleClass } from "@/components/admin/admin-cards";
 import { AdminPageShell } from "@/components/admin/admin-page-shell";
 import { cn } from "@/lib/utils";
 import { useToast } from "@/components/ui/toast";
 import { Spinner } from "@/components/ui/loading";
-import { AdminTabButton, AdminTabStrip } from "@/components/admin/admin-tab-strip";
-import { CheckCircle2, Pencil, Package, Plus, RefreshCw } from "lucide-react";
+import { ProductFormTabs } from "@/domains/admin/products/components/product-form-tabs";
+import { Plus, RefreshCw, ArrowLeft } from "lucide-react";
 import {
   MAX_MONEY_PAISE,
   formatInrDisplay,
@@ -99,6 +100,7 @@ import {
 import { toRouteFailureUi } from "@/lib/route-state";
 import { NativeSelect } from "@/components/ui/native-select";
 import { Textarea } from "@/components/ui/textarea";
+import { SwitchRow } from "@/components/ui/switch";
 
 type ProductFormState = {
   name: string;
@@ -408,6 +410,7 @@ export default function AdminProductsPage() {
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
   const [activeSection, setActiveSection] = useState<FormSection>("photos");
+  const lastStepOpenedAt = useRef(-Infinity);
   const productFormRef = useRef<HTMLFormElement>(null);
   const [focusRequest, setFocusRequest] = useState<{ selector: string } | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Partial<Record<keyof ProductFormState, string>>>({});
@@ -479,6 +482,8 @@ export default function AdminProductsPage() {
   /** Key set when loading product for edit so image URLs get a fresh cache-buster and browser refetches. */
   const [productImagesLoadKey, setProductImagesLoadKey] = useState<string>("");
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  /** Photos kept so far, restored if the review of newly picked ones is cancelled. */
+  const filesBeforePick = useRef<File[]>([]);
 
   // Load draft from sessionStorage on first mount (product fields only; variants/moods not persisted)
   useEffect(() => {
@@ -957,43 +962,96 @@ export default function AdminProductsPage() {
     setMessage("");
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (isRegeneratingCode) return;
+  /** Checks the given steps in order and opens the first one with a problem. */
+  const validateSections = (ids: FormSection[]): boolean => {
     setError("");
     setMessage("");
     setImageError("");
     setImageMessage("");
-    setFieldErrors({});
-
-    if (!editingProductId && imageFiles.length === 0) {
-      revealField("photos", "[data-product-photo-picker]");
-      setImageError("At least one product image is required.");
-      return;
-    }
+    const sections = PRODUCT_FORM_SECTIONS.filter((section) => ids.includes(section.id));
+    const fields = sections.flatMap((section) => section.fields);
+    const problems: Partial<Record<keyof ProductFormState, string>> = {};
     const parsed = adminProductFormSchema.safeParse(form);
     if (!parsed.success) {
-      const flat = parsed.error.flatten().fieldErrors;
-      const nextFieldErrors: Partial<Record<keyof ProductFormState, string>> = {};
-      for (const [key, messages] of Object.entries(flat)) {
-        const msg = messages?.[0];
-        if (!msg) continue;
-        const field = key as keyof ProductFormState;
-        nextFieldErrors[field] = msg;
+      const flat = parsed.error.flatten().fieldErrors as Partial<Record<keyof ProductFormState, string[]>>;
+      for (const field of fields) {
+        const message = flat[field]?.[0];
+        if (message) problems[field] = message;
       }
-      setFieldErrors(nextFieldErrors);
-      for (const section of PRODUCT_FORM_SECTIONS) {
-        const field = section.fields.find((key) => nextFieldErrors[key]);
-        if (field) {
-          const target = productFieldTarget(field)!;
-          revealField(target.section, target.selector);
-          break;
-        }
-        const stockError = section.id === "stock" ? variantProblem(variants) : null;
-        if (stockError) { setError(stockError.message); revealField("stock", stockError.selector); break; }
+    }
+    if (ids.includes("basics")) {
+      const pricePaise = rupeesInputToPaise(form.priceRupees || "0");
+      if (pricePaise <= 0) problems.priceRupees ??= "Price must be greater than 0.";
+      if (pricePaise > MAX_MONEY_PAISE) problems.priceRupees ??= "Price exceeds supported maximum.";
+      // The schema only reaches this rule once every other step is valid.
+      if (!form.sku && rupeesInputToPaise(form.costPriceRupees || "0") > MAX_SKU_COST_PAISE) {
+        problems.costPriceRupees ??= "A four-digit SKU cost code supports a cost price up to ₹99,990";
       }
+      if (!categories.some((category) => category.categoryId === form.categoryId)) {
+        problems.categoryId ??= "Please select an available category.";
+      }
+    }
+    setFieldErrors((prev) => ({
+      ...Object.fromEntries(Object.entries(prev).filter(([field]) => !(fields as string[]).includes(field))),
+      ...problems,
+    }));
+
+    for (const section of sections) {
+      if (section.id === "photos" && totalPhotos === 0 && (!editingProductId || initialExistingImageIdsWhenEdit.length > 0)) {
+        revealField("photos", "[data-product-photo-picker]");
+        setImageError("At least one product image is required.");
+        return false;
+      }
+      const field = section.fields.find((key) => problems[key]);
+      if (field) {
+        const target = productFieldTarget(field)!;
+        revealField(target.section, target.selector);
+        return false;
+      }
+      const stockError = section.id === "stock" ? variantProblem(variants) ?? unavailableVariantProblem() : null;
+      if (stockError) {
+        setError(stockError.message);
+        revealField("stock", stockError.selector);
+        return false;
+      }
+    }
+    return true;
+  };
+
+  const unavailableVariantProblem = () => {
+    const size = variants.findIndex((variant) => !sizes.some((option) => option.sizeId === variant.sizeId)
+      && !(editingProductId && variant.variantId && variant.sizeId === "0"));
+    if (size >= 0) return { message: "Select an available size for this variant.", selector: `[aria-label="Variant ${size + 1} size"]` };
+    const color = variants.findIndex((variant) => variant.colorId && !colors.some((option) => option.colorId === variant.colorId));
+    if (color >= 0) return { message: "Select an available color for this variant.", selector: `[aria-label="Variant ${color + 1} color"]` };
+    return null;
+  };
+
+  const stepIndex = PRODUCT_FORM_SECTIONS.findIndex((section) => section.id === activeSection);
+  const hasNextStep = !editingProductId && stepIndex < PRODUCT_FORM_SECTIONS.length - 1;
+
+  const goToStep = (index: number) => {
+    const { id } = PRODUCT_FORM_SECTIONS[index];
+    if (index === PRODUCT_FORM_SECTIONS.length - 1) lastStepOpenedAt.current = performance.now();
+    setActiveSection(id);
+    requestAnimationFrame(() => {
+      const formElement = productFormRef.current;
+      formElement?.scrollIntoView?.({ block: "start" });
+      formElement?.querySelector<HTMLElement>(`[role="tab"][data-tab-id="${id}"]`)?.focus({ preventScroll: true });
+    });
+  };
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (isRegeneratingCode) return;
+    // While adding, the button (and Enter) moves through the steps until the last one.
+    if (hasNextStep) {
+      if (validateSections([activeSection])) goToStep(stepIndex + 1);
       return;
     }
+    // "Next" becomes "Add product" in the same spot, so ignore the second tap of a double tap.
+    if (!editingProductId && performance.now() - lastStepOpenedAt.current < 500) return;
+    if (!validateSections(PRODUCT_FORM_SECTIONS.map((section) => section.id))) return;
     const {
       name,
       description,
@@ -1010,43 +1068,9 @@ export default function AdminProductsPage() {
       productStatusId,
       metaTitle,
       metaDescription,
-    } = parsed.data;
+    } = adminProductFormSchema.parse(form);
     const pricePaise = rupeesInputToPaise(priceRupees || "0");
     const costPricePaise = rupeesInputToPaise(costPriceRupees);
-    if (!categories.some((category) => category.categoryId === categoryId)) {
-      setFieldErrors({ categoryId: "Please select an available category." });
-      revealField("basics", '[name="categoryId"]');
-      return;
-    }
-    if (pricePaise <= 0) {
-      revealField("basics", '[name="priceRupees"]');
-      setError("Price must be greater than 0.");
-      return;
-    }
-    if (pricePaise > MAX_MONEY_PAISE) {
-      revealField("basics", '[name="priceRupees"]');
-      setError("Price exceeds supported maximum.");
-      return;
-    }
-    const stockError = variantProblem(variants);
-    if (stockError) {
-      setError(stockError.message);
-      revealField("stock", stockError.selector);
-      return;
-    }
-    const unavailableSize = variants.findIndex((variant) => !sizes.some((size) => size.sizeId === variant.sizeId)
-      && !(editingProductId && variant.variantId && variant.sizeId === "0"));
-    if (unavailableSize >= 0) {
-      setError("Select an available size for this variant.");
-      revealField("stock", `[aria-label="Variant ${unavailableSize + 1} size"]`);
-      return;
-    }
-    const unavailableColor = variants.findIndex((variant) => variant.colorId && !colors.some((color) => color.colorId === variant.colorId));
-    if (unavailableColor >= 0) {
-      setError("Select an available color for this variant.");
-      revealField("stock", `[aria-label="Variant ${unavailableColor + 1} color"]`);
-      return;
-    }
     if (editingProductId) {
       updateProductMutation.mutate({
         productId: editingProductId,
@@ -1139,20 +1163,16 @@ export default function AdminProductsPage() {
     };
   }, []);
 
-  // When Review images is open, show all photos (preserve confirmed order when set)
+  // When Review images is open, show every photo: the confirmed ones in order, then the new picks
   useEffect(() => {
     if (!imageDialogOpen) return;
-    if (orderedProductImages != null && orderedProductImages.length > 0) {
-      setReviewImagesList(orderedProductImages);
-    } else {
-      const existing = existingProductImages.map((image) => ({ type: "existing" as const, image }));
-      const newItems = imagePreviews.map((url, i) => ({
-        type: "new" as const,
-        file: imageFiles[i],
-        previewUrl: url,
-      }));
-      setReviewImagesList([...existing, ...newItems]);
-    }
+    const kept: AdminReorderableImage[] = orderedProductImages
+      ?? existingProductImages.map((image) => ({ type: "existing" as const, image }));
+    const placed = new Set(kept.map((item) => item.type === "new" ? item.file : null));
+    const added = imagePreviews
+      .map((previewUrl, i) => ({ type: "new" as const, file: imageFiles[i], previewUrl }))
+      .filter(({ file }) => file && !placed.has(file));
+    setReviewImagesList([...kept, ...added]);
   }, [imageDialogOpen, existingProductImages, imagePreviews, imageFiles, orderedProductImages]);
 
   const categoriesErrorUi =
@@ -1318,76 +1338,58 @@ export default function AdminProductsPage() {
   const totalPhotos = existingProductImages.length + imageFiles.length;
   const completion = productSectionCompletion(form, variants, totalPhotos, selectedMoodIds.length);
 
+  const startNewProduct = () => {
+    setActiveTab("add");
+    setEditingProductId(null);
+    // Full reset — this button is reachable mid-edit too (not just from the products
+    // list), and previously only cleared a few auxiliary flags, leaving whatever
+    // product's fields/images/variants/moods were currently loaded still on screen.
+    setForm((prev) => ({
+      ...prev,
+      name: "",
+      description: "",
+      priceRupees: "",
+      costPriceRupees: "",
+      stockQuantity: "0",
+      sku: "",
+      productCode: "",
+      slug: "",
+      fabric: "",
+      weave: "",
+      occasion: "",
+      hasBlousePiece: true,
+      careInstructions: "",
+      productStatusId: "2",
+      metaTitle: "",
+      metaDescription: "",
+    }));
+    setVariants([]);
+    setSelectedMoodIds([]);
+    setImageFiles([]);
+    setExistingProductImages([]);
+    setOrderedProductImages(null);
+    setInitialExistingImageIdsWhenEdit([]);
+    setInitialVariantIdsWhenEdit([]);
+    setImageError("");
+    setImageMessage("");
+    setFieldErrors({});
+    setActiveSection("photos");
+    setSlugTouched(false);
+    setMetaTitleTouched(false);
+    setMetaDescriptionTouched(false);
+    if (typeof window !== "undefined") {
+      window.sessionStorage.removeItem(DRAFT_KEY);
+    }
+  };
+
   return (
     <AdminPageShell
-      action={
-        activeTab === "view" ? (
-          <span className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border border-[var(--color-line)] bg-[var(--color-surface-soft)] px-3 py-2 text-xs font-semibold text-[var(--color-ink)] sm:gap-2 sm:px-4 sm:text-sm">
-            <Package className="h-4 w-4" />
-            <AdminNumber value={products.length} pending={productsLoading} /> products
-          </span>
-        ) : null
-      }
+      action={activeTab === "view" ? (
+        <Button type="button" onClick={startNewProduct}><Plus />Add product</Button>
+      ) : (
+        <Button type="button" variant="outline" onClick={() => setActiveTab("view")}><ArrowLeft />View products</Button>
+      )}
     >
-      <AdminTabStrip activeId={activeTab} role="group" aria-label="Product views">
-        <AdminTabButton
-          tabId="view"
-          active={activeTab === "view"}
-          onClick={() => setActiveTab("view")}
-        >
-          View products
-        </AdminTabButton>
-        <AdminTabButton
-          tabId="add"
-          active={activeTab === "add"}
-          onClick={() => {
-            setActiveTab("add");
-            setEditingProductId(null);
-            // Full reset — this button is reachable mid-edit too (not just from the products
-            // list), and previously only cleared a few auxiliary flags, leaving whatever
-            // product's fields/images/variants/moods were currently loaded still on screen.
-            setForm((prev) => ({
-              ...prev,
-              name: "",
-              description: "",
-              priceRupees: "",
-              costPriceRupees: "",
-              stockQuantity: "0",
-              sku: "",
-              productCode: "",
-              slug: "",
-              fabric: "",
-              weave: "",
-              occasion: "",
-              hasBlousePiece: true,
-              careInstructions: "",
-              productStatusId: "2",
-              metaTitle: "",
-              metaDescription: "",
-            }));
-            setVariants([]);
-            setSelectedMoodIds([]);
-            setImageFiles([]);
-            setExistingProductImages([]);
-            setOrderedProductImages(null);
-            setInitialExistingImageIdsWhenEdit([]);
-            setInitialVariantIdsWhenEdit([]);
-            setImageError("");
-            setImageMessage("");
-            setFieldErrors({});
-            setActiveSection("photos");
-            setSlugTouched(false);
-            setMetaTitleTouched(false);
-            setMetaDescriptionTouched(false);
-            if (typeof window !== "undefined") {
-              window.sessionStorage.removeItem(DRAFT_KEY);
-            }
-          }}
-        >
-          Add product
-        </AdminTabButton>
-      </AdminTabStrip>
-
       {activeTab === "view" && (
         <>
           <ProductsFiltersCard
@@ -1507,19 +1509,14 @@ export default function AdminProductsPage() {
       )}
 
       {activeTab === "add" && (
-        <Card className="mt-6 rounded-2xl border-[var(--color-line)] bg-[var(--admin-surface-muted)] shadow-[var(--admin-card-shadow)]">
-          <CardTitle className="flex items-center gap-2.5 text-sm font-semibold normal-case tracking-normal text-[var(--color-ink)] md:text-[15px]">
-            {editingProductId ? (
-              <Pencil className="h-4 w-4 text-emerald-600" />
-            ) : (
-              <Plus className="h-4 w-4 text-emerald-600" />
-            )}
+        <Card className="p-4 md:p-6">
+          <CardTitle className={adminCardTitleClass}>
             {editingProductId ? "Edit product" : "Add new product"}
           </CardTitle>
-          <CardContent className="mt-6 relative">
+          <CardContent className="relative mt-4">
             {isUpdateReflecting && (
               <div
-                className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-3 rounded-xl bg-[var(--color-ivory)]/95"
+                className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-3 rounded-[var(--radius-panel)] bg-[var(--color-ivory)]/95"
                 aria-live="polite"
                 aria-busy="true"
               >
@@ -1555,46 +1552,29 @@ export default function AdminProductsPage() {
             )}
             {message && (
               <div
-                className="mb-4 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-600"
+                className="mb-4 rounded-lg border border-[var(--color-green)]/30 bg-[var(--color-green)]/10 px-3 py-2 text-sm text-[var(--color-green)]"
                 role="status"
               >
                 {message}
               </div>
             )}
-    <form ref={productFormRef} noValidate onSubmit={handleSubmit}>
+            <form ref={productFormRef} noValidate onSubmit={handleSubmit}>
               <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_320px] lg:items-start lg:gap-8">
                 <div className="min-w-0 space-y-4">
-                  <AdminTabStrip
-                    activeId={activeSection}
-                    role="tablist"
-                    aria-label="Product form sections"
-                  >
-                    {PRODUCT_FORM_SECTIONS.map((s) => {
-                      const isActive = activeSection === s.id;
-                      const hasError = s.fields.some((f) => Boolean(fieldErrors[f])) || (s.id === "photos" && !!imageError)
-                        || (s.id === "stock" && !!error && !!variantProblem(variants));
-                      const isComplete = completion[s.id] && !hasError;
-                      return (
-                        <AdminTabButton
-                          key={s.id}
-                          role="tab"
-                          aria-label={`${s.label}${isComplete ? " complete" : ""}`}
-                          active={isActive}
-                          tabId={s.id}
-                          onClick={() => setActiveSection(s.id)}
-                          className={cn("flex items-center gap-1.5", hasError && !isActive && "text-[var(--color-error)]")}
-                        >
-                          {s.label}
-                          {isComplete && <><CheckCircle2 className={cn("h-4 w-4", isActive ? "text-white" : "text-emerald-600")} aria-hidden="true" /><span className="sr-only">complete</span></>}
-                          {hasError ? <span className="h-1.5 w-1.5 rounded-full bg-[var(--color-error)]" aria-hidden="true" /> : null}
-                        </AdminTabButton>
-                      );
-                    })}
-                  </AdminTabStrip>
+                  <ProductFormTabs
+                    active={activeSection}
+                    onSelect={setActiveSection}
+                    isComplete={(id) => completion[id]}
+                    hasError={(id) =>
+                      PRODUCT_FORM_SECTIONS.some((s) => s.id === id && s.fields.some((f) => Boolean(fieldErrors[f])))
+                      || (id === "photos" && !!imageError)
+                      || (id === "stock" && !!error && !!variantProblem(variants))
+                    }
+                  />
 
               <div data-product-section="basics" className={cn(activeSection === "basics" ? "block space-y-4" : "hidden")}>
               <div>
-                <label htmlFor="admin-product-name" className="mb-1.5 block text-[15px] font-medium text-[var(--color-ink)]">
+                <label htmlFor="admin-product-name" className="mb-1.5 block text-sm font-medium text-[var(--color-ink)]">
                   Name *
                 </label>
                 <Input
@@ -1616,7 +1596,7 @@ export default function AdminProductsPage() {
                 ) : null}
               </div>
               <div>
-                <label htmlFor="admin-product-description" className="mb-1.5 block text-[15px] font-medium text-[var(--color-ink)]">
+                <label htmlFor="admin-product-description" className="mb-1.5 block text-sm font-medium text-[var(--color-ink)]">
                   Description
                 </label>
                 <Textarea
@@ -1633,7 +1613,7 @@ export default function AdminProductsPage() {
               </div>
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <label htmlFor="admin-product-price" className="mb-1.5 block text-[15px] font-medium text-[var(--color-ink)]">
+                  <label htmlFor="admin-product-price" className="mb-1.5 block text-sm font-medium text-[var(--color-ink)]">
                     Price (₹) *
                   </label>
                   <Input
@@ -1654,7 +1634,7 @@ export default function AdminProductsPage() {
                   ) : null}
                 </div>
                 <div>
-                  <label htmlFor="admin-product-cost-price" className="mb-1.5 block text-[15px] font-medium text-[var(--color-ink)]">
+                  <label htmlFor="admin-product-cost-price" className="mb-1.5 block text-sm font-medium text-[var(--color-ink)]">
                     Cost price (₹) *
                   </label>
                   <Input id="admin-product-cost-price" type="text" inputMode="decimal" name="costPriceRupees"
@@ -1667,7 +1647,7 @@ export default function AdminProductsPage() {
                 </div>
               </div>
               <div>
-                <label htmlFor="admin-product-category" className="mb-1.5 block text-[15px] font-medium text-[var(--color-ink)]">
+                <label htmlFor="admin-product-category" className="mb-1.5 block text-sm font-medium text-[var(--color-ink)]">
                   Category *
                 </label>
                 <NativeSelect
@@ -1703,7 +1683,7 @@ export default function AdminProductsPage() {
                 <div>
                   <>
                     <div className="mb-1.5 flex items-center justify-between gap-2">
-                    <label htmlFor="admin-product-code" className="block text-[15px] font-medium text-[var(--color-ink)]">Product code {!editingProductId && <span aria-hidden="true">*</span>}</label>
+                    <label htmlFor="admin-product-code" className="block text-sm font-medium text-[var(--color-ink)]">Product code {!editingProductId && <span aria-hidden="true">*</span>}</label>
                     {editingProductId && <Button type="button" variant="ghost" size="icon" aria-label="Regenerate product code" title="Regenerate product code" disabled={isRegeneratingCode || !form.name.trim() || updateProductMutation.isPending} onClick={regenerateIdentifiers}>
                       <RefreshCw aria-hidden="true" className={cn("h-4 w-4", isRegeneratingCode && "animate-spin")} />
                     </Button>}
@@ -1719,7 +1699,7 @@ export default function AdminProductsPage() {
                     {codeGenerationError && <p data-error="true" className="mt-1.5 text-sm text-[var(--color-error)]" role="alert">{codeGenerationError}</p>}
                   </>
                   <div className="mb-1.5 mt-3 flex items-center justify-between gap-2">
-                  <label htmlFor="admin-product-sku" className="block text-[15px] font-medium text-[var(--color-ink)]">{form.sku ? "SKU" : "Generated SKU"}</label>
+                  <label htmlFor="admin-product-sku" className="block text-sm font-medium text-[var(--color-ink)]">{form.sku ? "SKU" : "Generated SKU"}</label>
                   {editingProductId && <Button type="button" variant="ghost" size="icon" aria-label="Regenerate SKU" title="Regenerate SKU using the current product code, category and cost" disabled={isRegeneratingCode || updateProductMutation.isPending || !previewProductSku(form.categoryId, form.costPriceRupees, form.productCode)} onClick={() => setHasRefreshedSku(true)}>
                     <RefreshCw aria-hidden="true" className="h-4 w-4" />
                   </Button>}
@@ -1730,7 +1710,7 @@ export default function AdminProductsPage() {
                   <p className="mt-1.5 text-xs text-[var(--color-muted)]">{form.sku && !shouldRegenerateSku ? "Refresh to rebuild using the current product code, category and cost. Product code stays unchanged." : "Cost code rounds up to the next ten rupees. The exact cost is kept separately."}</p>
                 </div>
                 <div>
-                  <label htmlFor="admin-product-slug" className="mb-1.5 block text-[15px] font-medium text-[var(--color-ink)]">Slug</label>
+                  <label htmlFor="admin-product-slug" className="mb-1.5 block text-sm font-medium text-[var(--color-ink)]">Slug</label>
                   <Input
                     id="admin-product-slug"
                     type="text"
@@ -1780,21 +1760,15 @@ export default function AdminProductsPage() {
                   }}
                 />
               </div>
-              {isSareeCategory(categories.find((category) => category.categoryId === form.categoryId)?.name) && <div className="mt-4 flex items-center gap-2">
-                <input
-                  type="checkbox"
-                  id="hasBlousePiece"
-                  name="hasBlousePiece"
-                  checked={form.hasBlousePiece}
-                  onChange={handleChange}
-                  className="h-4 w-4 rounded border-[var(--color-line)]"
-                />
-                <label htmlFor="hasBlousePiece" className="text-sm font-medium text-[var(--color-ink)]">
-                  Has blouse piece
-                </label>
-              </div>}
+              {isSareeCategory(categories.find((category) => category.categoryId === form.categoryId)?.name) && <SwitchRow
+                className="mt-4"
+                label="Comes with a blouse piece"
+                name="hasBlousePiece"
+                checked={form.hasBlousePiece}
+                onChange={handleChange}
+              />}
               <div className="mt-4">
-                <label htmlFor="admin-product-care-instructions" className="mb-1.5 block text-[15px] font-medium text-[var(--color-ink)]">Care instructions <span aria-hidden="true">*</span></label>
+                <label htmlFor="admin-product-care-instructions" className="mb-1.5 block text-sm font-medium text-[var(--color-ink)]">Care instructions <span aria-hidden="true">*</span></label>
                 <NativeSelect
                   id="admin-product-care-instructions"
                   name="careInstructions"
@@ -1815,7 +1789,7 @@ export default function AdminProductsPage() {
                 )}
               </div>
               <div className="mt-4">
-                <label htmlFor="admin-product-status" className="mb-1.5 block text-[15px] font-medium text-[var(--color-ink)]">Product status</label>
+                <label htmlFor="admin-product-status" className="mb-1.5 block text-sm font-medium text-[var(--color-ink)]">Product status</label>
                 <NativeSelect
                   id="admin-product-status"
                   name="productStatusId"
@@ -1830,7 +1804,7 @@ export default function AdminProductsPage() {
                 </NativeSelect>
               </div>
               <div className="mt-4">
-                <label htmlFor="admin-product-meta-title" className="mb-1.5 block text-[15px] font-medium text-[var(--color-ink)]">SEO title</label>
+                <label htmlFor="admin-product-meta-title" className="mb-1.5 block text-sm font-medium text-[var(--color-ink)]">SEO title</label>
                 <Input
                   id="admin-product-meta-title"
                   type="text"
@@ -1851,7 +1825,7 @@ export default function AdminProductsPage() {
                 )}
               </div>
               <div className="mt-4">
-                <label htmlFor="admin-product-meta-description" className="mb-1.5 block text-[15px] font-medium text-[var(--color-ink)]">SEO description</label>
+                <label htmlFor="admin-product-meta-description" className="mb-1.5 block text-sm font-medium text-[var(--color-ink)]">SEO description</label>
                 <Textarea
                   id="admin-product-meta-description"
                   name="metaDescription"
@@ -1942,7 +1916,10 @@ export default function AdminProductsPage() {
                 setImageFiles={setImageFiles}
                 setImageError={setImageError}
                 setImageMessage={setImageMessage}
-                setImageDialogOpen={setImageDialogOpen}
+                setImageDialogOpen={(open) => {
+                  filesBeforePick.current = imageFiles;
+                  setImageDialogOpen(open);
+                }}
                 editingProductId={editingProductId}
                 orderedProductImages={orderedProductImages}
                 existingProductImages={existingProductImages}
@@ -1961,8 +1938,10 @@ export default function AdminProductsPage() {
               </div>
                 </div>
 
-                <div className="mt-6 lg:mt-0 lg:sticky lg:top-24">
+                {/* On phones, adding a product shows the preview only as a final look on the last step. */}
+                <div data-product-preview className={cn("mt-6 lg:mt-0 lg:sticky lg:top-8", hasNextStep && "max-lg:hidden")}>
                   <ProductFormPreview
+                    mobileMode={editingProductId ? "collapsed" : "open"}
                     name={form.name}
                     priceRupees={form.priceRupees}
                     categoryName={categoryNameById[form.categoryId] ?? ""}
@@ -1976,7 +1955,12 @@ export default function AdminProductsPage() {
                 </div>
               </div>
 
-              <div className="sticky bottom-4 z-10 mt-6 flex min-w-0 flex-wrap items-center gap-2 rounded-xl border border-[var(--color-line)] bg-white/95 p-3 shadow-[0_8px_24px_rgba(45,42,38,0.12)] backdrop-blur [&>button]:h-auto [&>button]:min-h-11 [&>button]:min-w-0 [&>button]:flex-1 [&>button]:whitespace-normal sm:[&>button]:flex-none">
+              <div className="sticky bottom-[calc(var(--admin-dock)_+_0.75rem)] z-10 mt-6 flex min-w-0 flex-wrap items-center gap-2 rounded-[var(--radius-panel)] border border-[var(--color-line)] bg-white/95 p-3 shadow-[var(--shadow-soft)] backdrop-blur [&>button]:h-auto [&>button]:min-h-11 [&>button]:min-w-0 [&>button]:flex-1 [&>button]:whitespace-normal sm:[&>button]:flex-none">
+                {!editingProductId && stepIndex > 0 && (
+                  <Button type="button" variant="outline" disabled={createProductMutation.isPending} onClick={() => goToStep(stepIndex - 1)}>
+                    Back
+                  </Button>
+                )}
                 <Button
                   type="submit"
                   disabled={createProductMutation.isPending || updateProductMutation.isPending || isUpdateReflecting || isRegeneratingCode}
@@ -1987,7 +1971,7 @@ export default function AdminProductsPage() {
                       : "Update"
                     : createProductMutation.isPending
                       ? "Creating…"
-                      : "Add product"}
+                      : hasNextStep ? "Next" : "Add product"}
                 </Button>
                 {editingProductId && (
                   <Button
@@ -2041,6 +2025,10 @@ export default function AdminProductsPage() {
       <ProductImagesDialogs
         imageDialogOpen={imageDialogOpen}
         setImageDialogOpen={setImageDialogOpen}
+        onCancelReview={() => {
+          setImageDialogOpen(false);
+          setImageFiles(filesBeforePick.current);
+        }}
         reorderImagesOpen={reorderImagesOpen}
         setReorderImagesOpen={setReorderImagesOpen}
         existingProductImages={existingProductImages}

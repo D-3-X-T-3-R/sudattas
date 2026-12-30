@@ -4,8 +4,8 @@ import { cn } from "@/lib/utils";
 
 export function adminTabClassName(active: boolean, className?: string) {
   return cn(
-    "relative rounded-lg px-4 py-2.5 text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-focus)]",
-    active ? "text-white" : "text-[var(--color-muted)] hover:text-[var(--color-ink)]",
+    "relative inline-flex min-h-11 shrink-0 items-center justify-center whitespace-nowrap rounded-full px-4 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-focus)]",
+    active ? "text-[var(--color-green)]" : "text-[var(--color-muted)] hover:text-[var(--color-green)]",
     className
   );
 }
@@ -24,11 +24,11 @@ export function AdminTabStrip({
     <div
       {...props}
       className={cn(
-        "relative flex w-fit max-w-full flex-wrap gap-2 rounded-xl border border-[var(--color-line)] bg-[var(--color-surface)] p-1.5 shadow-[var(--shadow-subtle)]",
+        "admin-tab-strip relative flex w-fit max-w-full overflow-x-auto rounded-full border border-[var(--color-line)] bg-[var(--color-surface)] p-1",
         className
       )}
     >
-      <SlidingTabIndicator activeId={activeId} getPreviousId={getPreviousId} className="rounded-lg bg-[var(--color-green)]" />
+      <SlidingTabIndicator activeId={activeId} getPreviousId={getPreviousId} className="rounded-full bg-[var(--color-green)]/10" />
       {children}
     </div>
   );

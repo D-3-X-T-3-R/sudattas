@@ -4,7 +4,6 @@ import { RowsSkeleton } from "@/components/ui/skeleton";
 
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
-import { Truck } from "lucide-react";
 import { AdminPageShell } from "@/components/admin/admin-page-shell";
 import { AdminTableCard } from "@/components/admin/admin-cards";
 import { StatusBadge } from "@/components/admin/status-badge";
@@ -51,7 +50,7 @@ export default function AdminShipmentsPage() {
 
   return (
     <AdminPageShell>
-      <AdminTableCard title="Shipments" icon={<Truck className="h-4 w-4 text-[var(--color-green)]" />}>
+      <AdminTableCard title="Shipments" titleHidden>
         {isLoading ? (
           <RowsSkeleton label="Loading shipments" />
         ) : null}
@@ -66,7 +65,7 @@ export default function AdminShipmentsPage() {
 
         {!isLoading && !isError && shipments.length > 0 ? (
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[720px] border-collapse text-[15px]">
+            <table className="admin-table w-full border-collapse text-sm md:min-w-[720px]">
               <caption className="sr-only">Shipments across recent orders</caption>
               <thead>
                 <tr className="border-b border-[var(--color-line)] text-left text-sm text-[var(--color-muted)]">
@@ -81,21 +80,21 @@ export default function AdminShipmentsPage() {
               <tbody>
                 {shipments.map((s) => (
                   <tr key={s.shipmentId} className="border-b border-[var(--color-line)] last:border-0">
-                    <td className="py-3 pr-4">
+                    <td data-label="Order" className="py-3 pr-4">
                       <Link
                         href={`/imtheboss/orders/${s.orderId}`}
-                        className="font-medium text-[var(--color-green)] hover:underline"
+                        className="inline-flex min-h-11 items-center font-medium text-[var(--color-green)] hover:underline md:-my-2"
                       >
                         #{s.orderId}
                       </Link>
                     </td>
-                    <td className="py-3 pr-4 text-[var(--color-muted)]">{s.customerUserId}</td>
-                    <td className="py-3 pr-4 text-[var(--color-ink)]">{s.awbCode || "N/A"}</td>
-                    <td className="py-3 pr-4 text-[var(--color-ink)]">{s.carrier || "N/A"}</td>
-                    <td className="py-3 pr-4">
+                    <td data-label="Customer" className="py-3 pr-4 text-[var(--color-muted)]">{s.customerUserId}</td>
+                    <td data-label="AWB" className="py-3 pr-4 text-[var(--color-ink)]">{s.awbCode || "N/A"}</td>
+                    <td data-label="Carrier" className="py-3 pr-4 text-[var(--color-ink)]">{s.carrier || "N/A"}</td>
+                    <td data-label="Status" className="py-3 pr-4">
                       <StatusBadge label={s.customerTrackingStatus || s.status} />
                     </td>
-                    <td className="py-3 text-[var(--color-muted)]">{formatOrderDate(s.createdAt)}</td>
+                    <td data-label="Created" className="py-3 text-[var(--color-muted)]">{formatOrderDate(s.createdAt)}</td>
                   </tr>
                 ))}
               </tbody>

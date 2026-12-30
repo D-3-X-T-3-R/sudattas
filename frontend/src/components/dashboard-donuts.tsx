@@ -161,7 +161,7 @@ function DonutLegend({ slices, total }: { slices: Slice[]; total: number }) {
       {slices.map((s) => {
         const pct = total > 0 ? Math.round((s.value / total) * 100) : 0;
         return (
-          <li key={s.id} className="flex items-center justify-between gap-3 text-[15px]">
+          <li key={s.id} className="flex items-center justify-between gap-3 text-sm">
             <span className="flex min-w-0 items-center gap-2.5">
               <span
                 className="h-2.5 w-2.5 shrink-0 rounded-full"
@@ -184,9 +184,9 @@ export function DonutCard({ title, subtitle, slices, isLoading = false }: { titl
   const total = useMemo(() => slices.reduce((s, d) => s + d.value, 0), [slices]);
 
   return (
-    <Card className="overflow-hidden rounded-2xl border-[var(--color-line)] bg-white shadow-[var(--admin-card-shadow)]">
-      <div className="p-5 pb-0">
-        <p className="text-[15px] font-semibold text-[var(--color-ink)]">{title}</p>
+    <Card className="overflow-hidden p-4 md:p-5">
+      <div>
+        <h3 className="text-sm font-semibold text-[var(--color-ink)]">{title}</h3>
         <p className="mt-0.5 text-sm text-[var(--color-muted)]">{subtitle}</p>
       </div>
       <CardContent className="mt-2 pt-2">
@@ -212,7 +212,7 @@ export function DonutCard({ title, subtitle, slices, isLoading = false }: { titl
                 tooltip={({ datum }) => {
                   const pct = total > 0 ? Math.round((datum.value / total) * 100) : 0;
                   return (
-                    <div className="rounded-lg border border-[var(--color-line)] bg-white px-3.5 py-2.5 shadow-[0_8px_24px_rgba(45,42,38,0.12)]">
+                    <div className="rounded-lg border border-[var(--color-line)] bg-white px-3.5 py-2.5 shadow-[var(--shadow-soft)]">
                       <p className="text-base font-semibold text-[var(--color-ink)]">
                         <AdminNumber value={datum.value} /> <span className="font-normal text-[var(--color-muted)]">(<AdminNumber value={pct} />%)</span>
                       </p>
@@ -237,12 +237,12 @@ export function DashboardDonuts() {
   const productsByCategory = useProductsByCategory();
 
   return (
-    <div className="mt-10 space-y-4">
+    <div className="space-y-4">
       <div>
-        <p className="text-base font-semibold text-[var(--color-on-deep)]">Breakdown</p>
-        <p className="mt-1 text-sm text-[var(--color-on-deep-muted)]">How orders, customers, and products split up.</p>
+        <h2 className="text-base font-semibold text-[var(--color-ink)]">Breakdown</h2>
+        <p className="mt-0.5 text-sm text-[var(--color-muted)]">How orders, customers, and products split up.</p>
       </div>
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-3">
         <DonutCard title="Orders by status" subtitle="Where every order stands right now" slices={ordersByStatus.slices} isLoading={ordersByStatus.isLoading} />
         <DonutCard title="How customers sign in" subtitle="Sign-in method across all customers" slices={customersByAuth.slices} isLoading={customersByAuth.isLoading} />
         <DonutCard title="Products by category" subtitle="Active catalogue, grouped by category" slices={productsByCategory.slices} isLoading={productsByCategory.isLoading} />

@@ -5,7 +5,7 @@ import { RowsSkeleton } from "@/components/ui/skeleton";
 import { AdminAmount } from "@/components/admin/admin-number";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Pencil, Trash2, Truck } from "lucide-react";
+import { Pencil, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { AdminTableCard } from "@/components/admin/admin-cards";
@@ -118,11 +118,11 @@ function ShippingMethodRowView({
   return (
     <div className="flex items-center gap-2 p-2.5">
       <div className="grid min-w-0 flex-1 grid-cols-1 gap-1 sm:grid-cols-3 sm:gap-2">
-        <span className="truncate text-[15px] text-[var(--color-ink)]">{method.methodName}</span>
-        <span className="text-[15px] text-[var(--color-muted)]">
+        <span className="break-words text-sm text-[var(--color-ink)]">{method.methodName}</span>
+        <span className="text-sm text-[var(--color-muted)]">
           <AdminAmount paise={method.costPaise} />
         </span>
-        <span className="truncate text-[15px] text-[var(--color-muted)]">
+        <span className="break-words text-sm text-[var(--color-muted)]">
           {method.estimatedDeliveryTime}
         </span>
       </div>
@@ -134,11 +134,11 @@ function ShippingMethodRowView({
       >
         <Pencil className="h-4 w-4" />
       </Button>
-      <Button data-destructive={true}
+      <Button
         type="button"
         onClick={onRequestDelete}
         aria-label={`Delete ${method.methodName}`}
-        variant="ghost" size="icon" className="text-[var(--color-muted)] hover:bg-[var(--color-error)]/10 hover:text-[var(--color-error)]"
+        variant="ghost" size="icon" className="text-[var(--color-error)] hover:bg-[var(--color-error)]/10"
       >
         <Trash2 className="h-4 w-4" />
       </Button>
@@ -230,7 +230,7 @@ export function ShippingMethodsCard() {
   };
 
   return (
-    <AdminTableCard title="Shipping methods" icon={<Truck className="h-4 w-4 text-[var(--color-green)]" />}>
+    <AdminTableCard title="Shipping methods">
       {methodsQuery.isLoading ? (
         <RowsSkeleton label="Loading" />
       ) : null}

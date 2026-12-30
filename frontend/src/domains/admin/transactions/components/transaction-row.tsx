@@ -51,15 +51,15 @@ export function TransactionRow({
   if (isEditing) {
     return (
       <tr className="border-b border-[var(--color-line)] last:border-0">
-        <td className="py-2.5 pr-4 text-[var(--color-muted)]">{formatTxDate(tx.transactionDate)}</td>
-        <td className="py-2.5 pr-4">
+        <td data-label="Date" className="py-2.5 pr-4 text-[var(--color-muted)]">{formatTxDate(tx.transactionDate)}</td>
+        <td data-label="User" className="py-2.5 pr-4">
           <Input
             value={editState.userId}
             onChange={(e) => setEditState({ ...editState, userId: e.target.value })}
             className="h-9 max-w-[7rem]"
           />
         </td>
-        <td className="py-2.5 pr-4">
+        <td data-label="Amount" className="py-2.5 pr-4">
           <Input
             value={editState.amountRupees}
             onChange={(e) => setEditState({ ...editState, amountRupees: e.target.value })}
@@ -67,7 +67,7 @@ export function TransactionRow({
             className="h-9 max-w-[9rem]"
           />
         </td>
-        <td className="py-2.5 pr-4">
+        <td data-label="Type" className="py-2.5 pr-4">
           <Input
             value={editState.type}
             onChange={(e) => setEditState({ ...editState, type: e.target.value })}
@@ -75,7 +75,7 @@ export function TransactionRow({
             className="h-9 max-w-[9rem]"
           />
         </td>
-        <td className="py-2.5">
+        <td data-actions className="py-2.5">
           <div className="flex gap-1.5">
             <Button type="button" size="sm" disabled={isSaving} onClick={onSave}>
               {isSaving ? "Saving…" : "Save"}
@@ -91,11 +91,11 @@ export function TransactionRow({
 
   return (
     <tr className="border-b border-[var(--color-line)] last:border-0">
-      <td className="py-2.5 pr-4 text-[var(--color-muted)]">{formatTxDate(tx.transactionDate)}</td>
-      <td className="py-2.5 pr-4 text-[var(--color-ink)]">#{tx.userId}</td>
-      <td className="py-2.5 pr-4 text-[var(--color-ink)]"><AdminAmount paise={tx.amountPaise} /></td>
-      <td className="py-2.5 pr-4 text-[var(--color-muted)] capitalize">{tx.type}</td>
-      <td className="py-2.5">
+      <td data-label="Date" className="py-2.5 pr-4 text-[var(--color-muted)]">{formatTxDate(tx.transactionDate)}</td>
+      <td data-label="User" className="py-2.5 pr-4 text-[var(--color-ink)]">#{tx.userId}</td>
+      <td data-label="Amount" className="py-2.5 pr-4 text-[var(--color-ink)]"><AdminAmount paise={tx.amountPaise} /></td>
+      <td data-label="Type" className="py-2.5 pr-4 text-[var(--color-muted)] capitalize">{tx.type}</td>
+      <td data-actions className="py-2.5">
         <div className="flex gap-1.5">
           <Button
             type="button"
@@ -105,11 +105,11 @@ export function TransactionRow({
           >
             <Pencil className="h-4 w-4" />
           </Button>
-          <Button data-destructive={true}
+          <Button
             type="button"
             onClick={onRequestDelete}
             aria-label={`Delete transaction ${tx.transactionId}`}
-            variant="ghost" size="icon" className="text-[var(--color-muted)] hover:bg-[var(--color-error)]/10 hover:text-[var(--color-error)]"
+            variant="ghost" size="icon" className="text-[var(--color-error)] hover:bg-[var(--color-error)]/10"
           >
             <Trash2 className="h-4 w-4" />
           </Button>

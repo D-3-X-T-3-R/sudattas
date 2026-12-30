@@ -10,7 +10,7 @@ import {
   type OrderListRow,
 } from "@/lib/admin-queries";
 import { toRouteFailureUi } from "@/lib/route-state";
-import { ArrowDown, ArrowUp, ArrowUpDown, Users } from "lucide-react";
+import { ArrowDown, ArrowUp, ArrowUpDown } from "lucide-react";
 import { CustomersFiltersCard } from "@/domains/admin/customers/components/customers-filters-card";
 import { CustomersTableCard } from "@/domains/admin/customers/components/customers-table-card";
 import { CustomerProfileDialog } from "@/domains/admin/customers/components/customer-profile-dialog";
@@ -119,8 +119,7 @@ export default function AdminCustomersPage() {
   return (
     <AdminPageShell
       action={
-        <span className="inline-flex items-center gap-2 rounded-full border border-[var(--color-line)] bg-[var(--color-surface-soft)] px-4 py-2 text-sm font-semibold text-[var(--color-ink)]">
-          <Users className="h-4 w-4" />
+        <span className="text-sm text-[var(--color-muted)]">
           <AdminNumber value={filteredAndSorted.length} /> customers
         </span>
       }

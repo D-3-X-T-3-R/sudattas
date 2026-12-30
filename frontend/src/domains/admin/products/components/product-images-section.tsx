@@ -35,7 +35,7 @@ type ProductImagesSectionProps = {
 
 function ImagesToolbar({
   fileInputRef,
-  setOrderedProductImages,
+  imageFiles,
   setImageFiles,
   setImageError,
   setImageMessage,
@@ -43,7 +43,7 @@ function ImagesToolbar({
 }: Pick<
   ProductImagesSectionProps,
   | "fileInputRef"
-  | "setOrderedProductImages"
+  | "imageFiles"
   | "setImageFiles"
   | "setImageError"
   | "setImageMessage"
@@ -52,11 +52,11 @@ function ImagesToolbar({
   const [isDragOver, setIsDragOver] = useState(false);
 
   const applyFiles = (fileList: FileList | null) => {
-    const files = Array.from(fileList ?? []);
+    const picked = Array.from(fileList ?? []);
+    if (picked.length === 0) return;
+    const files = [...imageFiles, ...picked];
     const error = validateProductImages(files);
     if (error) { setImageError(error); return; }
-    if (files.length === 0) return;
-    setOrderedProductImages(null);
     setImageFiles(files);
     setImageError("");
     setImageMessage("");
@@ -76,7 +76,7 @@ function ImagesToolbar({
         applyFiles(e.dataTransfer.files);
       }}
       className={cn(
-        "flex flex-col items-center gap-2 rounded-xl border-2 border-dashed px-6 py-8 text-center transition-colors",
+        "flex flex-col items-center gap-2 rounded-[var(--radius-panel)] border-2 border-dashed px-6 py-8 text-center transition-colors",
         isDragOver ? "border-[var(--color-green)] bg-[var(--color-surface-soft)]" : "border-[var(--color-line)]"
       )}
     >
@@ -85,7 +85,11 @@ function ImagesToolbar({
         type="file"
         accept="image/*"
         multiple
-        onChange={(e) => applyFiles(e.target.files)}
+        onChange={(e) => {
+          applyFiles(e.target.files);
+          // Lets the same photo be picked again after it was removed.
+          e.target.value = "";
+        }}
         className="hidden"
       />
       <UploadCloud className="h-6 w-6 text-[var(--color-muted)]" aria-hidden="true" />
@@ -150,19 +154,22 @@ function ExistingOrNewImageGrid({
               <img src={item.previewUrl} alt="" className="h-full w-full object-cover" />
             )}
             <span className="absolute bottom-0 left-0 right-0 bg-black/50 px-1 py-0.5 text-xs text-white">{item.type === "existing" ? "Existing" : "New"}</span>
-            {editingProductId && (
-              <button data-destructive={true}
-                type="button"
-                aria-label="Remove image (saved when you click Update product)"
-                className="absolute right-1 top-1 flex h-8 w-8 items-center justify-center rounded-[var(--radius-control)] after:absolute after:-inset-1.5 bg-[var(--color-error)]/90 text-white hover:bg-[var(--color-error)]"
-                onClick={() => {
-                  setOrderedProductImages((prev) => (prev ? prev.filter((_, i) => i !== idx) : prev));
-                  setImageMessage("Image will be removed when you click Update product.");
-                }}
-              >
-                <X className="h-4 w-4" />
-              </button>
-            )}
+            <button data-destructive={true}
+              type="button"
+              aria-label={editingProductId ? "Remove image (saved when you click Update product)" : "Remove image"}
+              className="absolute right-1 top-1 flex h-8 w-8 items-center justify-center rounded-[var(--radius-control)] after:absolute after:-inset-1.5 bg-[var(--color-error)]/90 text-white hover:bg-[var(--color-error)]"
+              onClick={() => {
+                // The files that get uploaded are kept separately, so drop the photo from both.
+                const next = orderedProductImages.filter((_, i) => i !== idx);
+                setOrderedProductImages(next.length > 0 ? next : null);
+                if (item.type === "existing") setExistingProductImages((prev) => prev.filter((image) => image !== item.image));
+                else setImageFiles((prev) => prev.filter((file) => file !== item.file));
+                setImageError("");
+                setImageMessage(editingProductId ? "Image will be removed when you click Update product." : "");
+              }}
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
           </div>
         ))}
       </>
@@ -235,7 +242,6 @@ export function ProductImagesSection(props: ProductImagesSectionProps) {
     imageError,
     imageMessage,
     fileInputRef,
-    setOrderedProductImages,
     setImageFiles,
     setImageError,
     setImageMessage,
@@ -251,16 +257,16 @@ export function ProductImagesSection(props: ProductImagesSectionProps) {
 
   return (
     <div>
-      <h3 className="text-[15px] font-semibold text-[var(--color-ink)]">Photos *</h3>
+      <h3 className="text-sm font-semibold text-[var(--color-ink)]">Photos *</h3>
       <p className="mt-1.5 text-sm text-[var(--color-muted)]">Add at least one photo. Photos are uploaded once you save the product.</p>
 
       {imageError && <div data-error="true" className="mt-3 rounded-lg border border-[var(--color-error)] bg-[var(--color-error)]/10 px-3 py-2 text-sm text-[var(--color-error)]" role="alert">{imageError}</div>}
-      {imageMessage && <div className="mt-3 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-600" role="status">{imageMessage}</div>}
+      {imageMessage && <div className="mt-3 rounded-lg border border-[var(--color-green)]/30 bg-[var(--color-green)]/10 px-3 py-2 text-sm text-[var(--color-green)]" role="status">{imageMessage}</div>}
 
       <div className="mt-3 space-y-3 text-sm text-[var(--color-muted)]">
         <ImagesToolbar
           fileInputRef={fileInputRef}
-          setOrderedProductImages={setOrderedProductImages}
+          imageFiles={imageFiles}
           setImageFiles={setImageFiles}
           setImageError={setImageError}
           setImageMessage={setImageMessage}

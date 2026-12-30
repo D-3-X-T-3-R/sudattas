@@ -1,23 +1,14 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { useContext, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { useAdminSectionActionContainer } from "@/components/admin/admin-section-navigation";
-import { cn } from "@/lib/utils";
+import { AdminActionSlot } from "@/components/admin/admin-section-navigation";
 
-export function AdminPageShell({
-  action,
-  children,
-  className,
-}: {
-  action?: ReactNode;
-  children: ReactNode;
-  className?: string;
-}) {
-  const actionContainer = useAdminSectionActionContainer();
+export function AdminPageShell({ action, children }: { action?: ReactNode; children: ReactNode }) {
+  const slot = useContext(AdminActionSlot);
   return (
-    <div className={cn("mx-auto w-full max-w-[1280px] space-y-6", className)}>
-      {action ? actionContainer ? createPortal(action, actionContainer) : <div className="flex justify-end">{action}</div> : null}
+    <div className="mx-auto w-full max-w-[1280px] space-y-5 lg:space-y-6">
+      {action ? slot ? createPortal(action, slot) : <div className="flex justify-end">{action}</div> : null}
       {children}
     </div>
   );

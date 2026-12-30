@@ -6,9 +6,8 @@ import { RowsSkeleton } from "@/components/ui/skeleton";
 
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Receipt } from "lucide-react";
 import { AdminPageShell } from "@/components/admin/admin-page-shell";
-import { AdminTableCard } from "@/components/admin/admin-cards";
+import { AdminTableCard, AdminField } from "@/components/admin/admin-cards";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { DeleteEntityDialog } from "@/components/admin/delete-entity-dialog";
@@ -88,7 +87,7 @@ export default function AdminTransactionsPage() {
 
   return (
     <AdminPageShell>
-      <AdminTableCard title="Transactions" icon={<Receipt className="h-4 w-4 text-[var(--color-green)]" />}>
+      <AdminTableCard title="Transactions" titleHidden>
         {txQuery.isLoading ? (
           <RowsSkeleton label="Loading transactions" />
         ) : null}
@@ -101,7 +100,7 @@ export default function AdminTransactionsPage() {
 
         {!txQuery.isLoading && !txQuery.isError && transactions.length > 0 ? (
           <div className="relative overflow-x-auto">
-            <table className="w-full min-w-[640px] border-collapse text-[15px]">
+            <table className="admin-table w-full border-collapse text-sm md:min-w-[640px]">
               <caption className="sr-only">Transaction ledger</caption>
               <thead>
                 <tr className="border-b border-[var(--color-line)] text-left text-sm text-[var(--color-muted)]">
@@ -154,26 +153,29 @@ export default function AdminTransactionsPage() {
         )}
 
         <div className="mt-4 border-t border-[var(--color-line)] pt-4">
-          <p className="mb-2 text-sm font-medium text-[var(--color-muted)]">Record a transaction</p>
-          <div className="flex flex-wrap items-end gap-2.5">
-            <Input
-              value={newUserId}
-              onChange={(e) => setNewUserId(e.target.value)}
-              placeholder="User ID"
-              className="max-w-[8rem]"
-            />
-            <Input
-              value={newAmountRupees}
-              onChange={(e) => setNewAmountRupees(e.target.value)}
-              placeholder="Amount (₹)"
-              className="max-w-[10rem]"
-            />
-            <Input
-              value={newType}
-              onChange={(e) => setNewType(e.target.value)}
-              placeholder="Type (e.g. payment, refund)"
-              className="max-w-[13rem]"
-            />
+          <p className="mb-3 text-sm font-semibold text-[var(--color-ink)]">Record a transaction</p>
+          <div className="grid gap-3 sm:flex sm:flex-wrap sm:items-end">
+            <AdminField label="User ID" className="sm:w-32">
+              <Input
+                value={newUserId}
+                onChange={(e) => setNewUserId(e.target.value)}
+                placeholder="e.g. 42"
+              />
+            </AdminField>
+            <AdminField label="Amount (₹)" className="sm:w-36">
+              <Input
+                value={newAmountRupees}
+                onChange={(e) => setNewAmountRupees(e.target.value)}
+                placeholder="e.g. 499"
+              />
+            </AdminField>
+            <AdminField label="Type" className="sm:w-56">
+              <Input
+                value={newType}
+                onChange={(e) => setNewType(e.target.value)}
+                placeholder="e.g. payment, refund"
+              />
+            </AdminField>
             <Button
               type="button"
               variant="outline"

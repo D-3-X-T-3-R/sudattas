@@ -5,12 +5,13 @@ import { RowsSkeleton } from "@/components/ui/skeleton";
 import { AdminNumber } from "@/components/admin/admin-number";
 import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Boxes, Trash2 } from "lucide-react";
+import { Trash2 } from "lucide-react";
 import { AdminTableCard } from "@/components/admin/admin-cards";
 import { DeleteEntityDialog } from "@/components/admin/delete-entity-dialog";
 import { deleteInventoryItem } from "@/lib/admin-queries";
 import type { InventoryDisplayRow } from "@/domains/admin/inventory/types";
 import { Button } from "@/components/ui/button";
+import { Switch } from "@/components/ui/switch";
 
 interface InventoryStockCardProps {
   rows: InventoryDisplayRow[];
@@ -47,21 +48,15 @@ export function InventoryStockCard({
   return (
     <AdminTableCard
       title="Stock levels"
-      icon={<Boxes className="h-4 w-4 text-[var(--color-green)]" />}
     >
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <p className="text-sm text-[var(--color-muted)]">
           <AdminNumber value={rows.length} /> inventory row{rows.length === 1 ? "" : "s"}
           {lowStockCount > 0 ? <> · <AdminNumber value={lowStockCount} /> at or below reorder level</> : null}
         </p>
-        <label className="flex items-center gap-2 text-sm text-[var(--color-ink)]">
-          <input
-            type="checkbox"
-            checked={onlyLowStock}
-            onChange={(e) => setOnlyLowStock(e.target.checked)}
-            className="h-4 w-4 rounded border-[var(--color-line)]"
-          />
+        <label className="flex min-h-11 cursor-pointer items-center gap-3 text-sm text-[var(--color-ink)]">
           Low stock only
+          <Switch checked={onlyLowStock} onChange={(e) => setOnlyLowStock(e.target.checked)} />
         </label>
       </div>
 
@@ -80,7 +75,7 @@ export function InventoryStockCard({
 
       {!isLoading && !isError && visibleRows.length > 0 ? (
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[640px] border-collapse text-[15px]">
+          <table className="admin-table w-full border-collapse text-sm md:min-w-[640px]">
             <caption className="sr-only">Inventory levels by product variant</caption>
             <thead>
               <tr className="border-b border-[var(--color-line)] text-left text-sm text-[var(--color-muted)]">
@@ -94,29 +89,29 @@ export function InventoryStockCard({
             <tbody>
               {visibleRows.map((row) => (
                 <tr key={row.inventoryId} className="border-b border-[var(--color-line)] last:border-0">
-                  <td className="py-3 pr-4 text-[var(--color-ink)]">{row.productName}</td>
-                  <td className="py-3 pr-4 text-[var(--color-muted)]">{row.sizeName}</td>
-                  <td className="py-3 pr-4">
+                  <td data-label="Product" className="py-3 pr-4 text-[var(--color-ink)]">{row.productName}</td>
+                  <td data-label="Size" className="py-3 pr-4 text-[var(--color-muted)]">{row.sizeName}</td>
+                  <td data-label="Available" className="py-3 pr-4">
                     <span
                       className={
                         row.isLowStock
-                          ? "rounded-full bg-amber-100 px-2.5 py-0.5 text-sm font-medium text-amber-900"
+                          ? "rounded-full bg-[var(--color-gold)]/15 px-2.5 py-0.5 text-sm font-medium text-[var(--color-gold-text)]"
                           : "text-[var(--color-ink)]"
                       }
                     >
                       <AdminNumber value={row.quantityAvailable} />
                     </span>
                   </td>
-                  <td className="py-3 pr-4 text-[var(--color-muted)]"><AdminNumber value={row.reorderLevel} /></td>
-                  <td className="py-3 text-right">
-                    <Button data-destructive={true}
+                  <td data-label="Reorder level" className="py-3 pr-4 text-[var(--color-muted)]"><AdminNumber value={row.reorderLevel} /></td>
+                  <td data-actions className="py-3 text-right">
+                    <Button
                       type="button"
                       onClick={() => {
                         setDeleteError("");
                         setDeleteConfirm(row);
                       }}
                       aria-label={`Delete inventory row for ${row.productName} (${row.sizeName})`}
-                      variant="ghost" size="icon" className="text-[var(--color-muted)] hover:bg-[var(--color-error)]/10 hover:text-[var(--color-error)]"
+                      variant="ghost" size="icon" className="text-[var(--color-error)] hover:bg-[var(--color-error)]/10"
                     >
                       <Trash2 className="h-4 w-4" />
                     </Button>

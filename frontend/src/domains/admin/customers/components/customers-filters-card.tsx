@@ -47,7 +47,7 @@ export function CustomersFiltersCard({
         <Button type="button" variant="outline" onClick={onExportCsv} disabled={exportDisabled}><Download className="h-4 w-4" />Export CSV</Button>
       </>}
       preview={<>
-        <div>
+        <div className="w-full sm:w-auto">
           <label htmlFor="customers-search" className="mb-1.5 block text-sm font-medium text-[var(--color-muted)]">
             Search
           </label>
@@ -60,17 +60,17 @@ export function CustomersFiltersCard({
               setPage(1);
               setSearchQuery(e.target.value);
             }}
-            className="h-11 w-full max-w-72 text-[15px] sm:w-72"
+            className="sm:w-72"
           />
         </div>
 
-        <div>
+        <div className="w-full sm:w-auto">
           <label htmlFor="customers-phone-search" className="mb-1.5 block text-sm font-medium text-[var(--color-muted)]">
             Phone number
           </label>
           <Input id="customers-phone-search" type="tel" placeholder="Enter any digits" value={phoneQuery}
             onChange={(event) => { setPage(1); setPhoneQuery(event.target.value); }}
-            className="h-11 w-full max-w-56 text-[15px] sm:w-56" />
+            className="sm:w-56" />
         </div>
 
       </>}>

@@ -9,7 +9,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { fetchOrdersList, fetchOrderStatuses, type OrderListRow } from "@/lib/admin-queries";
 import { toRouteFailureUi } from "@/lib/route-state";
-import { ListOrdered, Plus } from "lucide-react";
+import { Plus } from "lucide-react";
 import { OrdersFiltersCard } from "@/domains/admin/orders/components/orders-filters-card";
 import { OrdersTableCard } from "@/domains/admin/orders/components/orders-table-card";
 import { downloadOrdersCsv, getDateRange } from "@/domains/admin/orders/utils";
@@ -77,13 +77,12 @@ function OrdersList({ userIdFromUrl, initialRange, initialStatus }: {
     <AdminPageShell
       action={
         <div className="flex flex-wrap items-center justify-end gap-2">
-          <span className="inline-flex items-center gap-2 rounded-full border border-[var(--color-line)] bg-[var(--color-surface-soft)] px-4 py-2 text-sm font-semibold text-[var(--color-ink)]">
-            <ListOrdered className="h-4 w-4" />
+          <span className="mr-1 hidden text-sm text-[var(--color-muted)] sm:inline">
             <AdminNumber value={orders.length} pending={isLoading} /> orders
           </span>
-          <Button variant="outline" size="sm" asChild>
-            <Link href="/imtheboss/orders/new" className="gap-1">
-              <Plus className="h-4 w-4" />
+          <Button asChild>
+            <Link href="/imtheboss/orders/new" >
+              <Plus />
               Create order
             </Link>
           </Button>

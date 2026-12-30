@@ -54,7 +54,7 @@ export function MoveImageDialog({
       }}
     >
       <DialogContent className="sm:max-w-md">
-        <p className="text-[15px] font-medium text-[var(--color-ink)]">Move image to another product</p>
+        <p className="text-sm font-medium text-[var(--color-ink)]">Move image to another product</p>
         <p className="mt-1 text-sm text-[var(--color-muted)]">
           Search for the product this image should belong to instead.
         </p>
@@ -84,7 +84,7 @@ export function MoveImageDialog({
                   <button
                     type="button"
                     onClick={() => setSelectedId(p.productId)}
-                    className={`w-full px-3 py-2 text-left text-[15px] hover:bg-[var(--color-surface-soft)] ${
+                    className={`w-full px-3 py-2 text-left text-sm hover:bg-[var(--color-surface-soft)] ${
                       selectedId === p.productId ? "bg-[var(--color-surface-soft)] font-medium" : ""
                     }`}
                   >

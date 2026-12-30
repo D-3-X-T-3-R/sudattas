@@ -4,7 +4,6 @@ import { RowsSkeleton } from "@/components/ui/skeleton";
 
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Tag } from "lucide-react";
 import { AdminPageShell } from "@/components/admin/admin-page-shell";
 import { AdminTableCard } from "@/components/admin/admin-cards";
 import { DeleteEntityDialog } from "@/components/admin/delete-entity-dialog";
@@ -54,7 +53,7 @@ export default function AdminCouponsPage() {
 
   return (
     <AdminPageShell>
-      <AdminTableCard title="Coupons" icon={<Tag className="h-4 w-4 text-[var(--color-green)]" />}>
+      <AdminTableCard title="Coupons" titleHidden>
         {couponsQuery.isLoading ? (
           <RowsSkeleton label="Loading coupons" />
         ) : null}
@@ -67,7 +66,7 @@ export default function AdminCouponsPage() {
 
         {!couponsQuery.isLoading && !couponsQuery.isError && coupons.length > 0 ? (
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[760px] border-collapse text-[15px]">
+            <table className="admin-table w-full border-collapse text-sm md:min-w-[760px]">
               <caption className="sr-only">Coupon codes</caption>
               <thead>
                 <tr className="border-b border-[var(--color-line)] text-left text-sm text-[var(--color-muted)]">
@@ -102,9 +101,9 @@ export default function AdminCouponsPage() {
             {toggleError}
           </p>
         )}
-
-        <CouponCreateForm />
       </AdminTableCard>
+
+      <CouponCreateForm />
 
       <DeleteEntityDialog
         entity={deleteConfirm ? { name: deleteConfirm.code } : null}

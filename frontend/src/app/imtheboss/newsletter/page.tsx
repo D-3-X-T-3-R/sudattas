@@ -5,7 +5,7 @@ import { RowsSkeleton } from "@/components/ui/skeleton";
 import { AdminNumber } from "@/components/admin/admin-number";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Mail, Trash2, Download, Send } from "lucide-react";
+import { Trash2, Download } from "lucide-react";
 import { AdminPageShell } from "@/components/admin/admin-page-shell";
 import { AdminTableCard } from "@/components/admin/admin-cards";
 import { Button } from "@/components/ui/button";
@@ -87,7 +87,7 @@ function ComposeCampaignCard({ activeCount }: { activeCount: number }) {
   const canSend = subject.trim().length > 0 && bodyText.trim().length > 0 && activeCount > 0;
 
   return (
-    <AdminTableCard title="Compose campaign" icon={<Send className="h-4 w-4 text-[var(--color-green)]" />}>
+    <AdminTableCard title="Compose campaign">
       <p className="mb-4 text-sm text-[var(--color-muted)]">
         Sends immediately to all <AdminNumber value={activeCount} /> currently-subscribed email{activeCount === 1 ? "" : "s"}.
         There&apos;s no draft or scheduled state. Recipients get it wrapped in the site&apos;s branded
@@ -156,7 +156,7 @@ function ComposeCampaignCard({ activeCount }: { activeCount: number }) {
 
       <Dialog open={confirmOpen} onOpenChange={(open) => !open && !sendMutation.isPending && setConfirmOpen(false)}>
         <DialogContent className="sm:max-w-md">
-          <p className="text-[15px] leading-relaxed text-[var(--color-ink)]">
+          <p className="text-sm leading-relaxed text-[var(--color-ink)]">
             Send <strong>&ldquo;{subject}&rdquo;</strong> to all <AdminNumber value={activeCount} /> subscribed email
             {activeCount === 1 ? "" : "s"} now? This sends for real. There&apos;s no preview or undo
             once it starts.
@@ -197,7 +197,7 @@ function CampaignHistoryCard() {
       ) : null}
       {!campaignsQuery.isLoading && !campaignsQuery.isError && campaigns.length > 0 ? (
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[640px] border-collapse text-[15px]">
+          <table className="admin-table w-full border-collapse text-sm md:min-w-[640px]">
             <caption className="sr-only">Newsletter campaign history</caption>
             <thead>
               <tr className="border-b border-[var(--color-line)] text-left text-sm text-[var(--color-muted)]">
@@ -210,11 +210,11 @@ function CampaignHistoryCard() {
             <tbody>
               {campaigns.map((c: NewsletterCampaignRow) => (
                 <tr key={c.campaignId} className="border-b border-[var(--color-line)] last:border-0">
-                  <td className="py-3 pr-4 text-[var(--color-ink)]">{c.subject}</td>
-                  <td className="py-3 pr-4 text-[var(--color-muted)]">{formatSentAt(c.sentAt)}</td>
-                  <td className="py-3 pr-4 text-[var(--color-muted)]"><AdminNumber value={c.recipientCount} /></td>
-                  <td className="py-3">
-                    <span className="rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-xs font-medium text-emerald-700">
+                  <td data-label="Subject" className="py-3 pr-4 text-[var(--color-ink)]">{c.subject}</td>
+                  <td data-label="Sent" className="py-3 pr-4 text-[var(--color-muted)]">{formatSentAt(c.sentAt)}</td>
+                  <td data-label="Recipients" className="py-3 pr-4 text-[var(--color-muted)]"><AdminNumber value={c.recipientCount} /></td>
+                  <td data-label="Result" className="py-3">
+                    <span className="rounded-full border border-[var(--color-green)]/30 bg-[var(--color-green)]/10 px-2.5 py-1 text-xs font-medium text-[var(--color-green)]">
                       <AdminNumber value={c.successCount} /> sent
                     </span>
                     {Number(c.failureCount) > 0 ? (
@@ -279,11 +279,11 @@ export default function AdminNewsletterPage() {
         </Button>
       }
     >
-      <div className="space-y-6">
+      <div className="space-y-5 lg:space-y-6">
         <ComposeCampaignCard activeCount={activeCount} />
         <CampaignHistoryCard />
 
-        <AdminTableCard title="Subscribers" icon={<Mail className="h-4 w-4 text-[var(--color-green)]" />}>
+        <AdminTableCard title="Subscribers">
           {subsQuery.isLoading ? (
             <RowsSkeleton label="Loading subscribers" />
           ) : null}
@@ -299,7 +299,7 @@ export default function AdminNewsletterPage() {
               <p className="mb-3 text-sm text-[var(--color-muted)]">
                 <AdminNumber value={activeCount} /> of <AdminNumber value={subscribers.length} /> subscribed
               </p>
-              <table className="w-full min-w-[560px] border-collapse text-[15px]">
+              <table className="admin-table w-full border-collapse text-sm md:min-w-[560px]">
                 <caption className="sr-only">Newsletter subscribers</caption>
                 <thead>
                   <tr className="border-b border-[var(--color-line)] text-left text-sm text-[var(--color-muted)]">
@@ -312,20 +312,20 @@ export default function AdminNewsletterPage() {
                 <tbody>
                   {subscribers.map((s) => (
                     <tr key={s.subscriberId} className="border-b border-[var(--color-line)] last:border-0">
-                      <td className="py-3 pr-4 text-[var(--color-ink)]">{s.email}</td>
-                      <td className="py-3 pr-4 text-[var(--color-muted)]">{formatSubDate(s.subscriptionDate)}</td>
-                      <td className="py-3 pr-4">
+                      <td data-label="Email" className="py-3 pr-4 text-[var(--color-ink)]">{s.email}</td>
+                      <td data-label="Subscribed on" className="py-3 pr-4 text-[var(--color-muted)]">{formatSubDate(s.subscriptionDate)}</td>
+                      <td data-label="Status" className="py-3 pr-4">
                         {s.unsubscribedAt ? (
                           <span className="rounded-full border border-[var(--color-line)] bg-[var(--color-surface-soft)] px-2.5 py-1 text-xs font-medium text-[var(--color-muted)]">
                             Unsubscribed
                           </span>
                         ) : (
-                          <span className="rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-xs font-medium text-emerald-700">
+                          <span className="rounded-full border border-[var(--color-green)]/30 bg-[var(--color-green)]/10 px-2.5 py-1 text-xs font-medium text-[var(--color-green)]">
                             Subscribed
                           </span>
                         )}
                       </td>
-                      <td className="py-3">
+                      <td data-actions className="py-3">
                         <div className="flex flex-wrap gap-1.5">
                           <Button data-destructive={!s.unsubscribedAt}
                             type="button"
@@ -338,14 +338,14 @@ export default function AdminNewsletterPage() {
                           >
                             {s.unsubscribedAt ? "Resubscribe" : "Unsubscribe"}
                           </Button>
-                          <Button data-destructive={true}
+                          <Button
                             type="button"
                             onClick={() => {
                               setDeleteError("");
                               setDeleteConfirm(s);
                             }}
                             aria-label={`Delete subscriber ${s.email}`}
-                            variant="ghost" size="icon" className="text-[var(--color-muted)] hover:bg-[var(--color-error)]/10 hover:text-[var(--color-error)]"
+                            variant="ghost" size="icon" className="text-[var(--color-error)] hover:bg-[var(--color-error)]/10"
                           >
                             <Trash2 className="h-4 w-4" />
                           </Button>

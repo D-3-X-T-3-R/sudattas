@@ -52,14 +52,14 @@ export default function AdminCreateOrderPage() {
     <AdminPageShell
       action={
         <Button variant="outline" size="sm" asChild>
-          <Link href="/imtheboss/orders" className="gap-1">
+          <Link href="/imtheboss/orders" className="gap-1" aria-label="Back to orders">
             <ArrowLeft className="h-4 w-4" />
-            Back to orders
+            Orders
           </Link>
         </Button>
       }
     >
-      <div className="space-y-6">
+      <div className="space-y-5 lg:space-y-6">
         <OrderCreateCustomerCard
           selectedCustomer={selectedCustomer}
           setSelectedCustomer={setSelectedCustomer}
@@ -73,7 +73,7 @@ export default function AdminCreateOrderPage() {
             <NativeSelect
               value={paymentMethod}
               onChange={(e) => setPaymentMethod(e.target.value as "cod" | "prepaid")}
-              className="w-auto mt-1 block min-w-[16rem]"
+              className="mt-1 block max-w-md"
             >
               <option value="cod">Cash on delivery</option>
               <option value="prepaid">Prepaid (already paid outside the site)</option>
@@ -93,7 +93,7 @@ export default function AdminCreateOrderPage() {
           onRemove={(key) => setLines((prev) => prev.filter((l) => l.key !== key))}
         />
 
-        <div className="sticky bottom-4 z-10 flex items-center gap-3 rounded-xl border border-[var(--color-line)] bg-white/95 p-3 shadow-[0_8px_24px_rgba(45,42,38,0.12)] backdrop-blur">
+        <div className="sticky bottom-[calc(var(--admin-dock)_+_0.75rem)] z-10 flex items-center gap-3 rounded-[var(--radius-panel)] border border-[var(--color-line)] bg-white/95 p-3 shadow-[var(--shadow-soft)] backdrop-blur">
           <Button
             type="button"
             disabled={createMutation.isPending}

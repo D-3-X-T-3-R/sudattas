@@ -47,7 +47,7 @@ export function DashboardObservability() {
 
   if (isLoading) {
     return (
-      <div className="mt-6 rounded-2xl border border-[var(--color-line)] bg-white p-5 shadow-[var(--admin-card-shadow)]">
+      <div className="rounded-[var(--radius-panel)] border border-[var(--color-line)] bg-[var(--color-surface)] p-5">
         <StatsSkeleton label="Checking store health" />
       </div>
     );
@@ -55,7 +55,7 @@ export function DashboardObservability() {
 
   if (isError || !data) {
     return (
-      <div className="mt-6 rounded-2xl border border-amber-200 bg-amber-50 p-5 text-sm text-amber-800">
+      <div className="rounded-[var(--radius-panel)] border border-[var(--color-gold)] bg-[var(--color-gold)]/15 p-5 text-sm text-[var(--color-gold-text)]">
         <p data-error="true" className="font-medium">Could not load store health summary.</p>
         <p className="mt-1 text-xs">{error instanceof Error ? error.message : "Unknown error"}</p>
       </div>
@@ -158,29 +158,29 @@ export function DashboardObservability() {
   ] as const;
 
   return (
-    <section className="mt-6 space-y-4">
+    <section className="space-y-4">
       <div>
-        <h2 className="text-base font-semibold text-[var(--color-on-deep)]">Store health</h2>
-        <p className="mt-1 text-sm text-[var(--color-on-deep-muted)]">How things are running behind the scenes.</p>
+        <h2 className="text-base font-semibold text-[var(--color-ink)]">Store health</h2>
+        <p className="mt-0.5 text-sm text-[var(--color-muted)]">How things are running behind the scenes.</p>
       </div>
 
       <div
         className={cn(
-          "flex items-start gap-3 rounded-2xl border p-5",
-          health.ok ? "border-emerald-200 bg-emerald-50" : "border-amber-200 bg-amber-50"
+          "flex items-start gap-3 rounded-[var(--radius-panel)] border p-5",
+          health.ok ? "border-[var(--color-green)]/30 bg-[var(--color-green)]/10" : "border-[var(--color-gold)] bg-[var(--color-gold)]/15"
         )}
       >
         {health.ok ? (
-          <CheckCircle2 className="mt-0.5 h-6 w-6 shrink-0 text-emerald-600" />
+          <CheckCircle2 className="mt-0.5 h-6 w-6 shrink-0 text-[var(--color-green)]" />
         ) : (
-          <AlertTriangle className="mt-0.5 h-6 w-6 shrink-0 text-amber-700" />
+          <AlertTriangle className="mt-0.5 h-6 w-6 shrink-0 text-[var(--color-gold-text)]" />
         )}
         <div>
-          <p className={cn("text-base font-semibold", health.ok ? "text-emerald-600" : "text-amber-900")}>
+          <p className={cn("text-base font-semibold", health.ok ? "text-[var(--color-green)]" : "text-[var(--color-gold-text)]")}>
             {health.ok ? "Everything looks fine today." : "A few things could use a look."}
           </p>
           {!health.ok ? (
-            <ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-amber-900/90">
+            <ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-[var(--color-ink)]">
               {health.issues.map((issue) => (
                 <li key={issue}>{issue}</li>
               ))}
@@ -197,10 +197,10 @@ export function DashboardObservability() {
           {cards.map(({ key, label, value, hint, Icon }) => (
             <article
               key={key}
-              className="rounded-xl border border-[var(--color-line)] bg-white p-4 shadow-[var(--admin-card-shadow)]"
+              className="rounded-[var(--radius-panel)] border border-[var(--color-line)] bg-white p-4"
             >
               <div className="flex items-center justify-between">
-                <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[var(--color-muted)]">
+                <p className="text-sm font-medium text-[var(--color-muted)]">
                   {label}
                 </p>
                 <Icon className="h-4 w-4 text-[var(--color-accent-gold)]" />

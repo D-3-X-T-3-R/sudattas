@@ -2,7 +2,6 @@
 
 import { useState, type FormEvent } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { Settings } from "lucide-react";
 import { AdminTableCard } from "@/components/admin/admin-cards";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -86,7 +85,7 @@ function SettingsForm({ initial }: { initial: BusinessSettings }) {
       </div>
     </fieldset>)}
     {error && <p data-error="true" role="alert" className="text-sm text-[var(--color-error)]">{error}</p>}
-    <div className="flex gap-3">
+    <div className="flex flex-wrap gap-3">
       <Button type="submit" disabled={save.isPending}>{save.isPending ? "Saving…" : "Save business settings"}</Button>
       <Button type="button" variant="outline" disabled={save.isPending} onClick={() => { setDraft(toDraft(initial)); setError(""); }}>Reset</Button>
     </div>
@@ -95,7 +94,7 @@ function SettingsForm({ initial }: { initial: BusinessSettings }) {
 
 export function BusinessSettingsCard() {
   const query = useQuery({ queryKey: QUERY_KEY, queryFn: fetchBusinessSettings });
-  return <AdminTableCard title="Business settings" icon={<Settings className="h-4 w-4" />}>
+  return <AdminTableCard title="Business settings">
     {query.isLoading && <FormSkeleton label="Loading business settings" />}
     {query.isError && <div role="alert">Could not load business settings. <Button variant="outline" onClick={() => void query.refetch()}>Retry</Button></div>}
     {query.data && <SettingsForm key={JSON.stringify(query.data)} initial={query.data} />}

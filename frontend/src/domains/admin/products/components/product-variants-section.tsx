@@ -74,7 +74,7 @@ export function ProductVariantsSection({
   const [colorRow, setColorRow] = useState<number | null>(null);
   return (
     <div className="mt-8 border-t border-[var(--color-line)] pt-5">
-      <h3 className="text-[15px] font-semibold text-[var(--color-ink)]">
+      <h3 className="text-sm font-semibold text-[var(--color-ink)]">
         Sizes &amp; colors *
       </h3>
       <p className="mt-1.5 text-sm text-[var(--color-muted)]">
@@ -87,7 +87,7 @@ export function ProductVariantsSection({
           <div
             key={idx}
             className={cn(
-              "flex flex-wrap items-end gap-2.5 rounded-xl border bg-white/40 p-3.5",
+              "flex flex-wrap items-end gap-2.5 rounded-[var(--radius-panel)] border bg-white/40 p-3.5",
               isDuplicate ? "border-[var(--color-error)] bg-[var(--color-error)]/10" : "border-[var(--color-line)]"
             )}
           >

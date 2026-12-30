@@ -4,8 +4,8 @@ import { FormSkeleton } from "@/components/ui/skeleton";
 
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { MailWarning } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { SwitchRow } from "@/components/ui/switch";
 import { Input } from "@/components/ui/input";
 import { AdminTableCard } from "@/components/admin/admin-cards";
 import { useToast } from "@/components/ui/toast";
@@ -76,15 +76,11 @@ function AbandonedCartSettingsForm({ initial }: { initial: AbandonedCartSettings
         A background worker periodically emails customers who left items in their cart. Changes
         here take effect on its next check. No restart is needed.
       </p>
-      <label className="flex items-center gap-2 text-sm text-[var(--color-ink)]">
-        <input
-          type="checkbox"
-          checked={draft.enabled}
-          onChange={(e) => setDraft({ ...draft, enabled: e.target.checked })}
-          className="h-4 w-4 rounded border-[var(--color-line)]"
-        />
-        Enabled
-      </label>
+      <SwitchRow
+        label="Send cart emails"
+        checked={draft.enabled}
+        onChange={(e) => setDraft({ ...draft, enabled: e.target.checked })}
+      />
       <div className="grid gap-3 sm:grid-cols-2">
         <div>
           <label
@@ -143,7 +139,6 @@ export function AbandonedCartSettingsCard() {
   return (
     <AdminTableCard
       title="Abandoned cart recovery"
-      icon={<MailWarning className="h-4 w-4 text-[var(--color-green)]" />}
     >
       {settingsQuery.isLoading ? (
         <FormSkeleton label="Loading" />

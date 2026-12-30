@@ -84,9 +84,7 @@
   --background: var(--color-bg-ivory);
   --foreground: var(--color-ink);
 
-  --admin-surface: var(--color-green);
+  --admin-surface: var(--color-bg-ivory);
   --admin-field-border: #8C8271;
-  --admin-surface-muted: #FBF8F2;
-  --admin-border-subtle: rgba(var(--color-gold-rgb), 0.32);
-  --admin-card-shadow: 0 10px 26px rgba(45, 42, 38, 0.08);
+  --admin-card-shadow: var(--shadow-subtle);
 }

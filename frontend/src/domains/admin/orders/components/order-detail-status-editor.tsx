@@ -91,8 +91,8 @@ export function OrderDetailStatusEditor({
   return (
     <div>
       {needsReview ? (
-        <div className="mb-4 rounded-lg border border-amber-200 bg-amber-50 p-3">
-          <p className="text-sm font-medium text-amber-900">
+        <div className="mb-4 rounded-lg border border-[var(--color-gold)] bg-[var(--color-gold)]/15 p-3">
+          <p className="text-sm font-medium text-[var(--color-gold-text)]">
             This order needs manual review (e.g. an ambiguous payment result).
           </p>
           <div className="mt-2 flex flex-wrap gap-2">
@@ -131,9 +131,10 @@ export function OrderDetailStatusEditor({
         </div>
       ) : null}
 
-      <div className="flex flex-wrap items-end gap-3">
+      <div className="flex flex-wrap items-end gap-2">
         <NativeSelect
-          className="w-auto min-w-[13rem]"
+          aria-label="Order status"
+          className="min-w-0 flex-1"
           value={statusDraft}
           onChange={(e) => setStatusDraft(e.target.value)}
           disabled={statusMutation.isPending}

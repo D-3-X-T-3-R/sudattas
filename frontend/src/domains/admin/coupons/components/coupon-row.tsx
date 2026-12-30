@@ -23,35 +23,35 @@ interface CouponRowProps {
 export function CouponRow({ coupon, isToggling, onToggleStatus, onRequestDelete }: CouponRowProps) {
   return (
     <tr className="border-b border-[var(--color-line)] last:border-0">
-      <td className="py-3 pr-4 font-medium text-[var(--color-ink)]">{coupon.code}</td>
-      <td className="py-3 pr-4 text-[var(--color-ink)]">
+      <td data-label="Code" className="py-3 pr-4 font-medium text-[var(--color-ink)]">{coupon.code}</td>
+      <td data-label="Discount" className="py-3 pr-4 text-[var(--color-ink)]">
         {coupon.discountType === "percentage"
           ? <><AdminNumber value={coupon.discountValue} />% off</>
           : <><AdminAmount paise={coupon.discountValue} /> off</>}
       </td>
-      <td className="py-3 pr-4 text-[var(--color-muted)]">
+      <td data-label="Min order" className="py-3 pr-4 text-[var(--color-muted)]">
         {coupon.minOrderValuePaise ? <AdminAmount paise={coupon.minOrderValuePaise} /> : "N/A"}
       </td>
-      <td className="py-3 pr-4 text-[var(--color-muted)]">
+      <td data-label="Usage" className="py-3 pr-4 text-[var(--color-muted)]">
         <AdminNumber value={coupon.usageCount ?? 0} />
         {coupon.usageLimit ? <> / <AdminNumber value={coupon.usageLimit} /></> : null}
       </td>
-      <td className="py-3 pr-4">
+      <td data-label="Status" className="py-3 pr-4">
         <StatusBadge label={coupon.status} />
       </td>
-      <td className="py-3 pr-4 text-[var(--color-muted)]">
+      <td data-label="Window" className="py-3 pr-4 text-[var(--color-muted)]">
         {formatCouponDate(coupon.startsAt)} &ndash; {formatCouponDate(coupon.endsAt)}
       </td>
-      <td className="py-3">
+      <td data-actions className="py-3">
         <div className="flex flex-wrap gap-1.5">
           <Button data-destructive={coupon.status === "active"} type="button" size="sm" variant="outline" disabled={isToggling} onClick={onToggleStatus}>
             {coupon.status === "active" ? "Deactivate" : "Activate"}
           </Button>
-          <Button data-destructive={true}
+          <Button
             type="button"
             onClick={onRequestDelete}
             aria-label={`Delete coupon ${coupon.code}`}
-            variant="ghost" size="icon" className="text-[var(--color-muted)] hover:bg-[var(--color-error)]/10 hover:text-[var(--color-error)]"
+            variant="ghost" size="icon" className="text-[var(--color-error)] hover:bg-[var(--color-error)]/10"
           >
             <Trash2 className="h-4 w-4" />
           </Button>

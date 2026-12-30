@@ -132,7 +132,7 @@ export function ProductsFiltersCard({
   const set = (patch: Partial<ProductsFiltersState>) => setDraft((prev) => ({ ...prev, ...patch }));
 
   return (
-    <AdminFilterCard className="mt-6" onOpen={() => setDraft(appliedFilters)}
+    <AdminFilterCard onOpen={() => setDraft(appliedFilters)}
       onApply={() => onFiltersChange({ ...filters, searchName: appliedFilters.searchName })}
       onReset={() => setDraft({ searchName: appliedFilters.searchName, searchCategoryId: "", searchProductStatusId: "", searchMoodId: "", searchPriceMinRupees: "", searchPriceMaxRupees: "", searchLimit: "20", searchFabric: "", searchWeave: "", searchOccasion: "" })}
       actions={<Button type="button" variant="outline" onClick={onRefresh}>Refresh</Button>}

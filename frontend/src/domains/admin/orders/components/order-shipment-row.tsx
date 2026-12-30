@@ -14,7 +14,7 @@ export function OrderShipmentRow({ shipment: s, onEdit }: OrderShipmentRowProps)
   return (
     <div className="rounded-lg border border-[var(--color-line)] p-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="text-[15px] font-medium text-[var(--color-ink)]">
+        <p className="text-sm font-medium text-[var(--color-ink)]">
           {s.customerTrackingStatus || s.status}
         </p>
         <Button type="button" variant="outline" size="sm" onClick={onEdit}>

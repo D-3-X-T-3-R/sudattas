@@ -5,7 +5,6 @@ import { RowsSkeleton } from "@/components/ui/skeleton";
 import { AdminAmount, AdminNumber } from "@/components/admin/admin-number";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Undo2 } from "lucide-react";
 import { AdminPageShell } from "@/components/admin/admin-page-shell";
 import { AdminTableCard } from "@/components/admin/admin-cards";
 import { Button } from "@/components/ui/button";
@@ -62,7 +61,7 @@ export default function AdminReturnsPage() {
 
   return (
     <AdminPageShell>
-      <AdminTableCard title="Return requests" icon={<Undo2 className="h-4 w-4 text-[var(--color-green)]" />}>
+      <AdminTableCard title="Return requests" titleHidden>
         {returnsQuery.isLoading ? (
           <RowsSkeleton label="Loading returns" />
         ) : null}
@@ -85,7 +84,7 @@ export default function AdminReturnsPage() {
                 >
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div>
-                      <p className="text-[15px] font-medium text-[var(--color-ink)]">
+                      <p className="text-sm font-medium text-[var(--color-ink)]">
                         Return #{r.returnId} · Order #{r.orderId}
                       </p>
                       <p className="mt-0.5 text-sm text-[var(--color-muted)]">
@@ -97,7 +96,7 @@ export default function AdminReturnsPage() {
                   </div>
 
                   <div className="mt-2.5 overflow-x-auto">
-                    <table className="w-full min-w-[420px] border-collapse text-sm">
+                    <table className="admin-table w-full border-collapse text-sm md:min-w-[420px]">
                       <thead>
                         <tr className="border-b border-[var(--color-line)] text-left text-[var(--color-muted)]">
                           <th className="pb-1.5 pr-4 font-medium">Order item</th>
@@ -109,12 +108,12 @@ export default function AdminReturnsPage() {
                       <tbody>
                         {r.items.map((item) => (
                           <tr key={item.orderDetailId} className="border-b border-[var(--color-line)] last:border-0">
-                            <td className="py-1.5 pr-4 text-[var(--color-ink)]">#{item.orderDetailId}</td>
-                            <td className="py-1.5 pr-4 text-[var(--color-muted)]"><AdminNumber value={item.quantity} /></td>
-                            <td className="py-1.5 pr-4 text-[var(--color-ink)]">
+                            <td data-label="Order item" className="py-1.5 pr-4 text-[var(--color-ink)]">#{item.orderDetailId}</td>
+                            <td data-label="Qty" className="py-1.5 pr-4 text-[var(--color-muted)]"><AdminNumber value={item.quantity} /></td>
+                            <td data-label="Refund amount" className="py-1.5 pr-4 text-[var(--color-ink)]">
                               <AdminAmount paise={item.refundAmountMinor} />
                             </td>
-                            <td className="py-1.5 text-[var(--color-muted)]">{item.status}</td>
+                            <td data-label="Item status" className="py-1.5 text-[var(--color-muted)]">{item.status}</td>
                           </tr>
                         ))}
                       </tbody>

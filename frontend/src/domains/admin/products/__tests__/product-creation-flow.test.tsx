@@ -26,8 +26,8 @@ vi.mock("@/lib/admin-queries", async (original) => ({
   searchProductMoods: vi.fn().mockResolvedValue([]),
 }));
 vi.mock("@/domains/admin/products/components/product-images-section", () => ({
-  ProductImagesSection: ({ setImageFiles }: { setImageFiles: Dispatch<SetStateAction<File[]>> }) =>
-    <button type="button" data-product-photo-picker onClick={() => setImageFiles([new File(["image"], "image.jpg", { type: "image/jpeg" })])}>Choose photos</button>,
+  ProductImagesSection: ({ setImageFiles, setImageError }: { setImageFiles: Dispatch<SetStateAction<File[]>>; setImageError: (message: string) => void }) =>
+    <button type="button" data-product-photo-picker onClick={() => { setImageError(""); setImageFiles([new File(["image"], "image.jpg", { type: "image/jpeg" })]); }}>Choose photos</button>,
 }));
 vi.mock("@/domains/admin/products/upload-product-image", () => ({ uploadNewProductImages: vi.fn().mockResolvedValue(["uploaded.jpg"]), uploadProductImage: vi.fn() }));
 
@@ -213,19 +213,55 @@ it("starts with photos, indicates completion and focuses invalid inputs in step 
   renderPage();
   await user.click(productAction());
   const tabs = screen.getByRole("tablist", { name: "Product form sections" });
-  expect(within(tabs).getAllByRole("tab").map((tab) => tab.textContent)).toEqual(["Photos", "Basic", "Size & stock", "Details", "Moods"]);
+  expect(within(tabs).getAllByRole("tab").map((tab) => tab.getAttribute("aria-label"))).toEqual(["Photos", "Basic", "Size & stock", "Details", "Moods"]);
   expect(within(tabs).getByRole("tab", { name: "Photos" })).toHaveAttribute("aria-selected", "true");
   expect(screen.queryByText("Manage categories")).not.toBeInTheDocument();
+  await user.click(screen.getByRole("button", { name: "Next" }));
+  expect(within(tabs).getByRole("tab", { name: "Photos needs attention" })).toHaveAttribute("aria-selected", "true");
   await user.click(screen.getByRole("button", { name: "Choose photos" }));
   expect(within(tabs).getByRole("tab", { name: /Photos complete/ })).toBeInTheDocument();
-  await user.click(productAction());
+  await user.click(screen.getByRole("button", { name: "Next" }));
+  expect(within(tabs).getByRole("tab", { name: "Basic" })).toHaveAttribute("aria-selected", "true");
+  expect(within(tabs).getByRole("tab", { name: "Basic" })).not.toHaveClass("text-[var(--color-error)]");
+  await user.click(screen.getByRole("button", { name: "Next" }));
   const name = screen.getByLabelText("Name *");
   await waitFor(() => expect(name).toHaveFocus());
   await user.type(name, "Test product");
   await user.type(screen.getByLabelText("Price (₹) *"), "1000");
+  await user.type(screen.getByLabelText(/Cost price/), "100000");
+  await user.keyboard("{Enter}");
+  expect(screen.getByText(/cost price up to ₹99,990/)).toBeInTheDocument();
+  await user.clear(screen.getByLabelText(/Cost price/));
   await user.type(screen.getByLabelText(/Cost price/), "550");
-  await user.click(productAction());
+  await user.keyboard("{Enter}");
+  expect(within(tabs).getByRole("tab", { name: "Size & stock" })).toHaveAttribute("aria-selected", "true");
+  await user.click(screen.getByRole("button", { name: "Next" }));
   await waitFor(() => expect(screen.getByRole("button", { name: "+ Add variant" })).toHaveFocus());
+  await user.click(screen.getByRole("button", { name: "Back" }));
+  expect(within(tabs).getByRole("tab", { name: /Basic/ })).toHaveAttribute("aria-selected", "true");
+  expect(name).toHaveValue("Test product");
+});
+
+it("offers Add product only on the last step and ignores a double tap on Next", async () => {
+  const user = userEvent.setup();
+  renderPage();
+  await user.click(productAction());
+  await user.click(screen.getByRole("tab", { name: /Basic/ }));
+  await user.type(screen.getByLabelText("Name *"), "Test product");
+  await user.click(screen.getByRole("tab", { name: /Details/ }));
+  await waitFor(() => expect(screen.getByLabelText(/Product code/)).toHaveValue("TP_A1B2C3"));
+  expect(screen.queryByRole("button", { name: "Add product" })).not.toBeInTheDocument();
+  await user.click(screen.getByRole("button", { name: "Next" }));
+  expect(screen.getByText("Care instructions are required")).toBeInTheDocument();
+  await user.selectOptions(screen.getByLabelText(/Care instructions/), "Hand Wash");
+  const preview = screen.getByText("Live preview").closest("[data-product-preview]");
+  expect(preview).toHaveClass("max-lg:hidden");
+  await user.dblClick(screen.getByRole("button", { name: "Next" }));
+  expect(screen.getByRole("tab", { name: "Moods" })).toHaveAttribute("aria-selected", "true");
+  expect(preview).not.toHaveClass("max-lg:hidden");
+  await new Promise((resolve) => setTimeout(resolve, 550));
+  await user.click(productAction());
+  expect(screen.getByRole("tab", { name: "Photos needs attention" })).toHaveAttribute("aria-selected", "true");
 });
 
 it("shows blouse-piece only for sarees and submits the generated code during creation", async () => {
@@ -240,11 +276,11 @@ it("shows blouse-piece only for sarees and submits the generated code during cre
   const category = screen.getByLabelText("Category *");
   await user.selectOptions(category, "2");
   await user.click(screen.getByRole("tab", { name: "Details", exact: true }));
-  expect(screen.queryByRole("checkbox", { name: "Has blouse piece" })).not.toBeInTheDocument();
+  expect(screen.queryByRole("switch", { name: "Comes with a blouse piece" })).not.toBeInTheDocument();
   await user.click(screen.getByRole("tab", { name: /Basic/ }));
   await user.selectOptions(category, "1");
   await user.click(screen.getByRole("tab", { name: "Details", exact: true }));
-  expect(screen.getByRole("checkbox", { name: "Has blouse piece" })).toBeVisible();
+  expect(screen.getByRole("switch", { name: "Comes with a blouse piece" })).toBeVisible();
   const sku = screen.getByLabelText(/Product code/);
   expect(sku).toBeDisabled();
   await waitFor(() => expect(sku).toHaveValue("TP_A1B2C3"));
@@ -254,6 +290,7 @@ it("shows blouse-piece only for sarees and submits the generated code during cre
   await user.click(screen.getByRole("button", { name: "+ Add variant" }));
   await user.selectOptions(screen.getByLabelText("Variant 1 size"), "free");
   await user.type(screen.getByLabelText("Variant 1 quantity"), "3");
+  await user.click(screen.getByRole("tab", { name: "Moods" }));
   await user.click(productAction());
   await waitFor(() => expect(gqlAdmin).toHaveBeenCalledWith(expect.stringContaining("mutation CreateProduct"), expect.objectContaining({ product: expect.objectContaining({ productCode: "TP_A1B2C3" }) })));
 });

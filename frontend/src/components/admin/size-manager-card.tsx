@@ -2,7 +2,6 @@
 
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Ruler } from "lucide-react";
 import { TaxonomyManagerCard } from "@/components/admin/taxonomy-manager-card";
 import { useToast } from "@/components/ui/toast";
 import { createSize, deleteSize, fetchCategories, fetchSizes, updateSize } from "@/lib/admin-queries";
@@ -36,7 +35,7 @@ export function SizeManagerCard() {
     {categories.map((category) => <option key={category.categoryId} value={category.categoryId}>{category.name}</option>)}
   </>;
 
-  return <TaxonomyManagerCard title="Sizes" icon={<Ruler className="h-4 w-4 text-[var(--color-green)]" />}
+  return <TaxonomyManagerCard title="Sizes"
     queryKey={["admin", "sizes"]} items={visibleSizes.map((size) => ({ id: size.sizeId, name: size.sizeName }))}
     isLoading={sizesQuery.isLoading || categoriesQuery.isLoading} isError={sizesQuery.isError || categoriesQuery.isError}
     noun="size" namePlaceholder="e.g. 32 or XL"

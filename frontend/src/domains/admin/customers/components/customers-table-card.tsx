@@ -5,11 +5,12 @@ import { RowsSkeleton } from "@/components/ui/skeleton";
 import { AdminAmount, AdminNumber } from "@/components/admin/admin-number";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
+import { NativeSelect } from "@/components/ui/native-select";
 import { cn } from "@/lib/utils";
 import type { CustomerListRow } from "@/lib/admin-queries";
-import { ExternalLink, Mail, Phone, Chrome, Users } from "lucide-react";
+import { ExternalLink, Mail, Phone, Chrome, ArrowDown, ArrowUp } from "lucide-react";
 import { formatCreateDate } from "@/domains/admin/customers/utils";
-import { AdminTableCard } from "@/components/admin/admin-cards";
+import { AdminTableCard, AdminField } from "@/components/admin/admin-cards";
 
 function AuthBadge({ provider }: { provider: string }) {
   const key = provider.trim().toLowerCase();
@@ -71,7 +72,7 @@ function SortHeader({
   return (
     <button
       type="button"
-      className="flex items-center font-semibold hover:text-[var(--color-ink)]"
+      className="-my-2 flex min-h-11 items-center whitespace-nowrap font-semibold hover:text-[var(--color-ink)]"
       onClick={() => onSort(column)}
     >
       {label}
@@ -98,18 +99,18 @@ function CustomerRow({
         selectedCustomer?.userId === customer.userId && "bg-[var(--color-surface-soft)]"
       )}
     >
-      <td className="py-4 pr-4 font-medium text-[var(--color-ink)]">
+      <td data-label="Name" className="py-4 pr-4 font-medium text-[var(--color-ink)]">
         {customer.fullName ?? customer.username ?? "-"}
         <StatusBadge status={customer.userStatus} />
         {customer.phone && <span className="mt-0.5 block text-xs text-[var(--color-muted)]">{customer.phone}</span>}
       </td>
-      <td className="py-4 pr-4 text-[var(--color-ink)]">{customer.email}</td>
-      <td className="py-4 pr-4 text-[var(--color-muted)]">{customer.userId}</td>
-      <td className="py-4 pr-4"><AuthBadge provider={customer.authProvider} /></td>
-      <td className="py-4 pr-4 text-[var(--color-ink)]"><AdminNumber value={stats?.count ?? 0} /></td>
-      <td className="py-4 pr-4 text-[var(--color-ink)]">{stats ? <AdminAmount paise={stats.totalPaise} /> : "-"}</td>
-      <td className="py-4 pr-4 text-[var(--color-muted)]">{formatCreateDate(customer.createDate)}</td>
-      <td className="py-4">
+      <td data-label="Email" className="py-4 pr-4 text-[var(--color-ink)]">{customer.email}</td>
+      <td data-label="Customer ID" className="py-4 pr-4 text-[var(--color-muted)]">{customer.userId}</td>
+      <td data-label="Signed in with" className="py-4 pr-4"><AuthBadge provider={customer.authProvider} /></td>
+      <td data-label="Orders" className="py-4 pr-4 text-[var(--color-ink)]"><AdminNumber value={stats?.count ?? 0} /></td>
+      <td data-label="Spent" className="py-4 pr-4 text-[var(--color-ink)]">{stats ? <AdminAmount paise={stats.totalPaise} /> : "-"}</td>
+      <td data-label="Joined" className="py-4 pr-4 text-[var(--color-muted)]">{formatCreateDate(customer.createDate)}</td>
+      <td data-actions className="py-4">
         <div className="flex items-center gap-3">
           <Button
             type="button"
@@ -121,7 +122,7 @@ function CustomerRow({
           </Button>
           <Link
             href={`/imtheboss/orders?userId=${encodeURIComponent(customer.userId)}`}
-            className="inline-flex items-center gap-1 text-[15px] text-[var(--color-green)] hover:underline"
+            className="inline-flex min-h-11 items-center gap-1 text-sm font-medium text-[var(--color-green)] hover:underline"
             aria-label={`Open orders for ${customer.fullName ?? customer.username ?? customer.email}`}
           >
             Orders
@@ -157,11 +158,11 @@ export function CustomersTableCard({
     sortKey !== column ? "none" : sortDir === "asc" ? "ascending" : "descending";
 
   return (
-    <AdminTableCard title="Customers" icon={<Users className="h-4 w-4 text-[var(--color-green)]" />} className="mt-6">
+    <AdminTableCard title="Customers" titleHidden>
       {isLoading ? <RowsSkeleton label="Loading customers" rows={3} /> : null}
 
       {isError ? (
-        <div className="rounded-md border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
+        <div className="rounded-md border border-[var(--color-gold)] bg-[var(--color-gold)]/15 px-4 py-3 text-sm text-[var(--color-gold-text)]">
           <p className="font-medium">{errorTitle ?? "Could not load customers."}</p>
           <p className="mt-1 text-xs">{errorMessage ?? "Please try again."}</p>
           <Button variant="outline" size="sm" className="mt-2" onClick={onRetry}>
@@ -180,8 +181,23 @@ export function CustomersTableCard({
 
       {!isLoading && !isError && filteredLength > 0 ? (
         <div className="space-y-4">
+          <div className="flex items-end gap-2 md:hidden">
+            <AdminField label="Sort by">
+              <NativeSelect value={sortKey} onChange={(e) => handleSort(e.target.value as SortKey)}>
+                <option value="name">Name</option>
+                <option value="email">Email</option>
+                <option value="orders">Orders</option>
+                <option value="spent">Spent</option>
+                <option value="created">Joined</option>
+              </NativeSelect>
+            </AdminField>
+            <Button type="button" variant="outline" size="icon" onClick={() => handleSort(sortKey)}
+              aria-label={sortDir === "asc" ? "Sorted ascending. Reverse order" : "Sorted descending. Reverse order"}>
+              {sortDir === "asc" ? <ArrowUp /> : <ArrowDown />}
+            </Button>
+          </div>
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[760px] border-collapse text-[15px]">
+            <table className="admin-table w-full border-collapse text-sm md:min-w-[760px]">
               <caption className="sr-only">Customer list with sortable columns and quick actions</caption>
               <thead>
                 <tr className="border-b border-[var(--color-line)] text-left text-sm text-[var(--color-muted)]">
@@ -221,7 +237,7 @@ export function CustomersTableCard({
 
           <div className="flex items-center justify-between gap-3">
             <p className="text-sm text-[var(--color-muted)]">
-              Page <AdminNumber value={page} /> - showing up to <AdminNumber value={pageSize} /> rows
+              Page <AdminNumber value={page} />
             </p>
             <div className="flex gap-2">
               <Button type="button" variant="outline" disabled={page <= 1 || isLoading} onClick={() => setPage((p) => Math.max(1, p - 1))}>

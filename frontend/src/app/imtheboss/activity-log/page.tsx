@@ -3,7 +3,7 @@
 import { RowsSkeleton } from "@/components/ui/skeleton";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Activity, ScrollText, Trash2 } from "lucide-react";
+import { Trash2 } from "lucide-react";
 import { AdminPageShell } from "@/components/admin/admin-page-shell";
 import { AdminTableCard } from "@/components/admin/admin-cards";
 import {
@@ -38,7 +38,7 @@ function UserActivityTable({ rows, onDelete, isDeleting }: {
   }
   return (
     <div className="overflow-x-auto">
-      <table className="w-full min-w-[600px] border-collapse text-[15px]">
+      <table className="admin-table w-full border-collapse text-sm md:min-w-[600px]">
         <caption className="sr-only">User activity log</caption>
         <thead>
           <tr className="border-b border-[var(--color-line)] text-left text-sm text-[var(--color-muted)]">
@@ -52,17 +52,17 @@ function UserActivityTable({ rows, onDelete, isDeleting }: {
         <tbody>
           {rows.map((row) => (
             <tr key={row.activityId} className="border-b border-[var(--color-line)] last:border-0">
-              <td className="py-2.5 pr-4 text-[var(--color-muted)]">{formatLogTime(row.activityTime)}</td>
-              <td className="py-2.5 pr-4 text-[var(--color-ink)]">#{row.userId}</td>
-              <td className="py-2.5 pr-4 text-[var(--color-ink)] capitalize">{row.activityType}</td>
-              <td className="py-2.5 pr-4 text-[var(--color-muted)]">{row.activityDetails}</td>
-              <td className="py-2.5">
-                <Button data-destructive={true}
+              <td data-label="When" className="py-2.5 pr-4 text-[var(--color-muted)]">{formatLogTime(row.activityTime)}</td>
+              <td data-label="User" className="py-2.5 pr-4 text-[var(--color-ink)]">#{row.userId}</td>
+              <td data-label="Type" className="py-2.5 pr-4 text-[var(--color-ink)] capitalize">{row.activityType}</td>
+              <td data-label="Details" className="py-2.5 pr-4 text-[var(--color-muted)]">{row.activityDetails}</td>
+              <td data-actions className="py-2.5">
+                <Button
                   type="button"
                   onClick={() => onDelete(row.activityId)}
                   disabled={isDeleting}
                   aria-label="Delete activity entry"
-                  variant="ghost" size="icon" className="text-[var(--color-muted)] hover:bg-[var(--color-error)]/10 hover:text-[var(--color-error)]"
+                  variant="ghost" size="icon" className="text-[var(--color-error)] hover:bg-[var(--color-error)]/10"
                 >
                   <Trash2 className="h-4 w-4" />
                 </Button>
@@ -85,7 +85,7 @@ function EventLogTable({ rows, onDelete, isDeleting }: {
   }
   return (
     <div className="overflow-x-auto">
-      <table className="w-full min-w-[600px] border-collapse text-[15px]">
+      <table className="admin-table w-full border-collapse text-sm md:min-w-[600px]">
         <caption className="sr-only">System event log</caption>
         <thead>
           <tr className="border-b border-[var(--color-line)] text-left text-sm text-[var(--color-muted)]">
@@ -99,17 +99,17 @@ function EventLogTable({ rows, onDelete, isDeleting }: {
         <tbody>
           {rows.map((row) => (
             <tr key={row.logId} className="border-b border-[var(--color-line)] last:border-0">
-              <td className="py-2.5 pr-4 text-[var(--color-muted)]">{formatLogTime(row.eventTime)}</td>
-              <td className="py-2.5 pr-4 text-[var(--color-ink)]">#{row.userId}</td>
-              <td className="py-2.5 pr-4 text-[var(--color-ink)] capitalize">{row.eventType}</td>
-              <td className="py-2.5 pr-4 text-[var(--color-muted)]">{row.eventDescription}</td>
-              <td className="py-2.5">
-                <Button data-destructive={true}
+              <td data-label="When" className="py-2.5 pr-4 text-[var(--color-muted)]">{formatLogTime(row.eventTime)}</td>
+              <td data-label="User" className="py-2.5 pr-4 text-[var(--color-ink)]">#{row.userId}</td>
+              <td data-label="Event" className="py-2.5 pr-4 text-[var(--color-ink)] capitalize">{row.eventType}</td>
+              <td data-label="Description" className="py-2.5 pr-4 text-[var(--color-muted)]">{row.eventDescription}</td>
+              <td data-actions className="py-2.5">
+                <Button
                   type="button"
                   onClick={() => onDelete(row.logId)}
                   disabled={isDeleting}
                   aria-label="Delete event log entry"
-                  variant="ghost" size="icon" className="text-[var(--color-muted)] hover:bg-[var(--color-error)]/10 hover:text-[var(--color-error)]"
+                  variant="ghost" size="icon" className="text-[var(--color-error)] hover:bg-[var(--color-error)]/10"
                 >
                   <Trash2 className="h-4 w-4" />
                 </Button>
@@ -139,8 +139,8 @@ export default function AdminActivityLogPage() {
 
   return (
     <AdminPageShell>
-      <div className="space-y-6">
-        <AdminTableCard title="User activity" icon={<Activity className="h-4 w-4 text-[var(--color-green)]" />}>
+      <div className="space-y-5 lg:space-y-6">
+        <AdminTableCard title="User activity">
           {activitiesQuery.isLoading ? (
             <RowsSkeleton label="Loading" />
           ) : null}
@@ -156,7 +156,7 @@ export default function AdminActivityLogPage() {
           ) : null}
         </AdminTableCard>
 
-        <AdminTableCard title="System events" icon={<ScrollText className="h-4 w-4 text-[var(--color-green)]" />}>
+        <AdminTableCard title="System events">
           {eventLogsQuery.isLoading ? (
             <RowsSkeleton label="Loading" />
           ) : null}
