@@ -359,3 +359,30 @@ async fn c6_a_finished_refund_that_covers_everything_queues_nothing() {
         Some("refund_processed")
     );
 }
+
+/// A new shop's database has no saved settings yet; the service has to create them and start.
+#[tokio::test]
+#[ignore = "isolated MySQL"]
+async fn first_start_on_a_new_database_saves_the_default_settings() {
+    use core_db_entities::entity::app_settings;
+    use core_operations::business_settings::{current, initialize, publish, SETTINGS_KEY};
+    let _lock = ENV_LOCK.lock().await;
+    let db = isolated_db().await;
+    let _provider = Provider::start().await; // Sets the pickup details that `current` reads.
+    let before = current();
+    // Rolled back at the end, so the test database keeps its own settings.
+    let txn = db.begin().await.unwrap();
+    app_settings::Entity::delete_by_id(SETTINGS_KEY)
+        .exec(&txn)
+        .await
+        .unwrap();
+    let started = initialize(&txn).await;
+    let saved = app_settings::Entity::find_by_id(SETTINGS_KEY)
+        .one(&txn)
+        .await
+        .unwrap();
+    txn.rollback().await.unwrap();
+    publish(before);
+    started.unwrap();
+    assert!(saved.is_some());
+}

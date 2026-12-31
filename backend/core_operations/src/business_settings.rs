@@ -264,7 +264,8 @@ pub async fn initialize<C: ConnectionTrait>(db: &C) -> Result<(), Status> {
         })
         .on_conflict(
             sea_orm::sea_query::OnConflict::column(app_settings::Column::SettingKey)
-                .do_nothing()
+                // Plain `do_nothing()` builds SQL that MySQL rejects.
+                .do_nothing_on([app_settings::Column::SettingKey])
                 .to_owned(),
         )
         .exec_without_returning(db)
