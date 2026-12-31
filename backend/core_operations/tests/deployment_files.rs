@@ -28,6 +28,8 @@ impl Sandbox {
         Self(dir)
     }
 
+    /// Only the PowerShell test needs this.
+    #[cfg(windows)]
     fn path_with_stand_ins(&self) -> std::ffi::OsString {
         let mut paths = vec![self.0.join("bin")];
         paths.extend(std::env::split_paths(&std::env::var_os("PATH").unwrap()));
