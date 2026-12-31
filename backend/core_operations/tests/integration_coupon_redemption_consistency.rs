@@ -222,8 +222,11 @@ async fn seed_coupon_checkout_order(db: &DatabaseConnection, now_tag: i64) -> Co
             discount_type: "fixed_amount".to_string(),
             discount_value: 500,
             min_order_value_paise: Some(1_000),
+            max_discount_paise: None,
             usage_limit: Some(10),
             max_uses_per_customer: None,
+            first_order_only: false,
+            min_delivered_orders: None,
             starts_at: (Utc::now() - Duration::hours(1)).to_rfc3339(),
             ends_at: Some((Utc::now() + Duration::days(1)).to_rfc3339()),
         }),
@@ -244,7 +247,8 @@ async fn seed_coupon_checkout_order(db: &DatabaseConnection, now_tag: i64) -> Co
         Request::new(PlaceOrderRequest {
             shipping_address_id: shipping.shipping_address_id,
             user_id,
-            coupon_code: Some(coupon_code.clone()),
+            // Cash orders cannot use coupons; the coupon is put on the order below.
+            coupon_code: None,
             selected_cart_ids: vec![cart_id],
             // Keep this fixture independent from live Razorpay order creation.
             payment_mode: Some("cod".to_string()),
@@ -265,6 +269,17 @@ async fn seed_coupon_checkout_order(db: &DatabaseConnection, now_tag: i64) -> Co
     // real state the calling test's own transaction (opened after this function returns) needs
     // to see.
     let txn2 = db.begin().await.expect("begin post-order transaction");
+    txn2.execute(Statement::from_sql_and_values(
+        sea_orm::DbBackend::MySql,
+        "UPDATE Orders SET payment_method = 'prepaid', applied_coupon_id = ?, applied_coupon_code = ? WHERE OrderID = ?",
+        [
+            coupon.coupon_id.into(),
+            coupon_code.clone().into(),
+            placed.order_id.into(),
+        ],
+    ))
+    .await
+    .expect("put the coupon on the order");
     let order = orders::Entity::find_by_id(placed.order_id)
         .one(&txn2)
         .await

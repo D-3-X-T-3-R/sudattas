@@ -1538,11 +1538,13 @@ message InventoryLogsResponse {
 message ValidateCouponRequest {
     string code = 1;
     int64 order_amount_paise = 2;
+    optional int64 user_id = 3;  // set to also check who may use the coupon
 }
 
 message ApplyCouponRequest {
     string code = 1;
     int64 order_amount_paise = 2;
+    optional int64 user_id = 3;  // set to also check who may use the coupon
 }
 
 message CouponResponse {
@@ -1561,6 +1563,7 @@ message CouponsResponse {
 }
 
 message ListActiveCouponsRequest {
+    optional int64 user_id = 1;  // set to leave out coupons this account may not use
 }
 
 // Customer-safe view of a currently-usable coupon — deliberately excludes usage_count/limit
@@ -1572,6 +1575,9 @@ message PublicCouponResponse {
     int32 discount_value = 4;
     optional int32 min_order_value_paise = 5;
     optional string ends_at = 6;  // RFC3339
+    optional int32 max_discount_paise = 7;  // percentage only
+    bool first_order_only = 8;
+    optional int32 min_delivered_orders = 9;
 }
 
 message PublicCouponsResponse {
@@ -1588,12 +1594,16 @@ message CreateCouponRequest {
     optional int32 max_uses_per_customer = 6;
     string starts_at = 7;      // RFC3339
     optional string ends_at = 8;
+    optional int32 max_discount_paise = 9;  // percentage only; unset = no cap
+    bool first_order_only = 10;
+    optional int32 min_delivered_orders = 11;  // not together with first_order_only
 }
 message UpdateCouponRequest {
     int64 coupon_id = 1;
     optional string status = 2;   // active | inactive
-    optional int32 usage_limit = 3;
-    optional string ends_at = 4;  // RFC3339
+    optional int32 usage_limit = 3;  // 0 removes the limit
+    optional string ends_at = 4;  // RFC3339; empty removes the end date
+    optional int32 max_uses_per_customer = 5;  // 0 removes the limit
 }
 message CouponAdminResponse {
     int64 coupon_id = 1;
@@ -1607,6 +1617,9 @@ message CouponAdminResponse {
     string status = 9;
     string starts_at = 10;
     optional string ends_at = 11;
+    optional int32 max_discount_paise = 12;
+    bool first_order_only = 13;
+    optional int32 min_delivered_orders = 14;
 }
 message CouponsAdminResponse {
     repeated CouponAdminResponse items = 1;

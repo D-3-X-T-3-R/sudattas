@@ -1,5 +1,5 @@
 use crate::handlers::coupons::{
-    eligibility::{check_coupon_scope, check_per_customer_limit, CartProduct},
+    eligibility::{check_coupon_scope, coupon_rejection_for_customer, CartProduct},
     validate_coupon::check_coupon,
 };
 use crate::handlers::{cart::get_cart_items, products::get_products_by_id};
@@ -164,13 +164,19 @@ pub async fn estimate_checkout_shipping(
                         })
                     })
                     .collect();
-                let ok_per_customer = check_per_customer_limit(&txn, result.coupon_id, req.user_id)
-                    .await
-                    .unwrap_or(false);
+                let rejection =
+                    coupon_rejection_for_customer(&txn, result.coupon_id, req.user_id, false)
+                        .await
+                        .unwrap_or_else(|e| {
+                            warn!("coupon customer check failed during estimate: {}", e);
+                            Some("Coupon check failed".to_string())
+                        });
                 let ok_scope = check_coupon_scope(&txn, result.coupon_id, &cart_for_scope)
                     .await
                     .unwrap_or(false);
-                if ok_per_customer && ok_scope {
+                if let Some(reason) = rejection {
+                    (gross_paise, Some(reason))
+                } else if ok_scope {
                     (result.final_amount_paise, None)
                 } else {
                     (

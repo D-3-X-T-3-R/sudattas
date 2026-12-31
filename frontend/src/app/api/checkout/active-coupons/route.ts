@@ -11,6 +11,9 @@ type PublicCouponRow = {
   discountType: string;
   discountValue: number;
   minOrderValuePaise?: number | null;
+  maxDiscountPaise?: number | null;
+  firstOrderOnly?: boolean;
+  minDeliveredOrders?: number | null;
   endsAt?: string | null;
 };
 
@@ -21,6 +24,9 @@ const ACTIVE_COUPONS_QUERY = `query ListActiveCoupons {
     discountType
     discountValue
     minOrderValuePaise
+    maxDiscountPaise
+    firstOrderOnly
+    minDeliveredOrders
     endsAt
   }
 }`;

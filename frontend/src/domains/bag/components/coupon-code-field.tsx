@@ -6,6 +6,8 @@ type CouponCodeFieldProps = {
   value: string;
   onChange: (value: string) => void;
   appliedCouponCode?: string | null;
+  /** What the applied coupon gives, such as "20% off, up to ₹1,000". */
+  appliedDetail?: string | null;
   message?: string | null;
   applying?: boolean;
   onApply: () => void;
@@ -22,6 +24,7 @@ export function CouponCodeField({
   value,
   onChange,
   appliedCouponCode,
+  appliedDetail,
   message,
   applying = false,
   onApply,
@@ -50,9 +53,12 @@ export function CouponCodeField({
       )}
       {isApplied ? (
         <div className="flex items-center justify-between gap-3 rounded-md border border-[var(--color-green)]/40 bg-[var(--color-green)]/5 px-3 py-2">
-          <p className="min-w-0 break-words text-sm font-medium text-[var(--color-green)]">
-            &ldquo;{appliedCouponCode}&rdquo; applied
-          </p>
+          <div className="min-w-0">
+            <p className="break-words text-sm font-medium text-[var(--color-green)]">
+              &ldquo;{appliedCouponCode}&rdquo; applied
+            </p>
+            {appliedDetail ? <p className="mt-0.5 text-xs text-[var(--color-muted)]">{appliedDetail}</p> : null}
+          </div>
           <button
             type="button"
             onClick={onRemove}

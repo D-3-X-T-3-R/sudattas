@@ -1,5 +1,6 @@
 //! P1 Manual NeedsReview resolution: admin marks order as paid / cancelled / refunded with audit.
 
+use crate::handlers::coupons::release_coupon_use;
 use crate::order_state_machine;
 use core_db_entities::entity::sea_orm_active_enums::PaymentStatus;
 use core_db_entities::entity::{order_status, orders};
@@ -66,6 +67,10 @@ pub async fn resolve_needs_review(
         set_payment_status,
     )
     .await?;
+
+    if to_state == order_state_machine::OrderState::Cancelled {
+        release_coupon_use(txn, req.order_id).await?;
+    }
 
     let short_message = match resolution.as_str() {
         "paid" => "Order marked as paid",

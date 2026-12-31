@@ -304,9 +304,12 @@ async fn apply_coupon_valid_returns_valid_without_mutating_usage() {
         discount_type: DiscountType::Percentage,
         discount_value: 10,
         min_order_value_paise: Some(1000),
+        max_discount_paise: None,
         usage_limit: Some(100),
         usage_count: Some(5),
         max_uses_per_customer: None,
+        first_order_only: 0,
+        min_delivered_orders: None,
         coupon_status: Some(CouponStatus::Active),
         starts_at: now - chrono::Duration::days(1),
         ends_at: Some(now + chrono::Duration::days(7)),
@@ -321,6 +324,7 @@ async fn apply_coupon_valid_returns_valid_without_mutating_usage() {
     let req = Request::new(ApplyCouponRequest {
         code: "SAVE10".to_string(),
         order_amount_paise: 50_000, // 500 INR; 10% = 5000 paise discount
+        user_id: None,
     });
     let result = apply_coupon(&txn, req).await;
     assert!(
@@ -348,6 +352,7 @@ async fn apply_coupon_not_found_returns_invalid() {
     let req = Request::new(ApplyCouponRequest {
         code: "MISSING".to_string(),
         order_amount_paise: 10_000,
+        user_id: None,
     });
     let result = apply_coupon(&txn, req).await;
     assert!(result.is_ok());
@@ -368,9 +373,12 @@ async fn validate_coupon_valid_percentage_discount() {
         discount_type: DiscountType::Percentage,
         discount_value: 20,
         min_order_value_paise: Some(1_000),
+        max_discount_paise: None,
         usage_limit: Some(10),
         usage_count: Some(0),
         max_uses_per_customer: None,
+        first_order_only: 0,
+        min_delivered_orders: None,
         coupon_status: Some(CouponStatus::Active),
         starts_at: now - chrono::Duration::days(1),
         ends_at: Some(now + chrono::Duration::days(1)),
@@ -385,6 +393,7 @@ async fn validate_coupon_valid_percentage_discount() {
     let req = Request::new(ValidateCouponRequest {
         code: "SAVE20".to_string(),
         order_amount_paise: 10_000,
+        user_id: None,
     });
     let result = validate_coupon(&txn, req).await;
     assert!(
@@ -412,6 +421,7 @@ async fn validate_coupon_not_found_returns_invalid() {
     let req = Request::new(ValidateCouponRequest {
         code: "UNKNOWN".to_string(),
         order_amount_paise: 5_000,
+        user_id: None,
     });
     let result = validate_coupon(&txn, req).await;
     assert!(result.is_ok());
@@ -432,9 +442,12 @@ async fn check_coupon_inactive_returns_not_active_reason() {
         discount_type: DiscountType::FixedAmount,
         discount_value: 500,
         min_order_value_paise: None,
+        max_discount_paise: None,
         usage_limit: None,
         usage_count: None,
         max_uses_per_customer: None,
+        first_order_only: 0,
+        min_delivered_orders: None,
         coupon_status: Some(CouponStatus::Inactive),
         starts_at: now - chrono::Duration::days(2),
         ends_at: Some(now + chrono::Duration::days(2)),
@@ -465,9 +478,12 @@ async fn check_coupon_not_started_yet_returns_reason() {
         discount_type: DiscountType::FixedAmount,
         discount_value: 500,
         min_order_value_paise: None,
+        max_discount_paise: None,
         usage_limit: None,
         usage_count: None,
         max_uses_per_customer: None,
+        first_order_only: 0,
+        min_delivered_orders: None,
         coupon_status: Some(CouponStatus::Active),
         starts_at: now + chrono::Duration::days(1),
         ends_at: Some(now + chrono::Duration::days(10)),
@@ -498,9 +514,12 @@ async fn check_coupon_expired_returns_expired_reason() {
         discount_type: DiscountType::FixedAmount,
         discount_value: 500,
         min_order_value_paise: None,
+        max_discount_paise: None,
         usage_limit: None,
         usage_count: None,
         max_uses_per_customer: None,
+        first_order_only: 0,
+        min_delivered_orders: None,
         coupon_status: Some(CouponStatus::Active),
         starts_at: now - chrono::Duration::days(10),
         ends_at: Some(now - chrono::Duration::days(1)),
@@ -531,9 +550,12 @@ async fn check_coupon_usage_limit_reached_returns_reason() {
         discount_type: DiscountType::FixedAmount,
         discount_value: 500,
         min_order_value_paise: None,
+        max_discount_paise: None,
         usage_limit: Some(10),
         usage_count: Some(10),
         max_uses_per_customer: None,
+        first_order_only: 0,
+        min_delivered_orders: None,
         coupon_status: Some(CouponStatus::Active),
         starts_at: now - chrono::Duration::days(1),
         ends_at: Some(now + chrono::Duration::days(1)),
@@ -564,9 +586,12 @@ async fn check_coupon_min_order_not_met_returns_reason() {
         discount_type: DiscountType::FixedAmount,
         discount_value: 500,
         min_order_value_paise: Some(5_000),
+        max_discount_paise: None,
         usage_limit: None,
         usage_count: None,
         max_uses_per_customer: None,
+        first_order_only: 0,
+        min_delivered_orders: None,
         coupon_status: Some(CouponStatus::Active),
         starts_at: now - chrono::Duration::days(1),
         ends_at: Some(now + chrono::Duration::days(1)),
@@ -608,9 +633,12 @@ async fn search_coupon_admin_returns_all_when_id_zero() {
         discount_type: DiscountType::Percentage,
         discount_value: 20,
         min_order_value_paise: None,
+        max_discount_paise: None,
         usage_limit: None,
         usage_count: Some(0),
         max_uses_per_customer: None,
+        first_order_only: 0,
+        min_delivered_orders: None,
         coupon_status: Some(CouponStatus::Active),
         starts_at: now,
         ends_at: None,
@@ -657,9 +685,12 @@ async fn delete_coupon_admin_deletes_and_returns_deleted_coupon() {
         discount_type: DiscountType::FixedAmount,
         discount_value: 5000,
         min_order_value_paise: None,
+        max_discount_paise: None,
         usage_limit: None,
         usage_count: Some(0),
         max_uses_per_customer: None,
+        first_order_only: 0,
+        min_delivered_orders: None,
         coupon_status: Some(CouponStatus::Active),
         starts_at: now,
         ends_at: None,
@@ -699,9 +730,12 @@ async fn list_active_coupons_excludes_expired_and_exhausted_sorts_by_soonest_exp
             discount_type: DiscountType::Percentage,
             discount_value: 10,
             min_order_value_paise: None,
+            max_discount_paise: None,
             usage_limit: limit,
             usage_count: used,
             max_uses_per_customer: None,
+            first_order_only: 0,
+            min_delivered_orders: None,
             coupon_status: Some(CouponStatus::Active),
             starts_at: now - chrono::Duration::days(30),
             ends_at,
@@ -744,7 +778,7 @@ async fn list_active_coupons_excludes_expired_and_exhausted_sorts_by_soonest_exp
         .into_connection();
     let txn = db.begin().await.expect("begin");
 
-    let req = Request::new(ListActiveCouponsRequest {});
+    let req = Request::new(ListActiveCouponsRequest { user_id: None });
     let result = list_active_coupons(&txn, req).await;
     assert!(result.is_ok(), "err: {:?}", result.err());
     let res = result.unwrap().into_inner();
@@ -781,4 +815,53 @@ fn list_active_coupons_status_filter_excludes_inactive_at_the_sql_level() {
         !sql.to_lowercase().contains("'inactive'"),
         "must never match inactive coupons: {sql}"
     );
+}
+
+#[tokio::test]
+async fn percentage_coupon_discount_stops_at_its_cap() {
+    use core_operations::handlers::coupons::validate_coupon;
+
+    // 20% off, at least ₹2,000, capped at ₹1,000.
+    for (cap, order, expected) in [
+        (Some(100_000), 200_000, 40_000),
+        (Some(100_000), 500_000, 100_000),
+        (Some(100_000), 1_000_000, 100_000),
+        (None, 1_000_000, 200_000),
+    ] {
+        let coupon = coupons::Model {
+            coupon_id: 1,
+            code: "SAVE20".to_string(),
+            discount_type: DiscountType::Percentage,
+            discount_value: 20,
+            min_order_value_paise: Some(200_000),
+            max_discount_paise: cap,
+            usage_limit: None,
+            usage_count: Some(0),
+            max_uses_per_customer: None,
+            first_order_only: 0,
+            min_delivered_orders: None,
+            coupon_status: Some(CouponStatus::Active),
+            starts_at: Utc::now() - chrono::Duration::days(1),
+            ends_at: None,
+            created_at: None,
+        };
+        let db = MockDatabase::new(DatabaseBackend::MySql)
+            .append_query_results(vec![vec![coupon]])
+            .into_connection();
+        let txn = db.begin().await.expect("begin");
+        let res = validate_coupon(
+            &txn,
+            Request::new(ValidateCouponRequest {
+                code: "SAVE20".to_string(),
+                order_amount_paise: order,
+                user_id: None,
+            }),
+        )
+        .await
+        .expect("validate")
+        .into_inner();
+        assert!(res.items[0].is_valid);
+        assert_eq!(res.items[0].discount_amount_paise, expected);
+        assert_eq!(res.items[0].final_amount_paise, order - expected);
+    }
 }

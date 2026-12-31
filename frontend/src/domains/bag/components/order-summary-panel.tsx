@@ -2,7 +2,9 @@ import { INR } from "@/lib/constants";
 import type { ReactNode, Ref } from "react";
 import { Lock } from "lucide-react";
 import type { ActiveCouponRow } from "@/lib/active-coupons";
+import { couponDiscountLabel } from "@/lib/coupon-label";
 import { Card } from "@/components/ui/card";
+import { CouponsOnlineOnly } from "@/domains/bag/components/coupons-online-only";
 import { CouponCodeField } from "@/domains/bag/components/coupon-code-field";
 import { AvailableOffersList } from "@/domains/bag/components/available-offers-list";
 import { Button } from "@/components/ui/button";
@@ -22,6 +24,9 @@ type OrderSummaryPanelProps = {
   paymentMessage?: string | null;
   paymentError?: boolean;
   discountAmount?: number;
+  /** Coupons work with online payment only. */
+  onlinePayment: boolean;
+  onPayOnline: () => void;
   couponInput: string;
   onCouponInputChange: (value: string) => void;
   appliedCouponCode?: string | null;
@@ -60,6 +65,8 @@ export function OrderSummaryPanel({
   paymentMessage,
   paymentError = false,
   discountAmount = 0,
+  onlinePayment,
+  onPayOnline,
   couponInput,
   onCouponInputChange,
   appliedCouponCode,
@@ -73,16 +80,18 @@ export function OrderSummaryPanel({
   checkoutLoading = false,
   onCheckout,
 }: OrderSummaryPanelProps) {
+  const appliedOffer = activeOffers.find((offer) => offer.code === appliedCouponCode);
   const totalAmount = Math.max(0, cartSubtotal - discountAmount + shippingAmount);
 
   return (
     <Card className="min-w-0 divide-y divide-[var(--color-line)] p-0 *:p-4 lg:sticky lg:top-[calc(var(--site-header-h)+1rem)] lg:*:px-6">
       {children}
 
-      <CouponCodeField
+      {onlinePayment ? <CouponCodeField
         value={couponInput}
         onChange={onCouponInputChange}
         appliedCouponCode={appliedCouponCode}
+        appliedDetail={appliedOffer ? couponDiscountLabel(appliedOffer) : null}
         message={couponMessage}
         applying={couponApplying}
         onApply={onApplyCoupon}
@@ -95,7 +104,9 @@ export function OrderSummaryPanel({
             onSelect={onSelectOffer}
           />
         ) : null}
-      />
+      /> : (
+        <CouponsOnlineOnly removedCode={appliedCouponCode} disabled={checkoutLoading} onPayOnline={onPayOnline} />
+      )}
 
       <section aria-labelledby="bag-summary-heading">
         <h2 id="bag-summary-heading" className="text-base font-semibold text-[var(--color-ink)]">Order summary</h2>

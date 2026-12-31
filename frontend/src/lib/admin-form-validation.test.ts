@@ -27,6 +27,8 @@ it.each([
   ["NewShippingMethod", { methodName: "Post", costPaise: "Infinity", estimatedDeliveryTime: "2 days" }],
   ["NewInventoryLog", { variantId: "1", changeQuantity: "1.5", reason: "Stock" }],
   ["SendNewsletterCampaignInput", { subject: "News", bodyText: "Hello", ctaLabel: "Open", ctaUrl: "javascript:alert(1)" }],
+  ["CreateCouponInput", { code: "SAVE", discountType: "fixed_amount", discountValue: 100, maxDiscountPaise: 100, startsAt: "2026-01-01T00:00:00Z" }],
+  ["CreateCouponInput", { code: "SAVE", discountType: "percentage", discountValue: 10, firstOrderOnly: true, minDeliveredOrders: 5, startsAt: "2026-01-01T00:00:00Z" }],
   ["CreateCouponInput", { code: "SAVE", discountType: "percentage", discountValue: 101, startsAt: "2026-01-01T00:00:00Z" }],
   ["CreateCouponInput", { code: "SAVE", discountType: "percentage", discountValue: 10, startsAt: "2026-01-02T00:00:00Z", endsAt: "2026-01-01T00:00:00Z" }],
 ])("blocks invalid %s before making a network request", async (type, input) => {

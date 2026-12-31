@@ -93,6 +93,9 @@ export default function BagPage() {
     handleRemoveCoupon,
   } = useCouponFlow(status, selectedSubtotal * 100);
   const [paymentMode, setPaymentMode] = useState<PaymentMode>("prepaid");
+  // Coupons work with online payment only. The code is kept, so switching back restores it.
+  const activeCouponCode = paymentMode === "prepaid" ? appliedCouponCode : null;
+  const activeDiscount = activeCouponCode ? discountAmount : 0;
   const [checkoutInView, setCheckoutInView] = useState(false);
   const cartSignature = useMemo(
     () => cartLines.map((line) => `${line.id}:${line.qty}`).join("|"),
@@ -176,7 +179,7 @@ export default function BagPage() {
     selectedAddressId,
     cartLinesLength: cartLines.length,
     selectedLineIds,
-    appliedCouponCode,
+    appliedCouponCode: activeCouponCode,
     selectedSubtotal,
     cartSignature,
     setCouponMessage,
@@ -263,14 +266,14 @@ export default function BagPage() {
     setCheckoutRevalidating(true);
     const freshRow = await refreshEstimate();
     setCheckoutRevalidating(false);
-    if (appliedCouponCode && freshRow?.note) {
+    if (activeCouponCode && freshRow?.note) {
       return;
     }
 
     void runCheckout({
       shippingAddressId: selectedAddressId,
       selectedCartLineIds: [...selectedLineIds],
-      couponCode: appliedCouponCode && !freshRow?.note ? appliedCouponCode : undefined,
+      couponCode: activeCouponCode ?? undefined,
       paymentMode,
       ...checkoutResultHandlers(router.push),
     });
@@ -325,7 +328,13 @@ export default function BagPage() {
                 shippingError={shippingError}
                 paymentMessage={paymentMessage}
                 paymentError={paymentError}
-                discountAmount={discountAmount}
+                discountAmount={activeDiscount}
+                onlinePayment={paymentMode === "prepaid"}
+                onPayOnline={() => {
+                  setPaymentMode("prepaid");
+                  // The link that was clicked goes away, so move on to the choice it made.
+                  document.querySelector<HTMLElement>('[data-tab-id="prepaid"]')?.focus({ preventScroll: true });
+                }}
                 couponInput={couponInput}
                 onCouponInputChange={setCouponInput}
                 appliedCouponCode={appliedCouponCode}
@@ -359,7 +368,7 @@ export default function BagPage() {
         <BagMobileCheckoutBar
           selectedSubtotal={selectedSubtotal}
           shippingAmount={shippingAmount}
-          discountAmount={discountAmount}
+          discountAmount={activeDiscount}
           selectedCount={selectedCount}
           checkoutLoading={paymentLoading || checkoutRevalidating}
           note={checkoutNote(selectedAddress, paymentMode)}

@@ -13,7 +13,7 @@ function show(props: Partial<ComponentProps<typeof OrderSummaryPanel>>) {
   render(
     <OrderSummaryPanel
       checkoutRef={null} cartSubtotal={1500} cartCount={1} shippingAmount={0} shippingQuoted shippingLoading={false}
-      couponInput="" onCouponInputChange={noop} onApplyCoupon={noop} onRemoveCoupon={noop} onCheckout={noop}
+      couponInput="" onCouponInputChange={noop} onApplyCoupon={noop} onRemoveCoupon={noop} onCheckout={noop} onlinePayment onPayOnline={noop}
       {...props}
     >
       <div />

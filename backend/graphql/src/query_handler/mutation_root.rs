@@ -1113,12 +1113,12 @@ impl MutationRoot {
     // Coupons
     #[instrument(skip_all, err(Debug))]
     async fn apply_coupon(context: &Context, input: ApplyCoupon) -> FieldResult<Vec<Coupon>> {
-        let _ = require_customer_actor(context)?;
+        let user_id = require_customer_actor(context)?;
         crate::idempotency::with_idempotency(
             context.redis_url.as_deref(),
             "apply_coupon",
             context.idempotency_key(),
-            || async move { coupons::handlers::apply_coupon(input).await },
+            || async move { coupons::handlers::apply_coupon(input, user_id).await },
         )
         .await
         .map_err(|e| e.into_field_error())

@@ -1,5 +1,5 @@
 use crate::handlers::coupons::{
-    eligibility::{check_coupon_scope, check_per_customer_limit, CartProduct},
+    eligibility::{check_coupon_scope, coupon_rejection_for_customer, CartProduct},
     validate_coupon::check_coupon,
 };
 use crate::handlers::db_errors::is_deadlock_status;
@@ -352,6 +352,11 @@ pub async fn place_order(
         }
     }
 }
+
+/// Shown to the customer.
+pub const COUPONS_ONLINE_ONLY: &str =
+    "Coupons work with online payment only. Pay online or remove the coupon";
+
 async fn prepare_order(
     txn: &DatabaseTransaction,
     req: &PlaceOrderRequest,
@@ -369,6 +374,9 @@ async fn prepare_order(
         ));
     }
     let is_cod_checkout = normalized_payment_mode == "cod";
+    if is_cod_checkout && req.coupon_code.is_some() {
+        return Err(Status::failed_precondition(COUPONS_ONLINE_ONLY));
+    }
     crate::observability::log_operational_event(
         "order_place_requested",
         &[
@@ -470,23 +478,21 @@ async fn prepare_order(
                         })
                     })
                     .collect();
-                let ok_per_customer = check_per_customer_limit(txn, result.coupon_id, req.user_id)
-                    .await
-                    .unwrap_or(false);
+                let rejection =
+                    coupon_rejection_for_customer(txn, result.coupon_id, req.user_id, false)
+                        .await
+                        .unwrap_or_else(|e| Some(format!("check failed: {}", e.message())));
                 let ok_scope = check_coupon_scope(txn, result.coupon_id, &cart_for_scope)
                     .await
                     .unwrap_or(false);
-                if ok_per_customer && ok_scope {
+                if rejection.is_none() && ok_scope {
                     (
                         result.final_amount_paise,
                         Some((result.coupon_id, code.clone(), result.discount_amount_paise)),
                     )
                 } else {
-                    if !ok_per_customer {
-                        log::warn!(
-                            "Coupon '{}' not applied: per-customer usage limit reached",
-                            code
-                        );
+                    if let Some(reason) = rejection {
+                        log::warn!("Coupon '{}' not applied: {}", code, reason);
                     }
                     if !ok_scope {
                         log::warn!(
@@ -564,6 +570,25 @@ async fn place_order_write(
     shipping_minor: i64,
     prepaid_razorpay_order_id: Option<String>,
 ) -> Result<Response<OrdersResponse>, Status> {
+    // The coupon was checked before the courier and payment calls. Check it again under a lock, so
+    // two checkouts at once cannot both be this account's first order or last allowed use.
+    if let Some((coupon_id, code, _)) = &prep.coupon_snapshot {
+        // Take the coupon's lock first; saving the order needs a shared one anyway.
+        txn.query_one(Statement::from_sql_and_values(
+            DbBackend::MySql,
+            "SELECT coupon_id FROM Coupons WHERE coupon_id = ? FOR SHARE",
+            [(*coupon_id).into()],
+        ))
+        .await
+        .map_err(|e| Status::internal(e.to_string()))?;
+        if let Some(reason) =
+            coupon_rejection_for_customer(txn, *coupon_id, req.user_id, true).await?
+        {
+            log::warn!("Coupon '{}' no longer usable at checkout: {}", code, reason);
+            return Err(Status::failed_precondition(reason));
+        }
+    }
+
     let pending_status_id = order_state_machine::get_status_id(txn, "active_sale")
         .await
         .map_err(|e| Status::internal(e.to_string()))?

@@ -232,6 +232,7 @@ impl Provider {
         env.set("RAZORPAY_KEY_ID", "rzp_test_regression");
         env.set("RAZORPAY_KEY_SECRET", SECRET);
         env.set("RAZORPAY_WEBHOOK_SECRET", WEBHOOK_SECRET);
+        env.set("SHIPROCKET_WEBHOOK_SECRET", WEBHOOK_SECRET);
         env.set("RAZORPAY_API_BASE", format!("http://{addr}/v1"));
         env.set("SHIPROCKET_API_BASE", format!("http://{addr}/v1/external"));
         env.set("SHIPROCKET_EMAIL", "fixture@example.invalid");
@@ -1754,4 +1755,542 @@ async fn hold_payment_finished_after_release_goes_to_review() {
         Some(PaymentStatus::NeedsReview)
     );
     assert_eq!(stock(&db, hold.variant).await, 5);
+}
+
+#[tokio::test]
+#[ignore = "isolated MySQL"]
+async fn capped_coupon_charges_the_same_in_the_bag_and_on_the_order() {
+    use core_operations::procedures::orders::estimate_checkout_shipping;
+    use proto::proto::core::{EstimateCheckoutShippingRequest, ListActiveCouponsRequest};
+    let _lock = ENV_LOCK.lock().await;
+    let db = isolated_db().await;
+    let _provider = Provider::start().await;
+    let (mut payload, variant) = checkout_fixture(&db).await;
+    // Two pieces: a 2,000 paise bag, so 20% would be 400 without the cap.
+    payload.selected_cart_ids = vec![add_to_bag(&db, payload.user_id, variant, 1).await];
+    assert_eq!(bag_quantity(&db, payload.user_id, variant).await, 2);
+
+    let code = format!("CAP{}", payload.user_id);
+    let txn = db.begin().await.unwrap();
+    let created = core_operations::handlers::coupons::create_coupon(
+        &txn,
+        Request::new(CreateCouponRequest {
+            code: code.clone(),
+            discount_type: "percentage".into(),
+            discount_value: 20,
+            min_order_value_paise: Some(500),
+            max_discount_paise: Some(100),
+            usage_limit: None,
+            max_uses_per_customer: None,
+            first_order_only: false,
+            min_delivered_orders: None,
+            starts_at: (Utc::now() - Duration::hours(1)).to_rfc3339(),
+            ends_at: None,
+        }),
+    )
+    .await
+    .unwrap()
+    .into_inner();
+    assert_eq!(created.items[0].max_discount_paise, Some(100));
+    let offers = core_operations::handlers::coupons::list_active_coupons(
+        &txn,
+        Request::new(ListActiveCouponsRequest { user_id: None }),
+    )
+    .await
+    .unwrap()
+    .into_inner();
+    let offer = offers.items.iter().find(|c| c.code == code).unwrap();
+    assert_eq!(offer.max_discount_paise, Some(100));
+    txn.commit().await.unwrap();
+
+    let estimate = estimate_checkout_shipping(
+        &db,
+        Request::new(EstimateCheckoutShippingRequest {
+            shipping_address_id: payload.shipping_address_id,
+            user_id: payload.user_id,
+            coupon_code: Some(code.clone()),
+            selected_cart_ids: payload.selected_cart_ids.clone(),
+        }),
+    )
+    .await
+    .unwrap()
+    .into_inner();
+    assert_eq!(estimate.order_total_paise, 1_900);
+
+    payload.coupon_code = Some(code);
+    let id = checkout(&db, payload, &uuid::Uuid::new_v4().to_string())
+        .await
+        .unwrap();
+    let order = orders::Entity::find_by_id(id)
+        .one(&db)
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(order.grand_total_minor, 1_900);
+    assert_eq!(order.applied_discount_paise, Some(100));
+}
+
+/// A 10%-off coupon for the given accounts.
+async fn audience_coupon(
+    db: &DatabaseConnection,
+    code: &str,
+    first_order_only: bool,
+    min_delivered_orders: Option<i32>,
+) -> i64 {
+    let txn = db.begin().await.unwrap();
+    let id = core_operations::handlers::coupons::create_coupon(
+        &txn,
+        Request::new(CreateCouponRequest {
+            code: code.into(),
+            discount_type: "percentage".into(),
+            discount_value: 10,
+            min_order_value_paise: None,
+            max_discount_paise: None,
+            usage_limit: None,
+            max_uses_per_customer: None,
+            first_order_only,
+            min_delivered_orders,
+            starts_at: (Utc::now() - Duration::hours(1)).to_rfc3339(),
+            ends_at: None,
+        }),
+    )
+    .await
+    .unwrap()
+    .into_inner()
+    .items[0]
+        .coupon_id;
+    txn.commit().await.unwrap();
+    id
+}
+
+async fn offered(db: &DatabaseConnection, user: i64, code: &str) -> bool {
+    let txn = db.begin().await.unwrap();
+    core_operations::handlers::coupons::list_active_coupons(
+        &txn,
+        Request::new(proto::proto::core::ListActiveCouponsRequest {
+            user_id: Some(user),
+        }),
+    )
+    .await
+    .unwrap()
+    .into_inner()
+    .items
+    .iter()
+    .any(|c| c.code == code)
+}
+
+/// "OK", or the reason the customer sees after tapping Apply.
+async fn apply_reason(db: &DatabaseConnection, user: i64, code: &str) -> String {
+    let txn = db.begin().await.unwrap();
+    core_operations::handlers::coupons::validate_coupon(
+        &txn,
+        Request::new(proto::proto::core::ValidateCouponRequest {
+            code: code.into(),
+            order_amount_paise: 1_000,
+            user_id: Some(user),
+        }),
+    )
+    .await
+    .unwrap()
+    .into_inner()
+    .items[0]
+        .reason
+        .clone()
+}
+
+async fn discount_of(db: &DatabaseConnection, order: i64) -> i64 {
+    count(
+        db,
+        "SELECT CAST(COALESCE(applied_discount_paise, 0) AS SIGNED) AS n FROM Orders WHERE OrderID = ?",
+        order,
+    )
+    .await
+}
+
+#[tokio::test]
+#[ignore = "isolated MySQL"]
+async fn first_order_coupon_works_once_and_again_after_a_cancelled_order() {
+    use core_operations::procedures::orders::estimate_checkout_shipping;
+    use proto::proto::core::EstimateCheckoutShippingRequest;
+    let _lock = ENV_LOCK.lock().await;
+    let db = isolated_db().await;
+    let _provider = Provider::start().await;
+    let (mut payload, variant) = checkout_fixture(&db).await;
+    let user = payload.user_id;
+    let code = format!("FIRST{user}");
+    audience_coupon(&db, &code, true, None).await;
+    payload.coupon_code = Some(code.clone());
+
+    assert!(offered(&db, user, &code).await);
+    assert_eq!(apply_reason(&db, user, &code).await, "OK");
+    let first = held_order_for(&db, payload.clone(), variant).await;
+    assert_eq!(discount_of(&db, first.order).await, 100);
+
+    // Unpaid but still held: refused everywhere, with the way out.
+    assert!(!offered(&db, user, &code).await);
+    assert!(apply_reason(&db, user, &code)
+        .await
+        .contains("waiting for payment"));
+    payload.selected_cart_ids = vec![add_to_bag(&db, user, variant, 1).await];
+    let estimate = estimate_checkout_shipping(
+        &db,
+        Request::new(EstimateCheckoutShippingRequest {
+            shipping_address_id: payload.shipping_address_id,
+            user_id: user,
+            coupon_code: Some(code.clone()),
+            selected_cart_ids: payload.selected_cart_ids.clone(),
+        }),
+    )
+    .await
+    .unwrap()
+    .into_inner();
+    assert!(estimate.note.unwrap().contains("only for your first order"));
+    let second = checkout(&db, payload.clone(), &uuid::Uuid::new_v4().to_string())
+        .await
+        .unwrap();
+    assert_eq!(discount_of(&db, second).await, 0);
+
+    // Expired and cancelled orders do not count, so the coupon comes back.
+    hold_ended(&db, first.order, 1).await;
+    run_expiry(&db).await;
+    assert_eq!(order_status(&db, first.order).await, "cancelled");
+    cancel(&db, second, Some(user)).await.unwrap();
+    assert!(offered(&db, user, &code).await);
+    assert_eq!(apply_reason(&db, user, &code).await, "OK");
+}
+
+#[tokio::test]
+#[ignore = "isolated MySQL"]
+async fn first_order_coupon_discounts_only_one_of_two_checkouts_at_once() {
+    let _lock = ENV_LOCK.lock().await;
+    let db = isolated_db().await;
+    let _provider = Provider::start().await;
+    let (mut one, _) = checkout_fixture(&db).await;
+    let user = one.user_id;
+    let code = format!("RACE{user}");
+    audience_coupon(&db, &code, true, None).await;
+    one.coupon_code = Some(code);
+    let txn = db.begin().await.unwrap();
+    let other = seed_variant(&txn, &uuid::Uuid::new_v4().simple().to_string(), 1000, 5).await;
+    txn.commit().await.unwrap();
+    let mut two = one.clone();
+    two.selected_cart_ids = vec![add_to_bag(&db, user, other, 1).await];
+
+    let keys = [uuid::Uuid::new_v4(), uuid::Uuid::new_v4()].map(|k| k.to_string());
+    let (a, b) = tokio::join!(checkout(&db, one, &keys[0]), checkout(&db, two, &keys[1]));
+    // One may already see the other's order and go through at full price; otherwise it is refused
+    // with the reason. Either way a single order gets the discount.
+    let mut total = 0;
+    for result in [a, b] {
+        match result {
+            Ok(order) => total += discount_of(&db, order).await,
+            Err(e) => assert!(e.message().contains("only for your first order"), "{e}"),
+        }
+    }
+    assert_eq!(total, 100, "exactly one order may get the discount");
+}
+
+#[tokio::test]
+#[ignore = "isolated MySQL"]
+async fn loyalty_coupon_counts_delivered_orders_not_items() {
+    let _lock = ENV_LOCK.lock().await;
+    let db = isolated_db().await;
+    let _provider = Provider::start().await;
+    let (mut payload, variant) = checkout_fixture(&db).await;
+    let user = payload.user_id;
+    let code = format!("LOYAL{user}");
+    audience_coupon(&db, &code, false, Some(2)).await;
+    let txn = db.begin().await.unwrap();
+    ensure_order_status_row(&txn, "delivered").await;
+    ensure_order_status_row(&txn, "refunded").await;
+    let other = seed_variant(&txn, &uuid::Uuid::new_v4().simple().to_string(), 1000, 5).await;
+    txn.commit().await.unwrap();
+
+    // One order with two items, one of them cancelled, delivered by the courier: one order.
+    payload
+        .selected_cart_ids
+        .push(add_to_bag(&db, user, other, 1).await);
+    let first = held_order_for(&db, payload.clone(), variant).await.order;
+    assert!(apply_reason(&db, user, &code)
+        .await
+        .contains("You have 0 so far"));
+    run_sql(
+        &db,
+        "UPDATE Orders SET fulfillment_status = 'delivered' WHERE OrderID = ?",
+        vec![first.into()],
+    )
+    .await;
+    assert!(apply_reason(&db, user, &code)
+        .await
+        .contains("You have 1 so far"));
+    run_sql(
+        &db,
+        "UPDATE OrderDetails SET item_status = 'cancelled' WHERE OrderID = ? AND VariantID = ?",
+        vec![first.into(), other.into()],
+    )
+    .await;
+    assert!(apply_reason(&db, user, &code)
+        .await
+        .contains("You have 1 so far"));
+    assert!(!offered(&db, user, &code).await);
+
+    // Marked delivered by the admin: only the main status changes.
+    payload.selected_cart_ids = vec![add_to_bag(&db, user, variant, 1).await];
+    let second = checkout(&db, payload.clone(), &uuid::Uuid::new_v4().to_string())
+        .await
+        .unwrap();
+    let set_status = "UPDATE Orders SET StatusID = (SELECT StatusID FROM OrderStatus WHERE StatusName = ?) WHERE OrderID = ?";
+    run_sql(&db, set_status, vec!["delivered".into(), second.into()]).await;
+    assert_eq!(apply_reason(&db, user, &code).await, "OK");
+    assert!(offered(&db, user, &code).await);
+
+    payload.coupon_code = Some(code.clone());
+    payload.selected_cart_ids = vec![add_to_bag(&db, user, variant, 1).await];
+    let third = checkout(&db, payload, &uuid::Uuid::new_v4().to_string())
+        .await
+        .unwrap();
+    assert_eq!(discount_of(&db, third).await, 100);
+
+    // Refunded in full, or every item cancelled: no longer counts.
+    run_sql(&db, set_status, vec!["refunded".into(), second.into()]).await;
+    assert!(apply_reason(&db, user, &code)
+        .await
+        .contains("You have 1 so far"));
+    run_sql(
+        &db,
+        "UPDATE OrderDetails SET item_status = 'cancelled' WHERE OrderID = ?",
+        vec![first.into()],
+    )
+    .await;
+    assert!(apply_reason(&db, user, &code)
+        .await
+        .contains("You have 0 so far"));
+}
+
+const COUPON_USED: &str =
+    "SELECT CAST(usage_count AS SIGNED) AS n FROM Coupons WHERE coupon_id = ?";
+
+async fn pay(db: &DatabaseConnection, order: i64) {
+    let txn = db.begin().await.unwrap();
+    core_operations::handlers::payment_intents::finalize_order_paid(
+        &txn, order, "verify", "customer", "paid",
+    )
+    .await
+    .unwrap();
+    txn.commit().await.unwrap();
+}
+
+#[tokio::test]
+#[ignore = "isolated MySQL"]
+async fn cash_on_delivery_orders_cannot_use_a_coupon() {
+    let _lock = ENV_LOCK.lock().await;
+    let db = isolated_db().await;
+    let _provider = Provider::start().await;
+    let (mut payload, variant) = checkout_fixture(&db).await;
+    let user = payload.user_id;
+    let code = format!("COD{user}");
+    let coupon = audience_coupon(&db, &code, false, None).await;
+    payload.coupon_code = Some(code);
+    payload.payment_mode = Some("cod".into());
+
+    let err = checkout(&db, payload.clone(), &uuid::Uuid::new_v4().to_string())
+        .await
+        .unwrap_err();
+    assert_eq!(err.code(), tonic::Code::FailedPrecondition);
+    assert!(err.message().contains("online payment only"), "{err}");
+    assert_eq!(order_count(&db, user).await, 0);
+    assert_eq!(stock(&db, variant).await, 5);
+
+    // The same bag goes through with cash and no coupon, at full price.
+    payload.coupon_code = None;
+    let order = checkout(&db, payload, &uuid::Uuid::new_v4().to_string())
+        .await
+        .unwrap();
+    assert_eq!(discount_of(&db, order).await, 0);
+    assert_eq!(count(&db, COUPON_USED, coupon).await, 0);
+}
+
+#[tokio::test]
+#[ignore = "isolated MySQL"]
+async fn cancelling_the_whole_order_gives_the_coupon_use_back() {
+    use core_operations::handlers::coupons::release_coupon_use;
+    use core_operations::handlers::orders::cancel_order_items;
+    let _lock = ENV_LOCK.lock().await;
+    let db = isolated_db().await;
+    let _provider = Provider::start().await;
+    let (mut payload, variant) = checkout_fixture(&db).await;
+    let user = payload.user_id;
+    let code = format!("BACK{user}");
+    let coupon = audience_coupon(&db, &code, false, None).await;
+    run_sql(
+        &db,
+        "UPDATE Coupons SET max_uses_per_customer = 1, usage_limit = 1 WHERE coupon_id = ?",
+        vec![coupon.into()],
+    )
+    .await;
+    let txn = db.begin().await.unwrap();
+    let other = seed_variant(&txn, &uuid::Uuid::new_v4().simple().to_string(), 1000, 5).await;
+    txn.commit().await.unwrap();
+    payload
+        .selected_cart_ids
+        .push(add_to_bag(&db, user, other, 1).await);
+    payload.coupon_code = Some(code.clone());
+
+    let order = held_order_for(&db, payload.clone(), variant).await.order;
+    assert_eq!(count(&db, COUPON_USED, coupon).await, 0, "not paid yet");
+    pay(&db, order).await;
+    assert_eq!(count(&db, COUPON_USED, coupon).await, 1);
+    assert!(!offered(&db, user, &code).await);
+
+    // Cancelled one item at a time: the use comes back only with the last one.
+    let details = "SELECT CAST(OrderDetailID AS SIGNED) AS n FROM OrderDetails WHERE OrderID = ? AND item_status = 'active' ORDER BY OrderDetailID LIMIT 1";
+    for used_after in [1, 0] {
+        let item = count(&db, details, order).await;
+        let txn = db.begin().await.unwrap();
+        cancel_order_items(
+            &txn,
+            Request::new(proto::proto::core::CancelOrderItemsRequest {
+                order_id: order,
+                order_detail_ids: vec![item],
+                acting_user_id: Some(user),
+            }),
+        )
+        .await
+        .unwrap();
+        txn.commit().await.unwrap();
+        assert_eq!(count(&db, COUPON_USED, coupon).await, used_after);
+    }
+    assert_eq!(order_status(&db, order).await, "cancelled");
+    assert_eq!(apply_reason(&db, user, &code).await, "OK");
+
+    // The use really is usable again, and giving back the old order's use again changes nothing.
+    payload.selected_cart_ids = vec![add_to_bag(&db, user, variant, 1).await];
+    let again = held_order_for(&db, payload, variant).await.order;
+    assert_eq!(discount_of(&db, again).await, 100);
+    pay(&db, again).await;
+    let txn = db.begin().await.unwrap();
+    release_coupon_use(&txn, order).await.unwrap();
+    txn.commit().await.unwrap();
+    assert_eq!(count(&db, COUPON_USED, coupon).await, 1);
+
+    // Cancelled by the shop.
+    cancel(&db, again, None).await.unwrap();
+    assert_eq!(count(&db, COUPON_USED, coupon).await, 0);
+}
+
+async fn courier_webhook(db: &DatabaseConnection, awb: &str, status_id: i32, label: &str) {
+    let response = ingest(
+        db,
+        IngestWebhookRequest {
+            provider: "shiprocket".into(),
+            event_type: "shiprocket.update".into(),
+            webhook_id: uuid::Uuid::new_v4().to_string(),
+            payload_json: json!({"awb":awb,"shipment_status_id":status_id,"shipment_status":label})
+                .to_string(),
+            signature_verified: true,
+            provider_event_id: None,
+            raw_signature: Some(WEBHOOK_SECRET.into()),
+        },
+    )
+    .await
+    .unwrap();
+    assert_event_processed(response);
+}
+
+/// The courier reports on a paid order with a coupon. Returns how many uses are still counted.
+async fn uses_after_courier_status(db: &DatabaseConnection, status_id: i32, label: &str) -> i64 {
+    let (mut payload, variant) = checkout_fixture(db).await;
+    let code = format!("SHIP{}", payload.user_id);
+    let coupon = audience_coupon(db, &code, false, None).await;
+    payload.coupon_code = Some(code);
+    let order = held_order_for(db, payload, variant).await.order;
+    pay(db, order).await;
+    let awb = format!("AWB{}", uuid::Uuid::new_v4().simple());
+    run_sql(
+        db,
+        "INSERT INTO Shipments (order_id, awb_code) VALUES (?, ?)",
+        vec![order.into(), awb.clone().into()],
+    )
+    .await;
+    courier_webhook(db, &awb, status_id, label).await;
+    assert_eq!(order_status(db, order).await, "cancelled");
+    count(db, COUPON_USED, coupon).await
+}
+
+#[tokio::test]
+#[ignore = "isolated MySQL"]
+async fn refused_parcels_keep_the_coupon_use_but_cancelled_shipments_return_it() {
+    let _lock = ENV_LOCK.lock().await;
+    let db = isolated_db().await;
+    let _provider = Provider::start().await;
+    assert_eq!(uses_after_courier_status(&db, 9, "RTO Initiated").await, 1);
+    assert_eq!(uses_after_courier_status(&db, 8, "Cancelled").await, 0);
+}
+
+#[tokio::test]
+#[ignore = "isolated MySQL"]
+async fn coupon_limits_and_end_date_can_be_changed_and_cleared() {
+    use core_operations::handlers::coupons::update_coupon;
+    use proto::proto::core::UpdateCouponRequest;
+    let _lock = ENV_LOCK.lock().await;
+    let db = isolated_db().await;
+    let code = format!("EDIT{}", uuid::Uuid::new_v4().simple());
+    let coupon_id = audience_coupon(&db, &code, false, None).await;
+    let txn = db.begin().await.unwrap();
+    let base = UpdateCouponRequest {
+        coupon_id,
+        ..Default::default()
+    };
+    let later = (Utc::now() + Duration::days(3)).to_rfc3339();
+
+    let set = UpdateCouponRequest {
+        usage_limit: Some(100),
+        max_uses_per_customer: Some(1),
+        ends_at: Some(later),
+        ..base.clone()
+    };
+    let row = update_coupon(&txn, Request::new(set)).await.unwrap();
+    let row = &row.into_inner().items[0];
+    assert_eq!(
+        (row.usage_limit, row.max_uses_per_customer),
+        (Some(100), Some(1))
+    );
+    assert!(row.ends_at.is_some());
+
+    // Switching it off leaves the limits alone.
+    let off = UpdateCouponRequest {
+        status: Some("inactive".into()),
+        ..base.clone()
+    };
+    let row = update_coupon(&txn, Request::new(off)).await.unwrap();
+    let row = &row.into_inner().items[0];
+    assert_eq!(
+        (row.usage_limit, row.max_uses_per_customer),
+        (Some(100), Some(1))
+    );
+
+    let clear = UpdateCouponRequest {
+        usage_limit: Some(0),
+        max_uses_per_customer: Some(0),
+        ends_at: Some(String::new()),
+        ..base.clone()
+    };
+    let row = update_coupon(&txn, Request::new(clear)).await.unwrap();
+    let row = &row.into_inner().items[0];
+    assert_eq!((row.usage_limit, row.max_uses_per_customer), (None, None));
+    assert!(row.ends_at.is_none());
+
+    for bad in [
+        UpdateCouponRequest {
+            usage_limit: Some(-1),
+            ..base.clone()
+        },
+        UpdateCouponRequest {
+            ends_at: Some((Utc::now() - Duration::days(9)).to_rfc3339()),
+            ..base.clone()
+        },
+    ] {
+        let err = update_coupon(&txn, Request::new(bad)).await.unwrap_err();
+        assert_eq!(err.code(), tonic::Code::InvalidArgument);
+    }
 }

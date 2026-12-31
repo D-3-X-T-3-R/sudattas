@@ -205,8 +205,11 @@ Transactional notification outbox: worker publishes pending events (emails/SMS) 
 | discount_type | ENUM(percentage, fixed_amount) | |
 | discount_value | INT | % or paise depending on type |
 | min_order_value_paise | INT | Minimum cart value to apply |
+| max_discount_paise | INT | Percentage coupons only: the most one order can save; null = no cap |
 | usage_limit | INT | Max total uses; null = unlimited |
-| usage_count | INT | Current use count |
+| usage_count | INT | Current use count. Counted when an online order is paid, given back when the whole order is cancelled. Cash on delivery orders cannot use coupons |
+| first_order_only | TINYINT(1) | 1 = only accounts with no earlier order. Cancelled orders do not count |
+| min_delivered_orders | INT | Only accounts with at least this many delivered orders; null = no minimum |
 | status | ENUM | Active/inactive |
 | starts_at | TIMESTAMP | Valid from |
 | ends_at | TIMESTAMP | Valid until; null = no expiry |

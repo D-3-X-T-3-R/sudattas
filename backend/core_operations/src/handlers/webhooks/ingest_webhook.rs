@@ -1,9 +1,11 @@
 use crate::cancellation_saga;
+use crate::handlers::coupons::release_coupon_use;
 use crate::handlers::db_errors::map_db_error_to_status;
 
 use crate::handlers::shipments::{ensure_local_order_cancelled, update_cancelability_from_webhook};
 use crate::order_state_machine;
 use chrono::{DateTime, Duration, Utc};
+use core_db_entities::entity::orders;
 use core_db_entities::entity::payment_intents;
 use core_db_entities::entity::sea_orm_active_enums::Status;
 use core_db_entities::entity::webhook_events;
@@ -734,6 +736,12 @@ async fn process_shiprocket_shipment_updates(
                 cancel_like,
                 "shiprocket webhook: cancellation/RTO detected, starting cancel+refund flow"
             );
+            // A parcel that was refused or came back keeps its coupon use; a cancelled order does not.
+            if courier_status_is_cancelled(sid, lbl.as_deref())
+                || order_awaits_courier_cancellation(txn, order_id).await?
+            {
+                release_coupon_use(txn, order_id).await?;
+            }
             auto_transition_order_to_cancelled(txn, order_id).await?;
             cancellation_saga::run_order_settlement(txn, order_id).await?;
         }
@@ -761,6 +769,33 @@ fn shiprocket_status_indicates_cancelled_or_rto(status_id: Option<i32>) -> bool 
         // Cancelled and return-to-origin lifecycle updates.
         Some(8 | 9 | 10 | 14 | 15 | 16)
     )
+}
+
+/// The shipment was cancelled, as opposed to refused or returned to origin.
+fn courier_status_is_cancelled(status_id: Option<i32>, label: Option<&str>) -> bool {
+    match status_id {
+        Some(id) => matches!(id, 8 | 16),
+        None => label.is_some_and(|l| {
+            let l = l.trim();
+            l.eq_ignore_ascii_case("cancelled") || l.eq_ignore_ascii_case("canceled")
+        }),
+    }
+}
+
+/// True if the shop already cancelled the order and is waiting for the courier to confirm.
+async fn order_awaits_courier_cancellation(
+    txn: &DatabaseTransaction,
+    order_id: i64,
+) -> Result<bool, TonicStatus> {
+    let order = orders::Entity::find_by_id(order_id)
+        .one(txn)
+        .await
+        .map_err(map_db_error_to_status)?;
+    let Some(order) = order else {
+        return Ok(false);
+    };
+    let name = order_state_machine::get_status_name(txn, order.status_id).await?;
+    Ok(name.as_deref() == Some("cancel_pending_logistics"))
 }
 
 fn shiprocket_status_indicates_delivered(status_id: Option<i32>) -> bool {

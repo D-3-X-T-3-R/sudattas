@@ -474,8 +474,8 @@ impl QueryRoot {
     // Coupons
     #[instrument(skip_all, err(Debug))]
     async fn validate_coupon(context: &Context, input: ValidateCoupon) -> FieldResult<Vec<Coupon>> {
-        let _ = require_customer_actor(context)?;
-        coupons::handlers::validate_coupon(input)
+        let user_id = require_customer_actor(context)?;
+        coupons::handlers::validate_coupon(input, user_id)
             .await
             .map_err(|e| e.into_field_error())
     }
@@ -484,8 +484,8 @@ impl QueryRoot {
     /// list — so customers aren't limited to codes they already know from elsewhere.
     #[instrument(skip_all, err(Debug))]
     async fn list_active_coupons(context: &Context) -> FieldResult<Vec<PublicCoupon>> {
-        let _ = require_customer_actor(context)?;
-        coupons::handlers::list_active_coupons()
+        let user_id = require_customer_actor(context)?;
+        coupons::handlers::list_active_coupons(user_id)
             .await
             .map_err(|e| e.into_field_error())
     }

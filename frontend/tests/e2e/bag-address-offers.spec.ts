@@ -43,6 +43,9 @@ test("bag address and offer dialogs stay bounded on mobile", async ({ page }) =>
 
   await page.getByRole("button", { name: "Cash on delivery", exact: true }).click();
   await expect(page.getByRole("button", { name: "Cash on delivery", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByText("Coupons work with online payment only.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Check offers", exact: true })).toHaveCount(0);
+  await page.getByRole("region", { name: "Coupon" }).getByRole("button", { name: "Pay online", exact: true }).click();
   await page.getByRole("button", { name: "Check offers", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "Check offers" });
   await expect(dialog.getByText("OFFER20", { exact: false })).toBeAttached();

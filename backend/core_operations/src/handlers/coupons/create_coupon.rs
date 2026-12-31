@@ -40,15 +40,44 @@ pub async fn create_coupon(
         }
     };
 
+    if let Some(cap) = req.max_discount_paise {
+        if discount_type != DiscountType::Percentage {
+            return Err(Status::invalid_argument(
+                "max_discount_paise applies only to percentage coupons",
+            ));
+        }
+        if cap <= 0 {
+            return Err(Status::invalid_argument(
+                "max_discount_paise must be greater than zero",
+            ));
+        }
+    }
+
+    if let Some(orders) = req.min_delivered_orders {
+        if orders <= 0 {
+            return Err(Status::invalid_argument(
+                "min_delivered_orders must be greater than zero",
+            ));
+        }
+        if req.first_order_only {
+            return Err(Status::invalid_argument(
+                "a coupon cannot be for first orders and for loyal customers",
+            ));
+        }
+    }
+
     let model = coupons::ActiveModel {
         coupon_id: ActiveValue::NotSet,
         code: ActiveValue::Set(req.code),
         discount_type: ActiveValue::Set(discount_type),
         discount_value: ActiveValue::Set(req.discount_value),
         min_order_value_paise: ActiveValue::Set(req.min_order_value_paise),
+        max_discount_paise: ActiveValue::Set(req.max_discount_paise),
         usage_limit: ActiveValue::Set(req.usage_limit),
         usage_count: ActiveValue::Set(Some(0)),
         max_uses_per_customer: ActiveValue::Set(req.max_uses_per_customer),
+        first_order_only: ActiveValue::Set(i8::from(req.first_order_only)),
+        min_delivered_orders: ActiveValue::Set(req.min_delivered_orders),
         coupon_status: ActiveValue::Set(Some(CouponStatus::Active)),
         starts_at: ActiveValue::Set(starts_at),
         ends_at: ActiveValue::Set(ends_at),
@@ -73,9 +102,12 @@ pub fn model_to_admin_response(m: coupons::Model) -> CouponAdminResponse {
         discount_type: format!("{:?}", m.discount_type).to_lowercase(),
         discount_value: m.discount_value,
         min_order_value_paise: m.min_order_value_paise,
+        max_discount_paise: m.max_discount_paise,
         usage_limit: m.usage_limit,
         usage_count: m.usage_count,
         max_uses_per_customer: m.max_uses_per_customer,
+        first_order_only: m.first_order_only != 0,
+        min_delivered_orders: m.min_delivered_orders,
         status,
         starts_at: m.starts_at.to_rfc3339(),
         ends_at: m.ends_at.map(|t| t.to_rfc3339()),

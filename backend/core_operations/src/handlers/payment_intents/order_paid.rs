@@ -1,26 +1,14 @@
+use crate::handlers::coupons::record_coupon_use;
 use crate::handlers::db_errors::map_db_error_to_status;
 use crate::handlers::transactions::create_transaction;
 use crate::order_state_machine::{self, OrderState};
-use chrono::Utc;
 use core_db_entities::entity::sea_orm_active_enums::PaymentStatus;
-use core_db_entities::entity::{coupon_redemptions, coupons, orders};
+use core_db_entities::entity::{coupons, orders};
 use proto::proto::core::CreateTransactionRequest;
-use sea_orm::DbErr;
 use sea_orm::{
-    sea_query::LockType, ActiveModelTrait, ActiveValue, ColumnTrait, ConnectionTrait,
-    DatabaseTransaction, EntityTrait, QueryFilter, QuerySelect, Statement,
+    sea_query::LockType, ConnectionTrait, DatabaseTransaction, EntityTrait, QuerySelect, Statement,
 };
 use tonic::Status as TonicStatus;
-
-fn is_duplicate_redemption(err: &DbErr) -> bool {
-    match err {
-        DbErr::Exec(exec) => {
-            let message = exec.to_string();
-            message.contains("Duplicate entry") || message.contains("1062")
-        }
-        _ => false,
-    }
-}
 
 pub async fn finalize_order_paid(
     txn: &DatabaseTransaction,
@@ -74,51 +62,17 @@ pub async fn finalize_order_paid(
     .await?;
 
     if let Some(coupon_id) = coupon_id {
-        let redemption = coupon_redemptions::ActiveModel {
-            redemption_id: ActiveValue::NotSet,
-            coupon_id: ActiveValue::Set(coupon_id),
-            user_id: ActiveValue::Set(order.user_id),
-            order_id: ActiveValue::Set(order_id),
-            redeemed_at: ActiveValue::Set(Some(Utc::now())),
-        };
-        let inserted_redemption = match redemption.insert(txn).await {
-            Ok(_) => true,
-            Err(err) if is_duplicate_redemption(&err) => false,
-            Err(err) => return Err(map_db_error_to_status(err)),
-        };
-
-        // Exactly-once guard: only the request that inserts a new redemption row
-        // may increment usage_count. Replay/duplicate finalize calls must be no-op.
-        if inserted_redemption {
-            let usage_update = txn
-                .execute(Statement::from_sql_and_values(
-                    sea_orm::DbBackend::MySql,
-                    r#"UPDATE Coupons
-                       SET usage_count = COALESCE(usage_count, 0) + 1
-                       WHERE coupon_id = ?
-                         AND (usage_limit IS NULL OR COALESCE(usage_count, 0) < usage_limit)"#,
-                    [coupon_id.into()],
-                ))
-                .await
-                .map_err(map_db_error_to_status)?;
-            if usage_update.rows_affected() == 0 {
-                coupon_redemptions::Entity::delete_many()
-                    .filter(coupon_redemptions::Column::CouponId.eq(coupon_id))
-                    .filter(coupon_redemptions::Column::OrderId.eq(order_id))
-                    .exec(txn)
-                    .await
-                    .map_err(map_db_error_to_status)?;
-                order_state_machine::transition_order_status(
-                    txn,
-                    order_id,
-                    OrderState::NeedsReview,
-                    "coupon_usage_limit_contended",
-                    "system",
-                    Some("Coupon usage limit exhausted during payment finalization"),
-                    Some(PaymentStatus::NeedsReview),
-                )
-                .await?;
-            }
+        if !record_coupon_use(txn, coupon_id, order.user_id, order_id).await? {
+            order_state_machine::transition_order_status(
+                txn,
+                order_id,
+                OrderState::NeedsReview,
+                "coupon_usage_limit_contended",
+                "system",
+                Some("Coupon usage limit exhausted during payment finalization"),
+                Some(PaymentStatus::NeedsReview),
+            )
+            .await?;
         }
     }
 

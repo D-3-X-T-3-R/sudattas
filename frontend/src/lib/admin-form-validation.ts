@@ -36,14 +36,21 @@ const couponBase = z.object({
   discountType: z.enum(["percentage", "fixed_amount"]),
   discountValue: z.number().int().positive().max(MAX_MONEY_PAISE),
   minOrderValuePaise: z.number().int().min(0).max(MAX_MONEY_PAISE).nullish(),
+  maxDiscountPaise: z.number().int().positive().max(MAX_MONEY_PAISE).nullish(),
   usageLimit: z.number().int().positive().max(2_147_483_647).nullish(),
   maxUsesPerCustomer: z.number().int().positive().max(2_147_483_647).nullish(),
+  firstOrderOnly: z.boolean().optional(),
+  minDeliveredOrders: z.number().int().positive().max(1000).nullish(),
   startsAt: dateTime,
   endsAt: dateTime.nullish(),
 });
 export const couponInputSchema = couponBase.superRefine((value, ctx) => {
   if (value.discountType === "percentage" && value.discountValue > 100)
     ctx.addIssue({ code: "custom", path: ["discountValue"], message: "Percentage discount must be between 1 and 100" });
+  if (value.discountType !== "percentage" && value.maxDiscountPaise != null)
+    ctx.addIssue({ code: "custom", path: ["maxDiscountPaise"], message: "A maximum discount applies only to percentage coupons" });
+  if (value.firstOrderOnly && value.minDeliveredOrders != null)
+    ctx.addIssue({ code: "custom", path: ["minDeliveredOrders"], message: "A coupon can be for first orders or for loyal customers, not both" });
   if (value.endsAt && Date.parse(value.endsAt) <= Date.parse(value.startsAt))
     ctx.addIssue({ code: "custom", path: ["endsAt"], message: "End date must be after the start date" });
 });
@@ -73,7 +80,9 @@ const schemas: Record<string, z.ZodType> = {
   NewShippingMethod: shippingMethod,
   ShippingMethodMutation: shippingMethod.partial().extend({ methodId: id }),
   CreateCouponInput: couponInputSchema,
-  UpdateCouponInput: z.object({ couponId: id, status: z.enum(["active", "inactive"]).optional(), usageLimit: z.number().int().positive().max(2_147_483_647).nullish(), endsAt: dateTime.nullish() }),
+  UpdateCouponInput: z.object({ couponId: id, status: z.enum(["active", "inactive"]).optional(),
+    usageLimit: z.number().int().min(0).max(2_147_483_647).nullish(), maxUsesPerCustomer: z.number().int().min(0).max(2_147_483_647).nullish(),
+    endsAt: z.union([z.literal(""), dateTime]).nullish() }),
   SendNewsletterCampaignInput: campaignInputSchema,
   UpdateAbandonedCartSettingsInput: z.object({ enabled: z.boolean().optional(), delayHours: integer("Delay hours", 1, 8760).optional(), pollIntervalSec: integer("Poll interval", 60, 31_536_000).optional() }),
   NewOrderEvent: z.object({ orderId: id, eventType: id, actorType: id, message: text("Note", 5000) }),

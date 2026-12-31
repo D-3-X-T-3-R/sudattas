@@ -38,6 +38,13 @@ pub async fn place_order_admin(
             "payment_method must be \"cod\" or \"prepaid\"",
         ));
     }
+    if normalized_payment_method == "cod"
+        && (req.applied_coupon_id.is_some() || req.applied_coupon_code.is_some())
+    {
+        return Err(Status::failed_precondition(
+            super::place_order::COUPONS_ONLINE_ONLY,
+        ));
+    }
     if req.line_items.is_empty() {
         return Err(Status::invalid_argument(
             "At least one line item is required",

@@ -2517,6 +2517,9 @@ pub struct ValidateCouponRequest {
     pub code: ::prost::alloc::string::String,
     #[prost(int64, tag = "2")]
     pub order_amount_paise: i64,
+    /// set to also check who may use the coupon
+    #[prost(int64, optional, tag = "3")]
+    pub user_id: ::core::option::Option<i64>,
 }
 #[derive(serde::Serialize, serde::Deserialize)]
 #[derive(Clone, PartialEq, ::prost::Message)]
@@ -2525,6 +2528,9 @@ pub struct ApplyCouponRequest {
     pub code: ::prost::alloc::string::String,
     #[prost(int64, tag = "2")]
     pub order_amount_paise: i64,
+    /// set to also check who may use the coupon
+    #[prost(int64, optional, tag = "3")]
+    pub user_id: ::core::option::Option<i64>,
 }
 #[derive(serde::Serialize, serde::Deserialize)]
 #[derive(Clone, PartialEq, ::prost::Message)]
@@ -2555,7 +2561,11 @@ pub struct CouponsResponse {
 }
 #[derive(serde::Serialize, serde::Deserialize)]
 #[derive(Clone, Copy, PartialEq, ::prost::Message)]
-pub struct ListActiveCouponsRequest {}
+pub struct ListActiveCouponsRequest {
+    /// set to leave out coupons this account may not use
+    #[prost(int64, optional, tag = "1")]
+    pub user_id: ::core::option::Option<i64>,
+}
 /// Customer-safe view of a currently-usable coupon — deliberately excludes usage_count/limit
 /// internals, only what a customer needs to decide whether to apply it.
 #[derive(serde::Serialize, serde::Deserialize)]
@@ -2575,6 +2585,13 @@ pub struct PublicCouponResponse {
     /// RFC3339
     #[prost(string, optional, tag = "6")]
     pub ends_at: ::core::option::Option<::prost::alloc::string::String>,
+    /// percentage only
+    #[prost(int32, optional, tag = "7")]
+    pub max_discount_paise: ::core::option::Option<i32>,
+    #[prost(bool, tag = "8")]
+    pub first_order_only: bool,
+    #[prost(int32, optional, tag = "9")]
+    pub min_delivered_orders: ::core::option::Option<i32>,
 }
 #[derive(serde::Serialize, serde::Deserialize)]
 #[derive(Clone, PartialEq, ::prost::Message)]
@@ -2604,6 +2621,14 @@ pub struct CreateCouponRequest {
     pub starts_at: ::prost::alloc::string::String,
     #[prost(string, optional, tag = "8")]
     pub ends_at: ::core::option::Option<::prost::alloc::string::String>,
+    /// percentage only; unset = no cap
+    #[prost(int32, optional, tag = "9")]
+    pub max_discount_paise: ::core::option::Option<i32>,
+    #[prost(bool, tag = "10")]
+    pub first_order_only: bool,
+    /// not together with first_order_only
+    #[prost(int32, optional, tag = "11")]
+    pub min_delivered_orders: ::core::option::Option<i32>,
 }
 #[derive(serde::Serialize, serde::Deserialize)]
 #[derive(Clone, PartialEq, ::prost::Message)]
@@ -2613,11 +2638,15 @@ pub struct UpdateCouponRequest {
     /// active | inactive
     #[prost(string, optional, tag = "2")]
     pub status: ::core::option::Option<::prost::alloc::string::String>,
+    /// 0 removes the limit
     #[prost(int32, optional, tag = "3")]
     pub usage_limit: ::core::option::Option<i32>,
-    /// RFC3339
+    /// RFC3339; empty removes the end date
     #[prost(string, optional, tag = "4")]
     pub ends_at: ::core::option::Option<::prost::alloc::string::String>,
+    /// 0 removes the limit
+    #[prost(int32, optional, tag = "5")]
+    pub max_uses_per_customer: ::core::option::Option<i32>,
 }
 #[derive(serde::Serialize, serde::Deserialize)]
 #[derive(Clone, PartialEq, ::prost::Message)]
@@ -2644,6 +2673,12 @@ pub struct CouponAdminResponse {
     pub starts_at: ::prost::alloc::string::String,
     #[prost(string, optional, tag = "11")]
     pub ends_at: ::core::option::Option<::prost::alloc::string::String>,
+    #[prost(int32, optional, tag = "12")]
+    pub max_discount_paise: ::core::option::Option<i32>,
+    #[prost(bool, tag = "13")]
+    pub first_order_only: bool,
+    #[prost(int32, optional, tag = "14")]
+    pub min_delivered_orders: ::core::option::Option<i32>,
 }
 #[derive(serde::Serialize, serde::Deserialize)]
 #[derive(Clone, PartialEq, ::prost::Message)]

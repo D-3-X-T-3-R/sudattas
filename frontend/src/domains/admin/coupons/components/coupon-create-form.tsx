@@ -8,13 +8,9 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { createCouponAdmin } from "@/lib/admin-coupons";
 import { NativeSelect } from "@/components/ui/native-select";
+import { toLocalInput, toRfc3339FromLocalInput } from "@/domains/admin/coupons/coupon-dates";
 
-function toRfc3339FromLocalInput(value: string): string {
-  // <input type="datetime-local"> gives "YYYY-MM-DDTHH:mm" in local time, no offset.
-  const d = new Date(value);
-  if (!value.trim() || !Number.isFinite(d.getTime())) throw new Error("Enter a valid start and end date.");
-  return d.toISOString();
-}
+type Audience = "everyone" | "first_order" | "loyal";
 
 export function CouponCreateForm() {
   const queryClient = useQueryClient();
@@ -22,12 +18,12 @@ export function CouponCreateForm() {
   const [discountType, setDiscountType] = useState<"percentage" | "fixed_amount">("percentage");
   const [discountValue, setDiscountValue] = useState("");
   const [minOrderValue, setMinOrderValue] = useState("");
+  const [maxDiscount, setMaxDiscount] = useState("");
   const [usageLimit, setUsageLimit] = useState("");
   const [maxUsesPerCustomer, setMaxUsesPerCustomer] = useState("");
-  const [startsAt, setStartsAt] = useState(() => {
-    const now = new Date();
-    return new Date(now.getTime() - now.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
-  });
+  const [audience, setAudience] = useState<Audience>("everyone");
+  const [deliveredOrders, setDeliveredOrders] = useState("");
+  const [startsAt, setStartsAt] = useState(() => toLocalInput(new Date()));
   const [endsAt, setEndsAt] = useState("");
   const [error, setError] = useState("");
 
@@ -41,8 +37,12 @@ export function CouponCreateForm() {
             ? validatedRupeesToPaise(discountValue, "Discount")
             : validatedWholeNumber(discountValue, "Percentage discount", 1, 100),
         minOrderValuePaise: minOrderValue.trim() ? validatedRupeesToPaise(minOrderValue, "Minimum order", true) : null,
+        maxDiscountPaise:
+          discountType === "percentage" && maxDiscount.trim() ? validatedRupeesToPaise(maxDiscount, "Maximum discount") : null,
         usageLimit: usageLimit.trim() ? validatedWholeNumber(usageLimit, "Usage limit") : null,
         maxUsesPerCustomer: maxUsesPerCustomer.trim() ? validatedWholeNumber(maxUsesPerCustomer, "Uses per customer") : null,
+        firstOrderOnly: audience === "first_order",
+        minDeliveredOrders: audience === "loyal" ? validatedWholeNumber(deliveredOrders, "Delivered orders needed", 1, 1000) : null,
         startsAt: toRfc3339FromLocalInput(startsAt),
         endsAt: endsAt.trim() ? toRfc3339FromLocalInput(endsAt) : null,
       }),
@@ -51,18 +51,23 @@ export function CouponCreateForm() {
       setCode("");
       setDiscountValue("");
       setMinOrderValue("");
+      setMaxDiscount("");
       setUsageLimit("");
       setMaxUsesPerCustomer("");
+      setAudience("everyone");
+      setDeliveredOrders("");
       setEndsAt("");
       setError("");
     },
     onError: (err: Error) => setError(err.message || "Failed to create coupon."),
   });
 
-  const canSubmit = code.trim().length > 0 && discountValue.trim().length > 0 && startsAt.trim().length > 0;
+  const canSubmit = code.trim().length > 0 && discountValue.trim().length > 0 && startsAt.trim().length > 0 &&
+    (audience !== "loyal" || deliveredOrders.trim().length > 0);
 
   return (
     <AdminTableCard title="Create a coupon">
+      <p className="mb-4 text-sm text-[var(--color-muted)]">Coupons work with online payment only, not cash on delivery.</p>
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <AdminField label="Code">
           <Input
@@ -90,6 +95,16 @@ export function CouponCreateForm() {
             inputMode="decimal"
           />
         </AdminField>
+        {discountType === "percentage" ? (
+          <AdminField label="Maximum discount (₹, optional)">
+            <Input
+              value={maxDiscount}
+              onChange={(e) => setMaxDiscount(e.target.value)}
+              placeholder="e.g. 1000"
+              inputMode="decimal"
+            />
+          </AdminField>
+        ) : null}
         <AdminField label="Minimum order (₹, optional)">
           <Input
             value={minOrderValue}
@@ -98,6 +113,24 @@ export function CouponCreateForm() {
             inputMode="decimal"
           />
         </AdminField>
+        <AdminField label="Who can use it">
+          <NativeSelect value={audience} onChange={(e) => setAudience(e.target.value as Audience)}>
+            <option value="everyone">Everyone</option>
+            <option value="first_order">First order only</option>
+            <option value="loyal">Loyal customers</option>
+          </NativeSelect>
+        </AdminField>
+        {audience === "loyal" ? (
+          <AdminField label="Delivered orders needed">
+            <Input
+              value={deliveredOrders}
+              onChange={(e) => setDeliveredOrders(e.target.value)}
+              placeholder="e.g. 5"
+              inputMode="numeric"
+              maxLength={4}
+            />
+          </AdminField>
+        ) : null}
         <AdminField label="Total uses (optional)">
           <Input
             inputMode="numeric" maxLength={10}
@@ -131,6 +164,13 @@ export function CouponCreateForm() {
           />
         </AdminField>
       </div>
+      {audience !== "everyone" ? (
+        <p className="mt-3 text-sm text-[var(--color-muted)]">
+          {audience === "first_order"
+            ? "Checked per account. Cancelled orders and unpaid orders that expired don't count as an earlier order."
+            : "Checked per account. One checkout is one order, however many items it has. Orders that were fully cancelled or refunded don't count."}
+        </p>
+      ) : null}
       <Button
         type="button"
         className="mt-4"

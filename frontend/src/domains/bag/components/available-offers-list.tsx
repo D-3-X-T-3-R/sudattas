@@ -3,18 +3,15 @@
 import { useState } from "react";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 
-import { formatInrFromPaise } from "@/lib/money";
+import { couponAudienceLabel, couponDiscountLabel, shortRupees } from "@/lib/coupon-label";
 import type { ActiveCouponRow } from "@/lib/active-coupons";
 import { Button } from "@/components/ui/button";
 
-function describeDiscount(coupon: ActiveCouponRow): string {
-  if (coupon.discountType === "percentage") return `${coupon.discountValue}% off`;
-  return `${formatInrFromPaise(String(coupon.discountValue))} off`;
-}
-
 function describeConditions(coupon: ActiveCouponRow): string | null {
-  if (!coupon.minOrderValuePaise) return null;
-  return `on orders above ${formatInrFromPaise(String(coupon.minOrderValuePaise))}`;
+  const minimum = coupon.minOrderValuePaise ? `on orders above ${shortRupees(coupon.minOrderValuePaise)}` : null;
+  // The list already leaves out coupons this account can't use, so a loyalty coupon here is earned.
+  const audience = coupon.minDeliveredOrders ? "Thank you for your loyalty" : couponAudienceLabel(coupon);
+  return [minimum, audience].filter(Boolean).join(" · ") || null;
 }
 
 interface AvailableOffersListProps {
@@ -47,9 +44,8 @@ export function AvailableOffersList({ offers, isLoading, appliedCouponCode, onSe
               className="flex items-center justify-between gap-3 rounded-md border border-dashed border-[var(--color-line)] px-3 py-2"
             >
               <div className="min-w-0">
-                <p className="text-sm font-semibold text-[var(--color-ink)]">
-                  {offer.code} <span className="font-normal text-[var(--color-muted)]">({describeDiscount(offer)})</span>
-                </p>
+                <p className="break-words text-sm font-semibold text-[var(--color-ink)]">{offer.code}</p>
+                <p className="mt-0.5 text-sm text-[var(--color-green)]">{couponDiscountLabel(offer)}</p>
                 {conditions ? <p className="mt-0.5 text-xs text-[var(--color-muted)]">{conditions}</p> : null}
               </div>
               <Button

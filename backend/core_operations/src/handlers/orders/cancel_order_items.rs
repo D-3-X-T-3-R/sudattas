@@ -1,4 +1,5 @@
 use crate::cancellation_saga;
+use crate::handlers::coupons::release_coupon_use;
 use crate::handlers::db_errors::map_db_error_to_status;
 use crate::handlers::orders::order_response;
 use crate::handlers::outbox::enqueue_admin_alert;
@@ -207,6 +208,10 @@ pub async fn cancel_order_items(
         ));
     }
 
+    // Before the stock: checkout also locks the coupon first and the stock after it.
+    if remaining_active == 0 {
+        release_coupon_use(txn, req.order_id).await?;
+    }
     cancellation_saga::restore_inventory_for_items(txn, req.order_id, &requested_ids).await?;
 
     let active_count = order_details::Entity::find()

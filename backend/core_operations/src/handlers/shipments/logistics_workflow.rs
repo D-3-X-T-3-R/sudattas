@@ -1441,6 +1441,7 @@ pub async fn process_cancel_pending_logistics_order(
             .await
             .map_err(map_db_error_to_status)?;
 
+        crate::handlers::coupons::release_coupon_use(&persist_txn, order_id).await?;
         if let Err(err) = ensure_local_order_cancelled(&persist_txn, order_id).await {
             if err.code() != tonic::Code::InvalidArgument {
                 return Err(err);

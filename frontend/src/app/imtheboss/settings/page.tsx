@@ -32,10 +32,10 @@ import { fetchUserRoles, createUserRole, updateUserRole, deleteUserRole } from "
 
 const SECTIONS = [
   { id: "store", label: "Store" },
-  { id: "products", label: "Product options" },
+  { id: "products", label: "Products" },
   { id: "delivery", label: "Delivery" },
-  { id: "emails", label: "Cart emails" },
-  { id: "staff", label: "Staff roles" },
+  { id: "emails", label: "Emails" },
+  { id: "staff", label: "Staff" },
 ] as const;
 
 export default function AdminSettingsPage() {

@@ -8,6 +8,7 @@ import { AdminPageShell } from "@/components/admin/admin-page-shell";
 import { AdminTableCard } from "@/components/admin/admin-cards";
 import { DeleteEntityDialog } from "@/components/admin/delete-entity-dialog";
 import { CouponCreateForm } from "@/domains/admin/coupons/components/coupon-create-form";
+import { CouponEditDialog } from "@/domains/admin/coupons/components/coupon-edit-dialog";
 import { CouponRow } from "@/domains/admin/coupons/components/coupon-row";
 import {
   deleteCouponAdmin,
@@ -20,6 +21,7 @@ export default function AdminCouponsPage() {
   const queryClient = useQueryClient();
   const couponsQuery = useQuery({ queryKey: ["admin", "coupons"], queryFn: fetchCouponsAdmin });
 
+  const [editing, setEditing] = useState<AdminCouponRow | null>(null);
   const [deleteConfirm, setDeleteConfirm] = useState<AdminCouponRow | null>(null);
   const [deleteError, setDeleteError] = useState("");
   const [toggleError, setToggleError] = useState("");
@@ -72,8 +74,10 @@ export default function AdminCouponsPage() {
                 <tr className="border-b border-[var(--color-line)] text-left text-sm text-[var(--color-muted)]">
                   <th className="pb-2 pr-4 font-medium">Code</th>
                   <th className="pb-2 pr-4 font-medium">Discount</th>
+                  <th className="pb-2 pr-4 font-medium">Who can use it</th>
                   <th className="pb-2 pr-4 font-medium">Min order</th>
                   <th className="pb-2 pr-4 font-medium">Usage</th>
+                  <th className="pb-2 pr-4 font-medium">Uses per customer</th>
                   <th className="pb-2 pr-4 font-medium">Status</th>
                   <th className="pb-2 pr-4 font-medium">Window</th>
                   <th className="pb-2 font-medium">Actions</th>
@@ -85,6 +89,7 @@ export default function AdminCouponsPage() {
                     key={coupon.couponId}
                     coupon={coupon}
                     isToggling={toggleMutation.isPending}
+                    onEdit={() => setEditing(coupon)}
                     onToggleStatus={() => toggleMutation.mutate(coupon)}
                     onRequestDelete={() => {
                       setDeleteError("");
@@ -104,6 +109,8 @@ export default function AdminCouponsPage() {
       </AdminTableCard>
 
       <CouponCreateForm />
+
+      <CouponEditDialog coupon={editing} onClose={() => setEditing(null)} />
 
       <DeleteEntityDialog
         entity={deleteConfirm ? { name: deleteConfirm.code } : null}
