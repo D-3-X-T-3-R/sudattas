@@ -314,6 +314,7 @@ The database schema is maintained only in SQL files (no Rust migrations):
 - After changing 01_schema, regenerate entities and commit: `cd backend/core_db_entities && ./regenerate_entities.ps1` (or the shell equivalent).
 - Local bootstrap modes:
   - Preserve data (default): `./start-services.sh --preserve-data` or `.\start-services.ps1 -PreserveData`
+  - Replace the data with the newest backup: `./start-services.sh --restore-latest` or `.\start-services.ps1 -RestoreLatest`
   - Fresh DB reset: `./start-services.sh --fresh` or `.\start-services.ps1 -Fresh`
 
 ### Loading the schema

@@ -360,8 +360,8 @@ async fn recompute_cod_payable_before_booking(
                       o.shipping_charge_minor,
                       o.shipping_minor,
                       sa.PostalCode AS postal_code,
-                      COALESCE(SUM(CASE WHEN od.item_status = 'active' THEN od.line_total_minor ELSE 0 END), 0) AS active_items_minor,
-                      COALESCE(SUM(CASE WHEN od.item_status = 'active' THEN GREATEST(od.Quantity, 1) ELSE 0 END), 0) AS active_qty
+                      CAST(COALESCE(SUM(CASE WHEN od.item_status = 'active' THEN od.line_total_minor ELSE 0 END), 0) AS SIGNED) AS active_items_minor,
+                      CAST(COALESCE(SUM(CASE WHEN od.item_status = 'active' THEN GREATEST(od.Quantity, 1) ELSE 0 END), 0) AS SIGNED) AS active_qty
                FROM Orders o
                JOIN ShippingAddresses sa ON sa.ShippingAddressID = o.ShippingAddressID
                LEFT JOIN OrderDetails od ON od.OrderID = o.OrderID
@@ -374,21 +374,36 @@ async fn recompute_cod_payable_before_booking(
     let Some(row) = row else {
         return Ok(());
     };
-    let payment_method: String = row.try_get("", "payment_method").unwrap_or_default();
+    // A value that cannot be read must stop the booking. Defaulting it to 0 would overwrite the
+    // customer's total with a wrong amount.
+    let unreadable = |e: sea_orm::DbErr| TonicStatus::internal(e.to_string());
+    let payment_method: String = row
+        .try_get::<Option<String>>("", "payment_method")
+        .map_err(unreadable)?
+        .unwrap_or_default();
     if !payment_method.trim().eq_ignore_ascii_case("cod") {
         return Ok(());
     }
 
     let active_items_minor: i64 = row
-        .try_get("", "active_items_minor")
-        .unwrap_or(0_i64)
+        .try_get::<i64>("", "active_items_minor")
+        .map_err(unreadable)?
         .max(0);
-    let active_qty: i64 = row.try_get("", "active_qty").unwrap_or(0_i64).max(0);
-    let postcode: String = row.try_get("", "postal_code").unwrap_or_default();
+    let active_qty: i64 = row
+        .try_get::<i64>("", "active_qty")
+        .map_err(unreadable)?
+        .max(0);
+    let postcode: String = row
+        .try_get::<Option<String>>("", "postal_code")
+        .map_err(unreadable)?
+        .unwrap_or_default();
     let prior_shipping_minor: i64 = row
-        .try_get("", "shipping_charge_minor")
-        .or_else(|_| row.try_get("", "shipping_minor"))
-        .unwrap_or(0_i64)
+        .try_get::<Option<i64>>("", "shipping_charge_minor")
+        .map_err(unreadable)?
+        .or(row
+            .try_get::<Option<i64>>("", "shipping_minor")
+            .map_err(unreadable)?)
+        .unwrap_or(0)
         .max(0);
 
     let threshold = crate::order_policy::free_shipping_threshold_minor();

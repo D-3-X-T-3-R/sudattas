@@ -12,7 +12,7 @@ use super::schema::{
 use crate::resolvers::{
     error::GqlError,
     grpc_client,
-    utils::{connect_grpc_client, parse_i64, to_option_i64},
+    utils::{connect_grpc_client, parse_i64, parse_optional_id, to_option_i64},
 };
 
 fn payment_intent_response_to_gql(p: PaymentIntentResponse) -> PaymentIntent {
@@ -99,11 +99,13 @@ pub(crate) async fn get_payment_intent(
 pub(crate) async fn search_payment_intent(
     input: SearchPaymentIntent,
 ) -> Result<Vec<PaymentIntent>, GqlError> {
+    let order_id = parse_optional_id(input.order_id, "order id")?;
+    let user_id = parse_optional_id(input.user_id, "user id")?;
     let mut client = connect_grpc_client().await?;
     let response = client
         .search_payment_intent(SearchPaymentIntentRequest {
-            order_id: to_option_i64(input.order_id),
-            user_id: to_option_i64(input.user_id),
+            order_id,
+            user_id,
             razorpay_order_id: input.razorpay_order_id.filter(|s| !s.is_empty()),
             razorpay_payment_id: input.razorpay_payment_id.filter(|s| !s.is_empty()),
             status: input.status.filter(|s| !s.is_empty()),

@@ -1,18 +1,21 @@
 #!/usr/bin/env bash
 #
-# Start backend services with DB-first bootstrap and explicit DB mode.
-# 1) Backup current DB (if container is running)
-# 2) Stop existing sudattas* containers
-# 3) Start MySQL + Redis only
-# 4) DB mode:
-#    - --preserve-data (default): restore latest backup, then apply forward migrations
-#    - --fresh: load schema from database/sql_dump/01_schema.sql, then apply forward migrations
-# 5) Regenerate SeaORM entities
-# 6) Start Core Operations + GraphQL (skipped with --orm)
+# Start backend services. The database lives in the Docker volume "sudattas-mysql-data" and is
+# left as it is; a backup is taken first, and nothing starts if that backup fails.
+# 1) Back up the current DB
+# 2) Remove existing sudattas* containers (not the data volume) and start MySQL, Redis, ntfy
+# 3) DB mode:
+#    - --preserve-data (default): keep the current data. A MySQL container from before the
+#      volume existed has its data moved into the volume, once.
+#    - --restore-latest: replace the data with the newest file in database/db-backups/
+#    - --fresh: replace the data with an empty database/sql_dump/01_schema.sql
+# 4) Apply forward migrations, regenerate SeaORM entities
+# 5) Start Core Operations + GraphQL (skipped with --orm)
 #
 # Usage (from backend/):
 #   ./start-services.sh
 #   ./start-services.sh --preserve-data
+#   ./start-services.sh --restore-latest
 #   ./start-services.sh --fresh
 #   ./start-services.sh --orm
 #   ./start-services.sh --fresh --orm
@@ -22,6 +25,10 @@ BACKEND_ROOT="$(cd "$(dirname "$0")" && pwd)"
 ENV_FILE="$BACKEND_ROOT/.env"
 SCHEMA_FILE="$BACKEND_ROOT/database/sql_dump/01_schema.sql"
 DB_CONTAINER_NAME="sudattas-mysql"
+DB_VOLUME_NAME="sudattas-mysql-data"
+BACKUP_DIR="$BACKEND_ROOT/database/db-backups"
+# Names the dump still to be restored, so an interrupted restore is finished by the next start.
+PENDING_FILE="$BACKUP_DIR/.restore-pending"
 DB_MODE="preserve-data"
 ORM_ONLY=false
 
@@ -35,13 +42,17 @@ while [[ $# -gt 0 ]]; do
       DB_MODE="preserve-data"
       shift
       ;;
+    --restore-latest)
+      DB_MODE="restore-latest"
+      shift
+      ;;
     --orm)
       ORM_ONLY=true
       shift
       ;;
     *)
       echo "Unknown option: $1" >&2
-      echo "Usage: ./start-services.sh [--fresh|--preserve-data] [--orm]" >&2
+      echo "Usage: ./start-services.sh [--fresh|--preserve-data|--restore-latest] [--orm]" >&2
       exit 1
       ;;
   esac
@@ -89,7 +100,6 @@ load_fresh_schema() {
     exit 1
   fi
   read_db_credentials
-  wait_for_mysql
   echo "Loading fresh schema from 01_schema.sql..."
   docker cp "$SCHEMA_FILE" "${DB_CONTAINER_NAME}:/tmp/01_schema.sql"
   docker exec -e MYSQL_PWD="$DB_PASSWORD" "$DB_CONTAINER_NAME" \
@@ -97,36 +107,100 @@ load_fresh_schema() {
   echo "Fresh schema loaded."
 }
 
-# 1) Backup DB before tearing down containers
-echo "Backing up DB (if running)..."
-if ! "$BACKEND_ROOT/backup-db.sh" 2>/dev/null; then
-  echo "Backup skipped or failed (DB container may not be running)."
+compose() {
+  if docker compose version &>/dev/null; then
+    (cd "$BACKEND_ROOT" && docker compose "$@")
+  else
+    (cd "$BACKEND_ROOT" && docker-compose "$@")
+  fi
+}
+
+db_container_exists() {
+  docker ps -a --format '{{.Names}}' | grep -qx "$DB_CONTAINER_NAME"
+}
+
+db_volume_exists() {
+  docker volume inspect "$DB_VOLUME_NAME" &>/dev/null
+}
+
+if ! docker ps >/dev/null; then
+  echo "ERROR: Docker is not running." >&2
+  exit 1
+fi
+mkdir -p "$BACKUP_DIR"
+read_db_credentials
+
+LATEST_BACKUP="$(ls -t "$BACKUP_DIR"/db-backup-*.sql 2>/dev/null | head -1 || true)"
+RESTORE_FILE=""
+
+# 1) Back up the current database
+if [[ -f "$PENDING_FILE" && "$DB_MODE" == "preserve-data" ]]; then
+  RESTORE_FILE="$BACKUP_DIR/$(cat "$PENDING_FILE")"
+  echo "The last restore did not finish. Restoring $RESTORE_FILE again."
+elif db_container_exists || db_volume_exists; then
+  if db_container_exists; then
+    docker start "$DB_CONTAINER_NAME" >/dev/null
+  else
+    compose up -d mysql
+  fi
+  wait_for_mysql
+  BACKUP_FILE="$BACKUP_DIR/db-backup-$(date +%Y%m%d-%H%M%S).sql"
+  if ! "$BACKEND_ROOT/backup-db.sh" "$BACKUP_FILE"; then
+    echo "ERROR: Backup failed, so nothing was changed." >&2
+    exit 1
+  fi
+  # A container from before the named volume existed takes its data with it when removed.
+  if [[ "$DB_MODE" == "preserve-data" ]] && ! docker inspect \
+    --format '{{range .Mounts}}{{.Destination}}={{.Name}};{{end}}' "$DB_CONTAINER_NAME" |
+    grep -q "/var/lib/mysql=$DB_VOLUME_NAME;"; then
+    echo "Moving the database into the Docker volume '$DB_VOLUME_NAME'..."
+    RESTORE_FILE="$BACKUP_FILE"
+  fi
+elif [[ "$DB_MODE" == "preserve-data" && -n "$LATEST_BACKUP" ]]; then
+  echo "ERROR: There is no database, but there are backups. The newest is:" >&2
+  echo "  $LATEST_BACKUP" >&2
+  echo "Anything saved after it would be missing. Run again with --restore-latest to use it," >&2
+  echo "or with --fresh to start with an empty shop." >&2
+  exit 1
 fi
 
+if [[ "$DB_MODE" == "restore-latest" ]]; then
+  if [[ -z "$LATEST_BACKUP" ]]; then
+    echo "ERROR: No db-backup-*.sql files in '$BACKUP_DIR'." >&2
+    exit 1
+  fi
+  RESTORE_FILE="$LATEST_BACKUP"
+fi
+if [[ -n "$RESTORE_FILE" ]]; then
+  basename "$RESTORE_FILE" > "$PENDING_FILE"
+fi
+
+# 2) Replace the containers; the data stays in the volume
 echo "Stopping existing sudattas containers..."
-CONTAINERS="$(docker ps -a --format '{{.Names}}' 2>/dev/null | grep -E '^sudattas' || true)"
+CONTAINERS="$(docker ps -a --format '{{.Names}}' | grep -E '^sudattas' || true)"
 if [[ -n "$CONTAINERS" ]]; then
-  for c in $CONTAINERS; do docker rm -f "$c" 2>/dev/null || true; done
+  for c in $CONTAINERS; do docker rm -f "$c" >/dev/null; done
   echo "Removed: $CONTAINERS"
 else
   echo "No existing sudattas containers found."
 fi
 
-COMPOSE_CMD="docker compose"
-if ! docker compose version &>/dev/null; then
-  COMPOSE_CMD="docker-compose"
+if [[ "$DB_MODE" == "fresh" ]]; then
+  rm -f "$PENDING_FILE"
+  if db_volume_exists; then docker volume rm "$DB_VOLUME_NAME" >/dev/null; fi
 fi
 
 echo "Starting database dependencies (MySQL, Redis)..."
-(cd "$BACKEND_ROOT" && $COMPOSE_CMD up -d mysql redis ntfy) || { echo "Docker Compose (mysql/redis/ntfy) failed." >&2; exit 1; }
+compose up -d mysql redis ntfy || { echo "Docker Compose (mysql/redis/ntfy) failed." >&2; exit 1; }
+wait_for_mysql
 
+# 3) DB mode
 if [[ "$DB_MODE" == "fresh" ]]; then
   load_fresh_schema
-else
-  echo "Restoring DB from latest backup (if any)..."
-  sleep 3
-  if ! "$BACKEND_ROOT/restore-db.sh" 2>/dev/null; then
-    echo "Restore skipped or failed (no backup file or DB not ready)."
+elif [[ -n "$RESTORE_FILE" ]]; then
+  if ! "$BACKEND_ROOT/restore-db.sh" "$RESTORE_FILE"; then
+    echo "ERROR: Restore failed. The data is safe in $RESTORE_FILE; run this script again to retry." >&2
+    exit 1
   fi
 fi
 
@@ -141,7 +215,7 @@ if [[ ! -f "$ASSERT_SCHEMA_SCRIPT" ]]; then
 fi
 bash "$ASSERT_SCHEMA_SCRIPT"
 
-# 5) Regenerate SeaORM entities from current DB schema
+# 4) Regenerate SeaORM entities from current DB schema
 echo "Regenerating SeaORM entities..."
 ENTITY_GENERATE_SCRIPT="$BACKEND_ROOT/core_db_entities/src/entity/generate.sh"
 if [[ ! -f "$ENTITY_GENERATE_SCRIPT" ]]; then
@@ -158,17 +232,17 @@ read_db_credentials
 docker exec -i -e MYSQL_PWD="$DB_PASSWORD" "$DB_CONTAINER_NAME" sh -c \
   "mysql -u$DB_USER -e 'DROP DATABASE IF EXISTS SUDATTAS_CLONED; CREATE DATABASE SUDATTAS_CLONED;' && mysqldump --set-gtid-purged=OFF -u$DB_USER SUDATTAS | mysql -u$DB_USER SUDATTAS_CLONED"
 
-# 6) Build and start app services after DB + entities are ready (optional)
+# 5) Build and start app services after DB + entities are ready (optional)
 if [[ "$ORM_ONLY" == "true" ]]; then
   echo "ORM-only mode (--orm): skipping Core Operations and GraphQL."
 else
   echo "Building and starting app services (Core Operations, GraphQL)..."
-  (cd "$BACKEND_ROOT" && $COMPOSE_CMD up -d --build core_operations graphql caddy) || { echo "Docker Compose (core services) failed." >&2; exit 1; }
+  compose up -d --build core_operations graphql caddy || { echo "Docker Compose (core services) failed." >&2; exit 1; }
 fi
 
 # Keep only the latest 50 DB dumps under database/db-backups
 echo "Pruning old DB backups (keeping latest 50)..."
-BACKUP_PRUNE_DIR="$BACKEND_ROOT/database/db-backups"
+BACKUP_PRUNE_DIR="$BACKUP_DIR"
 if [[ -d "$BACKUP_PRUNE_DIR" ]]; then
   _i=0
   while IFS= read -r f; do
@@ -191,4 +265,4 @@ else
 fi
 echo "  DB mode: $DB_MODE"
 echo "  SeaORM entities refreshed from current DB schema"
-echo "  Stop with: docker compose down  (or docker-compose down)"
+echo "  Stop with: docker compose down  (keeps the data; never add -v, which deletes it)"

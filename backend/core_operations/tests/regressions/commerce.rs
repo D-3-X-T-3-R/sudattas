@@ -10,6 +10,8 @@ use serde_json::{json, Value};
 use std::sync::{Arc, Mutex};
 use warp::Filter;
 
+#[path = "critical_fixes.rs"]
+mod critical_fixes;
 #[path = "razorpay_sandbox.rs"]
 mod razorpay_sandbox;
 

@@ -17,7 +17,7 @@ use crate::resolvers::{
     convert,
     error::GqlError,
     grpc_client,
-    utils::{connect_grpc_client, parse_i64, to_i64, to_option_i64},
+    utils::{connect_grpc_client, parse_i64, parse_optional_id, to_i64, to_option_i64},
 };
 
 #[instrument(skip(user_id))]
@@ -109,12 +109,14 @@ pub(crate) async fn search_order_status() -> Result<Vec<OrderStatus>, GqlError> 
 
 #[instrument]
 pub(crate) async fn search_order(search: SearchOrder) -> Result<Vec<Order>, GqlError> {
+    let user_id = parse_optional_id(Some(search.user_id), "user id")?;
+    let order_id = parse_optional_id(search.order_id, "order id")?;
     let mut client = connect_grpc_client().await?;
 
     let response = client
         .search_order(SearchOrderRequest {
-            user_id: to_option_i64(search.user_id),
-            order_id: to_option_i64(search.order_id),
+            user_id,
+            order_id,
             order_date_start: to_option_i64(search.order_date_start),
             order_date_end: to_option_i64(search.order_date_end),
             status_id: to_option_i64(search.status_id),

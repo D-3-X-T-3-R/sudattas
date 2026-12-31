@@ -387,20 +387,16 @@ impl MutationRoot {
     // Users
     #[instrument(skip_all, err(Debug))]
     async fn create_user(context: &Context, mut input: NewUser) -> FieldResult<Vec<User>> {
+        // The email, phone and Google id in the input are unverified, so customers must not
+        // supply them; the storefront server registers customers after Google verified them.
         if !context.is_admin() {
-            match &context.auth {
-                Some(super::AuthSource::Jwt(_))
-                | Some(super::AuthSource::InternalCustomer(_))
-                | Some(super::AuthSource::InternalService) => {
-                    input.role_id = None;
-                }
-                _ => {
-                    return Err(juniper::FieldError::new(
-                        "Verified customer or internal auth required for user onboarding",
-                        juniper::Value::null(),
-                    ));
-                }
+            if !matches!(&context.auth, Some(super::AuthSource::InternalService)) {
+                return Err(juniper::FieldError::new(
+                    "Admin or internal auth required for user onboarding",
+                    juniper::Value::null(),
+                ));
             }
+            input.role_id = None;
         }
         users::handlers::create_user(input)
             .await

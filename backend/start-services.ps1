@@ -1,35 +1,42 @@
 <#
-Start backend services with DB-first bootstrap and explicit DB mode:
-1) Backup current DB (if container is running)
-2) Stop existing sudattas* containers
-3) Start MySQL + Redis + ntfy (admin push) only
-4) DB mode:
-   - -PreserveData (default): restore latest backup, then apply forward migrations
-   - -Fresh: load schema from database/sql_dump/01_schema.sql, then apply forward migrations
-5) Regenerate SeaORM entities
-6) Build and start Core Operations + GraphQL + Caddy reverse proxy (skipped with -Orm)
+Start backend services. The database lives in the Docker volume "sudattas-mysql-data" and is left
+as it is; a backup is taken first, and nothing starts if that backup fails.
+1) Back up the current DB
+2) Remove existing sudattas* containers (not the data volume) and start MySQL, Redis, ntfy
+3) DB mode:
+   - -PreserveData (default): keep the current data. A MySQL container from before the volume
+     existed has its data moved into the volume, once.
+   - -RestoreLatest: replace the data with the newest file in database/db-backups/
+   - -Fresh: replace the data with an empty database/sql_dump/01_schema.sql
+4) Apply forward migrations, regenerate SeaORM entities
+5) Build and start Core Operations + GraphQL + Caddy reverse proxy (skipped with -Orm)
 
-Run from backend/: .\start-services.ps1 [-Fresh | -PreserveData] [-Orm]
+Run from backend/: .\start-services.ps1 [-Fresh | -PreserveData | -RestoreLatest] [-Orm]
 #>
 
 param(
     [switch]$Fresh,
     [switch]$PreserveData,
+    [switch]$RestoreLatest,
     [switch]$Orm
 )
 
 $ErrorActionPreference = "Stop"
 $BackendRoot = $PSScriptRoot
 $DbContainerName = "sudattas-mysql"
+$DbVolumeName = "sudattas-mysql-data"
+$BackupDir = Join-Path $BackendRoot "database\db-backups"
+# Names the dump still to be restored, so an interrupted restore is finished by the next start.
+$PendingFile = Join-Path $BackupDir ".restore-pending"
 $EnvFile = Join-Path $BackendRoot ".env"
 $SchemaFile = Join-Path $BackendRoot "database\sql_dump\01_schema.sql"
 $AssertSchemaScript = Join-Path $BackendRoot "assert-required-schema.ps1"
 
-if ($Fresh -and $PreserveData) {
-    throw "Use either -Fresh or -PreserveData, not both."
+if (([int][bool]$Fresh + [int][bool]$PreserveData + [int][bool]$RestoreLatest) -gt 1) {
+    throw "Use only one of -Fresh, -PreserveData and -RestoreLatest."
 }
 
-$DbMode = if ($Fresh) { "fresh" } else { "preserve-data" }
+$DbMode = if ($Fresh) { "fresh" } elseif ($RestoreLatest) { "restore-latest" } else { "preserve-data" }
 
 function Invoke-Compose {
     param(
@@ -101,8 +108,6 @@ function Load-FreshSchema {
     }
 
     $creds = Get-DbCredentials
-    Wait-ForMysqlReady -DbUser $creds.User -DbPassword $creds.Password
-
     Write-Host "Loading fresh schema from 01_schema.sql..." -ForegroundColor Yellow
     $null = docker cp $SchemaFile "${DbContainerName}:/tmp/01_schema.sql" 2>&1
     if ($LASTEXITCODE -ne 0) {
@@ -116,33 +121,94 @@ function Load-FreshSchema {
     Write-Host "Fresh schema loaded." -ForegroundColor Green
 }
 
-Write-Host "Backing up DB (if running)..." -ForegroundColor Yellow
-& "$BackendRoot\backup-db.ps1"
-if ($LASTEXITCODE -ne 0) {
-    Write-Host "Backup skipped or failed (DB container may not be running)." -ForegroundColor Gray
+function Test-DbContainer {
+    return [bool](docker ps -a --format "{{.Names}}" | Where-Object { $_ -eq $DbContainerName })
 }
 
+function Test-DbVolume {
+    # docker writes to stderr when the volume is missing, which "Stop" would turn into an error.
+    $ErrorActionPreference = "Continue"
+    docker volume inspect $DbVolumeName *> $null
+    return $LASTEXITCODE -eq 0
+}
+
+docker ps | Out-Null
+if ($LASTEXITCODE -ne 0) { throw "Docker is not running." }
+New-Item -ItemType Directory -Force -Path $BackupDir | Out-Null
+$dbCreds = Get-DbCredentials
+
+$latestBackup = Get-ChildItem -Path $BackupDir -Filter "db-backup-*.sql" -File |
+    Sort-Object LastWriteTime -Descending | Select-Object -First 1 -ExpandProperty FullName
+$restoreFile = $null
+
+# 1) Back up the current database
+if ((Test-Path $PendingFile) -and $DbMode -eq "preserve-data") {
+    $restoreFile = Join-Path $BackupDir (Get-Content $PendingFile -TotalCount 1).Trim()
+    Write-Host "The last restore did not finish. Restoring $restoreFile again." -ForegroundColor Yellow
+} elseif ((Test-DbContainer) -or (Test-DbVolume)) {
+    if (Test-DbContainer) {
+        docker start $DbContainerName | Out-Null
+        if ($LASTEXITCODE -ne 0) { throw "Could not start $DbContainerName to back it up." }
+    } else {
+        $composeStatus = Invoke-Compose -Args @("up", "-d", "mysql")
+        if ($composeStatus -ne 0) { throw "docker compose mysql failed" }
+    }
+    Wait-ForMysqlReady -DbUser $dbCreds.User -DbPassword $dbCreds.Password
+    $backupFile = Join-Path $BackupDir ("db-backup-{0}.sql" -f (Get-Date -Format "yyyyMMdd-HHmmss"))
+    & "$BackendRoot\backup-db.ps1" -BackupFile $backupFile
+    if ($LASTEXITCODE -ne 0) { throw "Backup failed, so nothing was changed." }
+
+    # A container from before the named volume existed takes its data with it when removed.
+    $mounts = docker inspect --format "{{range .Mounts}}{{.Destination}}={{.Name}};{{end}}" $DbContainerName
+    if ($DbMode -eq "preserve-data" -and "$mounts" -notlike "*/var/lib/mysql=$DbVolumeName;*") {
+        Write-Host "Moving the database into the Docker volume '$DbVolumeName'..." -ForegroundColor Yellow
+        $restoreFile = $backupFile
+    }
+} elseif ($DbMode -eq "preserve-data" -and $latestBackup) {
+    throw "There is no database, but there are backups. The newest is $latestBackup. Anything saved after it would be missing. Run again with -RestoreLatest to use it, or with -Fresh to start with an empty shop."
+}
+
+if ($DbMode -eq "restore-latest") {
+    if (-not $latestBackup) { throw "No db-backup-*.sql files in '$BackupDir'." }
+    $restoreFile = $latestBackup
+}
+if ($restoreFile) {
+    Set-Content -LiteralPath $PendingFile -Value (Split-Path -Leaf $restoreFile) -Encoding Ascii
+}
+
+# 2) Replace the containers; the data stays in the volume
 Write-Host "Stopping existing sudattas containers..." -ForegroundColor Yellow
-$containers = docker ps -a --format "{{.Names}}" 2>$null | Where-Object { $_ -match "^sudattas" }
+$containers = docker ps -a --format "{{.Names}}" | Where-Object { $_ -match "^sudattas" }
 if ($containers) {
-    $containers | ForEach-Object { docker rm -f $_ 2>$null }
+    foreach ($container in $containers) {
+        docker rm -f $container | Out-Null
+        if ($LASTEXITCODE -ne 0) { throw "Could not remove $container." }
+    }
     Write-Host "Removed: $($containers -join ', ')" -ForegroundColor Gray
 } else {
     Write-Host "No existing sudattas containers found." -ForegroundColor Gray
 }
 
+if ($DbMode -eq "fresh") {
+    Remove-Item -LiteralPath $PendingFile -Force -ErrorAction SilentlyContinue
+    if (Test-DbVolume) {
+        docker volume rm $DbVolumeName | Out-Null
+        if ($LASTEXITCODE -ne 0) { throw "Could not remove the volume $DbVolumeName." }
+    }
+}
+
 Write-Host "Starting dependencies (MySQL, Redis, ntfy)..." -ForegroundColor Cyan
 $composeStatus = Invoke-Compose -Args @("up", "-d", "mysql", "redis", "ntfy")
 if ($composeStatus -ne 0) { throw "docker compose mysql/redis/ntfy failed" }
+Wait-ForMysqlReady -DbUser $dbCreds.User -DbPassword $dbCreds.Password
 
+# 3) DB mode
 if ($DbMode -eq "fresh") {
     Load-FreshSchema
-} else {
-    Write-Host "Restoring DB from latest backup (if any)..." -ForegroundColor Yellow
-    Start-Sleep -Seconds 3
-    & "$BackendRoot\restore-db.ps1"
+} elseif ($restoreFile) {
+    & "$BackendRoot\restore-db.ps1" -BackupFile $restoreFile
     if ($LASTEXITCODE -ne 0) {
-        Write-Host "Restore skipped or failed (no backup file or DB not ready)." -ForegroundColor Gray
+        throw "Restore failed. The data is safe in $restoreFile; run this script again to retry."
     }
 }
 
@@ -182,7 +248,7 @@ if ($Orm) {
 }
 
 Write-Host "Pruning old DB backups (keeping latest 50)..." -ForegroundColor Yellow
-$BackupDirForPrune = Join-Path $BackendRoot "database\db-backups"
+$BackupDirForPrune = $BackupDir
 if (Test-Path -Path $BackupDirForPrune -PathType Container) {
     Get-ChildItem -Path $BackupDirForPrune -Filter "db-backup-*.sql" -File -ErrorAction SilentlyContinue |
         Sort-Object LastWriteTime -Descending |
@@ -204,4 +270,4 @@ if ($Orm) {
 }
 Write-Host "  DB mode: $DbMode" -ForegroundColor Gray
 Write-Host "  SeaORM entities refreshed from current DB schema" -ForegroundColor Gray
-Write-Host "  Stop with: docker compose down (or docker-compose down)" -ForegroundColor Gray
+Write-Host "  Stop with: docker compose down (keeps the data; never add -v, which deletes it)" -ForegroundColor Gray

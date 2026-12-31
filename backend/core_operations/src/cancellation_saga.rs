@@ -467,15 +467,7 @@ pub async fn run_order_settlement(
         return Ok(());
     }
 
-    let settled_processed: i64 = refunds::Entity::find()
-        .filter(refunds::Column::OrderId.eq(order_id))
-        .filter(refunds::Column::Status.eq(DbStatus::Processed))
-        .all(txn)
-        .await
-        .map_err(map_db_error_to_status)?
-        .iter()
-        .map(|r| r.amount_paise as i64)
-        .sum();
+    let settled_processed = processed_refund_total(txn, order_id).await?;
 
     if target_refund_minor <= 0 {
         set_order_refund_settlement_status(txn, order_id, "refund_not_applicable").await?;
@@ -667,6 +659,50 @@ pub async fn run_order_settlement(
     )
     .await;
     Ok(())
+}
+
+async fn processed_refund_total(
+    txn: &DatabaseTransaction,
+    order_id: i64,
+) -> Result<i64, TonicStatus> {
+    Ok(refunds::Entity::find()
+        .filter(refunds::Column::OrderId.eq(order_id))
+        .filter(refunds::Column::Status.eq(DbStatus::Processed))
+        .all(txn)
+        .await
+        .map_err(map_db_error_to_status)?
+        .iter()
+        .map(|r| r.amount_paise as i64)
+        .sum())
+}
+
+/// Called when a refund completes. Settlement keeps one refund open at a time, so anything
+/// cancelled in the meantime is still owed: queue it now. Does nothing while another refund is
+/// open, or when the completed ones already cover every cancelled item (including refunds for
+/// returned items, which are not cancelled).
+pub async fn settle_remaining_refund(
+    txn: &DatabaseTransaction,
+    order_id: i64,
+) -> Result<(), TonicStatus> {
+    let order = orders::Entity::find_by_id(order_id)
+        .lock(LockType::Update)
+        .one(txn)
+        .await
+        .map_err(map_db_error_to_status)?
+        .ok_or_else(|| TonicStatus::not_found("order not found"))?;
+    if order.refund_settlement_status.as_deref() != Some("refund_processed") {
+        return Ok(());
+    }
+    let details = order_details::Entity::find()
+        .filter(order_details::Column::OrderId.eq(order_id))
+        .all(txn)
+        .await
+        .map_err(map_db_error_to_status)?;
+    let target_refund_minor = compute_target_refund_minor(&details, order.grand_total_minor);
+    if details.is_empty() || processed_refund_total(txn, order_id).await? >= target_refund_minor {
+        return Ok(());
+    }
+    run_order_settlement(txn, order_id).await
 }
 
 async fn claim_refund_attempt_ids(

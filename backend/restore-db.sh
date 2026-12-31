@@ -39,6 +39,10 @@ else
 fi
 
 echo "Using backup file: $BACKUP_PATH"
+if ! tail -n 5 "$BACKUP_PATH" | grep -q -- '-- Dump completed'; then
+  echo "ERROR: This backup is incomplete (no 'Dump completed' line). Pass another file." >&2
+  exit 1
+fi
 
 # Credentials from .env
 if [[ ! -f "$ENV_FILE" ]]; then
@@ -97,6 +101,8 @@ fi
 echo "Restoring into database '$DB_NAME'..."
 if docker exec -e MYSQL_PWD="$DB_PASSWORD" "$DB_CONTAINER_NAME" \
   sh -c "mysql -h$MYSQL_HOST -u$DB_USER --max_allowed_packet=$MAX_ALLOWED_PACKET $DB_NAME < $CONTAINER_PATH" 2>/dev/null; then
+  # Tells start-services.* that no restore is left to finish.
+  rm -f "$BACKUP_DIR/.restore-pending"
   echo "Restore completed successfully."
   exit 0
 fi

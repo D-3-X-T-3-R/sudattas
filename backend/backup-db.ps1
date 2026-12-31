@@ -2,12 +2,18 @@
   Backup the MySQL database running in the sudattas-mysql container.
 
   Usage (from backend/):
-    .\backup-db.ps1
+    .\backup-db.ps1                    # timestamped file in database/db-backups/
+    .\backup-db.ps1 -BackupFile path   # specific file
 
   - Reads DATABASE_URL from .env to get DB name/user/password.
-  - Uses docker exec + mysqldump to create a timestamped .sql file
-    under backend/db-backups/.
+  - mysqldump writes the file inside the container and docker cp copies it out. Never pipe the
+    dump through PowerShell: it decodes the text with the wrong code page and garbles it.
+  - A dump gets its .sql name only once it is complete.
 #>
+
+param(
+    [string]$BackupFile
+)
 
 $ErrorActionPreference = "Stop"
 $BackendRoot = $PSScriptRoot
@@ -57,26 +63,30 @@ if (-not $running) {
 }
 
 $timestamp = Get-Date -Format "yyyyMMdd-HHmmss"
-$backupFile = Join-Path $BackupDir ("db-backup-{0}.sql" -f $timestamp)
+if (-not $BackupFile) { $BackupFile = Join-Path $BackupDir ("db-backup-{0}.sql" -f $timestamp) }
+$partialFile = "$BackupFile.partial"
+$containerPath = "/tmp/db-backup.sql"
 
-Write-Host "Creating backup from container '$DbContainerName' into '$backupFile'..." -ForegroundColor Cyan
+Write-Host "Creating backup from container '$DbContainerName' into '$BackupFile'..." -ForegroundColor Cyan
 
 try {
-    # Use mysqldump inside the container and stream to a local file.
     # --set-gtid-purged=OFF avoids GTID warning on single-DB dumps and keeps the backup portable.
     $mysqlHost = "127.0.0.1"
     $maxPacket = 1073741824
-    docker exec -e MYSQL_PWD=$DbPassword $DbContainerName mysqldump "--set-gtid-purged=OFF" "--max_allowed_packet=$maxPacket" "-h$mysqlHost" "-u$DbUser" $DbName 2>&1 |
-        Out-File -FilePath $backupFile -Encoding utf8
+    docker exec -e MYSQL_PWD=$DbPassword $DbContainerName mysqldump "--set-gtid-purged=OFF" "--max_allowed_packet=$maxPacket" "-h$mysqlHost" "-u$DbUser" "--result-file=$containerPath" $DbName
+    if ($LASTEXITCODE -ne 0) { throw "mysqldump exited with $LASTEXITCODE" }
+    docker cp "${DbContainerName}:$containerPath" $partialFile
+    if ($LASTEXITCODE -ne 0) { throw "docker cp exited with $LASTEXITCODE" }
+    docker exec $DbContainerName rm -f $containerPath
 
-    $fileInfo = Get-Item -Path $backupFile -ErrorAction SilentlyContinue
-    if ($null -ne $fileInfo -and $fileInfo.Length -gt 0) {
-        Write-Host "Backup created successfully: '$backupFile'." -ForegroundColor Green
-        exit 0
-    } else {
-        throw "Backup file '$backupFile' is empty or missing."
+    if (-not (Get-Content $partialFile -Tail 5 | Select-String -SimpleMatch "-- Dump completed" -Quiet)) {
+        throw "the dump is incomplete."
     }
+    Move-Item -LiteralPath $partialFile -Destination $BackupFile -Force
+    Write-Host "Backup created successfully: '$BackupFile'." -ForegroundColor Green
+    exit 0
 } catch {
+    Remove-Item -LiteralPath $partialFile -Force -ErrorAction SilentlyContinue
     Write-Host "ERROR: Failed to create DB backup: $_" -ForegroundColor Red
     exit 1
 }

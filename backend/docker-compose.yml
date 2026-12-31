@@ -11,6 +11,9 @@ services:
     command: --max_allowed_packet=1073741824
     ports:
       - "127.0.0.1:3306:3306"
+    # The shop's data. Survives `docker compose down`; only `down -v` or a fresh start deletes it.
+    volumes:
+      - mysql-data:/var/lib/mysql
     environment:
       MYSQL_ROOT_PASSWORD: "${DB_ROOT_PASSWORD:?Set DB_ROOT_PASSWORD in .env}"
       MYSQL_DATABASE: SUDATTAS
@@ -118,6 +121,9 @@ services:
       - caddy-config:/config
 
 volumes:
+  mysql-data:
+    # Fixed name: start-services.* looks for it.
+    name: sudattas-mysql-data
   ntfy-data:
   caddy-data:
   caddy-config:

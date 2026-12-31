@@ -20,6 +20,7 @@ if (-not $env:INTERNAL_API_SECRET) { $env:INTERNAL_API_SECRET = "ci-e2e-internal
 if (-not $env:GRAPHQL_E2E_CUSTOMER_USER_ID) { $env:GRAPHQL_E2E_CUSTOMER_USER_ID = "2" }
 if (-not $env:GRAPHQL_E2E_ADMIN_USER_ID) { $env:GRAPHQL_E2E_ADMIN_USER_ID = "1" }
 if (-not $env:ADMIN_ALLOWED_USER_IDS) { $env:ADMIN_ALLOWED_USER_IDS = "1" }
+$env:E2E_ALLOW_INTERNAL_CUSTOMER_ADMIN = "true"
 
 Write-Host "== Environment ==" -ForegroundColor Cyan
 Write-Host "TEST_DATABASE_URL=$($env:TEST_DATABASE_URL)" -ForegroundColor Gray

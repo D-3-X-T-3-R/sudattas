@@ -9,6 +9,8 @@ pub const SUPER_ADMIN_ROLE_NAME: &str = "super_admin";
 
 #[derive(Clone)]
 pub struct AdminResolution {
+    /// Numeric UserID behind the Google `sub`, or `None` if nobody has registered it yet.
+    pub user_id: Option<i64>,
     pub is_admin: bool,
     pub source: &'static str,
     /// Resolved `UserStatuses.code` ("active" | "inactive" | "suspended"), or `None` if the
@@ -20,6 +22,7 @@ pub struct AdminResolution {
 
 #[derive(Clone)]
 struct CacheEntry {
+    user_id: i64,
     is_admin: bool,
     account_status: Option<String>,
     expires_at: Instant,
@@ -57,7 +60,7 @@ fn cache_get(jwt_sub: &str) -> Option<CacheEntry> {
     None
 }
 
-fn cache_put(jwt_sub: &str, is_admin: bool, account_status: Option<String>) {
+fn cache_put(jwt_sub: &str, user_id: i64, is_admin: bool, account_status: Option<String>) {
     let cache = ADMIN_ROLE_CACHE.get_or_init(|| Mutex::new(HashMap::new()));
     let Ok(mut guard) = cache.lock() else {
         return;
@@ -65,6 +68,7 @@ fn cache_put(jwt_sub: &str, is_admin: bool, account_status: Option<String>) {
     guard.insert(
         jwt_sub.to_string(),
         CacheEntry {
+            user_id,
             is_admin,
             account_status,
             expires_at: Instant::now() + cache_ttl(),
@@ -78,6 +82,7 @@ pub async fn resolve_admin_from_db(
 ) -> Result<AdminResolution, String> {
     if let Some(entry) = cache_get(jwt_sub) {
         return Ok(AdminResolution {
+            user_id: Some(entry.user_id),
             is_admin: entry.is_admin,
             source: "cache",
             account_status: entry.account_status,
@@ -108,8 +113,9 @@ pub async fn resolve_admin_from_db(
         .into_inner();
 
     let Some(user) = user_resp.items.into_iter().next() else {
-        cache_put(jwt_sub, false, None);
+        // Not cached: a customer who registers a moment later must be recognised at once.
         return Ok(AdminResolution {
+            user_id: None,
             is_admin: false,
             source: "db",
             account_status: None,
@@ -121,8 +127,9 @@ pub async fn resolve_admin_from_db(
     let account_status = user.user_status.clone();
 
     let Some(role_id) = user.role_id else {
-        cache_put(jwt_sub, false, account_status.clone());
+        cache_put(jwt_sub, user.user_id, false, account_status.clone());
         return Ok(AdminResolution {
+            user_id: Some(user.user_id),
             is_admin: false,
             source: "db",
             account_status,
@@ -142,8 +149,9 @@ pub async fn resolve_admin_from_db(
         .map(|r| r.role_name)
         .unwrap_or_default();
     let is_admin = is_admin_role_name(&role_name);
-    cache_put(jwt_sub, is_admin, account_status.clone());
+    cache_put(jwt_sub, user.user_id, is_admin, account_status.clone());
     Ok(AdminResolution {
+        user_id: Some(user.user_id),
         is_admin,
         source: "db",
         account_status,

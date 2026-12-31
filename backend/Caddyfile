@@ -48,6 +48,10 @@
 		reverse_proxy {$GRAPHQL_UPSTREAM:graphql:8080} {
 			# GraphQL's rate limiter reads X-Real-IP first (RATE_LIMIT_TRUST_PROXY_HEADERS=true).
 			header_up X-Real-IP {client_ip}
+			# Logins for the storefront server only, which calls GraphQL directly. Never
+			# accept them from the public, even with the right secret.
+			header_up -X-Internal-Auth
+			header_up -X-Customer-User-Id
 		}
 	}
 

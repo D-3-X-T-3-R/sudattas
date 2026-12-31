@@ -22,6 +22,7 @@ export INTERNAL_API_SECRET="${INTERNAL_API_SECRET:-e2e-internal-secret}"
 export GRAPHQL_E2E_CUSTOMER_USER_ID="${GRAPHQL_E2E_CUSTOMER_USER_ID:-2}"
 export GRAPHQL_E2E_ADMIN_USER_ID="${GRAPHQL_E2E_ADMIN_USER_ID:-1}"
 export ADMIN_ALLOWED_USER_IDS="${ADMIN_ALLOWED_USER_IDS:-${GRAPHQL_E2E_ADMIN_USER_ID}}"
+export E2E_ALLOW_INTERNAL_CUSTOMER_ADMIN=true
 
 if command -v redis-cli >/dev/null 2>&1; then
   redis-cli -h 127.0.0.1 SET session:ci-e2e-session 1 >/dev/null 2>&1 || true

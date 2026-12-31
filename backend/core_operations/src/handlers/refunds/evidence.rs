@@ -259,6 +259,9 @@ pub async fn apply(
     txn.execute(Statement::from_sql_and_values(DbBackend::MySql,
         "UPDATE Orders SET refund_settlement_status=CASE WHEN ?='failed' THEN 'refund_failed' WHEN ?='pending' OR EXISTS(SELECT 1 FROM Refunds WHERE order_id=? AND status='pending') OR EXISTS(SELECT 1 FROM RefundAttempts WHERE order_id=? AND status IN ('pending_external','submitting','submitted','needs_review')) THEN 'refund_pending' ELSE 'refund_processed' END WHERE OrderID=?",
         [effective.into(),effective.into(),order_id.into(),order_id.into(),order_id.into()])).await.map_err(db_err)?;
+    if effective == "processed" {
+        crate::cancellation_saga::settle_remaining_refund(txn, order_id).await?;
+    }
     Ok(match effective {
         "processed" => Outcome::Processed,
         "failed" => Outcome::Failed,

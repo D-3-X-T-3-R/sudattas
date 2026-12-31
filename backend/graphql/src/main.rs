@@ -25,6 +25,7 @@ use std::{
     collections::hash_map::DefaultHasher,
     hash::{Hash, Hasher},
 };
+use subtle::ConstantTimeEq;
 use tracing::{debug, info, warn};
 use tracing_subscriber::{fmt::format::FmtSpan, EnvFilter};
 use uuid::Uuid;
@@ -493,6 +494,11 @@ async fn main() {
                                 admin_authorized = Some(resolution.is_admin);
                                 admin_resolution_source = Some(resolution.source.to_string());
                                 account_status = resolution.account_status;
+                                // Google's `sub` is not a customer number; every owner check
+                                // and filter downstream compares against the numeric UserID.
+                                if let Some(user_id) = resolution.user_id {
+                                    auth = Some(AuthSource::Jwt(user_id.to_string()));
+                                }
                                 graphql::metrics::record_admin_role_resolution_total(
                                     resolution.source,
                                     "success",
@@ -522,7 +528,7 @@ async fn main() {
 
                     if let (Some(expected), Some(got)) = (configured_secret.as_deref(), provided_secret)
                     {
-                        if expected == got {
+                        if bool::from(expected.as_bytes().ct_eq(got.as_bytes())) {
                             if let Some(uid) = x_customer_user_id
                                 .as_deref()
                                 .map(str::trim)

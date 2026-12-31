@@ -22,6 +22,7 @@ if (-not $env:INTERNAL_API_SECRET) { $env:INTERNAL_API_SECRET = "e2e-internal-se
 if (-not $env:GRAPHQL_E2E_CUSTOMER_USER_ID) { $env:GRAPHQL_E2E_CUSTOMER_USER_ID = "2" }
 if (-not $env:GRAPHQL_E2E_ADMIN_USER_ID) { $env:GRAPHQL_E2E_ADMIN_USER_ID = "1" }
 if (-not $env:ADMIN_ALLOWED_USER_IDS) { $env:ADMIN_ALLOWED_USER_IDS = $env:GRAPHQL_E2E_ADMIN_USER_ID }
+$env:E2E_ALLOW_INTERNAL_CUSTOMER_ADMIN = "true"
 
 # Seed Redis session for E2E auth (if redis-cli available)
 $redisCli = Get-Command redis-cli -ErrorAction SilentlyContinue

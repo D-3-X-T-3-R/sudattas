@@ -3,9 +3,10 @@
 # Backup the MySQL database running in the sudattas-mysql container.
 #
 # Usage (from backend/):
-#   ./backup-db.sh
+#   ./backup-db.sh              # timestamped file in database/db-backups/
+#   ./backup-db.sh path/to.sql  # specific file
 #
-# Reads DATABASE_URL from .env. Writes timestamped .sql to database/db-backups/.
+# Reads DATABASE_URL from .env. A dump gets its .sql name only once it is complete.
 
 set -e
 BACKEND_ROOT="$(cd "$(dirname "$0")" && pwd)"
@@ -47,16 +48,19 @@ if ! docker ps --format '{{.Names}}' 2>/dev/null | grep -qx "$DB_CONTAINER_NAME"
 fi
 
 TIMESTAMP="$(date +%Y%m%d-%H%M%S)"
-BACKUP_FILE="$BACKUP_DIR/db-backup-$TIMESTAMP.sql"
+BACKUP_FILE="${1:-$BACKUP_DIR/db-backup-$TIMESTAMP.sql}"
+PARTIAL_FILE="$BACKUP_FILE.partial"
 
 echo "Creating backup from container '$DB_CONTAINER_NAME' into '$BACKUP_FILE'..."
 if docker exec -e MYSQL_PWD="$DB_PASSWORD" "$DB_CONTAINER_NAME" \
-  mysqldump --set-gtid-purged=OFF --max_allowed_packet=1073741824 -h"$MYSQL_HOST" -u"$DB_USER" "$DB_NAME" > "$BACKUP_FILE" 2>&1; then
-  if [[ -s "$BACKUP_FILE" ]]; then
+  mysqldump --set-gtid-purged=OFF --max_allowed_packet=1073741824 -h"$MYSQL_HOST" -u"$DB_USER" "$DB_NAME" > "$PARTIAL_FILE"; then
+  if tail -n 5 "$PARTIAL_FILE" | grep -q -- '-- Dump completed'; then
+    mv "$PARTIAL_FILE" "$BACKUP_FILE"
     echo "Backup created successfully: '$BACKUP_FILE'."
     exit 0
   fi
 fi
 
+rm -f "$PARTIAL_FILE"
 echo "ERROR: Failed to create DB backup." >&2
 exit 1

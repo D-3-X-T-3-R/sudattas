@@ -1219,6 +1219,7 @@ dependencies = [
  "graphql",
  "hex",
  "hmac 0.12.1",
+ "juniper",
  "log",
  "metrics",
  "metrics-exporter-prometheus",

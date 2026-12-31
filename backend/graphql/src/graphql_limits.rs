@@ -13,7 +13,7 @@
 //! overrides the default, it no longer gates whether the check runs at all.
 
 use graphql_parser::query::{
-    Definition, FragmentDefinition, OperationDefinition, ParseError, Selection, SelectionSet,
+    Definition, FragmentDefinition, OperationDefinition, Selection, SelectionSet,
 };
 use std::collections::{HashMap, HashSet};
 
@@ -24,6 +24,11 @@ pub const DEFAULT_MAX_QUERY_DEPTH: u32 = 10;
 /// Depth-weighted: each selected field (including aliases) at depth d adds d to the total.
 pub const DEFAULT_MAX_QUERY_COMPLEXITY: u64 = 250;
 
+/// Deepest nesting of brackets, or of fragments inside fragments, that is analysed at all.
+/// Both this file and the GraphQL parsers recurse once per level, so unbounded nesting would
+/// overflow the stack and abort the process. Far above what the depth limit lets through.
+const MAX_NESTING: usize = 64;
+
 /// Maximum allowed page size for list fields (limit/offset pagination).
 pub const MAX_PAGE_SIZE: i64 = 50;
 
@@ -33,9 +38,9 @@ pub struct QueryMetrics {
     pub complexity: u64,
 }
 
-fn collect_fragments<'a>(
-    doc: &'a graphql_parser::query::Document<'a, &'a str>,
-) -> HashMap<&'a str, &'a FragmentDefinition<'a, &'a str>> {
+fn collect_fragments<'a, 'd>(
+    doc: &'d graphql_parser::query::Document<'a, &'a str>,
+) -> HashMap<&'a str, &'d FragmentDefinition<'a, &'a str>> {
     let mut map = HashMap::new();
     for def in &doc.definitions {
         if let Definition::Fragment(frag) = def {
@@ -45,49 +50,128 @@ fn collect_fragments<'a>(
     map
 }
 
-#[allow(clippy::too_many_arguments)]
-fn walk_selection_set<'a>(
-    selection_set: &SelectionSet<'a, &'a str>,
-    depth: u32,
-    fragments: &HashMap<&'a str, &FragmentDefinition<'a, &'a str>>,
-    visiting: &mut HashSet<&'a str>,
-    metrics: &mut QueryMetrics,
-) {
-    if depth > metrics.depth {
-        metrics.depth = depth;
+fn nested_too_deeply() -> String {
+    format!("nested more than {MAX_NESTING} levels deep")
+}
+
+/// Rejects over-nested text before the recursive parser sees it, in one pass and without
+/// recursion. Strings and comments are skipped by the parser's own rules, so nothing it would
+/// read as a bracket can be hidden from this check.
+fn check_bracket_nesting(query: &str) -> Result<(), String> {
+    let bytes = query.as_bytes();
+    let mut nesting = 0usize;
+    let mut i = 0;
+    while i < bytes.len() {
+        match bytes[i] {
+            b'{' | b'[' | b'(' => {
+                nesting += 1;
+                if nesting > MAX_NESTING {
+                    return Err(nested_too_deeply());
+                }
+            }
+            b'}' | b']' | b')' => nesting = nesting.saturating_sub(1),
+            b'#' => {
+                while i < bytes.len() && !matches!(bytes[i], b'\n' | b'\r') {
+                    i += 1;
+                }
+            }
+            b'"' if bytes[i..].starts_with(b"\"\"\"") => {
+                i += 3;
+                let start = i;
+                while i < bytes.len()
+                    && !(bytes[i..].starts_with(b"\"\"\"") && (i == start || bytes[i - 1] != b'\\'))
+                {
+                    i += 1;
+                }
+                i += 2;
+            }
+            b'"' => {
+                i += 1;
+                // A line break ends the scan of an unterminated string; the parser rejects it.
+                while i < bytes.len() && !matches!(bytes[i], b'"' | b'\n') {
+                    i += if bytes[i] == b'\\' { 2 } else { 1 };
+                }
+            }
+            _ => {}
+        }
+        i += 1;
     }
-    for item in &selection_set.items {
-        match item {
-            Selection::Field(field) => {
-                // Each selected field (including aliases) is charged for its own depth, so
-                // N aliases of the same field at depth d cost N*d, not a flat per-brace amount.
-                metrics.complexity = metrics.complexity.saturating_add(u64::from(depth));
-                if !field.selection_set.items.is_empty() {
-                    walk_selection_set(
-                        &field.selection_set,
-                        depth + 1,
-                        fragments,
-                        visiting,
-                        metrics,
-                    );
+    Ok(())
+}
+
+/// Cost of a selection set, counted as if it sat at the top level (depth 1).
+#[derive(Clone, Copy, Default)]
+struct Cost {
+    fields: u64,
+    /// Sum of the depths of all selected fields.
+    complexity: u64,
+    depth: u32,
+}
+
+struct CostWalker<'a, 'd> {
+    fragments: HashMap<&'a str, &'d FragmentDefinition<'a, &'a str>>,
+    /// Each fragment is walked once and its cost reused, however often it is spread.
+    known: HashMap<&'a str, Cost>,
+    visiting: HashSet<&'a str>,
+}
+
+impl<'a> CostWalker<'a, '_> {
+    fn add_selection_set(
+        &mut self,
+        selection_set: &SelectionSet<'a, &'a str>,
+        depth: u32,
+        cost: &mut Cost,
+    ) -> Result<(), String> {
+        cost.depth = cost.depth.max(depth);
+        for item in &selection_set.items {
+            match item {
+                Selection::Field(field) => {
+                    // Each selected field (including aliases) is charged for its own depth, so
+                    // N aliases of the same field at depth d cost N*d, not a flat amount.
+                    cost.fields = cost.fields.saturating_add(1);
+                    cost.complexity = cost.complexity.saturating_add(u64::from(depth));
+                    if !field.selection_set.items.is_empty() {
+                        self.add_selection_set(&field.selection_set, depth + 1, cost)?;
+                    }
                 }
-            }
-            Selection::InlineFragment(inline) => {
-                // Inline fragments don't add a selection nesting level of their own.
-                walk_selection_set(&inline.selection_set, depth, fragments, visiting, metrics);
-            }
-            Selection::FragmentSpread(spread) => {
-                let Some(frag) = fragments.get(spread.fragment_name) else {
-                    continue;
-                };
-                // Guard against fragment cycles (invalid GraphQL, but don't loop forever on it).
-                if !visiting.insert(spread.fragment_name) {
-                    continue;
+                Selection::InlineFragment(inline) => {
+                    // Inline fragments don't add a selection nesting level of their own.
+                    self.add_selection_set(&inline.selection_set, depth, cost)?;
                 }
-                walk_selection_set(&frag.selection_set, depth, fragments, visiting, metrics);
-                visiting.remove(spread.fragment_name);
+                Selection::FragmentSpread(spread) => {
+                    let fragment = self.fragment_cost(spread.fragment_name)?;
+                    let above = depth - 1;
+                    cost.fields = cost.fields.saturating_add(fragment.fields);
+                    cost.complexity = cost
+                        .complexity
+                        .saturating_add(fragment.complexity)
+                        .saturating_add(fragment.fields.saturating_mul(u64::from(above)));
+                    cost.depth = cost.depth.max(above.saturating_add(fragment.depth));
+                }
             }
         }
+        Ok(())
+    }
+
+    fn fragment_cost(&mut self, name: &'a str) -> Result<Cost, String> {
+        if let Some(cost) = self.known.get(name) {
+            return Ok(*cost);
+        }
+        let Some(fragment) = self.fragments.get(name).copied() else {
+            return Ok(Cost::default());
+        };
+        // Guard against fragment cycles (invalid GraphQL, but don't loop forever on it).
+        if !self.visiting.insert(name) {
+            return Ok(Cost::default());
+        }
+        if self.visiting.len() > MAX_NESTING {
+            return Err(nested_too_deeply());
+        }
+        let mut cost = Cost::default();
+        self.add_selection_set(&fragment.selection_set, 1, &mut cost)?;
+        self.visiting.remove(name);
+        self.known.insert(name, cost);
+        Ok(cost)
     }
 }
 
@@ -107,17 +191,24 @@ fn operation_selection_set<'a, 'b>(
 
 /// Parses `query` and computes its real depth/complexity by walking the AST (fields, aliases,
 /// inline fragments, and fragment spreads all counted), instead of brace-counting.
-pub fn analyze_query(query: &str) -> Result<QueryMetrics, ParseError> {
-    let doc = graphql_parser::parse_query::<&str>(query)?;
-    let fragments = collect_fragments(&doc);
-    let mut metrics = QueryMetrics::default();
-    let mut visiting = HashSet::new();
+pub fn analyze_query(query: &str) -> Result<QueryMetrics, String> {
+    check_bracket_nesting(query)?;
+    let doc = graphql_parser::parse_query::<&str>(query).map_err(|e| e.to_string())?;
+    let mut walker = CostWalker {
+        fragments: collect_fragments(&doc),
+        known: HashMap::new(),
+        visiting: HashSet::new(),
+    };
+    let mut total = Cost::default();
     for def in &doc.definitions {
         if let Some(selection_set) = operation_selection_set(def) {
-            walk_selection_set(selection_set, 1, &fragments, &mut visiting, &mut metrics);
+            walker.add_selection_set(selection_set, 1, &mut total)?;
         }
     }
-    Ok(metrics)
+    Ok(QueryMetrics {
+        depth: total.depth,
+        complexity: total.complexity,
+    })
 }
 
 /// Back-compat convenience wrapper around [`analyze_query`] for callers that just want a number

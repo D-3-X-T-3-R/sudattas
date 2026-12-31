@@ -150,6 +150,13 @@ impl Context {
         if let Some(is_admin) = self.admin_authorized {
             return is_admin;
         }
+        // The internal secret lets its holder name any customer, so that login must not reach
+        // admin rights by naming an allowlisted id. Only the live E2E run opts in.
+        if matches!(self.auth, Some(AuthSource::InternalCustomer(_)))
+            && std::env::var("E2E_ALLOW_INTERNAL_CUSTOMER_ADMIN").as_deref() != Ok("true")
+        {
+            return false;
+        }
         let Some(uid) = self.jwt_user_id() else {
             return false;
         };

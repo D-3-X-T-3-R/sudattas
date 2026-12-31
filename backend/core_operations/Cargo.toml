@@ -70,6 +70,7 @@ genpdf = "0.2"
 
 [dev-dependencies]
 graphql = { path = "../graphql" }
+juniper = "0.17.2"
 # Test dependencies
 tokio-test = "0.4"
 proptest = "1.5"
