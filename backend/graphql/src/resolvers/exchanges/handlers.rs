@@ -38,7 +38,7 @@ fn exchange_response_to_gql(row: ExchangeRequestResponse) -> ExchangeRequest {
     }
 }
 
-#[instrument(skip(user_id))]
+#[instrument(skip_all)]
 pub(crate) async fn request_exchange(
     input: RequestExchangeInput,
     user_id: String,
@@ -66,7 +66,7 @@ pub(crate) async fn request_exchange(
         .collect())
 }
 
-#[instrument]
+#[instrument(skip_all)]
 pub(crate) async fn search_exchange_requests(
     input: SearchExchangeRequestsInput,
 ) -> Result<Vec<ExchangeRequest>, GqlError> {
@@ -98,7 +98,7 @@ pub(crate) async fn search_exchange_requests(
         .collect())
 }
 
-#[instrument]
+#[instrument(skip_all)]
 pub(crate) async fn admin_mark_exchange_received(
     input: AdminMarkExchangeReceivedInput,
 ) -> Result<Vec<ExchangeRequest>, GqlError> {
@@ -116,7 +116,7 @@ pub(crate) async fn admin_mark_exchange_received(
         .collect())
 }
 
-#[instrument]
+#[instrument(skip_all)]
 pub(crate) async fn schedule_exchange_pickup(
     input: ScheduleExchangePickupInput,
 ) -> Result<Vec<ExchangeRequest>, GqlError> {
@@ -134,7 +134,7 @@ pub(crate) async fn schedule_exchange_pickup(
         .collect())
 }
 
-#[instrument]
+#[instrument(skip_all)]
 pub(crate) async fn sync_exchange_pickup(
     input: SyncExchangePickupInput,
 ) -> Result<Vec<ExchangeRequest>, GqlError> {
@@ -152,7 +152,7 @@ pub(crate) async fn sync_exchange_pickup(
         .collect())
 }
 
-#[instrument]
+#[instrument(skip_all)]
 pub(crate) async fn admin_update_exchange_status(
     input: AdminUpdateExchangeStatusInput,
 ) -> Result<Vec<ExchangeRequest>, GqlError> {

@@ -133,7 +133,7 @@ pub(crate) async fn create_product(product: NewProduct) -> Result<Vec<Product>, 
 /// `restrict_to_status_code`: not part of the client-settable `SearchProduct` input — set only
 /// by the caller in query_root.rs (e.g. `Some("active")` for non-admin callers) to enforce a
 /// status restriction the client cannot override by passing its own product_status_id.
-#[instrument]
+#[instrument(skip_all)]
 pub(crate) async fn search_product(
     search: SearchProduct,
     restrict_to_status_code: Option<&str>,
@@ -226,7 +226,7 @@ pub(crate) async fn search_product(
         .collect())
 }
 
-#[instrument]
+#[instrument(skip_all)]
 pub(crate) async fn delete_product(product_id: String) -> Result<Vec<Product>, GqlError> {
     let mut client = connect_grpc_client().await?;
 
@@ -246,7 +246,7 @@ pub(crate) async fn delete_product(product_id: String) -> Result<Vec<Product>, G
 
 /// Soft delete — sets the product's status to "archived" (resolved server-side, never a
 /// hardcoded id). Reversible, unlike `permanentlyDeleteProduct` below.
-#[instrument]
+#[instrument(skip_all)]
 pub(crate) async fn archive_product(product_id: String) -> Result<Vec<Product>, GqlError> {
     let mut client = connect_grpc_client().await?;
 
@@ -266,7 +266,7 @@ pub(crate) async fn archive_product(product_id: String) -> Result<Vec<Product>, 
 
 /// Reverses `archiveProduct` — sets the product's status back to "active" (resolved
 /// server-side, never a hardcoded id). Touches nothing else on the product.
-#[instrument]
+#[instrument(skip_all)]
 pub(crate) async fn activate_product(product_id: String) -> Result<Vec<Product>, GqlError> {
     let mut client = connect_grpc_client().await?;
 
@@ -286,7 +286,7 @@ pub(crate) async fn activate_product(product_id: String) -> Result<Vec<Product>,
 
 /// Irreversible hard delete, distinct from `deleteProduct` above — see the proto/procedure doc
 /// comments for the full cascade and the order-history safety check.
-#[instrument]
+#[instrument(skip_all)]
 pub(crate) async fn permanently_delete_product(
     product_id: String,
 ) -> Result<PermanentlyDeleteProductResult, GqlError> {
@@ -366,7 +366,7 @@ pub(crate) async fn update_product(product: ProductMutation) -> Result<Vec<Produ
 }
 
 /// Resolve product(s) for a variant (e.g. for cart/order detail line). Uses variant_id -> product_id.
-#[instrument]
+#[instrument(skip_all)]
 pub(crate) async fn get_products_for_variant(variant_id: &str) -> Result<Vec<Product>, GqlError> {
     let variant_id = parse_i64(variant_id, "variant id")?;
     let mut client = connect_grpc_client().await?;
@@ -393,7 +393,7 @@ pub(crate) async fn get_products_for_variant(variant_id: &str) -> Result<Vec<Pro
 }
 
 /// P2 Recommendations: fetch related products for a given product.
-#[instrument]
+#[instrument(skip_all)]
 pub(crate) async fn get_related_products(
     input: GetRelatedProducts,
 ) -> Result<Vec<Product>, GqlError> {
@@ -413,7 +413,7 @@ pub(crate) async fn get_related_products(
 }
 
 /// Compute total stock for a product as the sum of inventory quantities across all its variants.
-#[instrument]
+#[instrument(skip_all)]
 pub(crate) async fn get_stock_for_product(product_id: &str) -> Result<Option<String>, GqlError> {
     let mut client = connect_grpc_client().await?;
     let product_id_i64 = parse_i64(product_id, "product id")?;
@@ -465,7 +465,7 @@ fn select_stock_variants(
 }
 
 /// The admin preview requests every variant, including separate free-size colors.
-#[instrument]
+#[instrument(skip_all)]
 pub(crate) async fn get_variant_stock_for_product(
     product_id: &str,
     include_all: bool,

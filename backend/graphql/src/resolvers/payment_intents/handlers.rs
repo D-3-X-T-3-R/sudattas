@@ -33,7 +33,7 @@ fn payment_intent_response_to_gql(p: PaymentIntentResponse) -> PaymentIntent {
     }
 }
 
-#[instrument]
+#[instrument(skip_all)]
 pub(crate) async fn create_payment_intent(
     input: NewPaymentIntent,
     request_id: Option<&str>,
@@ -56,7 +56,7 @@ pub(crate) async fn create_payment_intent(
         .collect())
 }
 
-#[instrument]
+#[instrument(skip_all)]
 pub(crate) async fn capture_payment(
     input: CapturePayment,
     request_id: Option<&str>,
@@ -76,7 +76,7 @@ pub(crate) async fn capture_payment(
         .collect())
 }
 
-#[instrument]
+#[instrument(skip_all)]
 pub(crate) async fn get_payment_intent(
     input: GetPaymentIntent,
 ) -> Result<Vec<PaymentIntent>, GqlError> {
@@ -95,7 +95,7 @@ pub(crate) async fn get_payment_intent(
         .collect())
 }
 
-#[instrument]
+#[instrument(skip_all)]
 pub(crate) async fn search_payment_intent(
     input: SearchPaymentIntent,
 ) -> Result<Vec<PaymentIntent>, GqlError> {
@@ -121,7 +121,7 @@ pub(crate) async fn search_payment_intent(
         .collect())
 }
 
-#[instrument]
+#[instrument(skip_all)]
 pub(crate) async fn verify_razorpay_payment(
     input: VerifyRazorpayPaymentInput,
     request_id: Option<&str>,

@@ -27,7 +27,7 @@ fn coupon_response_to_gql(c: CouponResponse) -> Coupon {
     }
 }
 
-#[instrument]
+#[instrument(skip_all)]
 pub(crate) async fn validate_coupon(
     input: ValidateCoupon,
     user_id: &str,
@@ -48,7 +48,7 @@ pub(crate) async fn validate_coupon(
         .collect())
 }
 
-#[instrument]
+#[instrument(skip_all)]
 pub(crate) async fn apply_coupon(
     input: ApplyCoupon,
     user_id: &str,
@@ -83,7 +83,7 @@ fn public_coupon_response_to_gql(c: PublicCouponResponse) -> PublicCoupon {
     }
 }
 
-#[instrument]
+#[instrument(skip_all)]
 pub(crate) async fn list_active_coupons(user_id: &str) -> Result<Vec<PublicCoupon>, GqlError> {
     let mut client = connect_grpc_client().await?;
     let response = client
@@ -99,7 +99,7 @@ pub(crate) async fn list_active_coupons(user_id: &str) -> Result<Vec<PublicCoupo
         .collect())
 }
 
-#[instrument]
+#[instrument(skip_all)]
 pub(crate) async fn create_coupon_admin(input: CreateCouponInput) -> Result<bool, GqlError> {
     let mut client = connect_grpc_client().await?;
     let _ = client
@@ -120,7 +120,7 @@ pub(crate) async fn create_coupon_admin(input: CreateCouponInput) -> Result<bool
     Ok(true)
 }
 
-#[instrument]
+#[instrument(skip_all)]
 pub(crate) async fn update_coupon_admin(input: UpdateCouponInput) -> Result<bool, GqlError> {
     let mut client = connect_grpc_client().await?;
     let _ = client
@@ -154,7 +154,7 @@ fn coupon_admin_response_to_gql(c: CouponAdminResponse) -> CouponAdmin {
     }
 }
 
-#[instrument]
+#[instrument(skip_all)]
 pub(crate) async fn search_coupon_admin(
     input: SearchCouponAdminInput,
 ) -> Result<Vec<CouponAdmin>, GqlError> {
@@ -176,7 +176,7 @@ pub(crate) async fn search_coupon_admin(
         .collect())
 }
 
-#[instrument]
+#[instrument(skip_all)]
 pub(crate) async fn delete_coupon_admin(
     input: DeleteCouponAdminInput,
 ) -> Result<Vec<CouponAdmin>, GqlError> {

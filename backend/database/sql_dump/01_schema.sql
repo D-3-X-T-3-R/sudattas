@@ -1,7 +1,7 @@
 SET character_set_client = utf8mb4;
 
-DROP DATABASE IF EXISTS `SUDATTAS`;
-CREATE DATABASE `SUDATTAS`;
+-- Never drop anything here: a database that already has these tables must stop the load.
+CREATE DATABASE IF NOT EXISTS `SUDATTAS`;
 USE `SUDATTAS`;
 
 SET FOREIGN_KEY_CHECKS = 0;

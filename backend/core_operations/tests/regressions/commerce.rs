@@ -29,6 +29,7 @@ fn repo_setting(name: &str) -> Option<String> {
 }
 
 async fn isolated_db() -> DatabaseConnection {
+    super::integration_common::disable_real_messages();
     assert_eq!(
         std::env::var("COMMERCE_TEST_ISOLATED_STORAGE").as_deref(),
         Ok("1"),

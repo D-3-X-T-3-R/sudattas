@@ -6,7 +6,7 @@ use tracing::instrument;
 use super::schema::{NewOrderEvent, OrderEvent, SearchOrderEvents};
 use crate::resolvers::{
     error::GqlError,
-    utils::{connect_grpc_client, parse_i64, to_option_i64},
+    utils::{connect_grpc_client, parse_i64, parse_optional_id, to_option_i64},
 };
 
 fn event_response_to_gql(e: OrderEventResponse) -> OrderEvent {
@@ -22,7 +22,7 @@ fn event_response_to_gql(e: OrderEventResponse) -> OrderEvent {
     }
 }
 
-#[instrument]
+#[instrument(skip_all)]
 pub(crate) async fn get_order_events(order_id: String) -> Result<Vec<OrderEvent>, GqlError> {
     let mut client = connect_grpc_client().await?;
     let response = client
@@ -38,7 +38,7 @@ pub(crate) async fn get_order_events(order_id: String) -> Result<Vec<OrderEvent>
         .collect())
 }
 
-#[instrument]
+#[instrument(skip_all)]
 pub(crate) async fn create_order_event(input: NewOrderEvent) -> Result<Vec<OrderEvent>, GqlError> {
     let mut client = connect_grpc_client().await?;
     let response = client
@@ -59,14 +59,16 @@ pub(crate) async fn create_order_event(input: NewOrderEvent) -> Result<Vec<Order
         .collect())
 }
 
-#[instrument]
+#[instrument(skip_all)]
 pub(crate) async fn search_order_events(
     input: SearchOrderEvents,
 ) -> Result<Vec<OrderEvent>, GqlError> {
+    // Core reads a missing order id as "every order", so an unreadable one must be an error.
+    let order_id = parse_optional_id(input.order_id, "order id")?;
     let mut client = connect_grpc_client().await?;
     let response = client
         .search_order_events(SearchOrderEventsRequest {
-            order_id: to_option_i64(input.order_id),
+            order_id,
             limit: crate::graphql_limits::cap_page_size(to_option_i64(input.limit)),
             offset: to_option_i64(input.offset),
         })

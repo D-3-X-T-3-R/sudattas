@@ -22,7 +22,7 @@ fn sizes_response_to_vec(resp: SizesResponse) -> Vec<Size> {
     resp.items.into_iter().map(size_response_to_gql).collect()
 }
 
-#[instrument]
+#[instrument(skip_all)]
 pub(crate) async fn create_size(input: NewSize) -> Result<Vec<Size>, GqlError> {
     let mut client = connect_grpc_client().await?;
     let resp = client
@@ -38,7 +38,7 @@ pub(crate) async fn create_size(input: NewSize) -> Result<Vec<Size>, GqlError> {
     Ok(sizes_response_to_vec(resp.into_inner()))
 }
 
-#[instrument]
+#[instrument(skip_all)]
 pub(crate) async fn search_size(input: SearchSizeInput) -> Result<Vec<Size>, GqlError> {
     let mut client = connect_grpc_client().await?;
     let resp = client
@@ -49,7 +49,7 @@ pub(crate) async fn search_size(input: SearchSizeInput) -> Result<Vec<Size>, Gql
     Ok(sizes_response_to_vec(resp.into_inner()))
 }
 
-#[instrument]
+#[instrument(skip_all)]
 pub(crate) async fn update_size(input: SizeMutation) -> Result<Vec<Size>, GqlError> {
     let mut client = connect_grpc_client().await?;
     let resp = client
@@ -66,7 +66,7 @@ pub(crate) async fn update_size(input: SizeMutation) -> Result<Vec<Size>, GqlErr
     Ok(sizes_response_to_vec(resp.into_inner()))
 }
 
-#[instrument]
+#[instrument(skip_all)]
 pub(crate) async fn delete_size(input: DeleteSizeInput) -> Result<Vec<Size>, GqlError> {
     let mut client = connect_grpc_client().await?;
     let resp = client

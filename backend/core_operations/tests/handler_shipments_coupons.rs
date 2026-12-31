@@ -865,3 +865,25 @@ async fn percentage_coupon_discount_stops_at_its_cap() {
         assert_eq!(res.items[0].final_amount_paise, order - expected);
     }
 }
+
+/// H1: the order id is what the gateway checked, so it must limit the result as well.
+#[tokio::test]
+async fn get_shipment_applies_both_ids() {
+    use core_operations::handlers::shipments::get_shipment;
+
+    let db = MockDatabase::new(DatabaseBackend::MySql)
+        .append_query_results(vec![Vec::<shipments::Model>::new()])
+        .into_connection();
+    let txn = db.begin().await.unwrap();
+    let req = Request::new(GetShipmentRequest {
+        shipment_id: Some(1),
+        order_id: Some(5),
+    });
+    get_shipment(&txn, req).await.unwrap();
+    txn.commit().await.unwrap();
+
+    let log = format!("{:?}", db.into_transaction_log());
+    let filters = log.split("WHERE").nth(1).expect("filtered query");
+    assert!(filters.contains("shipment_id"), "{filters}");
+    assert!(filters.contains("order_id"), "{filters}");
+}

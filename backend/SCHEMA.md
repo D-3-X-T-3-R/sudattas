@@ -296,7 +296,7 @@ Stock management per product.
 
 The database schema is maintained only in SQL files (no Rust migrations):
 
-- **`backend/database/sql_dump/01_schema.sql`** — single schema file: creates database `SUDATTAS`, drops existing tables if present, and creates all tables (Orders, OrderDetails, payment_intents, coupons, idempotency_keys, webhook_events, etc.) with P1 constraints and indexes.
+- **`backend/database/sql_dump/01_schema.sql`** — single schema file: creates database `SUDATTAS` if it is missing and creates all tables (Orders, OrderDetails, payment_intents, coupons, idempotency_keys, webhook_events, etc.) with P1 constraints and indexes. It never drops anything and stops with an error if the tables already exist.
 - **`backend/database/sql_dump/02_data.sql`** — optional seed/reference data.
 
 ### P1 Data model: constraints and indexes (stop relying on code)

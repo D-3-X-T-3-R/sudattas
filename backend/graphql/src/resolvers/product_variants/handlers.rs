@@ -29,7 +29,7 @@ fn variants_response_to_vec(resp: ProductVariantsResponse) -> Vec<ProductVariant
         .collect()
 }
 
-#[instrument]
+#[instrument(skip_all)]
 pub(crate) async fn create_product_variant(
     input: NewProductVariant,
 ) -> Result<Vec<ProductVariant>, GqlError> {
@@ -55,7 +55,7 @@ pub(crate) async fn create_product_variant(
     Ok(variants_response_to_vec(response.into_inner()))
 }
 
-#[instrument]
+#[instrument(skip_all)]
 pub(crate) async fn update_product_variant(
     input: ProductVariantMutation,
 ) -> Result<Vec<ProductVariant>, GqlError> {
@@ -86,7 +86,7 @@ pub(crate) async fn update_product_variant(
     Ok(variants_response_to_vec(response.into_inner()))
 }
 
-#[instrument]
+#[instrument(skip_all)]
 pub(crate) async fn delete_product_variant(
     input: DeleteProductVariantInput,
 ) -> Result<Vec<ProductVariant>, GqlError> {

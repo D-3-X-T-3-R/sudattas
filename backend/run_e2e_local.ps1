@@ -1,5 +1,5 @@
 # Run E2E tests locally. Requires:
-# - MySQL with SUDATTAS schema (e.g. docker-compose up -d from backend/)
+# - TEST_DATABASE_URL in the shell or backend/.env (start-services creates SUDATTAS_CLONED)
 # - Redis (optional; set REDIS_URL or leave unset for session-disabled)
 # Run from backend/: .\run_e2e_local.ps1
 
@@ -7,11 +7,14 @@ $ErrorActionPreference = "Stop"
 $backend = $PSScriptRoot
 Set-Location $backend
 
-# Defaults matching docker-compose and CI
-$env:DATABASE_URL = if ($env:DATABASE_URL) { $env:DATABASE_URL } else { "mysql://root:12345678@127.0.0.1:3306/SUDATTAS" }
-$env:GRPC_SERVER = "0.0.0.0:50051"
-$env:GRPC_URL = "http://127.0.0.1:50051"
-$env:GRAPHQL_URL = "http://127.0.0.1:8080"
+. "$backend\scripts\test-env.ps1"
+$env:DATABASE_URL = $env:TEST_DATABASE_URL
+# Own ports: 8080 and 50051 belong to the running shop.
+$env:GRPC_SERVER = "127.0.0.1:15051"
+$env:GRPC_URL = "http://127.0.0.1:15051"
+$env:GRAPHQL_LISTEN_ADDR = "127.0.0.1:18080"
+$env:GRAPHQL_URL = "http://127.0.0.1:18080"
+$env:E2E_TEST_SERVER = "1"
 $env:GRAPHQL_SESSION_ID = "ci-e2e-session"
 if (-not $env:REDIS_URL) { $env:REDIS_URL = "redis://127.0.0.1:6379" }
 if (-not $env:OAUTH_DOMAIN) { $env:OAUTH_DOMAIN = "https://accounts.google.com/" }
@@ -36,19 +39,19 @@ cargo build -p core_operations -p graphql --all-features --tests
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
 # Start gRPC server in background
-Write-Host "Starting core_operations (gRPC) on 50051..."
+Write-Host "Starting core_operations (gRPC) on 15051..."
 $grpc = Start-Process -FilePath "$backend\target\debug\core_operations.exe" -WorkingDirectory $backend -PassThru -WindowStyle Hidden
 Start-Sleep -Seconds 5
 
 # Start GraphQL server in background
-Write-Host "Starting graphql on 8080..."
+Write-Host "Starting graphql on 18080..."
 $gql = Start-Process -FilePath "$backend\target\debug\graphql.exe" -WorkingDirectory $backend -PassThru -WindowStyle Hidden
 
 # Wait for GraphQL
 $max = 30
 for ($i = 0; $i -lt $max; $i++) {
     try {
-        $r = Invoke-WebRequest -Uri "http://127.0.0.1:8080/" -UseBasicParsing -TimeoutSec 2
+        $r = Invoke-WebRequest -Uri "$($env:GRAPHQL_URL)/" -UseBasicParsing -TimeoutSec 2
         Write-Host "GraphQL server ready."
         break
     } catch {

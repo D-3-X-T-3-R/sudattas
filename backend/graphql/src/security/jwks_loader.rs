@@ -53,7 +53,7 @@ fn http_client() -> Result<reqwest::Client, JWKSLoaderError> {
         .map_err(|e| JWKSLoaderError::Fetch(format!("Failed to build HTTP client: {e}")))
 }
 
-#[instrument]
+#[instrument(skip_all)]
 pub async fn load_jwks() -> Result<JWKSet, JWKSLoaderError> {
     info!("Loading JWKS");
 

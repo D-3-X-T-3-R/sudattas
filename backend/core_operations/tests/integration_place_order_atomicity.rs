@@ -18,10 +18,12 @@ use sea_orm::{
 use tonic::{Code, Request};
 use warp::Filter;
 
+mod integration_common;
+
 const FORCED_FAIL_TITLE: &str = "__itest_force_order_details_insert_failure__";
 
 fn isolated_test_db_url() -> String {
-    core_operations::load_env_once();
+    integration_common::disable_real_messages();
     let url = std::env::var("TEST_DATABASE_URL").expect("TEST_DATABASE_URL is required");
     assert!(url.starts_with("mysql://"), "atomicity tests require MySQL");
     let schema = |value: &str| {

@@ -2,17 +2,21 @@
 set -euo pipefail
 
 # Run E2E tests locally. Requires:
-# - MySQL with SUDATTAS schema (e.g. docker-compose up -d from backend/)
+# - TEST_DATABASE_URL in the shell or backend/.env (start-services creates SUDATTAS_CLONED)
 # - Redis (optional; set REDIS_URL or leave unset for session-disabled)
 # Run from backend/: ./run_e2e_local.sh
 
 backend="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd "${backend}"
 
-export DATABASE_URL="${DATABASE_URL:-mysql://root:12345678@127.0.0.1:3306/SUDATTAS}"
-export GRPC_SERVER="${GRPC_SERVER:-0.0.0.0:50051}"
-export GRPC_URL="${GRPC_URL:-http://127.0.0.1:50051}"
-export GRAPHQL_URL="${GRAPHQL_URL:-http://127.0.0.1:8080}"
+source scripts/test-env.sh
+export DATABASE_URL="$TEST_DATABASE_URL"
+# Own ports: 8080 and 50051 belong to the running shop.
+export GRPC_SERVER="127.0.0.1:15051"
+export GRPC_URL="http://127.0.0.1:15051"
+export GRAPHQL_LISTEN_ADDR="127.0.0.1:18080"
+export GRAPHQL_URL="http://127.0.0.1:18080"
+export E2E_TEST_SERVER=1
 export GRAPHQL_SESSION_ID="${GRAPHQL_SESSION_ID:-ci-e2e-session}"
 export REDIS_URL="${REDIS_URL:-redis://127.0.0.1:6379}"
 export OAUTH_DOMAIN="${OAUTH_DOMAIN:-https://accounts.google.com/}"
@@ -31,12 +35,12 @@ fi
 echo "Building core_operations, graphql, and E2E test binaries..."
 cargo build -p core_operations -p graphql --all-features --tests
 
-echo "Starting core_operations (gRPC) on 50051..."
+echo "Starting core_operations (gRPC) on 15051..."
 ./target/debug/core_operations >/tmp/sudattas_core_operations.log 2>&1 &
 grpc_pid=$!
 sleep 5
 
-echo "Starting graphql on 8080..."
+echo "Starting graphql on 18080..."
 ./target/debug/graphql >/tmp/sudattas_graphql.log 2>&1 &
 gql_pid=$!
 
@@ -49,7 +53,7 @@ trap cleanup EXIT
 
 max=30
 for ((i=0; i<max; i++)); do
-  if curl -fsS "http://127.0.0.1:8080/" >/dev/null 2>&1; then
+  if curl -fsS "$GRAPHQL_URL/" >/dev/null 2>&1; then
     echo "GraphQL server ready."
     break
   fi

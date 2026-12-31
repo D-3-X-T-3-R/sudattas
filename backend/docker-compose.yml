@@ -7,6 +7,7 @@ services:
     build: ./database
     image: sudattas-mysql:local
     container_name: sudattas-mysql
+    restart: unless-stopped
     # Large mysqldump lines (e.g. BLOBs) exceed default packet size; restore/import needs this.
     command: --max_allowed_packet=1073741824
     ports:
@@ -26,6 +27,7 @@ services:
   redis:
     image: redis:7-alpine
     container_name: sudattas-redis
+    restart: unless-stopped
     ports:
       - "127.0.0.1:6379:6379"
     healthcheck:
@@ -39,6 +41,7 @@ services:
   ntfy:
     image: binwiederhier/ntfy:v2.11.0
     container_name: sudattas-ntfy
+    restart: unless-stopped
     command: serve
     ports:
       - "8090:80"
@@ -63,6 +66,7 @@ services:
       dockerfile: Dockerfile.core_ops
     image: sudattas-core-operations:local
     container_name: sudattas-core-operations
+    restart: unless-stopped
     ports:
       - "127.0.0.1:50051:50051"
     env_file: .env
@@ -77,6 +81,18 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
+    # The image has bash but no curl or grpc client, so this checks that the port answers.
+    healthcheck:
+      test:
+        - CMD
+        - bash
+        - -c
+        - >-
+          exec 3<>/dev/tcp/127.0.0.1/50051
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 60s
 
   graphql:
     build:
@@ -84,6 +100,7 @@ services:
       dockerfile: Dockerfile.gq
     image: sudattas-graphql:local
     container_name: sudattas-graphql
+    restart: unless-stopped
     # Localhost only: the public reaches GraphQL through Caddy. That's also what makes trusting
     # X-Real-IP / X-Forwarded-For below safe — nobody outside can call :8080 with forged headers.
     ports:
@@ -95,9 +112,21 @@ services:
       RATE_LIMIT_TRUST_PROXY_HEADERS: "true"
     depends_on:
       core_operations:
-        condition: service_started
+        condition: service_healthy
       redis:
         condition: service_healthy
+    # /ready also checks core, the database and Redis.
+    healthcheck:
+      test:
+        - CMD
+        - bash
+        - -c
+        - >-
+          exec 3<>/dev/tcp/127.0.0.1/8080 && printf 'GET /ready HTTP/1.0\r\n\r\n' >&3 && head -n 1 <&3 | grep -q ' 200 '
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 60s
 
   # Reverse proxy / single public entry point (see Caddyfile): backend paths -> graphql,
   # everything else -> the Next.js frontend running on the host.
@@ -106,12 +135,22 @@ services:
   caddy:
     image: caddy:2.8.4-alpine
     container_name: sudattas-caddy
+    restart: unless-stopped
     ports:
       - "${CADDY_HTTP_PUBLISH:-8000:80}"
       - "${CADDY_HTTPS_PUBLISH:-127.0.0.1:8443:443}"
     environment:
       SITE_ADDRESS: "${SITE_ADDRESS:-:80}"
       FRONTEND_UPSTREAM: "${FRONTEND_UPSTREAM:-host.docker.internal:3000}"
+    depends_on:
+      graphql:
+        condition: service_healthy
+    # Caddy's own admin page, which listens inside the container only.
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:2019/config/"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
     extra_hosts:
       # Docker Desktop provides host.docker.internal; Linux (the VPS) needs this mapping.
       - "host.docker.internal:host-gateway"

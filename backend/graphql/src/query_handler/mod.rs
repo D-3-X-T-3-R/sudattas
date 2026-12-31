@@ -146,7 +146,11 @@ impl Context {
 
     /// Admin is resolved at request auth gate via DB role lookup.
     /// Temporary fallback: if request-gate did not compute admin, uses `ADMIN_ALLOWED_USER_IDS`.
+    /// Never true for a deactivated or suspended account.
     pub fn is_admin(&self) -> bool {
+        if self.account_deactivated() {
+            return false;
+        }
         if let Some(is_admin) = self.admin_authorized {
             return is_admin;
         }

@@ -20,7 +20,7 @@ use crate::resolvers::{
     utils::{connect_grpc_client, parse_i64, parse_optional_id, to_i64, to_option_i64},
 };
 
-#[instrument(skip(user_id))]
+#[instrument(skip_all)]
 pub(crate) async fn place_order(
     order: NewOrder,
     user_id: String,
@@ -58,7 +58,7 @@ pub(crate) async fn place_order(
         .collect())
 }
 
-#[instrument(skip(user_id))]
+#[instrument(skip_all)]
 pub(crate) async fn estimate_checkout_shipping(
     input: EstimateCheckoutShippingInput,
     user_id: String,
@@ -90,7 +90,7 @@ pub(crate) async fn estimate_checkout_shipping(
     })
 }
 
-#[instrument]
+#[instrument(skip_all)]
 pub(crate) async fn search_order_status() -> Result<Vec<OrderStatus>, GqlError> {
     let mut client = connect_grpc_client().await?;
     let response = client
@@ -107,7 +107,7 @@ pub(crate) async fn search_order_status() -> Result<Vec<OrderStatus>, GqlError> 
         .collect())
 }
 
-#[instrument]
+#[instrument(skip_all)]
 pub(crate) async fn search_order(search: SearchOrder) -> Result<Vec<Order>, GqlError> {
     let user_id = parse_optional_id(Some(search.user_id), "user id")?;
     let order_id = parse_optional_id(search.order_id, "order id")?;
@@ -133,7 +133,7 @@ pub(crate) async fn search_order(search: SearchOrder) -> Result<Vec<Order>, GqlE
         .collect())
 }
 
-#[instrument]
+#[instrument(skip_all)]
 pub(crate) async fn get_order_stats(input: GetOrderStatsInput) -> Result<OrderStats, GqlError> {
     let mut client = connect_grpc_client().await?;
     let resp = client
@@ -159,7 +159,7 @@ pub(crate) async fn get_order_stats(input: GetOrderStatsInput) -> Result<OrderSt
     })
 }
 
-#[instrument]
+#[instrument(skip_all)]
 pub(crate) async fn delete_order(
     order_id: String,
     acting_user_id: Option<i64>,
@@ -182,7 +182,7 @@ pub(crate) async fn delete_order(
         .collect())
 }
 
-#[instrument]
+#[instrument(skip_all)]
 pub(crate) async fn cancel_order_items(
     input: CancelOrderItemsInput,
     acting_user_id: Option<i64>,
@@ -210,7 +210,7 @@ pub(crate) async fn cancel_order_items(
         .collect())
 }
 
-#[instrument]
+#[instrument(skip_all)]
 pub(crate) async fn update_order(order: OrderMutation) -> Result<Vec<Order>, GqlError> {
     let mut client = connect_grpc_client().await?;
 
@@ -232,7 +232,7 @@ pub(crate) async fn update_order(order: OrderMutation) -> Result<Vec<Order>, Gql
         .collect())
 }
 
-#[instrument]
+#[instrument(skip_all)]
 pub(crate) async fn create_order_admin(input: CreateOrderInput) -> Result<Vec<Order>, GqlError> {
     let mut client = connect_grpc_client().await?;
     let response = client
@@ -272,7 +272,7 @@ pub(crate) async fn create_order_admin(input: CreateOrderInput) -> Result<Vec<Or
 
 /// Admin: place a full order (order + line items + immediate confirm/capture/invoice/event) in
 /// one atomic call, mirroring real checkout's COD path exactly except for a live Razorpay step.
-#[instrument]
+#[instrument(skip_all)]
 pub(crate) async fn place_order_admin(input: PlaceOrderAdminInput) -> Result<Vec<Order>, GqlError> {
     let mut client = connect_grpc_client().await?;
     let line_items = input
@@ -316,7 +316,7 @@ pub(crate) async fn place_order_admin(input: PlaceOrderAdminInput) -> Result<Vec
         .collect())
 }
 
-#[instrument]
+#[instrument(skip_all)]
 pub(crate) async fn admin_mark_order_shipped(
     input: AdminMarkOrderShippedInput,
 ) -> Result<bool, GqlError> {
@@ -335,7 +335,7 @@ pub(crate) async fn admin_mark_order_shipped(
     Ok(true)
 }
 
-#[instrument]
+#[instrument(skip_all)]
 pub(crate) async fn admin_mark_order_delivered(
     input: AdminMarkOrderDeliveredInput,
 ) -> Result<bool, GqlError> {
@@ -348,7 +348,7 @@ pub(crate) async fn admin_mark_order_delivered(
     Ok(true)
 }
 
-#[instrument]
+#[instrument(skip_all)]
 pub(crate) async fn update_pickup_target(
     input: UpdatePickupTargetInput,
     actor_id: Option<String>,

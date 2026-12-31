@@ -18,7 +18,9 @@ struct Sandbox(PathBuf);
 impl Sandbox {
     fn new(scripts: &[&str], dot_env: &str) -> Self {
         let dir = std::env::temp_dir().join(format!("sudattas-{}", uuid::Uuid::new_v4()));
-        std::fs::create_dir_all(dir.join("bin")).unwrap();
+        for folder in ["bin", "scripts"] {
+            std::fs::create_dir_all(dir.join(folder)).unwrap();
+        }
         for script in scripts {
             std::fs::copy(backend_file(script), dir.join(script)).unwrap();
         }
@@ -68,7 +70,7 @@ fn assert_uses_dot_env(output: std::process::Output) {
 
 #[test]
 fn run_tests_sh_takes_the_secret_from_dot_env() {
-    let sandbox = Sandbox::new(&["run_tests.sh"], TEST_ENV);
+    let sandbox = Sandbox::new(&["run_tests.sh", "scripts/test-env.sh"], TEST_ENV);
     std::fs::write(
         sandbox.0.join("bin/cargo"),
         "#!/bin/sh\necho \"secret=$INTERNAL_API_SECRET\"\necho \"db=$DATABASE_URL\"\n",
@@ -90,7 +92,7 @@ fn run_tests_sh_takes_the_secret_from_dot_env() {
 #[cfg(windows)]
 #[test]
 fn run_tests_ps1_takes_the_secret_from_dot_env() {
-    let sandbox = Sandbox::new(&["run_tests.ps1"], TEST_ENV);
+    let sandbox = Sandbox::new(&["run_tests.ps1", "scripts/test-env.ps1"], TEST_ENV);
     std::fs::write(
         sandbox.0.join("bin/cargo.cmd"),
         "@echo secret=%INTERNAL_API_SECRET%\r\n@echo db=%DATABASE_URL%\r\n",
@@ -177,6 +179,10 @@ impl Shop {
             std::fs::create_dir_all(dir.join(folder)).unwrap();
         }
         std::fs::write(dir.join("database/sql_dump/01_schema.sql"), "schema").unwrap();
+        let anonymise = "database/anonymise_test_copy.sql";
+        if backend_file(anonymise).exists() {
+            std::fs::copy(backend_file(anonymise), dir.join(anonymise)).unwrap();
+        }
         for step in [
             "apply-db-migrations",
             "assert-required-schema",
@@ -407,4 +413,353 @@ fn backups_keep_non_english_text_byte_for_byte() {
             "{shell:?}"
         );
     }
+}
+
+/// A shop holding every real table, with the rehearsal scripts next to it.
+fn shop_for_rehearsal(shell: Shell) -> (Shop, String) {
+    let shop = Shop::with_unnamed_volume(shell);
+    let dir = &shop.sandbox.0;
+    std::fs::create_dir_all(dir.join("boxbin")).unwrap();
+    for entry in std::fs::read_dir(backend_file("scripts")).unwrap() {
+        let path = entry.unwrap().path();
+        let name = path.file_name().unwrap().to_string_lossy().into_owned();
+        if name.starts_with("rehears") {
+            std::fs::copy(&path, dir.join("scripts").join(name)).unwrap();
+        }
+    }
+    std::fs::write(
+        dir.join("boxbin/mysql"),
+        include_str!("fixtures/fake_mysql.sh").replace('\r', ""),
+    )
+    .unwrap();
+    let schema = read("database/sql_dump/01_schema.sql");
+    std::fs::write(dir.join("database/sql_dump/01_schema.sql"), &schema).unwrap();
+    let live = schema + TODAY;
+    shop.set("unnamed", &live);
+    (shop, live)
+}
+
+fn rehearse(shop: &Shop, extra: &str) -> bool {
+    let apply = shop.flag("--apply-schema", "-ApplySchema");
+    shop.run(
+        "scripts/rehearse-migration-rollback",
+        &format!("{apply} {extra}"),
+        "NOTHING_FAILS",
+    )
+}
+
+/// H26: the rehearsal used to run against the shop's own MySQL container.
+#[test]
+fn rehearsing_a_migration_leaves_the_live_database_alone() {
+    for shell in shells() {
+        let (shop, live) = shop_for_rehearsal(shell);
+        let passed = rehearse(&shop, "");
+        let now = std::fs::read_to_string(shop.state("unnamed")).unwrap();
+        assert!(now == live, "{shell:?} changed the live database");
+        assert!(passed, "{shell:?} rehearsal should pass");
+        assert!(!shop.state("box").exists(), "{shell:?} left its container");
+    }
+}
+
+#[test]
+fn a_broken_migration_fails_the_rehearsal_and_cleans_up() {
+    for shell in shells() {
+        let (shop, live) = shop_for_rehearsal(shell);
+        std::fs::write(shop.sandbox.0.join("next.sql"), "ALTER BROKEN;\n").unwrap();
+        let file = shop.flag("--schema-file next.sql", "-SchemaFile next.sql");
+        assert!(!rehearse(&shop, file), "{shell:?} should report failure");
+        let now = std::fs::read_to_string(shop.state("unnamed")).unwrap();
+        assert!(now == live, "{shell:?} changed the live database");
+        assert!(!shop.state("box").exists(), "{shell:?} left its container");
+    }
+}
+
+#[test]
+fn a_working_migration_is_applied_to_the_copy_and_rolled_back() {
+    for shell in shells() {
+        let (shop, _) = shop_for_rehearsal(shell);
+        std::fs::write(shop.sandbox.0.join("next.sql"), "ALTER TABLE `Users`;\n").unwrap();
+        let file = shop.flag("--schema-file next.sql", "-SchemaFile next.sql");
+        assert!(rehearse(&shop, file), "{shell:?} rehearsal should pass");
+    }
+}
+
+/// H27: loading the schema into a test database used to delete the shop's database.
+#[test]
+fn the_schema_file_never_drops_a_database() {
+    let schema = read("database/sql_dump/01_schema.sql").to_uppercase();
+    assert!(!schema.contains("DROP DATABASE"));
+    assert!(!schema.contains("DROP TABLE"));
+}
+
+#[test]
+fn the_testing_guide_loads_the_schema_into_the_test_database_only() {
+    let guide = read("TESTING.md").replace('\r', "");
+    let commands = guide
+        .split("```")
+        .find(|block| block.starts_with("bash\n") && block.contains("01_schema.sql"))
+        .and_then(|block| block.strip_prefix("bash\n"))
+        .expect("schema loading commands");
+    let sandbox = Sandbox::new(&[], "");
+    let dump = sandbox.0.join("backend/database/sql_dump");
+    std::fs::create_dir_all(&dump).unwrap();
+    std::fs::copy(
+        backend_file("database/sql_dump/01_schema.sql"),
+        dump.join("01_schema.sql"),
+    )
+    .unwrap();
+    std::fs::write(
+        sandbox.0.join("bin/mysql"),
+        "#!/bin/sh\necho \"$*\" >> args.txt\ncase \"$*\" in *\" -e \"*) ;; *) cat > loaded.sql ;; esac\n",
+    )
+    .unwrap();
+    let status = bash()
+        .args([
+            "-c",
+            &format!("chmod +x bin/mysql; export PATH=\"$PWD/bin:$PATH\"; {commands}"),
+        ])
+        .current_dir(&sandbox.0)
+        .stdin(std::process::Stdio::null())
+        .status()
+        .unwrap();
+    assert!(status.success());
+
+    let args = std::fs::read_to_string(sandbox.0.join("args.txt")).unwrap();
+    assert!(args.trim_end().ends_with(" sudattas_test"), "{args}");
+    let loaded = std::fs::read_to_string(sandbox.0.join("loaded.sql")).unwrap();
+    assert!(loaded.contains("CREATE TABLE `Orders`"));
+    for line in loaded.lines() {
+        assert!(
+            !line.contains("DATABASE") && !line.starts_with("USE "),
+            "leaves the test database: {line}"
+        );
+    }
+}
+
+const TEST_SCRIPTS: [&str; 3] = ["run_tests", "run_e2e_local", "scripts/run-all-tests"];
+
+/// Runs a test script with a `cargo` that writes down its settings and fails, which ends the
+/// script. Returns whether the script succeeded and what cargo was given, if it was called.
+fn settings_given_to_cargo(shell: Shell, script: &str, dot_env: &str) -> (bool, Option<String>) {
+    let sandbox = Sandbox::new(&[], dot_env);
+    let dir = &sandbox.0;
+    for name in ["run_tests", "run_e2e_local"] {
+        for extension in ["sh", "ps1"] {
+            let name = format!("{name}.{extension}");
+            std::fs::copy(backend_file(&name), dir.join(&name)).unwrap();
+        }
+    }
+    for entry in std::fs::read_dir(backend_file("scripts")).unwrap() {
+        let path = entry.unwrap().path();
+        std::fs::copy(&path, dir.join("scripts").join(path.file_name().unwrap())).unwrap();
+    }
+    std::fs::write(dir.join("scripts/wait_for_http_ready.sh"), "exit 0\n").unwrap();
+    std::fs::write(
+        dir.join("bin/cargo"),
+        "#!/bin/sh\n{ for n in TEST_DATABASE_URL DATABASE_URL GRAPHQL_URL GRPC_URL EMAIL_PROVIDER NTFY_URL; \
+         do eval \"echo \\\"$n=\\$$n\\\"\"; done; } > \"$SEEN\"\nexit 1\n",
+    )
+    .unwrap();
+    let mut command = match shell {
+        Shell::Bash => {
+            let mut command = bash();
+            command.args([
+                "-c",
+                &format!(
+                    "chmod +x bin/* scripts/*.sh; export PATH=\"$PWD/bin:$PATH\"; bash ./{script}.sh"
+                ),
+            ]);
+            command
+        }
+        Shell::PowerShell => {
+            let mut command = Command::new("powershell");
+            command.args([
+                "-NoProfile",
+                "-ExecutionPolicy",
+                "Bypass",
+                "-Command",
+                &format!(
+                    "function global:cargo {{ & '{bash}' '{fake}' @args }}; \
+                     function global:Invoke-WebRequest {{ @{{ StatusCode = 200 }} }}; \
+                     & ./{script}.ps1; exit $LASTEXITCODE",
+                    bash = bash().get_program().to_string_lossy(),
+                    fake = dir.join("bin/cargo").display()
+                ),
+            ]);
+            command
+        }
+    };
+    for name in [
+        "TEST_DATABASE_URL",
+        "DATABASE_URL",
+        "GRAPHQL_URL",
+        "GRPC_URL",
+        "EMAIL_PROVIDER",
+        "NTFY_URL",
+    ] {
+        command.env_remove(name);
+    }
+    let output = command
+        .env("SEEN", dir.join("seen.txt"))
+        .stdin(std::process::Stdio::null())
+        .current_dir(dir)
+        .output()
+        .unwrap();
+    println!(
+        "[{shell:?} {script}] {}\n{}{}",
+        output.status,
+        String::from_utf8_lossy(&output.stdout),
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let seen = std::fs::read_to_string(dir.join("seen.txt")).ok();
+    (output.status.success(), seen)
+}
+
+const LIVE_SECRET: &str = "INTERNAL_API_SECRET=x\nEMAIL_PROVIDER=resend\nNTFY_TOPIC=shop\n";
+
+/// H28: these scripts used to fall back to the shop's own database.
+#[test]
+fn test_scripts_refuse_the_live_database() {
+    for shell in shells() {
+        for script in TEST_SCRIPTS {
+            for test_url in [
+                "",
+                "TEST_DATABASE_URL=mysql://a:b@127.0.0.1:3306/SUDATTAS\n",
+            ] {
+                let dot_env = format!("{LIVE_ENV}{LIVE_SECRET}{test_url}");
+                let (passed, seen) = settings_given_to_cargo(shell, script, &dot_env);
+                assert_eq!(seen, None, "{shell:?} {script} ran with {test_url:?}");
+                assert!(!passed, "{shell:?} {script} should report the problem");
+            }
+        }
+    }
+}
+
+#[test]
+fn test_scripts_use_the_test_database() {
+    const URL: &str = "mysql://a:b@127.0.0.1:3306/SUDATTAS_CLONED";
+    for shell in shells() {
+        for script in TEST_SCRIPTS {
+            let dot_env = format!("{LIVE_ENV}{LIVE_SECRET}TEST_DATABASE_URL={URL}\n");
+            let (_, seen) = settings_given_to_cargo(shell, script, &dot_env);
+            let seen = seen.unwrap_or_else(|| panic!("{shell:?} {script} should run cargo"));
+            assert!(
+                seen.starts_with(&format!("TEST_DATABASE_URL={URL}")),
+                "{seen}"
+            );
+            // H29: .env selects the real email provider and push server.
+            assert!(seen.contains("\nEMAIL_PROVIDER=log"), "{seen}");
+            assert!(seen.contains("\nNTFY_URL=http://127.0.0.1:9"), "{seen}");
+            if script == "run_e2e_local" {
+                assert!(seen.contains(&format!("\nDATABASE_URL={URL}")), "{seen}");
+                // The running shop owns 8080 and 50051.
+                assert!(
+                    !seen.contains(":8080") && !seen.contains(":50051"),
+                    "{seen}"
+                );
+            }
+        }
+    }
+}
+
+/// H29: the copy used to keep real customers and their unsent emails.
+#[test]
+fn the_test_copy_of_the_database_is_anonymised() {
+    for shell in shells() {
+        let shop = Shop::with_unnamed_volume(shell);
+        assert!(shop.start(""));
+        let copy = std::fs::read_to_string(shop.state("clone")).unwrap();
+        assert_eq!(copy, "anonymised\n", "{shell:?}");
+    }
+}
+
+#[test]
+fn a_test_copy_that_could_not_be_anonymised_is_removed() {
+    for shell in shells() {
+        let shop = Shop::with_unnamed_volume(shell);
+        shop.run("start-services", "", "FAIL_ANONYMISE");
+        assert!(!shop.state("clone").exists(), "{shell:?}");
+        assert_eq!(shop.database().as_deref(), Some(TODAY), "{shell:?}");
+    }
+}
+
+/// Each service in docker-compose.yml with its settings.
+fn compose_services() -> Vec<(String, String)> {
+    let compose = read("docker-compose.yml").replace('\r', "");
+    let services = compose
+        .split("\nservices:\n")
+        .nth(1)
+        .and_then(|rest| rest.split("\nvolumes:\n").next())
+        .expect("services");
+    let mut found: Vec<(String, String)> = Vec::new();
+    for line in services.lines() {
+        if line.starts_with("  ") && !line[2..].starts_with([' ', '#']) {
+            found.push((line.trim().trim_end_matches(':').to_owned(), String::new()));
+        } else if let Some((_, settings)) = found.last_mut() {
+            settings.push_str(line);
+            settings.push('\n');
+        }
+    }
+    found
+}
+
+/// H30: after a crash or reboot the shop stayed offline until someone started it.
+#[test]
+fn every_service_restarts_and_reports_its_health() {
+    let services = compose_services();
+    assert_eq!(services.len(), 6, "{services:?}");
+    for (name, settings) in &services {
+        assert!(
+            settings.contains("    restart: unless-stopped\n"),
+            "{name} does not restart"
+        );
+        assert!(
+            settings.contains("    healthcheck:\n"),
+            "{name} has no healthcheck"
+        );
+        assert!(
+            !settings.contains("condition: service_started"),
+            "{name} does not wait until the services it needs are healthy"
+        );
+    }
+    let caddy = &services.iter().find(|(name, _)| name == "caddy").unwrap().1;
+    assert!(caddy.contains("graphql:\n        condition: service_healthy"));
+}
+
+/// Runs the gateway's healthcheck command against a server that gives one fixed answer.
+fn gateway_healthcheck_passes(answer: &'static str) -> bool {
+    use std::io::{Read, Write};
+
+    let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let port = listener.local_addr().unwrap().port();
+    let server = std::thread::spawn(move || {
+        let (mut client, _) = listener.accept().unwrap();
+        let mut request = Vec::new();
+        let mut byte = [0];
+        while !request.ends_with(b"\r\n\r\n") && client.read(&mut byte).unwrap() == 1 {
+            request.push(byte[0]);
+        }
+        client.write_all(answer.as_bytes()).unwrap();
+        String::from_utf8(request).unwrap()
+    });
+    let services = compose_services();
+    let settings = &services.iter().find(|(n, _)| n == "graphql").unwrap().1;
+    let command = settings
+        .split("- >-\n")
+        .nth(1)
+        .and_then(|rest| rest.lines().next())
+        .expect("healthcheck command")
+        .trim()
+        .replace("127.0.0.1/8080", &format!("127.0.0.1/{port}"));
+    let status = bash().args(["-c", &command]).status().unwrap();
+    assert!(server.join().unwrap().starts_with("GET /ready "));
+    status.success()
+}
+
+#[test]
+fn the_gateway_healthcheck_follows_the_ready_page() {
+    assert!(gateway_healthcheck_passes("HTTP/1.0 200 OK\r\n\r\nOK"));
+    assert!(!gateway_healthcheck_passes(
+        "HTTP/1.0 503 Service Unavailable\r\n\r\n200"
+    ));
 }

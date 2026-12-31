@@ -5,6 +5,26 @@
 name=sudattas-mysql
 data() { echo "$STATE/$(cat "$STATE/container")"; }
 all="$*"
+# The migration rehearsal's own container is a separate folder, so it cannot affect the shop's.
+export BOX="$STATE/box"
+case "$all" in
+  *sudattas-rehearsal-*)
+    case "$1" in
+      run) mkdir "$BOX" && : > "$BOX/db" ;;
+      rm) rm -rf "$BOX" ;;
+      cp)
+        case "$2" in
+          *:/tmp/*) cp "$BOX/$(basename "$2")" "$3" ;;
+          *) cp "$2" "$BOX/$(basename "$3")" ;;
+        esac ;;
+      exec)
+        for command; do :; done
+        cd "$BOX" || exit 1
+        chmod +x ../../boxbin/mysql
+        PATH="$(cd ../../boxbin && pwd):$PATH" sh -c "$(echo "$command" | sed "s#/tmp/#./#g")" ;;
+    esac
+    exit $? ;;
+esac
 case "$1" in
   ps)
     [ -f "$STATE/container" ] || exit 0
@@ -37,7 +57,11 @@ case "$1" in
   exec)
     [ -f "$STATE/running" ] || exit 1
     case "$all" in
-      *SUDATTAS_CLONED*) ;;
+      *anonymise_test_copy.sql*)
+        [ -z "$FAIL_ANONYMISE" ] || exit 1
+        grep -q "UPDATE Users" "$STATE/tmp-anonymise_test_copy.sql" && echo anonymised > "$STATE/clone" ;;
+      *mysqldump*SUDATTAS_CLONED*) cat "$(data)" > "$STATE/clone" ;;
+      *"DROP DATABASE"*SUDATTAS_CLONED*) rm -f "$STATE/clone" ;;
       *mysqldump*)
         dump="$STATE/dump"
         case "$all" in *--result-file=*) dump="$STATE/tmp-$(basename "$(echo "$all" | sed 's/.*--result-file=\([^ ]*\).*/\1/')")" ;; esac
@@ -48,6 +72,10 @@ case "$1" in
       *"< /tmp/db-restore.sql"*)
         if [ -n "$FAIL_RESTORE" ]; then echo "half restored" > "$(data)"; exit 1; fi
         grep -v '^-- Dump completed' "$STATE/tmp-db-restore.sql" > "$(data)" ;;
-      *"< /tmp/01_schema.sql"*) echo "empty schema" > "$(data)" ;;
+      *"< /tmp/rehearsal-schema.sql"*) cp "$STATE/tmp-rehearsal-schema.sql" "$(data)" ;;
+      *"< /tmp/01_schema.sql"*)
+        # A new container already has the tables, so loading them again needs an empty database.
+        case "$all" in *"DROP DATABASE"*) ;; *) echo "ERROR 1050: table exists" >&2; exit 1 ;; esac
+        echo "empty schema" > "$(data)" ;;
     esac ;;
 esac

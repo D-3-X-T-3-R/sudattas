@@ -31,7 +31,7 @@ pub enum TokenParseError {
     TokenParse(String),
 }
 
-#[instrument]
+#[instrument(skip_all)]
 pub fn validate_token(b64_token: &str, jwks: &JWKSet) -> Result<Claims, TokenParseError> {
     let b64_token = b64_token.strip_prefix("Bearer ").ok_or_else(|| {
         TokenParseError::TokenParse("Authorization header must use Bearer".to_string())

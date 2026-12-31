@@ -27,7 +27,7 @@ fn txs_response_to_vec(resp: TransactionsResponse) -> Vec<Transaction> {
     resp.items.into_iter().map(tx_response_to_gql).collect()
 }
 
-#[instrument]
+#[instrument(skip_all)]
 pub(crate) async fn create_transaction(
     input: NewTransaction,
 ) -> Result<Vec<Transaction>, GqlError> {
@@ -42,7 +42,7 @@ pub(crate) async fn create_transaction(
     Ok(txs_response_to_vec(resp.into_inner()))
 }
 
-#[instrument]
+#[instrument(skip_all)]
 pub(crate) async fn search_transaction(
     input: SearchTransactionInput,
 ) -> Result<Vec<Transaction>, GqlError> {
@@ -55,7 +55,7 @@ pub(crate) async fn search_transaction(
     Ok(txs_response_to_vec(resp.into_inner()))
 }
 
-#[instrument]
+#[instrument(skip_all)]
 pub(crate) async fn update_transaction(
     input: TransactionMutation,
 ) -> Result<Vec<Transaction>, GqlError> {
@@ -79,7 +79,7 @@ pub(crate) async fn update_transaction(
     Ok(txs_response_to_vec(resp.into_inner()))
 }
 
-#[instrument]
+#[instrument(skip_all)]
 pub(crate) async fn delete_transaction(
     input: DeleteTransactionInput,
 ) -> Result<Vec<Transaction>, GqlError> {

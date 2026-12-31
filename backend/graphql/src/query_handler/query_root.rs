@@ -97,6 +97,13 @@ fn require_not_deactivated(context: &Context) -> Result<(), juniper::FieldError>
     Ok(())
 }
 
+pub(crate) fn cart_login_required() -> juniper::FieldError {
+    juniper::FieldError::new(
+        "Login or guest session required for cart access",
+        juniper::Value::null(),
+    )
+}
+
 fn require_jwt(context: &Context) -> Result<&str, juniper::FieldError> {
     require_not_deactivated(context)?;
     context.jwt_user_id().ok_or_else(|| {
@@ -139,6 +146,8 @@ pub(crate) async fn ensure_customer_can_access_order(
     if context.is_admin() {
         return Ok(());
     }
+    // An empty id would search all of the caller's orders and pass for any customer.
+    crate::resolvers::utils::parse_i64(order_id, "order id").map_err(|e| e.into_field_error())?;
     let uid = context.user_id().ok_or_else(|| {
         juniper::FieldError::new(
             "Authentication required for this operation",
@@ -213,14 +222,18 @@ impl QueryRoot {
         user_id: Option<String>,
         session_id: Option<String>,
     ) -> FieldResult<Vec<Cart>> {
+        require_not_deactivated(context)?;
         let (resolved_user_id, resolved_session_id) = if context.is_admin() {
             (user_id, session_id)
         } else if let Some(uid) = context.jwt_user_id() {
             (Some(uid.to_string()), None)
         } else if matches!(&context.auth, Some(super::AuthSource::Session(_))) {
             (None, context.guest_session_id().map(|sid| sid.to_string()))
-        } else {
+        } else if matches!(&context.auth, Some(super::AuthSource::InternalService)) {
+            // Only the storefront's own server may name whose cart it means.
             (user_id, session_id)
+        } else {
+            return Err(cart_login_required());
         };
 
         cart::handlers::get_cart_items(resolved_user_id, resolved_session_id)
@@ -458,6 +471,12 @@ impl QueryRoot {
     // Shipments
     #[instrument(skip_all, err(Debug))]
     async fn get_shipment(context: &Context, input: GetShipment) -> FieldResult<Vec<Shipment>> {
+        if input.shipment_id.is_some() && !context.is_admin() {
+            return Err(juniper::FieldError::new(
+                "Customers can only look up shipments by order_id",
+                juniper::Value::null(),
+            ));
+        }
         if let Some(order_id) = input.order_id.as_deref() {
             ensure_customer_can_access_order(context, order_id).await?;
         } else if !context.is_admin() {

@@ -13,14 +13,19 @@ This project currently maintains schema via SQL (`database/sql_dump/01_schema.sq
 - PowerShell: `backend/scripts/rehearse-migration-rollback.ps1`
 - Bash: `backend/scripts/rehearse-migration-rollback.sh`
 
-Both scripts:
+The shop's own database is only read, to take the backup. Everything else happens in a throwaway
+MySQL container that is deleted at the end, also when a step fails. Both scripts:
 
-1. Create DB backup (`backup-db.*`).
-2. Capture pre-change table snapshot (`TABLE_NAME`, `TABLE_ROWS`).
-3. Optionally apply schema SQL.
-4. Run smoke checks for critical tables.
-5. Restore backup (`restore-db.*`).
-6. Capture post-restore snapshot and compare against pre-change.
+1. Create a DB backup (`backup-db.*`) in `database/db-backups/rehearsal/`.
+2. Start the throwaway container and load the backup into it.
+3. Capture a snapshot: a checksum of every table.
+4. Optionally apply the SQL file.
+5. Run smoke checks for critical tables.
+6. Load the backup again, capture a second snapshot and compare the two.
+
+`01_schema.sql` is the full schema, so it is applied to an empty database. Any other file is treated
+as a migration and applied on top of the backed-up data. A table that a migration adds stays behind
+after the rollback, because loading a backup does not remove it; the rehearsal then reports a difference.
 
 ## Usage
 
@@ -37,18 +42,19 @@ From `backend/`:
 Optional schema file override:
 
 ```powershell
-.\scripts\rehearse-migration-rollback.ps1 -ApplySchema -SchemaFile .\database\sql_dump\01_schema.sql
+.\scripts\rehearse-migration-rollback.ps1 -ApplySchema -SchemaFile .\database\migrations\next.sql
 ```
 
 ```bash
-./scripts/rehearse-migration-rollback.sh --apply-schema --schema-file ./database/sql_dump/01_schema.sql
+./scripts/rehearse-migration-rollback.sh --apply-schema --schema-file ./database/migrations/next.sql
 ```
 
 ## Preconditions
 
 - MySQL Docker container `sudattas-mysql` is running.
 - `backend/.env` contains valid `DATABASE_URL`.
-- `backup-db.*` and `restore-db.*` scripts are working locally.
+- `backup-db.*` works locally.
+- The `sudattas-mysql:local` image exists (built by `start-services.*`).
 
 ## Release Gate Expectation
 

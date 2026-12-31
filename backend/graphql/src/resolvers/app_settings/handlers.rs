@@ -71,7 +71,7 @@ fn settings_response_to_gql(row: AbandonedCartSettingsResponse) -> AbandonedCart
     }
 }
 
-#[instrument]
+#[instrument(skip_all)]
 pub(crate) async fn abandoned_cart_settings() -> Result<AbandonedCartSettings, GqlError> {
     let mut client = connect_grpc_client().await?;
     let response = client
@@ -80,7 +80,7 @@ pub(crate) async fn abandoned_cart_settings() -> Result<AbandonedCartSettings, G
     Ok(settings_response_to_gql(response.into_inner()))
 }
 
-#[instrument]
+#[instrument(skip_all)]
 pub(crate) async fn update_abandoned_cart_settings(
     input: UpdateAbandonedCartSettingsInput,
 ) -> Result<AbandonedCartSettings, GqlError> {

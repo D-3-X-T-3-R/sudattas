@@ -318,6 +318,7 @@ fn bind_cart_scope(
     requested_user_id: &str,
     requested_session_id: Option<String>,
 ) -> Result<(String, Option<String>), juniper::FieldError> {
+    require_not_deactivated(context)?;
     if context.is_admin() {
         return Ok((requested_user_id.to_string(), requested_session_id));
     }
@@ -336,7 +337,11 @@ fn bind_cart_scope(
         return Ok((String::new(), Some(sid.to_string())));
     }
 
-    Ok((requested_user_id.to_string(), requested_session_id))
+    // Only the storefront's own server may name whose cart it means.
+    if matches!(&context.auth, Some(super::AuthSource::InternalService)) {
+        return Ok((requested_user_id.to_string(), requested_session_id));
+    }
+    Err(query_root::cart_login_required())
 }
 
 #[juniper::graphql_object(Context = Context)]

@@ -857,7 +857,7 @@ async fn main() {
         .and(warp::path("phone-otp"))
         .and(warp::path("request"))
         .and(warp::path::end())
-        .and(warp::body::json::<PhoneOtpRequestBody>())
+        .and(phone_otp::json_body::<PhoneOtpRequestBody>())
         .and_then(|body: PhoneOtpRequestBody| async move {
             let (status, payload) =
                 match phone_otp::request_sms_otp(&body.phone, body.channel.as_deref()).await {
@@ -907,7 +907,7 @@ async fn main() {
         .and(warp::path("phone-otp"))
         .and(warp::path("verify"))
         .and(warp::path::end())
-        .and(warp::body::json::<PhoneOtpVerifyBody>())
+        .and(phone_otp::json_body::<PhoneOtpVerifyBody>())
         .and_then(|body: PhoneOtpVerifyBody| async move {
             let (status, payload) = match phone_otp::verify_sms_otp(&body.phone, &body.otp).await {
                 Ok(approved) => (

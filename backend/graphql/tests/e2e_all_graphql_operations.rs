@@ -4,16 +4,11 @@
 //! Each test sends a minimal valid request; we assert 200 and a valid GraphQL response (data or errors).
 //! Auth may return 401; operations may return validation/not-found errors — we only check the endpoint is reachable.
 
+mod e2e_server;
 mod provider_test_gate;
+use e2e_server::base_url;
 
 use reqwest::Client;
-
-fn base_url() -> String {
-    std::env::var("GRAPHQL_URL")
-        .unwrap_or_else(|_| "http://127.0.0.1:8080".to_string())
-        .trim_end_matches('/')
-        .to_string()
-}
 
 async fn post_gql(
     client: &Client,

@@ -21,7 +21,7 @@ fn method_response_to_gql(m: ShippingMethodResponse) -> ShippingMethod {
     }
 }
 
-#[instrument]
+#[instrument(skip_all)]
 pub(crate) async fn search_shipping_method(
     input: SearchShippingMethod,
 ) -> Result<Vec<ShippingMethod>, GqlError> {
@@ -43,7 +43,7 @@ pub(crate) async fn search_shipping_method(
         .collect())
 }
 
-#[instrument]
+#[instrument(skip_all)]
 pub(crate) async fn create_shipping_method(
     input: NewShippingMethod,
 ) -> Result<Vec<ShippingMethod>, GqlError> {
@@ -63,7 +63,7 @@ pub(crate) async fn create_shipping_method(
         .collect())
 }
 
-#[instrument]
+#[instrument(skip_all)]
 pub(crate) async fn update_shipping_method(
     input: ShippingMethodMutation,
 ) -> Result<Vec<ShippingMethod>, GqlError> {
@@ -88,7 +88,7 @@ pub(crate) async fn update_shipping_method(
         .collect())
 }
 
-#[instrument]
+#[instrument(skip_all)]
 pub(crate) async fn delete_shipping_method(
     method_id: String,
 ) -> Result<Vec<ShippingMethod>, GqlError> {

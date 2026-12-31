@@ -26,7 +26,7 @@ fn occasions_response_to_vec(resp: OccasionsResponse) -> Vec<Occasion> {
         .collect()
 }
 
-#[instrument]
+#[instrument(skip_all)]
 pub(crate) async fn create_occasion(input: NewOccasion) -> Result<Vec<Occasion>, GqlError> {
     let mut client = connect_grpc_client().await?;
     let resp = client
@@ -37,7 +37,7 @@ pub(crate) async fn create_occasion(input: NewOccasion) -> Result<Vec<Occasion>,
     Ok(occasions_response_to_vec(resp.into_inner()))
 }
 
-#[instrument]
+#[instrument(skip_all)]
 pub(crate) async fn search_occasion(input: SearchOccasionInput) -> Result<Vec<Occasion>, GqlError> {
     let mut client = connect_grpc_client().await?;
     let resp = client
@@ -48,7 +48,7 @@ pub(crate) async fn search_occasion(input: SearchOccasionInput) -> Result<Vec<Oc
     Ok(occasions_response_to_vec(resp.into_inner()))
 }
 
-#[instrument]
+#[instrument(skip_all)]
 pub(crate) async fn update_occasion(input: OccasionMutation) -> Result<Vec<Occasion>, GqlError> {
     let mut client = connect_grpc_client().await?;
     let resp = client
@@ -60,7 +60,7 @@ pub(crate) async fn update_occasion(input: OccasionMutation) -> Result<Vec<Occas
     Ok(occasions_response_to_vec(resp.into_inner()))
 }
 
-#[instrument]
+#[instrument(skip_all)]
 pub(crate) async fn delete_occasion(input: DeleteOccasionInput) -> Result<Vec<Occasion>, GqlError> {
     let mut client = connect_grpc_client().await?;
     let resp = client

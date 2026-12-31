@@ -103,7 +103,7 @@ load_fresh_schema() {
   echo "Loading fresh schema from 01_schema.sql..."
   docker cp "$SCHEMA_FILE" "${DB_CONTAINER_NAME}:/tmp/01_schema.sql"
   docker exec -e MYSQL_PWD="$DB_PASSWORD" "$DB_CONTAINER_NAME" \
-    sh -c "mysql -h127.0.0.1 -u$DB_USER < /tmp/01_schema.sql"
+    sh -c "mysql -h127.0.0.1 -u$DB_USER -e 'DROP DATABASE IF EXISTS SUDATTAS' && mysql -h127.0.0.1 -u$DB_USER < /tmp/01_schema.sql"
   echo "Fresh schema loaded."
 }
 
@@ -227,10 +227,18 @@ else
   ) || { echo "Entity regeneration failed." >&2; exit 1; }
 fi
 
-# Clone SUDATTAS into SUDATTAS_CLONED for integration tests (TEST_DATABASE_URL).
+# Clone SUDATTAS into SUDATTAS_CLONED for integration tests (TEST_DATABASE_URL), without its
+# customers and unsent emails. A copy that still holds them is removed.
 read_db_credentials
+docker cp "$BACKEND_ROOT/database/anonymise_test_copy.sql" "$DB_CONTAINER_NAME:/tmp/anonymise_test_copy.sql"
 docker exec -i -e MYSQL_PWD="$DB_PASSWORD" "$DB_CONTAINER_NAME" sh -c \
   "mysql -u$DB_USER -e 'DROP DATABASE IF EXISTS SUDATTAS_CLONED; CREATE DATABASE SUDATTAS_CLONED;' && mysqldump --set-gtid-purged=OFF -u$DB_USER SUDATTAS | mysql -u$DB_USER SUDATTAS_CLONED"
+if ! docker exec -e MYSQL_PWD="$DB_PASSWORD" "$DB_CONTAINER_NAME" sh -c \
+  "mysql -u$DB_USER SUDATTAS_CLONED < /tmp/anonymise_test_copy.sql"; then
+  echo "WARNING: could not anonymise the test copy SUDATTAS_CLONED. Removing it; the tests will not run." >&2
+  docker exec -e MYSQL_PWD="$DB_PASSWORD" "$DB_CONTAINER_NAME" sh -c \
+    "mysql -u$DB_USER -e 'DROP DATABASE IF EXISTS SUDATTAS_CLONED'"
+fi
 
 # 5) Build and start app services after DB + entities are ready (optional)
 if [[ "$ORM_ONLY" == "true" ]]; then

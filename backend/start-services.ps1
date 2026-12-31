@@ -114,7 +114,7 @@ function Load-FreshSchema {
         throw "Failed to copy 01_schema.sql into DB container."
     }
 
-    docker exec -e MYSQL_PWD=$($creds.Password) $DbContainerName sh -c "mysql -h127.0.0.1 -u$($creds.User) < /tmp/01_schema.sql" 2>&1 | Out-Null
+    docker exec -e MYSQL_PWD=$($creds.Password) $DbContainerName sh -c "mysql -h127.0.0.1 -u$($creds.User) -e 'DROP DATABASE IF EXISTS SUDATTAS' && mysql -h127.0.0.1 -u$($creds.User) < /tmp/01_schema.sql" 2>&1 | Out-Null
     if ($LASTEXITCODE -ne 0) {
         throw "Failed to load fresh schema."
     }
@@ -237,8 +237,16 @@ try {
     Pop-Location
 }
 
+# Clone SUDATTAS into SUDATTAS_CLONED for integration tests (TEST_DATABASE_URL), without its
+# customers and unsent emails. A copy that still holds them is removed.
 $cloneCreds = Get-DbCredentials
+docker cp (Join-Path $BackendRoot "database\anonymise_test_copy.sql") "${DbContainerName}:/tmp/anonymise_test_copy.sql"
 docker exec -i -e MYSQL_PWD=$($cloneCreds.Password) $DbContainerName sh -c "mysql -u$($cloneCreds.User) -e 'DROP DATABASE IF EXISTS SUDATTAS_CLONED; CREATE DATABASE SUDATTAS_CLONED;' && mysqldump --set-gtid-purged=OFF -u$($cloneCreds.User) SUDATTAS | mysql -u$($cloneCreds.User) SUDATTAS_CLONED"
+docker exec -e MYSQL_PWD=$($cloneCreds.Password) $DbContainerName sh -c "mysql -u$($cloneCreds.User) SUDATTAS_CLONED < /tmp/anonymise_test_copy.sql"
+if ($LASTEXITCODE -ne 0) {
+    Write-Host "WARNING: could not anonymise the test copy SUDATTAS_CLONED. Removing it; the tests will not run." -ForegroundColor Red
+    docker exec -e MYSQL_PWD=$($cloneCreds.Password) $DbContainerName sh -c "mysql -u$($cloneCreds.User) -e 'DROP DATABASE IF EXISTS SUDATTAS_CLONED'"
+}
 if ($Orm) {
     Write-Host "ORM-only mode (-Orm): skipping Core Operations and GraphQL." -ForegroundColor Yellow
 } else {
