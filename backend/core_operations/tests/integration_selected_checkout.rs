@@ -8,7 +8,7 @@
 //! - `cargo test --test integration_selected_checkout -- --ignored`
 
 mod integration_common;
-mod provider_test_gate;
+mod local_providers;
 
 use chrono::{Duration, Utc};
 use integration_common::test_db_url;
@@ -335,11 +335,7 @@ async fn cleanup_checkout_rows(
 #[tokio::test]
 #[ignore = "requires TEST_DATABASE_URL and migrated schema"]
 async fn integration_selected_subset_creates_order_for_only_selected_lines() {
-    if !provider_test_gate::should_run_provider_dependent_test(
-        "integration_selected_subset_creates_order_for_only_selected_lines",
-    ) {
-        return;
-    }
+    local_providers::start();
 
     let db = Database::connect(&test_db_url())
         .await
@@ -431,11 +427,7 @@ async fn integration_selected_subset_creates_order_for_only_selected_lines() {
 #[tokio::test]
 #[ignore = "requires TEST_DATABASE_URL and migrated schema"]
 async fn integration_selected_subset_coupon_logic_uses_only_selected_lines() {
-    if !provider_test_gate::should_run_provider_dependent_test(
-        "integration_selected_subset_coupon_logic_uses_only_selected_lines",
-    ) {
-        return;
-    }
+    local_providers::start();
 
     let db = Database::connect(&test_db_url())
         .await
@@ -532,11 +524,7 @@ async fn integration_selected_subset_coupon_logic_uses_only_selected_lines() {
 #[tokio::test]
 #[ignore = "requires TEST_DATABASE_URL and migrated schema"]
 async fn integration_selected_subset_coupon_allocation_rounding_is_deterministic() {
-    if !provider_test_gate::should_run_provider_dependent_test(
-        "integration_selected_subset_coupon_allocation_rounding_is_deterministic",
-    ) {
-        return;
-    }
+    local_providers::start();
 
     let db = Database::connect(&test_db_url())
         .await
@@ -812,11 +800,7 @@ async fn integration_selected_checkout_rejects_empty_or_invalid_selection() {
 #[tokio::test]
 #[ignore = "requires TEST_DATABASE_URL and migrated schema"]
 async fn integration_selected_checkout_rejects_out_of_stock_selected_line() {
-    if !provider_test_gate::should_run_provider_dependent_test(
-        "integration_selected_checkout_rejects_out_of_stock_selected_line",
-    ) {
-        return;
-    }
+    local_providers::start();
 
     let db = Database::connect(&test_db_url())
         .await
@@ -888,11 +872,7 @@ async fn integration_selected_checkout_rejects_out_of_stock_selected_line() {
 #[tokio::test]
 #[ignore = "requires TEST_DATABASE_URL and migrated schema"]
 async fn integration_selected_checkout_rejects_cross_user_cancellation_attempts() {
-    if !provider_test_gate::should_run_provider_dependent_test(
-        "integration_selected_checkout_rejects_cross_user_cancellation_attempts",
-    ) {
-        return;
-    }
+    local_providers::start();
 
     let db = Database::connect(&test_db_url())
         .await

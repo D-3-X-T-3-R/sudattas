@@ -90,6 +90,11 @@ pub(crate) async fn update_inventory_item(
                 .as_deref()
                 .map(|s| parse_i64(s, "reorder_level"))
                 .transpose()?,
+            expected_quantity_available: input
+                .expected_quantity_available
+                .as_deref()
+                .map(|s| parse_i64(s, "expected_quantity_available"))
+                .transpose()?,
         })
         .await?;
     Ok(response

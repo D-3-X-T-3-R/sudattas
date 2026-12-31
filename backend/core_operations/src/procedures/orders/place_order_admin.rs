@@ -22,7 +22,10 @@ use proto::proto::core::{
     CreateOrderDetailRequest, CreateOrderDetailsRequest, CreateOrderEventRequest,
     CreateOrderRequest, CreateTransactionRequest, OrdersResponse, PlaceOrderAdminRequest,
 };
-use sea_orm::{ConnectionTrait, DatabaseConnection, DbBackend, Statement, TransactionTrait};
+use sea_orm::{
+    ConnectionTrait, DatabaseConnection, DatabaseTransaction, DbBackend, Statement,
+    TransactionTrait,
+};
 use std::collections::HashMap;
 use tonic::{Request, Response, Status};
 
@@ -30,8 +33,23 @@ pub async fn place_order_admin(
     db: &DatabaseConnection,
     request: Request<PlaceOrderAdminRequest>,
 ) -> Result<Response<OrdersResponse>, Status> {
-    let req = request.into_inner();
+    let txn = db
+        .begin()
+        .await
+        .map_err(|e| Status::internal(format!("failed to begin place_order_admin txn: {e}")))?;
+    let response = place_order_admin_in(&txn, request.into_inner()).await?;
+    txn.commit()
+        .await
+        .map_err(|e| Status::internal(format!("failed to commit place_order_admin txn: {e}")))?;
+    Ok(response)
+}
 
+/// The same, inside the caller's transaction, for callers that have to save something together
+/// with the order. The caller commits.
+pub async fn place_order_admin_in(
+    txn: &DatabaseTransaction,
+    req: PlaceOrderAdminRequest,
+) -> Result<Response<OrdersResponse>, Status> {
     let normalized_payment_method = req.payment_method.trim().to_lowercase();
     if normalized_payment_method != "cod" && normalized_payment_method != "prepaid" {
         return Err(Status::invalid_argument(
@@ -55,23 +73,18 @@ pub async fn place_order_admin(
     let shipping_minor = req.shipping_minor.unwrap_or(0);
     let grand_total_paise = gross_paise + shipping_minor;
 
-    let txn = db
-        .begin()
-        .await
-        .map_err(|e| Status::internal(format!("failed to begin place_order_admin txn: {e}")))?;
-
     // Same starting status real checkout uses — it never stays there; the transition below
     // immediately moves it to "confirmed" in the same transaction.
-    let pending_status_id = order_state_machine::get_status_id(&txn, "active_sale")
+    let pending_status_id = order_state_machine::get_status_id(txn, "active_sale")
         .await
         .map_err(|e| Status::internal(e.to_string()))?
-        .or(order_state_machine::get_status_id(&txn, "pending")
+        .or(order_state_machine::get_status_id(txn, "pending")
             .await
             .map_err(|e| Status::internal(e.to_string()))?)
         .ok_or_else(|| Status::internal("OrderStatus 'active_sale' not found"))?;
 
     let created_order = create_order(
-        &txn,
+        txn,
         Request::new(CreateOrderRequest {
             user_id: req.user_id,
             shipping_address_id: req.shipping_address_id,
@@ -114,7 +127,7 @@ pub async fn place_order_admin(
         .collect();
 
     create_order_details(
-        &txn,
+        txn,
         Request::new(CreateOrderDetailsRequest {
             order_details: line_items,
         }),
@@ -135,7 +148,7 @@ pub async fn place_order_admin(
     for variant_id in variant_ids_sorted {
         let qty = variant_quantity_map[&variant_id];
         let quantity_available =
-            lock_inventory_row_and_get_available_quantity(&txn, variant_id).await?;
+            lock_inventory_row_and_get_available_quantity(txn, variant_id).await?;
         if quantity_available < qty {
             crate::observability::record_inventory_update_failure_total();
             return Err(Status::failed_precondition(format!(
@@ -172,7 +185,7 @@ pub async fn place_order_admin(
 
     // Both payment methods are treated as already settled — no live Razorpay step here, ever.
     order_state_machine::transition_order_status(
-        &txn,
+        txn,
         order_id,
         OrderState::Paid,
         "admin_order_placed",
@@ -182,7 +195,7 @@ pub async fn place_order_admin(
     )
     .await?;
 
-    let _ = ensure_invoice_for_order(&txn, order_id, "admin_order_confirmed").await?;
+    let _ = ensure_invoice_for_order(txn, order_id, "admin_order_confirmed").await?;
 
     // Admin-placed orders are treated as already-settled immediately above (never go through
     // place_order's COD branch or the Razorpay finalize_order_paid path), so they need their
@@ -190,7 +203,7 @@ pub async fn place_order_admin(
     // Safe unconditionally: order_id is freshly created a few lines above, so this can't run
     // twice for the same order.
     let _ = create_transaction(
-        &txn,
+        txn,
         Request::new(CreateTransactionRequest {
             user_id: req.user_id,
             amount_paise: grand_total_paise,
@@ -200,7 +213,7 @@ pub async fn place_order_admin(
     .await?;
 
     let _ = create_order_event(
-        &txn,
+        txn,
         Request::new(CreateOrderEventRequest {
             order_id,
             event_type: "order_placed".to_string(),
@@ -213,10 +226,6 @@ pub async fn place_order_admin(
         }),
     )
     .await;
-
-    txn.commit()
-        .await
-        .map_err(|e| Status::internal(format!("failed to commit place_order_admin txn: {e}")))?;
 
     Ok(Response::new(OrdersResponse {
         items: vec![created_order],

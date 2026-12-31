@@ -6,7 +6,7 @@
 
 use crate::handlers::coupons::eligibility::{
     check_per_customer_limit, customer_orders_rejection, depends_on_customer_orders,
-    load_customer_orders,
+    load_customer_orders, total_limit_reached,
 };
 use chrono::Utc;
 use core_db_entities::entity::coupons;
@@ -32,15 +32,15 @@ pub async fn list_active_coupons(
         .await
         .map_err(|e| Status::internal(e.to_string()))?;
 
-    let mut eligible: Vec<coupons::Model> = candidates
-        .into_iter()
-        .filter(|c| c.starts_at <= now)
-        .filter(|c| c.ends_at.map(|e| e >= now).unwrap_or(true))
-        .filter(|c| match (c.usage_limit, c.usage_count) {
-            (Some(limit), Some(used)) => used < limit,
-            _ => true,
-        })
-        .collect();
+    let mut eligible: Vec<coupons::Model> = Vec::new();
+    for coupon in candidates {
+        if coupon.starts_at <= now
+            && coupon.ends_at.is_none_or(|end| end >= now)
+            && !total_limit_reached(txn, &coupon).await?
+        {
+            eligible.push(coupon);
+        }
+    }
 
     if let Some(user_id) = req.user_id {
         let orders = if eligible.iter().any(depends_on_customer_orders) {

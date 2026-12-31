@@ -120,8 +120,8 @@ pub async fn verify_razorpay_payment(
         ));
     }
     // The hold ran out (or the order was cancelled) while the customer was paying. The stock is
-    // already released, so keep the payment ID and ask for a human decision instead of telling
-    // the customer that nothing was paid.
+    // already released, so keep the payment ID instead of telling the customer that nothing was
+    // paid. Razorpay's own confirmation then refunds it (see `apply_captured_evidence`).
     if intent.status == Status::Failed && intent.razorpay_payment_id.is_none() {
         let mut active = intent.into_active_model();
         active.razorpay_payment_id = ActiveValue::Set(Some(req.razorpay_payment_id));
@@ -143,7 +143,7 @@ pub async fn verify_razorpay_payment(
                 to_status: Some("needs_review".to_string()),
                 actor_type: "system".to_string(),
                 message: Some(
-                    "Customer paid after the unpaid order was released; refund or fulfil by hand"
+                    "Customer paid after the unpaid order was released; it is refunded once Razorpay confirms the payment"
                         .to_string(),
                 ),
             }),

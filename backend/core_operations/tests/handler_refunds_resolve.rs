@@ -316,6 +316,8 @@ async fn resolve_refund_attempt_needs_review_rejects_non_needs_review() {
     let attempt = refund_attempt(1, 10, "processed");
 
     let db = MockDatabase::new(DatabaseBackend::MySql)
+        .append_query_results(vec![vec![attempt.clone()]])
+        .append_query_results(vec![vec![order_confirmed(10, 2, 10_000)]])
         .append_query_results(vec![vec![attempt]])
         .into_connection();
     let txn = db.begin().await.expect("begin");
@@ -338,6 +340,8 @@ async fn resolve_refund_attempt_needs_review_rejects_invalid_resolution() {
     let attempt = refund_attempt(1, 10, "needs_review");
 
     let db = MockDatabase::new(DatabaseBackend::MySql)
+        .append_query_results(vec![vec![attempt.clone()]])
+        .append_query_results(vec![vec![order_confirmed(10, 2, 10_000)]])
         .append_query_results(vec![vec![attempt]])
         .into_connection();
     let txn = db.begin().await.expect("begin");
@@ -360,6 +364,8 @@ async fn resolve_refund_attempt_needs_review_retry_resets_attempt_for_worker() {
     let attempt = refund_attempt(1, 10, "needs_review");
 
     let db = MockDatabase::new(DatabaseBackend::MySql)
+        .append_query_results(vec![vec![attempt.clone()]])
+        .append_query_results(vec![vec![order_confirmed(10, 2, 10_000)]])
         .append_query_results(vec![vec![attempt]])
         .append_exec_results(vec![MockExecResult {
             last_insert_id: 0,
@@ -403,57 +409,6 @@ async fn resolve_refund_attempt_needs_review_retry_resets_attempt_for_worker() {
         reset_stmt.contains("attempt_count = 0"),
         "retry must reset attempt_count so the worker retries fresh: {}",
         reset_stmt
-    );
-}
-
-#[tokio::test]
-async fn resolve_refund_attempt_needs_review_mark_settled_does_not_touch_attempt_count() {
-    use core_operations::handlers::refunds::resolve_refund_attempt_needs_review;
-
-    let attempt = refund_attempt(2, 11, "needs_review");
-
-    let db = MockDatabase::new(DatabaseBackend::MySql)
-        .append_query_results(vec![vec![attempt]])
-        .append_exec_results(vec![MockExecResult {
-            last_insert_id: 0,
-            rows_affected: 1,
-        }])
-        .append_exec_results(vec![MockExecResult {
-            last_insert_id: 2,
-            rows_affected: 1,
-        }])
-        .append_query_results(vec![vec![order_event_row(2, 11)]])
-        .into_connection();
-    let txn = db.begin().await.expect("begin");
-
-    let req = Request::new(ResolveRefundAttemptNeedsReviewRequest {
-        attempt_id: 2,
-        resolution: "mark_settled".to_string(),
-        actor_id: "admin_2".to_string(),
-    });
-
-    let result = resolve_refund_attempt_needs_review(&txn, req).await;
-    assert!(
-        result.is_ok(),
-        "mark_settled should succeed: {:?}",
-        result.err()
-    );
-    assert!(result.unwrap().into_inner().success);
-
-    txn.commit().await.expect("commit");
-    let logs = db.into_transaction_log();
-    let sql: Vec<String> = logs
-        .iter()
-        .flat_map(|txn| txn.statements().iter().map(|stmt| stmt.sql.to_lowercase()))
-        .collect();
-    let settle_stmt = sql
-        .iter()
-        .find(|s| s.contains("update refundattempts") && s.contains("attempt_id = ?"))
-        .expect("expected the RefundAttempts settle UPDATE to run");
-    assert!(
-        !settle_stmt.contains("attempt_count"),
-        "mark_settled must not reset attempt_count (it's a manual resolution, not a retry): {}",
-        settle_stmt
     );
 }
 

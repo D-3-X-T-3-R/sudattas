@@ -12,6 +12,8 @@ use warp::Filter;
 
 #[path = "critical_fixes.rs"]
 mod critical_fixes;
+#[path = "money_and_stock.rs"]
+mod money_and_stock;
 #[path = "razorpay_sandbox.rs"]
 mod razorpay_sandbox;
 
@@ -120,6 +122,10 @@ struct ProviderState {
     quote_calls: usize,
     timeout_order_once: bool,
     timeout_refund_once: bool,
+    /// Answer refund requests with this HTTP status and error code instead of accepting them.
+    refuse_refunds: Option<(u16, &'static str)>,
+    /// What `GET /payments/{id}/refunds` lists.
+    listed_refunds: Vec<Value>,
     refund_pending: bool,
     order_payments: Vec<Value>,
     order_lookup_down: bool,
@@ -177,6 +183,14 @@ impl Provider {
                             } else if p.ends_with("/refund") {
                                 let key = key.unwrap_or_default();
                                 s.refunds.push(key.clone());
+                                if let Some((code, reason)) = s.refuse_refunds {
+                                    let body = json!({"error":{"code":reason,
+                                        "description":"Your account does not have enough balance"}});
+                                    return Ok(warp::reply::with_status(
+                                        warp::reply::json(&body),
+                                        warp::http::StatusCode::from_u16(code).unwrap(),
+                                    ));
+                                }
                                 let id = s
                                     .accepted_refunds
                                     .entry(key)
@@ -192,6 +206,8 @@ impl Provider {
                                 let body = json!({"id":id,"status":status});
                                 let timeout = std::mem::take(&mut s.timeout_refund_once);
                                 (body, timeout)
+                            } else if p.starts_with("/v1/payments/") && p.ends_with("/refunds") {
+                                (json!({"items": s.listed_refunds}), false)
                             } else if p.starts_with("/v1/payments/") {
                                 (
                                     json!({"id":p.rsplit('/').next(),"order_id":s.payment_order,
@@ -222,7 +238,10 @@ impl Provider {
                             // not a synthetic HTTP error. Server task is aborted by the fixture.
                             std::future::pending::<()>().await;
                         }
-                        Ok::<_, std::convert::Infallible>(warp::reply::json(&body))
+                        Ok::<_, std::convert::Infallible>(warp::reply::with_status(
+                            warp::reply::json(&body),
+                            warp::http::StatusCode::OK,
+                        ))
                     }
                 },
             );
@@ -662,6 +681,13 @@ async fn assert_unpaid(db: &DatabaseConnection, f: &PaymentFixture) {
         .await,
         0
     );
+}
+/// Money that arrived after the stock was released: no sale, and all of it goes back.
+async fn assert_late_payment_refunded(db: &DatabaseConnection, f: &PaymentFixture) {
+    assert_eq!(effects(db, f).await, (0, 0, 0));
+    worker(db).await;
+    refund_totals(db, f, 1, 1000).await;
+    assert_eq!(order_status(db, f.order).await, "refunded");
 }
 async fn assert_paid_once(db: &DatabaseConnection, f: &PaymentFixture) {
     assert_eq!(
@@ -1576,11 +1602,7 @@ async fn hold_last_piece_goes_to_one_customer_then_the_next() {
     )
     .await
     .unwrap();
-    assert_unpaid(&db, &late).await;
-    assert_eq!(
-        intent_of(&db, winner_order).await.status,
-        core_db_entities::entity::sea_orm_active_enums::Status::NeedsReview
-    );
+    assert_late_payment_refunded(&db, &late).await;
     assert_eq!(stock(&db, variant).await, 0, "never oversold");
     assert_eq!(
         order_status(&db, loser_order).await,
@@ -1728,7 +1750,7 @@ async fn hold_releases_the_rest_of_a_partly_cancelled_order() {
 
 #[tokio::test]
 #[ignore = "isolated MySQL"]
-async fn hold_payment_finished_after_release_goes_to_review() {
+async fn hold_payment_finished_after_release_is_refunded() {
     use core_db_entities::entity::sea_orm_active_enums::Status as IntentStatus;
     let _lock = ENV_LOCK.lock().await;
     let db = isolated_db().await;
@@ -1747,16 +1769,7 @@ async fn hold_payment_finished_after_release_goes_to_review() {
     )
     .await
     .unwrap();
-    assert_unpaid(&db, &late).await;
-    assert_eq!(
-        orders::Entity::find_by_id(hold.order)
-            .one(&db)
-            .await
-            .unwrap()
-            .unwrap()
-            .payment_status,
-        Some(PaymentStatus::NeedsReview)
-    );
+    assert_late_payment_refunded(&db, &late).await;
     assert_eq!(stock(&db, hold.variant).await, 5);
 }
 

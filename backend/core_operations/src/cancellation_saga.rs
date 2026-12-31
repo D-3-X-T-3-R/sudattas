@@ -252,6 +252,8 @@ async fn has_open_refund_attempt(
             "pending_external",
             "submitting",
             "submitted",
+            // Still owed: an admin will retry or settle it. A second attempt would pay it twice.
+            "needs_review",
         ]))
         .order_by_desc(refund_attempts::Column::AttemptId)
         .lock(LockType::Update)
@@ -376,6 +378,26 @@ pub async fn restore_inventory_once(
     order_id: i64,
 ) -> Result<(), TonicStatus> {
     restore_inventory_for_cancelled_items_impl(txn, order_id, None).await
+}
+
+/// An order sent to review after payment is no longer marked `captured`, but its processed payment
+/// shows the money was taken and must be returned.
+async fn payment_was_taken(
+    txn: &DatabaseTransaction,
+    order: &orders::Model,
+) -> Result<bool, TonicStatus> {
+    match order.payment_status {
+        Some(PaymentStatus::Captured) => Ok(true),
+        Some(PaymentStatus::NeedsReview) => Ok(payment_intents::Entity::find()
+            .filter(payment_intents::Column::OrderId.eq(order.order_id))
+            .filter(payment_intents::Column::Status.eq(DbStatus::Processed))
+            .filter(payment_intents::Column::RazorpayPaymentId.is_not_null())
+            .count(txn)
+            .await
+            .map_err(map_db_error_to_status)?
+            > 0),
+        _ => Ok(false),
+    }
 }
 
 /// Unified settlement path for full and partial cancellations.
@@ -505,7 +527,7 @@ pub async fn run_order_settlement(
         return Ok(());
     }
 
-    if !matches!(order.payment_status, Some(PaymentStatus::Captured)) {
+    if !payment_was_taken(txn, &order).await? {
         set_order_refund_settlement_status(txn, order_id, "refund_not_applicable").await?;
         return Ok(());
     }
@@ -661,7 +683,23 @@ pub async fn run_order_settlement(
     Ok(())
 }
 
-async fn processed_refund_total(
+/// Money still owed for cancelled items.
+pub async fn refund_still_owed(
+    txn: &DatabaseTransaction,
+    order: &orders::Model,
+) -> Result<i64, TonicStatus> {
+    let details = order_details::Entity::find()
+        .filter(order_details::Column::OrderId.eq(order.order_id))
+        .all(txn)
+        .await
+        .map_err(map_db_error_to_status)?;
+    Ok(remaining_after_processed_refunds(
+        compute_target_refund_minor(&details, order.grand_total_minor),
+        processed_refund_total(txn, order.order_id).await?,
+    ))
+}
+
+pub async fn processed_refund_total(
     txn: &DatabaseTransaction,
     order_id: i64,
 ) -> Result<i64, TonicStatus> {
@@ -828,6 +866,7 @@ async fn process_claimed_refund_attempt(
         .gateway_refund_id
         .clone()
         .filter(|id| !id.is_empty());
+    let mut sent_before = false;
     if known.is_none() {
         let claim = txn
             .execute(Statement::from_sql_and_values(
@@ -837,17 +876,22 @@ async fn process_claimed_refund_attempt(
             ))
             .await
             .map_err(map_db_error_to_status)?;
-        if claim.rows_affected() != 1 {
-            txn.execute(Statement::from_sql_and_values(DbBackend::MySql,
-                "UPDATE RefundAttempts SET status='needs_review',provider_error='Previous provider submission outcome unknown; reconcile before any new submission' WHERE attempt_id=?",[attempt_id.into()])).await.map_err(map_db_error_to_status)?;
-            txn.commit().await.map_err(map_db_error_to_status)?;
-            return Ok(false);
-        }
+        sent_before = claim.rows_affected() != 1;
     }
     txn.commit().await.map_err(map_db_error_to_status)?;
-    // No transaction is held during provider I/O. Known IDs are GET-only.
+    // No transaction is held during provider I/O. Anything sent before is GET-only.
     let evidence = if let Some(ref id) = known {
-        razorpay::fetch_refund(id).await
+        razorpay::fetch_refund(id)
+            .await
+            .map_err(razorpay::RefundError::Unknown)
+    } else if sent_before {
+        match razorpay::find_refund(&payment, &attempt.idempotency_key).await {
+            Ok(Some(found)) => Ok(found),
+            Ok(None) => Err(razorpay::RefundError::Unknown(
+                "Razorpay does not list this refund".into(),
+            )),
+            Err(reason) => Err(razorpay::RefundError::Unknown(reason)),
+        }
     } else {
         razorpay::create_refund(
             &payment,
@@ -881,7 +925,23 @@ async fn process_claimed_refund_attempt(
     }
     let evidence = match evidence {
         Ok(e) => e,
-        Err(_) => {
+        Err(razorpay::RefundError::Refused(reason)) => {
+            // Nothing was refunded, so an admin's Retry may send it again with the same key.
+            txn.execute(Statement::from_sql_and_values(
+                DbBackend::MySql,
+                "DELETE FROM RefundSubmissionsV2 WHERE attempt_id=?",
+                [attempt_id.into()],
+            ))
+            .await
+            .map_err(map_db_error_to_status)?;
+            txn.execute(Statement::from_sql_and_values(DbBackend::MySql,
+                "UPDATE RefundAttempts SET status='needs_review',provider_error=?,updated_at=UTC_TIMESTAMP() WHERE attempt_id=?",
+                [format!("Razorpay refused the refund: {reason}").into(),attempt_id.into()])).await.map_err(map_db_error_to_status)?;
+            txn.commit().await.map_err(map_db_error_to_status)?;
+            return Ok(false);
+        }
+        Err(razorpay::RefundError::Unknown(reason)) => {
+            warn!(attempt_id, reason, "refund worker: outcome unknown");
             let next = if known.is_some()
                 && current.attempt_count < crate::order_policy::refund_max_attempts() as i32
             {
@@ -890,7 +950,7 @@ async fn process_claimed_refund_attempt(
                 "needs_review"
             };
             txn.execute(Statement::from_sql_and_values(DbBackend::MySql,
-                "UPDATE RefundAttempts SET status=?,provider_error='Provider outcome unavailable; GET/reconciliation only, never blind resubmission',updated_at=UTC_TIMESTAMP() WHERE attempt_id=?",
+                "UPDATE RefundAttempts SET status=?,provider_error='Razorpay gave no clear answer, so this will not be sent again. Check the payment in the Razorpay dashboard: Retry looks the refund up; if it is not there, refund it by hand and use Mark settled',updated_at=UTC_TIMESTAMP() WHERE attempt_id=?",
                 [next.into(),attempt_id.into()])).await.map_err(map_db_error_to_status)?;
             txn.commit().await.map_err(map_db_error_to_status)?;
             return Ok(false);

@@ -1643,6 +1643,9 @@ pub struct UpdateInventoryItemRequest {
     pub quantity_available: ::core::option::Option<i64>,
     #[prost(int64, optional, tag = "4")]
     pub reorder_level: ::core::option::Option<i64>,
+    /// The stock the editor saw when it opened. Stops an old number from undoing a sale.
+    #[prost(int64, optional, tag = "5")]
+    pub expected_quantity_available: ::core::option::Option<i64>,
 }
 #[derive(serde::Serialize, serde::Deserialize)]
 #[derive(Clone, Copy, PartialEq, ::prost::Message)]

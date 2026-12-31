@@ -233,7 +233,7 @@ async fn c7_booking_a_cash_order_keeps_its_item_total() {
 }
 
 /// Turns the fixture's single 1000 paise line into lines of 400 and 600.
-async fn split_into_two_lines(db: &DatabaseConnection, order: i64) -> (i64, i64) {
+pub(super) async fn split_into_two_lines(db: &DatabaseConnection, order: i64) -> (i64, i64) {
     use core_db_entities::entity::order_details;
     let txn = db.begin().await.unwrap();
     let variant = seed_variant(&txn, &format!("c6_{order}"), 600, 5).await;
@@ -258,7 +258,7 @@ async fn split_into_two_lines(db: &DatabaseConnection, order: i64) -> (i64, i64)
     (first_id, second.order_detail_id)
 }
 
-async fn cancel_line_and_settle(db: &DatabaseConnection, order: i64, line: i64) {
+pub(super) async fn cancel_line_and_settle(db: &DatabaseConnection, order: i64, line: i64) {
     let txn = db.begin().await.unwrap();
     txn.execute(Statement::from_sql_and_values(
         sea_orm::DbBackend::MySql,

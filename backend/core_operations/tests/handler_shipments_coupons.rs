@@ -12,6 +12,11 @@ use sea_orm::{DatabaseBackend, MockDatabase, MockExecResult, TransactionTrait};
 use std::collections::BTreeMap;
 use tonic::Request;
 
+/// Answer to "how many unpaid orders hold a use of this coupon?", asked when it has a total limit.
+fn no_held_uses() -> Vec<BTreeMap<&'static str, sea_orm::Value>> {
+    vec![BTreeMap::from([("held", 0_i64.into())])]
+}
+
 #[tokio::test]
 async fn create_shipment_success() {
     use core_operations::handlers::shipments::create_shipment;
@@ -318,6 +323,7 @@ async fn apply_coupon_valid_returns_valid_without_mutating_usage() {
 
     let db = MockDatabase::new(DatabaseBackend::MySql)
         .append_query_results(vec![vec![coupon_model]])
+        .append_query_results(vec![no_held_uses()])
         .into_connection();
     let txn = db.begin().await.expect("begin");
 
@@ -387,6 +393,7 @@ async fn validate_coupon_valid_percentage_discount() {
 
     let db = MockDatabase::new(DatabaseBackend::MySql)
         .append_query_results(vec![vec![coupon_model]])
+        .append_query_results(vec![no_held_uses()])
         .into_connection();
     let txn = db.begin().await.expect("begin");
 
@@ -775,6 +782,7 @@ async fn list_active_coupons_excludes_expired_and_exhausted_sorts_by_soonest_exp
 
     let db = MockDatabase::new(DatabaseBackend::MySql)
         .append_query_results(vec![candidates])
+        .append_query_results(vec![no_held_uses()])
         .into_connection();
     let txn = db.begin().await.expect("begin");
 

@@ -279,8 +279,34 @@ async fn integration_cost_price_persists_on_create_and_update() {
         }),
     )
     .await
-    .unwrap_err();
-    assert_eq!(rewritten.code(), tonic::Code::InvalidArgument);
+    .expect("a supplied product code regenerates the SKU")
+    .into_inner()
+    .items
+    .remove(0);
+    let regenerated = format!("SDB_C{:03}_0056_CHANGED", category.category_id);
+    assert_eq!(rewritten.sku.as_deref(), Some(regenerated.as_str()));
+    let kept = core_operations::handlers::products::update_product(
+        &txn,
+        Request::new(UpdateProductRequest {
+            product_id: legacy.product_id,
+            product_code: None,
+            name: "Legacy SKU test".into(),
+            price_paise: 150000,
+            cost_price_paise: Some(99000),
+            category_id: category.category_id,
+            ..Default::default()
+        }),
+    )
+    .await
+    .expect("update without a product code")
+    .into_inner()
+    .items
+    .remove(0);
+    assert_eq!(
+        kept.sku.as_deref(),
+        Some(regenerated.as_str()),
+        "an update without a product code keeps the SKU"
+    );
     txn.rollback().await.expect("rollback test data");
 }
 

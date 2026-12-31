@@ -1,4 +1,4 @@
-use crate::handlers::coupons::eligibility::coupon_rejection_for_customer;
+use crate::handlers::coupons::eligibility::{coupon_rejection_for_customer, total_limit_reached};
 use crate::money::format_inr_paise;
 use chrono::Utc;
 use core_db_entities::entity::coupons;
@@ -6,6 +6,8 @@ use core_db_entities::entity::sea_orm_active_enums::{CouponStatus, DiscountType}
 use proto::proto::core::{CouponResponse, CouponsResponse, ValidateCouponRequest};
 use sea_orm::{ColumnTrait, DatabaseTransaction, EntityTrait, QueryFilter};
 use tonic::{Request, Response, Status as TonicStatus};
+
+pub const LIMIT_REACHED: &str = "Coupon usage limit reached";
 
 pub async fn validate_coupon(
     txn: &DatabaseTransaction,
@@ -98,14 +100,8 @@ pub async fn check_coupon(
     }
 
     // Usage limit
-    if let (Some(limit), Some(used)) = (coupon.usage_limit, coupon.usage_count) {
-        if used >= limit {
-            return Ok(coupon_invalid(
-                coupon,
-                order_amount_paise,
-                "Coupon usage limit reached",
-            ));
-        }
+    if total_limit_reached(txn, &coupon).await? {
+        return Ok(coupon_invalid(coupon, order_amount_paise, LIMIT_REACHED));
     }
 
     // Minimum order value

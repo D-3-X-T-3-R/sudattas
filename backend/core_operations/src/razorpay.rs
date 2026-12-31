@@ -199,6 +199,81 @@ pub struct RefundEvidence {
     pub status: String,
 }
 
+/// Why Razorpay did not return a refund.
+#[derive(Debug)]
+pub enum RefundError {
+    /// No refund exists: Razorpay said no, or the request was never sent. Safe to send again.
+    Refused(String),
+    /// No clear answer, so the money may already be on its way. Look it up, never send it again.
+    Unknown(String),
+}
+
+impl From<&str> for RefundError {
+    /// Our own checks, made before anything is sent.
+    fn from(reason: &str) -> Self {
+        Self::Refused(reason.to_string())
+    }
+}
+
+/// The note on every refund we create, so it can be found again if the answer is lost.
+const REFUND_KEY_NOTE: &str = "refund_key";
+
+/// Only Razorpay's own "bad request" answer is a refusal. A 409 means an earlier request may
+/// still be running, and server errors say nothing about whether the refund was made.
+fn refund_error(status: u16, body: &str) -> RefundError {
+    let error = serde_json::from_str::<serde_json::Value>(body)
+        .map(|v| v["error"].clone())
+        .unwrap_or_default();
+    if (400..500).contains(&status)
+        && !matches!(status, 408 | 409 | 429)
+        && error["code"] == "BAD_REQUEST_ERROR"
+    {
+        let reason = error["description"].as_str().unwrap_or("no reason given");
+        RefundError::Refused(reason.chars().take(500).collect())
+    } else {
+        RefundError::Unknown(format!("Razorpay refund API error {status}: {body}"))
+    }
+}
+
+/// Read-only: the refund we sent for this payment with this key, if Razorpay has it.
+pub async fn find_refund(payment_id: &str, key: &str) -> Result<Option<RefundEvidence>, String> {
+    #[derive(Deserialize)]
+    struct Refunds {
+        items: Vec<serde_json::Value>,
+    }
+    load_env_once();
+    if !payment_id.starts_with("pay_")
+        || !payment_id
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || c == '_')
+    {
+        return Err("Invalid payment ID".into());
+    }
+    let refunds: Refunds = http_client()
+        .get(format!(
+            "{}/{payment_id}/refunds?count=100",
+            razorpay_payments_url()
+        ))
+        .basic_auth(
+            std::env::var("RAZORPAY_KEY_ID").map_err(|_| "Missing provider key")?,
+            Some(std::env::var("RAZORPAY_KEY_SECRET").map_err(|_| "Missing provider secret")?),
+        )
+        .send()
+        .await
+        .map_err(|_| "Refund lookup unavailable")?
+        .error_for_status()
+        .map_err(|_| "Refund lookup rejected")?
+        .json()
+        .await
+        .map_err(|_| "Invalid refund list")?;
+    refunds
+        .items
+        .into_iter()
+        .find(|refund| refund["notes"][REFUND_KEY_NOTE] == key)
+        .map(|refund| serde_json::from_value(refund).map_err(|_| "Invalid refund evidence".into()))
+        .transpose()
+}
+
 /// GET a known refund. Never substitute a new POST when its outcome is unknown.
 pub async fn fetch_refund(id: &str) -> Result<RefundEvidence, String> {
     load_env_once();
@@ -279,7 +354,7 @@ pub async fn create_refund(
     payment_id: &str,
     amount_paise: i64,
     refund_idempotency_key: &str,
-) -> Result<RazorpayRefundResult, String> {
+) -> Result<RazorpayRefundResult, RefundError> {
     load_env_once();
     let key_id = std::env::var("RAZORPAY_KEY_ID").map_err(|_| "RAZORPAY_KEY_ID not set")?;
     let key_secret =
@@ -287,14 +362,14 @@ pub async fn create_refund(
 
     let pid = payment_id.trim();
     if pid.is_empty() {
-        return Err("payment_id is required".to_string());
+        return Err("payment_id is required".into());
     }
     if amount_paise <= 0 {
-        return Err("amount_paise must be positive".to_string());
+        return Err("amount_paise must be positive".into());
     }
     let idem = refund_idempotency_key.trim();
     if idem.is_empty() {
-        return Err("refund_idempotency_key is required".to_string());
+        return Err("refund_idempotency_key is required".into());
     }
     if !idem
         .chars()
@@ -302,12 +377,13 @@ pub async fn create_refund(
     {
         return Err(
             "refund_idempotency_key may only contain alphanumeric characters, underscores, and hyphens"
-                .to_string(),
+                .into(),
         );
     }
 
     let body = serde_json::json!({
-        "amount": amount_paise
+        "amount": amount_paise,
+        "notes": { REFUND_KEY_NOTE: idem }
     });
 
     let api_base = razorpay_api_base();
@@ -337,20 +413,20 @@ pub async fn create_refund(
         .json(&body)
         .send()
         .await
-        .map_err(|e| format!("Razorpay refund request failed: {}", e))?;
+        .map_err(|e| RefundError::Unknown(format!("Razorpay refund request failed: {e}")))?;
 
     let status = res.status();
     let text = res
         .text()
         .await
-        .map_err(|e| format!("Razorpay refund response read failed: {}", e))?;
+        .map_err(|e| RefundError::Unknown(format!("Razorpay refund response read failed: {e}")))?;
 
     if !status.is_success() {
-        return Err(format!("Razorpay refund API error {}: {}", status, text));
+        return Err(refund_error(status.as_u16(), &text));
     }
 
     let parsed: RazorpayRefundResponse = serde_json::from_str(&text)
-        .map_err(|e| format!("Razorpay refund response parse failed: {}", e))?;
+        .map_err(|e| RefundError::Unknown(format!("Razorpay refund response parse failed: {e}")))?;
     Ok(RazorpayRefundResult {
         refund_id: parsed.id,
         status: parsed.status,

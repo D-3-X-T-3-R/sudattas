@@ -148,6 +148,8 @@ export interface AdminProductVariantRow {
   colorId?: string;
   additionalPricePaise: string;
   quantityAvailable: string;
+  /** Stock when the product was opened for editing; absent on rows added in the form. */
+  loadedQuantity?: string;
   reorderLevel?: string;
 }
 

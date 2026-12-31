@@ -8,7 +8,7 @@
 //! - `cargo test --test integration_refunds -- --ignored`
 
 mod integration_common;
-mod provider_test_gate;
+mod local_providers;
 
 use chrono::Utc;
 use core_db_entities::entity::sea_orm_active_enums::PaymentStatus;
@@ -502,11 +502,7 @@ async fn transition_order_to_shipped(
 #[tokio::test]
 #[ignore = "requires TEST_DATABASE_URL and migrated schema"]
 async fn integration_full_refund_delivered_transitions_to_refunded() {
-    if !provider_test_gate::should_run_provider_dependent_test(
-        "integration_full_refund_delivered_transitions_to_refunded",
-    ) {
-        return;
-    }
+    local_providers::start();
 
     let db = Database::connect(&test_db_url())
         .await
@@ -565,11 +561,7 @@ async fn integration_full_refund_delivered_transitions_to_refunded() {
 #[tokio::test]
 #[ignore = "requires TEST_DATABASE_URL and migrated schema"]
 async fn integration_partial_refund_shipped_leaves_status_shipped() {
-    if !provider_test_gate::should_run_provider_dependent_test(
-        "integration_partial_refund_shipped_leaves_status_shipped",
-    ) {
-        return;
-    }
+    local_providers::start();
 
     let db = Database::connect(&test_db_url())
         .await
@@ -633,11 +625,7 @@ async fn integration_partial_refund_shipped_leaves_status_shipped() {
 #[tokio::test]
 #[ignore = "requires TEST_DATABASE_URL and migrated schema"]
 async fn integration_create_refund_duplicate_gateway_id_idempotent() {
-    if !provider_test_gate::should_run_provider_dependent_test(
-        "integration_create_refund_duplicate_gateway_id_idempotent",
-    ) {
-        return;
-    }
+    local_providers::start();
 
     let db = Database::connect(&test_db_url())
         .await
@@ -720,11 +708,7 @@ async fn integration_create_refund_duplicate_gateway_id_idempotent() {
 #[tokio::test]
 #[ignore = "requires TEST_DATABASE_URL and migrated schema"]
 async fn integration_create_refund_pending_returns_failed_precondition() {
-    if !provider_test_gate::should_run_provider_dependent_test(
-        "integration_create_refund_pending_returns_failed_precondition",
-    ) {
-        return;
-    }
+    local_providers::start();
 
     let db = Database::connect(&test_db_url())
         .await
@@ -771,11 +755,7 @@ async fn integration_create_refund_pending_returns_failed_precondition() {
 #[tokio::test]
 #[ignore = "requires TEST_DATABASE_URL and migrated schema"]
 async fn integration_create_refund_cancelled_order_succeeds() {
-    if !provider_test_gate::should_run_provider_dependent_test(
-        "integration_create_refund_cancelled_order_succeeds",
-    ) {
-        return;
-    }
+    local_providers::start();
 
     let db = Database::connect(&test_db_url())
         .await

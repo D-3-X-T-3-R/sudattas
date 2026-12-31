@@ -62,18 +62,7 @@ pub async fn finalize_order_paid(
     .await?;
 
     if let Some(coupon_id) = coupon_id {
-        if !record_coupon_use(txn, coupon_id, order.user_id, order_id).await? {
-            order_state_machine::transition_order_status(
-                txn,
-                order_id,
-                OrderState::NeedsReview,
-                "coupon_usage_limit_contended",
-                "system",
-                Some("Coupon usage limit exhausted during payment finalization"),
-                Some(PaymentStatus::NeedsReview),
-            )
-            .await?;
-        }
+        record_coupon_use(txn, coupon_id, order.user_id, order_id).await?;
     }
 
     let _ = crate::handlers::invoices::ensure_invoice_for_order(txn, order_id, "payment_captured")

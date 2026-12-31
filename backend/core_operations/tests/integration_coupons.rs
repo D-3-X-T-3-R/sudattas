@@ -8,7 +8,7 @@
 //! - `cargo test --test integration_coupons -- --ignored`
 
 mod integration_common;
-mod provider_test_gate;
+mod local_providers;
 
 use chrono::{Duration, Utc};
 use integration_common::test_db_url;
@@ -309,11 +309,7 @@ async fn cleanup_coupon_scenario_rows(
 #[tokio::test]
 #[ignore = "requires TEST_DATABASE_URL and migrated schema"]
 async fn integration_coupon_applied_at_checkout_reduces_total() {
-    if !provider_test_gate::should_run_provider_dependent_test(
-        "integration_coupon_applied_at_checkout_reduces_total",
-    ) {
-        return;
-    }
+    local_providers::start();
 
     let db = Database::connect(&test_db_url())
         .await
@@ -392,11 +388,7 @@ async fn integration_coupon_applied_at_checkout_reduces_total() {
 #[tokio::test]
 #[ignore = "requires TEST_DATABASE_URL and migrated schema"]
 async fn integration_expired_coupon_ignored_at_checkout() {
-    if !provider_test_gate::should_run_provider_dependent_test(
-        "integration_expired_coupon_ignored_at_checkout",
-    ) {
-        return;
-    }
+    local_providers::start();
 
     let db = Database::connect(&test_db_url())
         .await
@@ -592,11 +584,7 @@ async fn integration_coupon_usage_limit_preview_does_not_burn_limit() {
 #[tokio::test]
 #[ignore = "requires TEST_DATABASE_URL and migrated schema"]
 async fn integration_coupon_min_order_not_met_not_applied() {
-    if !provider_test_gate::should_run_provider_dependent_test(
-        "integration_coupon_min_order_not_met_not_applied",
-    ) {
-        return;
-    }
+    local_providers::start();
 
     let db = Database::connect(&test_db_url())
         .await
@@ -666,16 +654,12 @@ async fn integration_coupon_min_order_not_met_not_applied() {
     }
 }
 
-/// CP6 – Free-shipping threshold is evaluated on post-discount items total.
-/// In test env, shipping quote is unavailable; crossing below threshold after coupon should fail checkout.
+/// CP6 – Free-shipping threshold is evaluated on post-discount items total: a coupon that takes the
+/// items below the threshold means shipping is charged.
 #[tokio::test]
 #[ignore = "requires TEST_DATABASE_URL and migrated schema"]
 async fn integration_free_shipping_threshold_uses_post_discount_total() {
-    if !provider_test_gate::should_run_provider_dependent_test(
-        "integration_free_shipping_threshold_uses_post_discount_total",
-    ) {
-        return;
-    }
+    local_providers::start();
 
     let db = Database::connect(&test_db_url())
         .await
@@ -710,7 +694,7 @@ async fn integration_free_shipping_threshold_uses_post_discount_total() {
     // see the comment on the equivalent commit in `integration_coupon_applied_at_checkout_reduces_total`.
     txn.commit().await.expect("commit setup txn");
 
-    let err = place_order(
+    let order = place_order(
         &db,
         Request::new(PlaceOrderRequest {
             shipping_address_id: fixtures.shipping_id,
@@ -721,19 +705,23 @@ async fn integration_free_shipping_threshold_uses_post_discount_total() {
         }),
     )
     .await
-    .expect_err("post-discount subtotal should require live shipping quote in this test env");
-
-    assert_eq!(err.code(), tonic::Code::Unavailable);
-    assert!(
-        err.message()
-            .contains("Live shipping quote is unavailable for this checkout"),
-        "unexpected error message: {}",
-        err.message()
+    .expect("place_order")
+    .into_inner()
+    .items
+    .remove(0);
+    let discounted_items = cart_total - 30_001;
+    assert!(cart_total >= local_providers::FREE_SHIPPING_THRESHOLD_PAISE);
+    assert!(discounted_items < local_providers::FREE_SHIPPING_THRESHOLD_PAISE);
+    assert_eq!(
+        order.total_amount_paise,
+        discounted_items + local_providers::SHIPPING_RATE_PAISE,
+        "shipping is charged once the discount takes the items below the threshold"
     );
 
-    // place_order failed during the external-call phase (no write transaction ever opened), so
-    // no Orders/OrderDetails row exists to clean up here — only the setup fixtures themselves.
-    if let Err(e) = cleanup_coupon_scenario_rows(&db, &fixtures, Some(code.as_str()), None).await {
+    if let Err(e) =
+        cleanup_coupon_scenario_rows(&db, &fixtures, Some(code.as_str()), Some(order.order_id))
+            .await
+    {
         eprintln!("warning: scenario cleanup failed (non-fatal): {e}");
     }
 }

@@ -40,6 +40,9 @@ pub struct InventoryItemMutation {
     pub variant_id: Option<String>,
     pub quantity_available: Option<String>,
     pub reorder_level: Option<String>,
+    /// The stock shown when editing began. If it has changed since, an unchanged quantity is left
+    /// alone and a changed one is refused.
+    pub expected_quantity_available: Option<String>,
 }
 
 #[derive(GraphQLInputObject, Default, Debug)]

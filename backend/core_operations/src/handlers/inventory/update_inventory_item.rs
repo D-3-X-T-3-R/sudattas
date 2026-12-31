@@ -30,12 +30,22 @@ pub async fn update_inventory_item(
             ))
         })?;
 
+    // Forms send the stock they showed when they were opened, and pieces may have sold since.
+    let current = existing.quantity_available.unwrap_or(0);
+    let quantity_available = match (req.quantity_available, req.expected_quantity_available) {
+        (Some(new), Some(seen)) if new == seen => existing.quantity_available,
+        (Some(_), Some(seen)) if current != seen => {
+            return Err(Status::failed_precondition(format!(
+                "Stock changed from {seen} to {current} while you were editing. Reload and enter the stock again"
+            )));
+        }
+        (new, _) => new.or(existing.quantity_available),
+    };
+
     let model = inventory::ActiveModel {
         inventory_id: ActiveValue::Set(existing.inventory_id),
         variant_id: ActiveValue::Set(req.variant_id.or(existing.variant_id)),
-        quantity_available: ActiveValue::Set(
-            req.quantity_available.or(existing.quantity_available),
-        ),
+        quantity_available: ActiveValue::Set(quantity_available),
         reorder_level: ActiveValue::Set(req.reorder_level.or(existing.reorder_level)),
         quantity_reserved: ActiveValue::Set(existing.quantity_reserved),
         updated_at: ActiveValue::NotSet,

@@ -96,6 +96,8 @@ fn allowed_transitions() -> Vec<(OrderState, HashSet<OrderState>)> {
         (
             PartiallyCancelled,
             [
+                // The payment can arrive after some items were cancelled.
+                Paid,
                 PartiallyCancelled,
                 Processing,
                 Shipped,

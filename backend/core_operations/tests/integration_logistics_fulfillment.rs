@@ -1,7 +1,6 @@
 //! DB-backed logistics fulfillment tests with mocked Shiprocket + Razorpay APIs.
 
 mod integration_common;
-mod provider_test_gate;
 
 use chrono::Utc;
 use core_db_entities::entity::sea_orm_active_enums::AuthProvider;
@@ -27,7 +26,8 @@ use integration_common::test_db_url;
 use proto::proto::core::{
     AdminMarkOrderShippedRequest, CancelOrderItemsRequest, CreateCartItemRequest,
     CreateShipmentRequest, DeleteOrderRequest, IngestWebhookRequest, PlaceOrderRequest,
-    UpdatePickupTargetRequest, VerifyRazorpayPaymentRequest,
+    ResolveRefundAttemptNeedsReviewRequest, UpdatePickupTargetRequest,
+    VerifyRazorpayPaymentRequest,
 };
 use sea_orm::{
     ActiveModelTrait, ActiveValue, ColumnTrait, ConnectionTrait, Database, EntityTrait,
@@ -119,6 +119,8 @@ fn compute_signature(order_id: &str, payment_id: &str, secret: &str) -> String {
     mac.update(payload.as_bytes());
     hex::encode(mac.finalize().into_bytes())
 }
+
+const SHIPROCKET_WEBHOOK_TOKEN: &str = "test_shiprocket_token";
 
 fn compute_webhook_signature(payload: &str) -> String {
     let mut mac = HmacSha256::new_from_slice(b"test_webhook_secret").expect("hmac");
@@ -548,6 +550,8 @@ fn configure_mock_provider_env(port: u16) {
     std::env::set_var("RAZORPAY_KEY_ID", "test_key");
     std::env::set_var("RAZORPAY_KEY_SECRET", "test_secret");
     std::env::set_var("RAZORPAY_WEBHOOK_SECRET", "test_webhook_secret");
+    std::env::set_var("SHIPROCKET_WEBHOOK_SECRET", SHIPROCKET_WEBHOOK_TOKEN);
+    std::env::set_var("FREE_SHIPPING_THRESHOLD_MINOR", "100000");
 }
 
 async fn place_order_without_payment_verification(
@@ -2149,12 +2153,6 @@ END"#
 #[tokio::test]
 #[ignore = "requires TEST_DATABASE_URL, migrated schema, and mocked local APIs"]
 async fn integration_shiprocket_cancel_settlement_failure_marks_webhook_failed_not_processed() {
-    if !provider_test_gate::should_run_provider_dependent_test(
-        "integration_shiprocket_cancel_settlement_failure_marks_webhook_failed_not_processed",
-    ) {
-        return;
-    }
-
     let state = Arc::new(Mutex::new(MockState::default()));
     let _server = spawn_mock_server(18134, state.clone()).await;
     let db = Database::connect(&test_db_url()).await.expect("connect");
@@ -2202,7 +2200,7 @@ END"#
             .to_string(),
             signature_verified: true,
             provider_event_id: None,
-            raw_signature: None,
+            raw_signature: Some(SHIPROCKET_WEBHOOK_TOKEN.to_string()),
         }),
     )
     .await
@@ -2222,12 +2220,6 @@ END"#
 #[tokio::test]
 #[ignore = "requires TEST_DATABASE_URL, migrated schema, and mocked local APIs"]
 async fn integration_refund_webhook_persistence_failure_marks_webhook_failed_not_processed() {
-    if !provider_test_gate::should_run_provider_dependent_test(
-        "integration_refund_webhook_persistence_failure_marks_webhook_failed_not_processed",
-    ) {
-        return;
-    }
-
     let state = Arc::new(Mutex::new(MockState::default()));
     let _server = spawn_mock_server(18135, state.clone()).await;
     let db = Database::connect(&test_db_url()).await.expect("connect");
@@ -2254,6 +2246,21 @@ END"#
     )
     .await;
 
+    let payload = json!({
+        "event": "refund.processed",
+        "payload": {
+            "refund": {
+                "entity": {
+                    "id": format!("rfnd_webhook_fail_{tag}"),
+                    "payment_id": payment_id,
+                    "amount": 500,
+                    "currency": "INR",
+                    "status": "processed"
+                }
+            }
+        }
+    })
+    .to_string();
     let webhook_id = format!("itest_refund_webhook_fail_{tag}");
     let webhook_txn = db.begin().await.expect("refund webhook txn");
     let response = ingest_webhook(
@@ -2262,24 +2269,10 @@ END"#
             provider: "razorpay".to_string(),
             event_type: "refund.processed".to_string(),
             webhook_id: webhook_id.clone(),
-            payload_json: json!({
-                "event": "refund.processed",
-                "payload": {
-                    "refund": {
-                        "entity": {
-                            "id": format!("rfnd_webhook_fail_{tag}"),
-                            "payment_id": payment_id,
-                            "amount": 500,
-                            "currency": "INR",
-                            "status": "processed"
-                        }
-                    }
-                }
-            })
-            .to_string(),
+            payload_json: payload.clone(),
             signature_verified: true,
             provider_event_id: None,
-            raw_signature: None,
+            raw_signature: Some(compute_webhook_signature(&payload)),
         }),
     )
     .await
@@ -2299,12 +2292,6 @@ END"#
 #[tokio::test]
 #[ignore = "requires TEST_DATABASE_URL, migrated schema, and mocked local APIs"]
 async fn integration_payment_success_auto_books_shiprocket_and_is_idempotent() {
-    if !provider_test_gate::should_run_provider_dependent_test(
-        "integration_payment_success_auto_books_shiprocket_and_is_idempotent",
-    ) {
-        return;
-    }
-
     let state = Arc::new(Mutex::new(MockState::default()));
     let _server = spawn_mock_server(18101, state.clone()).await;
     let db = Database::connect(&test_db_url()).await.expect("connect");
@@ -2393,12 +2380,6 @@ async fn integration_payment_success_auto_books_shiprocket_and_is_idempotent() {
 #[tokio::test]
 #[ignore = "requires TEST_DATABASE_URL, migrated schema, and mocked local APIs"]
 async fn integration_pre_pickup_cancel_restores_stock_and_refunds_once() {
-    if !provider_test_gate::should_run_provider_dependent_test(
-        "integration_pre_pickup_cancel_restores_stock_and_refunds_once",
-    ) {
-        return;
-    }
-
     let state = Arc::new(Mutex::new(MockState::default()));
     let _server = spawn_mock_server(18102, state.clone()).await;
     let db = Database::connect(&test_db_url()).await.expect("connect");
@@ -2429,12 +2410,6 @@ async fn integration_pre_pickup_cancel_restores_stock_and_refunds_once() {
 #[tokio::test]
 #[ignore = "requires TEST_DATABASE_URL, migrated schema, and mocked local APIs"]
 async fn integration_customer_cancel_and_webhook_cancel_race_refunds_once() {
-    if !provider_test_gate::should_run_provider_dependent_test(
-        "integration_customer_cancel_and_webhook_cancel_race_refunds_once",
-    ) {
-        return;
-    }
-
     let state = Arc::new(Mutex::new(MockState::default()));
     let _server = spawn_mock_server(18106, state.clone()).await;
     let db = Database::connect(&test_db_url()).await.expect("connect");
@@ -2485,7 +2460,7 @@ async fn integration_customer_cancel_and_webhook_cancel_race_refunds_once() {
                 .to_string(),
                 signature_verified: true,
                 provider_event_id: None,
-                raw_signature: None,
+                raw_signature: Some(SHIPROCKET_WEBHOOK_TOKEN.to_string()),
             }),
         )
         .await;
@@ -2562,12 +2537,6 @@ async fn integration_customer_cancel_and_webhook_cancel_race_refunds_once() {
 #[tokio::test]
 #[ignore = "requires TEST_DATABASE_URL, migrated schema, and mocked local APIs"]
 async fn integration_failed_shiprocket_cancel_moves_to_cancel_pending_without_refund() {
-    if !provider_test_gate::should_run_provider_dependent_test(
-        "integration_failed_shiprocket_cancel_moves_to_cancel_pending_without_refund",
-    ) {
-        return;
-    }
-
     let state = Arc::new(Mutex::new(MockState {
         cancel_should_fail: true,
         ..MockState::default()
@@ -2654,12 +2623,6 @@ async fn integration_failed_shiprocket_cancel_moves_to_cancel_pending_without_re
 #[tokio::test]
 #[ignore = "requires TEST_DATABASE_URL, migrated schema, and mocked local APIs"]
 async fn integration_pickup_completed_disables_customer_cancellation() {
-    if !provider_test_gate::should_run_provider_dependent_test(
-        "integration_pickup_completed_disables_customer_cancellation",
-    ) {
-        return;
-    }
-
     let state = Arc::new(Mutex::new(MockState::default()));
     let _server = spawn_mock_server(18104, state.clone()).await;
     let db = Database::connect(&test_db_url()).await.expect("connect");
@@ -2688,7 +2651,7 @@ async fn integration_pickup_completed_disables_customer_cancellation() {
             .to_string(),
             signature_verified: true,
             provider_event_id: None,
-            raw_signature: None,
+            raw_signature: Some(SHIPROCKET_WEBHOOK_TOKEN.to_string()),
         }),
     )
     .await
@@ -2712,12 +2675,6 @@ async fn integration_pickup_completed_disables_customer_cancellation() {
 #[tokio::test]
 #[ignore = "requires TEST_DATABASE_URL, migrated schema, and mocked local APIs"]
 async fn integration_rto_terminal_webhook_refunds_once() {
-    if !provider_test_gate::should_run_provider_dependent_test(
-        "integration_rto_terminal_webhook_refunds_once",
-    ) {
-        return;
-    }
-
     let state = Arc::new(Mutex::new(MockState::default()));
     let _server = spawn_mock_server(18105, state.clone()).await;
     let db = Database::connect(&test_db_url()).await.expect("connect");
@@ -2753,7 +2710,7 @@ async fn integration_rto_terminal_webhook_refunds_once() {
                 .to_string(),
                 signature_verified: true,
                 provider_event_id: None,
-                raw_signature: None,
+                raw_signature: Some(SHIPROCKET_WEBHOOK_TOKEN.to_string()),
             }),
         )
         .await
@@ -2770,13 +2727,10 @@ async fn integration_rto_terminal_webhook_refunds_once() {
         refund_attempt_status(&db, order_id).await.as_deref(),
         Some("pending_external")
     );
-    let shipment = shipment_meta(&db, order_id).await;
-    let refund_id_before_worker: Option<String> = shipment
-        .try_get("", "razorpay_refund_id")
-        .expect("refund id before worker");
-    assert!(
-        refund_id_before_worker.is_none(),
-        "shipment refund id must stay null until refund worker persists gateway success"
+    assert_eq!(
+        refund_row_count(&db, order_id).await,
+        0,
+        "no refund is recorded until the worker hears back from the gateway"
     );
     {
         let guard = state.lock().expect("lock");
@@ -2807,15 +2761,10 @@ async fn integration_rto_terminal_webhook_refunds_once() {
             vec![expected_idempotency_key]
         );
     }
-    let shipment = shipment_meta(&db, order_id).await;
-    let refund_id_after_worker: Option<String> = shipment
-        .try_get("", "razorpay_refund_id")
-        .expect("refund id after worker");
-    assert!(
-        refund_id_after_worker
-            .as_deref()
-            .is_some_and(|id| id.starts_with("rfnd_logistics_")),
-        "shipment refund id should be persisted after worker reconciliation"
+    assert_eq!(
+        refund_row_count(&db, order_id).await,
+        1,
+        "the gateway refund should be recorded once"
     );
     assert_eq!(
         refund_attempt_status(&db, order_id).await.as_deref(),
@@ -2839,12 +2788,6 @@ async fn integration_rto_terminal_webhook_refunds_once() {
 #[tokio::test]
 #[ignore = "requires TEST_DATABASE_URL, migrated schema, and mocked local APIs"]
 async fn integration_refund_retry_reuses_same_idempotency_key() {
-    if !provider_test_gate::should_run_provider_dependent_test(
-        "integration_refund_retry_reuses_same_idempotency_key",
-    ) {
-        return;
-    }
-
     let state = Arc::new(Mutex::new(MockState {
         refund_should_fail: true,
         ..MockState::default()
@@ -2882,7 +2825,7 @@ async fn integration_refund_retry_reuses_same_idempotency_key() {
             .to_string(),
             signature_verified: true,
             provider_event_id: None,
-            raw_signature: None,
+            raw_signature: Some(SHIPROCKET_WEBHOOK_TOKEN.to_string()),
         }),
     )
     .await
@@ -2932,8 +2875,8 @@ async fn integration_refund_retry_reuses_same_idempotency_key() {
     }
     assert_eq!(
         refund_attempt_status(&db, order_id).await.as_deref(),
-        Some("pending_external"),
-        "failed gateway call should reset attempt to pending_external for retry"
+        Some("needs_review"),
+        "a refused refund waits for the admin instead of being sent again by itself"
     );
 
     {
@@ -2957,7 +2900,7 @@ async fn integration_refund_retry_reuses_same_idempotency_key() {
             .to_string(),
             signature_verified: true,
             provider_event_id: None,
-            raw_signature: None,
+            raw_signature: Some(SHIPROCKET_WEBHOOK_TOKEN.to_string()),
         }),
     )
     .await
@@ -2969,9 +2912,29 @@ async fn integration_refund_retry_reuses_same_idempotency_key() {
         "duplicate webhook must not create a second refund attempt"
     );
 
+    let retry_txn = db.begin().await.expect("retry txn");
+    let attempt_id = core_db_entities::entity::refund_attempts::Entity::find()
+        .filter(core_db_entities::entity::refund_attempts::Column::OrderId.eq(order_id))
+        .one(&retry_txn)
+        .await
+        .expect("query refund attempt")
+        .expect("refund attempt exists")
+        .attempt_id;
+    core_operations::handlers::refunds::resolve_refund_attempt_needs_review(
+        &retry_txn,
+        Request::new(ResolveRefundAttemptNeedsReviewRequest {
+            attempt_id,
+            resolution: "retry".to_string(),
+            actor_id: "1".to_string(),
+        }),
+    )
+    .await
+    .expect("admin retry");
+    retry_txn.commit().await.expect("commit admin retry");
+
     process_refund_attempts(&db, 25)
         .await
-        .expect("run worker retry after webhook replay");
+        .expect("run worker after the admin's Retry");
     {
         let guard = state.lock().expect("lock");
         assert_eq!(
@@ -3000,12 +2963,6 @@ async fn integration_refund_retry_reuses_same_idempotency_key() {
 #[tokio::test]
 #[ignore = "requires TEST_DATABASE_URL, migrated schema, and mocked local APIs"]
 async fn integration_partial_cancel_refunds_items_then_shipping_on_full_cancel() {
-    if !provider_test_gate::should_run_provider_dependent_test(
-        "integration_partial_cancel_refunds_items_then_shipping_on_full_cancel",
-    ) {
-        return;
-    }
-
     let state = Arc::new(Mutex::new(MockState::default()));
     let _server = spawn_mock_server(18108, state.clone()).await;
     let db = Database::connect(&test_db_url()).await.expect("connect");
@@ -3164,12 +3121,6 @@ async fn integration_partial_cancel_refunds_items_then_shipping_on_full_cancel()
 #[tokio::test]
 #[ignore = "requires TEST_DATABASE_URL, migrated schema, and mocked local APIs"]
 async fn integration_partial_duplicate_line_cancel_does_not_double_refund() {
-    if !provider_test_gate::should_run_provider_dependent_test(
-        "integration_partial_duplicate_line_cancel_does_not_double_refund",
-    ) {
-        return;
-    }
-
     let state = Arc::new(Mutex::new(MockState::default()));
     let _server = spawn_mock_server(18109, state.clone()).await;
     let db = Database::connect(&test_db_url()).await.expect("connect");
@@ -3269,12 +3220,6 @@ async fn integration_partial_duplicate_line_cancel_does_not_double_refund() {
 #[tokio::test]
 #[ignore = "requires TEST_DATABASE_URL, migrated schema, and mocked local APIs"]
 async fn integration_delayed_shipment_worker_books_only_after_cancel_window() {
-    if !provider_test_gate::should_run_provider_dependent_test(
-        "integration_delayed_shipment_worker_books_only_after_cancel_window",
-    ) {
-        return;
-    }
-
     let state = Arc::new(Mutex::new(MockState::default()));
     let _server = spawn_mock_server(18110, state.clone()).await;
     let db = Database::connect(&test_db_url()).await.expect("connect");
@@ -3305,12 +3250,6 @@ async fn integration_delayed_shipment_worker_books_only_after_cancel_window() {
 #[tokio::test]
 #[ignore = "requires TEST_DATABASE_URL, migrated schema, and mocked local APIs"]
 async fn integration_order_creation_sets_cancel_booking_and_pickup_timestamps() {
-    if !provider_test_gate::should_run_provider_dependent_test(
-        "integration_order_creation_sets_cancel_booking_and_pickup_timestamps",
-    ) {
-        return;
-    }
-
     let state = Arc::new(Mutex::new(MockState::default()));
     let _server = spawn_mock_server(18118, state.clone()).await;
     let db = Database::connect(&test_db_url()).await.expect("connect");
@@ -3343,12 +3282,6 @@ async fn integration_order_creation_sets_cancel_booking_and_pickup_timestamps() 
 #[tokio::test]
 #[ignore = "requires TEST_DATABASE_URL, migrated schema, and mocked local APIs"]
 async fn integration_admin_pickup_target_update_does_not_create_shipment_or_reopen_cancel_window() {
-    if !provider_test_gate::should_run_provider_dependent_test(
-        "integration_admin_pickup_target_update_does_not_create_shipment_or_reopen_cancel_window",
-    ) {
-        return;
-    }
-
     let state = Arc::new(Mutex::new(MockState::default()));
     let _server = spawn_mock_server(18119, state.clone()).await;
     let db = Database::connect(&test_db_url()).await.expect("connect");
@@ -3459,12 +3392,6 @@ async fn integration_admin_pickup_target_update_does_not_create_shipment_or_reop
 #[tokio::test]
 #[ignore = "requires TEST_DATABASE_URL, migrated schema, and mocked local APIs"]
 async fn integration_manual_shipment_paths_use_shared_booking_validation() {
-    if !provider_test_gate::should_run_provider_dependent_test(
-        "integration_manual_shipment_paths_use_shared_booking_validation",
-    ) {
-        return;
-    }
-
     let state = Arc::new(Mutex::new(MockState::default()));
     let _server = spawn_mock_server(18120, state.clone()).await;
     let db = Database::connect(&test_db_url()).await.expect("connect");
@@ -3566,12 +3493,6 @@ async fn integration_manual_shipment_paths_use_shared_booking_validation() {
 #[tokio::test]
 #[ignore = "requires TEST_DATABASE_URL, migrated schema, and mocked local APIs"]
 async fn integration_delayed_worker_duplicate_run_does_not_create_duplicate_shipment() {
-    if !provider_test_gate::should_run_provider_dependent_test(
-        "integration_delayed_worker_duplicate_run_does_not_create_duplicate_shipment",
-    ) {
-        return;
-    }
-
     let state = Arc::new(Mutex::new(MockState::default()));
     let _server = spawn_mock_server(18113, state.clone()).await;
     let db = Database::connect(&test_db_url()).await.expect("connect");
@@ -3594,12 +3515,6 @@ async fn integration_delayed_worker_duplicate_run_does_not_create_duplicate_ship
 #[tokio::test]
 #[ignore = "requires TEST_DATABASE_URL, migrated schema, and mocked local APIs"]
 async fn integration_delayed_worker_skips_orders_without_active_items() {
-    if !provider_test_gate::should_run_provider_dependent_test(
-        "integration_delayed_worker_skips_orders_without_active_items",
-    ) {
-        return;
-    }
-
     let state = Arc::new(Mutex::new(MockState::default()));
     let _server = spawn_mock_server(18114, state.clone()).await;
     let db = Database::connect(&test_db_url()).await.expect("connect");
@@ -3644,12 +3559,6 @@ async fn integration_delayed_worker_skips_orders_without_active_items() {
 #[tokio::test]
 #[ignore = "requires TEST_DATABASE_URL, migrated schema, and mocked local APIs"]
 async fn integration_cancel_after_window_is_blocked() {
-    if !provider_test_gate::should_run_provider_dependent_test(
-        "integration_cancel_after_window_is_blocked",
-    ) {
-        return;
-    }
-
     let state = Arc::new(Mutex::new(MockState::default()));
     let _server = spawn_mock_server(18111, state.clone()).await;
     let db = Database::connect(&test_db_url()).await.expect("connect");
@@ -3684,12 +3593,6 @@ async fn integration_cancel_after_window_is_blocked() {
 #[tokio::test]
 #[ignore = "requires TEST_DATABASE_URL, migrated schema, and mocked local APIs"]
 async fn integration_delayed_worker_books_only_active_items_after_partial_cancel() {
-    if !provider_test_gate::should_run_provider_dependent_test(
-        "integration_delayed_worker_books_only_active_items_after_partial_cancel",
-    ) {
-        return;
-    }
-
     let state = Arc::new(Mutex::new(MockState::default()));
     let _server = spawn_mock_server(18112, state.clone()).await;
     let db = Database::connect(&test_db_url()).await.expect("connect");
@@ -3731,12 +3634,6 @@ async fn integration_delayed_worker_books_only_active_items_after_partial_cancel
 #[tokio::test]
 #[ignore = "requires TEST_DATABASE_URL, migrated schema, and mocked local APIs"]
 async fn integration_delayed_worker_skips_unpaid_prepaid_orders() {
-    if !provider_test_gate::should_run_provider_dependent_test(
-        "integration_delayed_worker_skips_unpaid_prepaid_orders",
-    ) {
-        return;
-    }
-
     let state = Arc::new(Mutex::new(MockState::default()));
     let _server = spawn_mock_server(18115, state.clone()).await;
     let db = Database::connect(&test_db_url()).await.expect("connect");
@@ -3767,12 +3664,6 @@ async fn integration_delayed_worker_skips_unpaid_prepaid_orders() {
 #[tokio::test]
 #[ignore = "requires TEST_DATABASE_URL, migrated schema, and mocked local APIs"]
 async fn integration_cod_partial_cancel_has_no_refund_attempt_and_books_remaining_items() {
-    if !provider_test_gate::should_run_provider_dependent_test(
-        "integration_cod_partial_cancel_has_no_refund_attempt_and_books_remaining_items",
-    ) {
-        return;
-    }
-
     let state = Arc::new(Mutex::new(MockState::default()));
     let _server = spawn_mock_server(18116, state.clone()).await;
     let db = Database::connect(&test_db_url()).await.expect("connect");
@@ -3843,12 +3734,6 @@ async fn integration_cod_partial_cancel_has_no_refund_attempt_and_books_remainin
 #[tokio::test]
 #[ignore = "requires TEST_DATABASE_URL, migrated schema, and mocked local APIs"]
 async fn integration_cod_full_cancel_sets_payable_zero_without_refund_attempt() {
-    if !provider_test_gate::should_run_provider_dependent_test(
-        "integration_cod_full_cancel_sets_payable_zero_without_refund_attempt",
-    ) {
-        return;
-    }
-
     let state = Arc::new(Mutex::new(MockState::default()));
     let _server = spawn_mock_server(18117, state.clone()).await;
     let db = Database::connect(&test_db_url()).await.expect("connect");

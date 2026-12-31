@@ -16,13 +16,25 @@ pub struct CartProduct {
     pub category_id: Option<i64>,
 }
 
-/// Returns true if the user may use this coupon (per-customer limit not exceeded).
-/// If coupon has no max_uses_per_customer, returns true.
+/// Returns true if the user may use this coupon (per-customer limit not exceeded, counting their
+/// orders still waiting for payment). If coupon has no max_uses_per_customer, returns true.
 pub async fn check_per_customer_limit(
     txn: &DatabaseTransaction,
     coupon_id: i64,
     user_id: i64,
 ) -> Result<bool, Status> {
+    Ok(per_customer_rejection(txn, coupon_id, user_id)
+        .await?
+        .is_none())
+}
+
+/// Why the customer's own limit stops this coupon, worded for the customer. None means it doesn't.
+async fn per_customer_rejection(
+    txn: &DatabaseTransaction,
+    coupon_id: i64,
+    user_id: i64,
+) -> Result<Option<&'static str>, Status> {
+    const USED: &str = "You have already used this coupon";
     let coupon = coupons::Entity::find_by_id(coupon_id)
         .one(txn)
         .await
@@ -30,11 +42,11 @@ pub async fn check_per_customer_limit(
 
     let limit = match coupon {
         Some(c) => c.max_uses_per_customer,
-        None => return Ok(false),
+        None => return Ok(Some(USED)),
     };
 
     let Some(limit) = limit else {
-        return Ok(true);
+        return Ok(None);
     };
 
     let count = coupon_redemptions::Entity::find()
@@ -44,7 +56,56 @@ pub async fn check_per_customer_limit(
         .await
         .map_err(|e| Status::internal(e.to_string()))?;
 
-    Ok((count as i32) < limit)
+    let (used, limit) = (count as i64, i64::from(limit));
+    if used >= limit {
+        return Ok(Some(USED));
+    }
+    let held = held_uses(txn, coupon_id, Some(user_id)).await?;
+    Ok((used + held >= limit).then_some(
+        "You have an order with this coupon waiting for payment. Pay for it or cancel it in your profile first",
+    ))
+}
+
+/// Uses held by orders placed with this coupon but not paid yet, for one account or for everyone.
+/// Uses are only recorded at payment, so without these the last use could go to several orders.
+/// A hold ends by itself when the order is cancelled or runs out.
+async fn held_uses(
+    txn: &DatabaseTransaction,
+    coupon_id: i64,
+    user_id: Option<i64>,
+) -> Result<i64, Status> {
+    let internal = |e: sea_orm::DbErr| Status::internal(e.to_string());
+    txn.query_one(Statement::from_sql_and_values(
+        DbBackend::MySql,
+        r#"SELECT COUNT(*) AS held
+           FROM Orders o
+           JOIN OrderStatus s ON s.StatusID = o.StatusID
+           WHERE o.applied_coupon_id = ?
+             AND o.UserID = COALESCE(?, o.UserID)
+             AND s.StatusName IN ('active_sale', 'pending', 'partially_cancelled')
+             AND COALESCE(o.payment_status, 'pending') <> 'captured'
+             AND NOT EXISTS (SELECT 1 FROM CouponRedemptions r
+                             WHERE r.coupon_id = o.applied_coupon_id AND r.order_id = o.OrderID)"#,
+        [coupon_id.into(), user_id.into()],
+    ))
+    .await
+    .map_err(internal)?
+    .ok_or_else(|| Status::internal("held coupon count returned no row"))?
+    .try_get("", "held")
+    .map_err(internal)
+}
+
+/// True if the coupon's total uses are all taken, counting orders still waiting for payment.
+pub async fn total_limit_reached(
+    txn: &DatabaseTransaction,
+    coupon: &coupons::Model,
+) -> Result<bool, Status> {
+    let Some(limit) = coupon.usage_limit else {
+        return Ok(false);
+    };
+    let used = coupon.usage_count.unwrap_or(0);
+    Ok(used >= limit
+        || i64::from(used) + held_uses(txn, coupon.coupon_id, None).await? >= i64::from(limit))
 }
 
 /// An account's orders, as far as coupons care. One checkout is one order, however many items it
@@ -147,8 +208,8 @@ pub async fn coupon_rejection_for_customer(
         .await
         .map_err(|e| Status::internal(e.to_string()))?;
     }
-    if !check_per_customer_limit(txn, coupon_id, user_id).await? {
-        return Ok(Some("You have already used this coupon".to_string()));
+    if let Some(reason) = per_customer_rejection(txn, coupon_id, user_id).await? {
+        return Ok(Some(reason.to_string()));
     }
     let coupon = coupons::Entity::find_by_id(coupon_id)
         .one(txn)

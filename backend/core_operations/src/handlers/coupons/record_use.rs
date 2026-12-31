@@ -21,14 +21,14 @@ fn is_duplicate_redemption(err: &DbErr) -> bool {
     }
 }
 
-/// Records one use for the order, once however often it is called. Returns false, recording
-/// nothing, if the coupon's total uses have run out.
+/// Records one use for the order, once however often it is called. The order is already paid at
+/// the discounted price, so its use counts even if an admin has lowered the limit since.
 pub async fn record_coupon_use(
     txn: &DatabaseTransaction,
     coupon_id: i64,
     user_id: i64,
     order_id: i64,
-) -> Result<bool, Status> {
+) -> Result<(), Status> {
     coupons::Entity::find_by_id(coupon_id)
         .lock(LockType::Update)
         .one(txn)
@@ -47,31 +47,18 @@ pub async fn record_coupon_use(
         Ok(_) => {}
         // Exactly-once guard: only the request that inserts a new redemption row
         // may increment usage_count. Replay/duplicate finalize calls must be no-op.
-        Err(err) if is_duplicate_redemption(&err) => return Ok(true),
+        Err(err) if is_duplicate_redemption(&err) => return Ok(()),
         Err(err) => return Err(map_db_error_to_status(err)),
     }
 
-    let usage_update = txn
-        .execute(Statement::from_sql_and_values(
-            DbBackend::MySql,
-            r#"UPDATE Coupons
-               SET usage_count = COALESCE(usage_count, 0) + 1
-               WHERE coupon_id = ?
-                 AND (usage_limit IS NULL OR COALESCE(usage_count, 0) < usage_limit)"#,
-            [coupon_id.into()],
-        ))
-        .await
-        .map_err(map_db_error_to_status)?;
-    if usage_update.rows_affected() > 0 {
-        return Ok(true);
-    }
-    coupon_redemptions::Entity::delete_many()
-        .filter(coupon_redemptions::Column::CouponId.eq(coupon_id))
-        .filter(coupon_redemptions::Column::OrderId.eq(order_id))
-        .exec(txn)
-        .await
-        .map_err(map_db_error_to_status)?;
-    Ok(false)
+    txn.execute(Statement::from_sql_and_values(
+        DbBackend::MySql,
+        "UPDATE Coupons SET usage_count = COALESCE(usage_count, 0) + 1 WHERE coupon_id = ?",
+        [coupon_id.into()],
+    ))
+    .await
+    .map_err(map_db_error_to_status)?;
+    Ok(())
 }
 
 /// Gives back the use an order recorded, once however often it is called. For orders cancelled in

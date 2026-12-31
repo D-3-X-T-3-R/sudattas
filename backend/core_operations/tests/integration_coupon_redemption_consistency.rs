@@ -9,7 +9,7 @@
 //! - `cargo test --test integration_coupon_redemption_consistency -- --ignored`
 
 mod integration_common;
-mod provider_test_gate;
+mod local_providers;
 
 use chrono::{Duration, Utc};
 use core_db_entities::entity::sea_orm_active_enums::Status as PaymentIntentStatus;
@@ -512,11 +512,7 @@ async fn assert_coupon_side_effects(
 #[tokio::test]
 #[ignore = "requires TEST_DATABASE_URL and migrated schema"]
 async fn integration_coupon_redemption_recorded_once_on_client_verify() {
-    if !provider_test_gate::should_run_provider_dependent_test(
-        "integration_coupon_redemption_recorded_once_on_client_verify",
-    ) {
-        return;
-    }
+    local_providers::start();
 
     const TEST_SECRET: &str = "itest_coupon_verify_secret";
 
@@ -551,6 +547,39 @@ async fn integration_coupon_redemption_recorded_once_on_client_verify() {
     .into_inner();
 
     assert!(verify.verified);
+    // The callback does not prove that money was captured, so the coupon is not used up yet.
+    assert_coupon_side_effects(&txn, &setup, 0, 0).await;
+
+    let payload = serde_json::json!({
+        "event": "payment.captured",
+        "payload": {
+            "payment": {
+                "entity": {
+                    "id": payment_id,
+                    "order_id": setup.razorpay_order_id,
+                    "amount": setup.amount_paise,
+                    "currency": "INR",
+                    "status": "captured",
+                    "captured": true
+                }
+            }
+        }
+    })
+    .to_string();
+    ingest_webhook(
+        &txn,
+        Request::new(IngestWebhookRequest {
+            provider: "razorpay".to_string(),
+            event_type: "payment.captured".to_string(),
+            webhook_id: format!("razorpay:verified:{}", setup.order_id),
+            raw_signature: Some(local_providers::razorpay_webhook_signature(&payload)),
+            payload_json: payload,
+            signature_verified: true,
+            provider_event_id: None,
+        }),
+    )
+    .await
+    .expect("capture webhook");
     assert_coupon_side_effects(&txn, &setup, 1, 1).await;
 
     let intent = payment_intents::Entity::find_by_id(setup.payment_intent_id)
@@ -569,11 +598,7 @@ async fn integration_coupon_redemption_recorded_once_on_client_verify() {
 #[tokio::test]
 #[ignore = "requires TEST_DATABASE_URL and migrated schema"]
 async fn integration_coupon_redemption_recorded_once_on_webhook_capture_and_replay() {
-    if !provider_test_gate::should_run_provider_dependent_test(
-        "integration_coupon_redemption_recorded_once_on_webhook_capture_and_replay",
-    ) {
-        return;
-    }
+    local_providers::start();
 
     let db = Database::connect(&test_db_url())
         .await
@@ -595,7 +620,9 @@ async fn integration_coupon_redemption_recorded_once_on_webhook_capture_and_repl
                     "id": payment_id,
                     "order_id": setup.razorpay_order_id,
                     "amount": setup.amount_paise,
-                    "currency": "INR"
+                    "currency": "INR",
+                    "status": "captured",
+                    "captured": true
                 }
             }
         }
@@ -612,7 +639,9 @@ async fn integration_coupon_redemption_recorded_once_on_webhook_capture_and_repl
             payload_json: payload.to_string(),
             signature_verified: true,
             provider_event_id: Some(format!("evt:first:{}", payment_id)),
-            raw_signature: None,
+            raw_signature: Some(local_providers::razorpay_webhook_signature(
+                &payload.to_string(),
+            )),
         }),
     )
     .await;
@@ -632,7 +661,9 @@ async fn integration_coupon_redemption_recorded_once_on_webhook_capture_and_repl
             payload_json: payload.to_string(),
             signature_verified: true,
             provider_event_id: Some(format!("evt:second:{}", payment_id)),
-            raw_signature: None,
+            raw_signature: Some(local_providers::razorpay_webhook_signature(
+                &payload.to_string(),
+            )),
         }),
     )
     .await;
@@ -652,11 +683,7 @@ async fn integration_coupon_redemption_recorded_once_on_webhook_capture_and_repl
 #[ignore = "requires TEST_DATABASE_URL and migrated schema"]
 async fn integration_coupon_redemption_stays_exactly_once_across_verify_retry_and_webhook_reconciliation(
 ) {
-    if !provider_test_gate::should_run_provider_dependent_test(
-        "integration_coupon_redemption_stays_exactly_once_across_verify_retry_and_webhook_reconciliation",
-    ) {
-        return;
-    }
+    local_providers::start();
 
     const TEST_SECRET: &str = "itest_coupon_reconcile_secret";
 
@@ -690,7 +717,7 @@ async fn integration_coupon_redemption_stays_exactly_once_across_verify_retry_an
         "first verify should succeed: {:?}",
         first_verify.err()
     );
-    assert_coupon_side_effects(&txn, &setup, 1, 1).await;
+    assert_coupon_side_effects(&txn, &setup, 0, 0).await;
 
     let second_verify = verify_razorpay_payment(
         &txn,
@@ -707,7 +734,7 @@ async fn integration_coupon_redemption_stays_exactly_once_across_verify_retry_an
         "client retry should be idempotent: {:?}",
         second_verify.err()
     );
-    assert_coupon_side_effects(&txn, &setup, 1, 1).await;
+    assert_coupon_side_effects(&txn, &setup, 0, 0).await;
 
     let payload = serde_json::json!({
         "event": "payment.captured",
@@ -717,7 +744,9 @@ async fn integration_coupon_redemption_stays_exactly_once_across_verify_retry_an
                     "id": payment_id,
                     "order_id": setup.razorpay_order_id,
                     "amount": setup.amount_paise,
-                    "currency": "INR"
+                    "currency": "INR",
+                    "status": "captured",
+                    "captured": true
                 }
             }
         }
@@ -731,7 +760,9 @@ async fn integration_coupon_redemption_stays_exactly_once_across_verify_retry_an
             payload_json: payload.to_string(),
             signature_verified: true,
             provider_event_id: Some(format!("evt:reconcile:{}", setup.order_id)),
-            raw_signature: None,
+            raw_signature: Some(local_providers::razorpay_webhook_signature(
+                &payload.to_string(),
+            )),
         }),
     )
     .await;

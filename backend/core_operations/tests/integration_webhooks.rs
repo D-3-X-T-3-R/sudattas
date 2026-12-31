@@ -8,21 +8,70 @@
 //! - `cargo test --test integration_webhooks -- --ignored`
 
 mod integration_common;
-mod provider_test_gate;
+mod local_providers;
 
 use integration_common::test_db_url;
 use proto::proto::core::IngestWebhookRequest;
 use sea_orm::{ColumnTrait, ConnectionTrait, Database, QueryFilter, TransactionTrait};
 use tonic::Request;
 
+/// An unpaid prepaid order for a payment intent to belong to. Returns (order_id, user_id).
+async fn seed_unpaid_order(txn: &sea_orm::DatabaseTransaction, amount: i64) -> (i64, i64) {
+    use core_db_entities::entity::sea_orm_active_enums::{AuthProvider, PaymentStatus};
+    use core_db_entities::entity::{orders, shipping_addresses, users};
+    use sea_orm::{ActiveModelTrait, ActiveValue::Set};
+
+    let tag = uuid::Uuid::new_v4().simple().to_string();
+    let user = users::ActiveModel {
+        username: Set(format!("itest_webhook_{tag}")),
+        email: Set(format!("itest_webhook_{tag}@example.invalid")),
+        auth_provider: Set(AuthProvider::Email),
+        password_hash: Set(Some("itest-hash".to_string())),
+        create_date: Set(chrono::Utc::now()),
+        ..Default::default()
+    }
+    .insert(txn)
+    .await
+    .expect("insert user");
+    let address = shipping_addresses::ActiveModel {
+        user_id: Set(Some(user.user_id)),
+        country: Set("India".to_string()),
+        state_region: Set("Karnataka".to_string()),
+        city: Set("Bengaluru".to_string()),
+        postal_code: Set("560001".to_string()),
+        ..Default::default()
+    }
+    .insert(txn)
+    .await
+    .expect("insert address");
+    let pending = core_operations::order_state_machine::get_status_id(txn, "pending")
+        .await
+        .expect("query order status")
+        .expect("pending order status");
+    let order = orders::ActiveModel {
+        public_order_ref: Set(format!("ITEST-{tag}")),
+        user_id: Set(user.user_id),
+        order_date: Set(chrono::Utc::now()),
+        created_at: Set(chrono::Utc::now()),
+        shipping_address_id: Set(address.shipping_address_id),
+        status_id: Set(pending),
+        payment_status: Set(Some(PaymentStatus::Pending)),
+        payment_method: Set(Some("prepaid".to_string())),
+        currency: Set(Some("INR".to_string())),
+        subtotal_minor: Set(amount),
+        grand_total_minor: Set(amount),
+        ..Default::default()
+    }
+    .insert(txn)
+    .await
+    .expect("insert order");
+    (order.order_id, user.user_id)
+}
+
 #[tokio::test]
 #[ignore = "requires TEST_DATABASE_URL and migrated schema"]
 async fn integration_webhook_triggers_capture_payment() {
-    if !provider_test_gate::should_run_provider_dependent_test(
-        "integration_webhook_triggers_capture_payment",
-    ) {
-        return;
-    }
+    local_providers::start();
 
     use core_db_entities::entity::payment_intents;
     use sea_orm::{ActiveModelTrait, ActiveValue, EntityTrait};
@@ -33,16 +82,14 @@ async fn integration_webhook_triggers_capture_payment() {
     let txn = db.begin().await.expect("begin transaction");
 
     // Seed a minimal payment_intent row that ingest_webhook can resolve by razorpay_order_id.
-    let razorpay_order_id = format!(
-        "order_{}",
-        std::time::SystemTime::now().elapsed().unwrap().as_millis()
-    );
+    let razorpay_order_id = format!("order_{}", uuid::Uuid::new_v4().simple());
+    let (order_id, user_id) = seed_unpaid_order(&txn, 10_000).await;
     let intent = payment_intents::ActiveModel {
         intent_id: ActiveValue::NotSet,
         razorpay_order_id: ActiveValue::Set(razorpay_order_id.clone()),
-        order_id: ActiveValue::Set(None),
+        order_id: ActiveValue::Set(Some(order_id)),
         active_order_id: ActiveValue::NotSet,
-        user_id: ActiveValue::Set(None),
+        user_id: ActiveValue::Set(Some(user_id)),
         amount_paise: ActiveValue::Set(10_000), // ₹100.00
         currency: ActiveValue::Set(Some("INR".to_string())),
         status: ActiveValue::Set(core_db_entities::entity::sea_orm_active_enums::Status::Pending),
@@ -59,10 +106,7 @@ async fn integration_webhook_triggers_capture_payment() {
         .expect("insert payment_intent should succeed");
 
     // Craft a minimal Razorpay-like webhook payload that matches the intent (Phase 5: amount + currency).
-    let payment_id = format!(
-        "pay_{}",
-        std::time::SystemTime::now().elapsed().unwrap().as_millis()
-    );
+    let payment_id = format!("pay_{}", uuid::Uuid::new_v4().simple());
     let payload = serde_json::json!({
         "event": "payment.captured",
         "payload": {
@@ -71,7 +115,9 @@ async fn integration_webhook_triggers_capture_payment() {
                     "id": payment_id,
                     "order_id": razorpay_order_id,
                     "amount": 10_000,
-                    "currency": "INR"
+                    "currency": "INR",
+                    "status": "captured",
+                    "captured": true
                 }
             }
         }
@@ -84,7 +130,9 @@ async fn integration_webhook_triggers_capture_payment() {
         payload_json: payload.to_string(),
         signature_verified: true,
         provider_event_id: None,
-        raw_signature: None,
+        raw_signature: Some(local_providers::razorpay_webhook_signature(
+            &payload.to_string(),
+        )),
     });
 
     let result = core_operations::handlers::webhooks::ingest_webhook(&txn, req).await;
@@ -121,11 +169,7 @@ async fn integration_webhook_triggers_capture_payment() {
 #[tokio::test]
 #[ignore = "requires TEST_DATABASE_URL and migrated schema"]
 async fn integration_webhook_duplicate_same_webhook_id_idempotent() {
-    if !provider_test_gate::should_run_provider_dependent_test(
-        "integration_webhook_duplicate_same_webhook_id_idempotent",
-    ) {
-        return;
-    }
+    local_providers::start();
 
     use core_db_entities::entity::payment_intents;
     use sea_orm::{ActiveModelTrait, ActiveValue, EntityTrait};
@@ -135,22 +179,17 @@ async fn integration_webhook_duplicate_same_webhook_id_idempotent() {
         .expect("connect to test DB");
     let txn = db.begin().await.expect("begin transaction");
 
-    let razorpay_order_id = format!(
-        "order_dup_{}",
-        std::time::SystemTime::now().elapsed().unwrap().as_millis()
-    );
-    let payment_id = format!(
-        "pay_dup_{}",
-        std::time::SystemTime::now().elapsed().unwrap().as_millis()
-    );
+    let razorpay_order_id = format!("order_dup_{}", uuid::Uuid::new_v4().simple());
+    let payment_id = format!("pay_dup_{}", uuid::Uuid::new_v4().simple());
     let webhook_id = format!("razorpay:{}", payment_id);
 
+    let (order_id, user_id) = seed_unpaid_order(&txn, 15_000).await;
     let intent = payment_intents::ActiveModel {
         intent_id: ActiveValue::NotSet,
         razorpay_order_id: ActiveValue::Set(razorpay_order_id.clone()),
-        order_id: ActiveValue::Set(None),
+        order_id: ActiveValue::Set(Some(order_id)),
         active_order_id: ActiveValue::NotSet,
-        user_id: ActiveValue::Set(None),
+        user_id: ActiveValue::Set(Some(user_id)),
         amount_paise: ActiveValue::Set(15_000),
         currency: ActiveValue::Set(Some("INR".to_string())),
         status: ActiveValue::Set(core_db_entities::entity::sea_orm_active_enums::Status::Pending),
@@ -171,7 +210,9 @@ async fn integration_webhook_duplicate_same_webhook_id_idempotent() {
                     "id": payment_id,
                     "order_id": razorpay_order_id,
                     "amount": 15_000,
-                    "currency": "INR"
+                    "currency": "INR",
+                    "status": "captured",
+                    "captured": true
                 }
             }
         }
@@ -184,7 +225,9 @@ async fn integration_webhook_duplicate_same_webhook_id_idempotent() {
         payload_json: payload.to_string(),
         signature_verified: true,
         provider_event_id: None,
-        raw_signature: None,
+        raw_signature: Some(local_providers::razorpay_webhook_signature(
+            &payload.to_string(),
+        )),
     });
 
     let r1 = core_operations::handlers::webhooks::ingest_webhook(&txn, req).await;
@@ -205,7 +248,9 @@ async fn integration_webhook_duplicate_same_webhook_id_idempotent() {
         payload_json: payload.to_string(),
         signature_verified: true,
         provider_event_id: None,
-        raw_signature: None,
+        raw_signature: Some(local_providers::razorpay_webhook_signature(
+            &payload.to_string(),
+        )),
     });
     let r2 = core_operations::handlers::webhooks::ingest_webhook(&txn, req2).await;
     assert!(
@@ -249,11 +294,7 @@ async fn integration_webhook_duplicate_same_webhook_id_idempotent() {
 #[tokio::test]
 #[ignore = "requires TEST_DATABASE_URL and migrated schema"]
 async fn integration_webhook_out_of_order_same_payment_second_idempotent() {
-    if !provider_test_gate::should_run_provider_dependent_test(
-        "integration_webhook_out_of_order_same_payment_second_idempotent",
-    ) {
-        return;
-    }
+    local_providers::start();
 
     use core_db_entities::entity::payment_intents;
     use sea_orm::{ActiveModelTrait, ActiveValue, EntityTrait};
@@ -263,18 +304,16 @@ async fn integration_webhook_out_of_order_same_payment_second_idempotent() {
         .expect("connect to test DB");
     let txn = db.begin().await.expect("begin transaction");
 
-    let razorpay_order_id = format!(
-        "order_oo_{}",
-        std::time::SystemTime::now().elapsed().unwrap().as_millis()
-    );
+    let razorpay_order_id = format!("order_oo_{}", uuid::Uuid::new_v4().simple());
     let payment_id = "pay_oo_same";
 
+    let (order_id, user_id) = seed_unpaid_order(&txn, 20_000).await;
     let intent = payment_intents::ActiveModel {
         intent_id: ActiveValue::NotSet,
         razorpay_order_id: ActiveValue::Set(razorpay_order_id.clone()),
-        order_id: ActiveValue::Set(None),
+        order_id: ActiveValue::Set(Some(order_id)),
         active_order_id: ActiveValue::NotSet,
-        user_id: ActiveValue::Set(None),
+        user_id: ActiveValue::Set(Some(user_id)),
         amount_paise: ActiveValue::Set(20_000),
         currency: ActiveValue::Set(Some("INR".to_string())),
         status: ActiveValue::Set(core_db_entities::entity::sea_orm_active_enums::Status::Pending),
@@ -295,7 +334,9 @@ async fn integration_webhook_out_of_order_same_payment_second_idempotent() {
                     "id": payment_id,
                     "order_id": razorpay_order_id,
                     "amount": 20_000,
-                    "currency": "INR"
+                    "currency": "INR",
+                    "status": "captured",
+                    "captured": true
                 }
             }
         }
@@ -310,7 +351,9 @@ async fn integration_webhook_out_of_order_same_payment_second_idempotent() {
             payload_json: payload.to_string(),
             signature_verified: true,
             provider_event_id: None,
-            raw_signature: None,
+            raw_signature: Some(local_providers::razorpay_webhook_signature(
+                &payload.to_string(),
+            )),
         }),
     )
     .await;
@@ -325,7 +368,9 @@ async fn integration_webhook_out_of_order_same_payment_second_idempotent() {
             payload_json: payload.to_string(),
             signature_verified: true,
             provider_event_id: None,
-            raw_signature: None,
+            raw_signature: Some(local_providers::razorpay_webhook_signature(
+                &payload.to_string(),
+            )),
         }),
     )
     .await;
@@ -354,11 +399,7 @@ async fn integration_webhook_out_of_order_same_payment_second_idempotent() {
 #[tokio::test]
 #[ignore = "requires TEST_DATABASE_URL and migrated schema"]
 async fn integration_webhook_amount_mismatch_marked_needs_review_not_paid() {
-    if !provider_test_gate::should_run_provider_dependent_test(
-        "integration_webhook_amount_mismatch_marked_needs_review_not_paid",
-    ) {
-        return;
-    }
+    local_providers::start();
 
     use core_db_entities::entity::payment_intents;
     use sea_orm::DbBackend;
@@ -369,21 +410,16 @@ async fn integration_webhook_amount_mismatch_marked_needs_review_not_paid() {
         .expect("connect to test DB");
     let txn = db.begin().await.expect("begin transaction");
 
-    let razorpay_order_id = format!(
-        "order_mm_{}",
-        std::time::SystemTime::now().elapsed().unwrap().as_millis()
-    );
-    let payment_id = format!(
-        "pay_mm_{}",
-        std::time::SystemTime::now().elapsed().unwrap().as_millis()
-    );
+    let razorpay_order_id = format!("order_mm_{}", uuid::Uuid::new_v4().simple());
+    let payment_id = format!("pay_mm_{}", uuid::Uuid::new_v4().simple());
 
+    let (order_id, user_id) = seed_unpaid_order(&txn, 25_000).await;
     let intent = payment_intents::ActiveModel {
         intent_id: ActiveValue::NotSet,
         razorpay_order_id: ActiveValue::Set(razorpay_order_id.clone()),
-        order_id: ActiveValue::Set(None),
+        order_id: ActiveValue::Set(Some(order_id)),
         active_order_id: ActiveValue::NotSet,
-        user_id: ActiveValue::Set(None),
+        user_id: ActiveValue::Set(Some(user_id)),
         amount_paise: ActiveValue::Set(25_000),
         currency: ActiveValue::Set(Some("INR".to_string())),
         status: ActiveValue::Set(core_db_entities::entity::sea_orm_active_enums::Status::Pending),
@@ -404,7 +440,9 @@ async fn integration_webhook_amount_mismatch_marked_needs_review_not_paid() {
                     "id": payment_id,
                     "order_id": razorpay_order_id,
                     "amount": 10_000,
-                    "currency": "INR"
+                    "currency": "INR",
+                    "status": "captured",
+                    "captured": true
                 }
             }
         }
@@ -419,7 +457,9 @@ async fn integration_webhook_amount_mismatch_marked_needs_review_not_paid() {
             payload_json: payload_wrong_amount.to_string(),
             signature_verified: true,
             provider_event_id: None,
-            raw_signature: None,
+            raw_signature: Some(local_providers::razorpay_webhook_signature(
+                &payload_wrong_amount.to_string(),
+            )),
         }),
     )
     .await;
@@ -466,11 +506,7 @@ async fn integration_webhook_amount_mismatch_marked_needs_review_not_paid() {
 #[tokio::test]
 #[ignore = "requires TEST_DATABASE_URL and migrated schema"]
 async fn integration_webhook_currency_mismatch_marked_needs_review_not_paid() {
-    if !provider_test_gate::should_run_provider_dependent_test(
-        "integration_webhook_currency_mismatch_marked_needs_review_not_paid",
-    ) {
-        return;
-    }
+    local_providers::start();
 
     use core_db_entities::entity::payment_intents;
     use sea_orm::DbBackend;
@@ -481,21 +517,16 @@ async fn integration_webhook_currency_mismatch_marked_needs_review_not_paid() {
         .expect("connect to test DB");
     let txn = db.begin().await.expect("begin transaction");
 
-    let razorpay_order_id = format!(
-        "order_cur_{}",
-        std::time::SystemTime::now().elapsed().unwrap().as_millis()
-    );
-    let payment_id = format!(
-        "pay_cur_{}",
-        std::time::SystemTime::now().elapsed().unwrap().as_millis()
-    );
+    let razorpay_order_id = format!("order_cur_{}", uuid::Uuid::new_v4().simple());
+    let payment_id = format!("pay_cur_{}", uuid::Uuid::new_v4().simple());
 
+    let (order_id, user_id) = seed_unpaid_order(&txn, 30_000).await;
     let intent = payment_intents::ActiveModel {
         intent_id: ActiveValue::NotSet,
         razorpay_order_id: ActiveValue::Set(razorpay_order_id.clone()),
-        order_id: ActiveValue::Set(None),
+        order_id: ActiveValue::Set(Some(order_id)),
         active_order_id: ActiveValue::NotSet,
-        user_id: ActiveValue::Set(None),
+        user_id: ActiveValue::Set(Some(user_id)),
         amount_paise: ActiveValue::Set(30_000),
         currency: ActiveValue::Set(Some("INR".to_string())),
         status: ActiveValue::Set(core_db_entities::entity::sea_orm_active_enums::Status::Pending),
@@ -516,7 +547,9 @@ async fn integration_webhook_currency_mismatch_marked_needs_review_not_paid() {
                     "id": payment_id,
                     "order_id": razorpay_order_id,
                     "amount": 30_000,
-                    "currency": "USD"
+                    "currency": "USD",
+                    "status": "captured",
+                    "captured": true
                 }
             }
         }
@@ -531,7 +564,9 @@ async fn integration_webhook_currency_mismatch_marked_needs_review_not_paid() {
             payload_json: payload_wrong_currency.to_string(),
             signature_verified: true,
             provider_event_id: None,
-            raw_signature: None,
+            raw_signature: Some(local_providers::razorpay_webhook_signature(
+                &payload_wrong_currency.to_string(),
+            )),
         }),
     )
     .await;
@@ -563,11 +598,7 @@ async fn integration_webhook_currency_mismatch_marked_needs_review_not_paid() {
 #[tokio::test]
 #[ignore = "requires TEST_DATABASE_URL and schema with provider_event_id (run generate.ps1 after schema)"]
 async fn integration_webhook_duplicate_provider_event_id_processed_noop() {
-    if !provider_test_gate::should_run_provider_dependent_test(
-        "integration_webhook_duplicate_provider_event_id_processed_noop",
-    ) {
-        return;
-    }
+    local_providers::start();
 
     use core_db_entities::entity::webhook_events;
     use sea_orm::{ColumnTrait, EntityTrait, QueryFilter};
@@ -577,14 +608,8 @@ async fn integration_webhook_duplicate_provider_event_id_processed_noop() {
         .expect("connect to test DB");
     let txn = db.begin().await.expect("begin transaction");
 
-    let provider_event_id = format!(
-        "evt_replay_{}",
-        std::time::SystemTime::now().elapsed().unwrap().as_millis()
-    );
-    let webhook_id = format!(
-        "razorpay:pay_replay_{}",
-        std::time::SystemTime::now().elapsed().unwrap().as_millis()
-    );
+    let provider_event_id = format!("evt_replay_{}", uuid::Uuid::new_v4().simple());
+    let webhook_id = format!("razorpay:pay_replay_{}", uuid::Uuid::new_v4().simple());
     let payload = serde_json::json!({
         "event": "payment.authorized",
         "payload": { "payment": { "entity": { "id": "pay_replay_1" } } }
@@ -599,7 +624,9 @@ async fn integration_webhook_duplicate_provider_event_id_processed_noop() {
             payload_json: payload.to_string(),
             signature_verified: true,
             provider_event_id: Some(provider_event_id.clone()),
-            raw_signature: None,
+            raw_signature: Some(local_providers::razorpay_webhook_signature(
+                &payload.to_string(),
+            )),
         }),
     )
     .await;
@@ -614,14 +641,13 @@ async fn integration_webhook_duplicate_provider_event_id_processed_noop() {
         Request::new(IngestWebhookRequest {
             provider: "razorpay".to_string(),
             event_type: "payment.authorized".to_string(),
-            webhook_id: format!(
-                "razorpay:pay_replay_2_{}",
-                std::time::SystemTime::now().elapsed().unwrap().as_millis()
-            ),
+            webhook_id: format!("razorpay:pay_replay_2_{}", uuid::Uuid::new_v4().simple()),
             payload_json: payload.to_string(),
             signature_verified: true,
             provider_event_id: Some(provider_event_id.clone()),
-            raw_signature: None,
+            raw_signature: Some(local_providers::razorpay_webhook_signature(
+                &payload.to_string(),
+            )),
         }),
     )
     .await;
@@ -664,11 +690,7 @@ async fn integration_webhook_duplicate_provider_event_id_processed_noop() {
 #[tokio::test]
 #[ignore = "requires TEST_DATABASE_URL and migrated schema"]
 async fn integration_webhook_failed_same_webhook_id_can_replay_to_success() {
-    if !provider_test_gate::should_run_provider_dependent_test(
-        "integration_webhook_failed_same_webhook_id_can_replay_to_success",
-    ) {
-        return;
-    }
+    local_providers::start();
 
     use core_db_entities::entity::payment_intents;
     use sea_orm::{ActiveModelTrait, ActiveValue, EntityTrait};
@@ -678,18 +700,9 @@ async fn integration_webhook_failed_same_webhook_id_can_replay_to_success() {
         .expect("connect to test DB");
     let txn = db.begin().await.expect("begin transaction");
 
-    let razorpay_order_id = format!(
-        "order_replay_{}",
-        std::time::SystemTime::now().elapsed().unwrap().as_millis()
-    );
-    let payment_id = format!(
-        "pay_replay_{}",
-        std::time::SystemTime::now().elapsed().unwrap().as_millis()
-    );
-    let webhook_id = format!(
-        "razorpay:failed-replay:{}",
-        std::time::SystemTime::now().elapsed().unwrap().as_millis()
-    );
+    let razorpay_order_id = format!("order_replay_{}", uuid::Uuid::new_v4().simple());
+    let payment_id = format!("pay_replay_{}", uuid::Uuid::new_v4().simple());
+    let webhook_id = format!("razorpay:failed-replay:{}", uuid::Uuid::new_v4().simple());
     let payload = serde_json::json!({
         "event": "payment.captured",
         "payload": {
@@ -698,7 +711,9 @@ async fn integration_webhook_failed_same_webhook_id_can_replay_to_success() {
                     "id": payment_id,
                     "order_id": razorpay_order_id,
                     "amount": 9_900,
-                    "currency": "INR"
+                    "currency": "INR",
+                    "status": "captured",
+                    "captured": true
                 }
             }
         }
@@ -713,7 +728,9 @@ async fn integration_webhook_failed_same_webhook_id_can_replay_to_success() {
             payload_json: payload.to_string(),
             signature_verified: true,
             provider_event_id: None,
-            raw_signature: None,
+            raw_signature: Some(local_providers::razorpay_webhook_signature(
+                &payload.to_string(),
+            )),
         }),
     )
     .await
@@ -725,12 +742,13 @@ async fn integration_webhook_failed_same_webhook_id_can_replay_to_success() {
     .expect("first webhook response item");
     assert_eq!(first.status, "failed");
 
+    let (order_id, user_id) = seed_unpaid_order(&txn, 9_900).await;
     let intent = payment_intents::ActiveModel {
         intent_id: ActiveValue::NotSet,
         razorpay_order_id: ActiveValue::Set(razorpay_order_id.clone()),
-        order_id: ActiveValue::Set(None),
+        order_id: ActiveValue::Set(Some(order_id)),
         active_order_id: ActiveValue::NotSet,
-        user_id: ActiveValue::Set(None),
+        user_id: ActiveValue::Set(Some(user_id)),
         amount_paise: ActiveValue::Set(9_900),
         currency: ActiveValue::Set(Some("INR".to_string())),
         status: ActiveValue::Set(core_db_entities::entity::sea_orm_active_enums::Status::Pending),
@@ -752,7 +770,9 @@ async fn integration_webhook_failed_same_webhook_id_can_replay_to_success() {
             payload_json: payload.to_string(),
             signature_verified: true,
             provider_event_id: None,
-            raw_signature: None,
+            raw_signature: Some(local_providers::razorpay_webhook_signature(
+                &payload.to_string(),
+            )),
         }),
     )
     .await
@@ -786,11 +806,7 @@ async fn integration_webhook_failed_same_webhook_id_can_replay_to_success() {
 #[tokio::test]
 #[ignore = "requires TEST_DATABASE_URL and migrated schema"]
 async fn integration_webhook_fresh_in_progress_not_reclaimed() {
-    if !provider_test_gate::should_run_provider_dependent_test(
-        "integration_webhook_fresh_in_progress_not_reclaimed",
-    ) {
-        return;
-    }
+    local_providers::start();
 
     use core_db_entities::entity::sea_orm_active_enums::Status as WebhookStatus;
     use core_db_entities::entity::webhook_events;
@@ -801,10 +817,7 @@ async fn integration_webhook_fresh_in_progress_not_reclaimed() {
         .expect("connect to test DB");
     let txn = db.begin().await.expect("begin transaction");
 
-    let webhook_id = format!(
-        "razorpay:fresh:{}",
-        std::time::SystemTime::now().elapsed().unwrap().as_millis()
-    );
+    let webhook_id = format!("razorpay:fresh:{}", uuid::Uuid::new_v4().simple());
     let seeded = webhook_events::ActiveModel {
         event_id: ActiveValue::NotSet,
         provider: ActiveValue::Set("razorpay".to_string()),
@@ -828,7 +841,9 @@ async fn integration_webhook_fresh_in_progress_not_reclaimed() {
             payload_json: serde_json::json!({"event":"noop.event"}).to_string(),
             signature_verified: true,
             provider_event_id: None,
-            raw_signature: None,
+            raw_signature: Some(local_providers::razorpay_webhook_signature(
+                &serde_json::json!({"event":"noop.event"}).to_string(),
+            )),
         }),
     )
     .await
@@ -855,11 +870,7 @@ async fn integration_webhook_fresh_in_progress_not_reclaimed() {
 #[tokio::test]
 #[ignore = "requires TEST_DATABASE_URL and migrated schema"]
 async fn integration_webhook_stale_in_progress_reclaimed() {
-    if !provider_test_gate::should_run_provider_dependent_test(
-        "integration_webhook_stale_in_progress_reclaimed",
-    ) {
-        return;
-    }
+    local_providers::start();
 
     use core_db_entities::entity::sea_orm_active_enums::Status as WebhookStatus;
     use core_db_entities::entity::webhook_events;
@@ -870,10 +881,7 @@ async fn integration_webhook_stale_in_progress_reclaimed() {
         .expect("connect to test DB");
     let txn = db.begin().await.expect("begin transaction");
 
-    let webhook_id = format!(
-        "razorpay:stale:{}",
-        std::time::SystemTime::now().elapsed().unwrap().as_millis()
-    );
+    let webhook_id = format!("razorpay:stale:{}", uuid::Uuid::new_v4().simple());
     let seeded = webhook_events::ActiveModel {
         event_id: ActiveValue::NotSet,
         provider: ActiveValue::Set("razorpay".to_string()),
@@ -897,7 +905,9 @@ async fn integration_webhook_stale_in_progress_reclaimed() {
             payload_json: serde_json::json!({"event":"noop.event"}).to_string(),
             signature_verified: true,
             provider_event_id: None,
-            raw_signature: None,
+            raw_signature: Some(local_providers::razorpay_webhook_signature(
+                &serde_json::json!({"event":"noop.event"}).to_string(),
+            )),
         }),
     )
     .await
@@ -924,11 +934,7 @@ async fn integration_webhook_stale_in_progress_reclaimed() {
 #[tokio::test]
 #[ignore = "requires TEST_DATABASE_URL and schema with provider_event_id (run generate.ps1 after schema)"]
 async fn integration_webhook_duplicate_provider_event_id_failed_can_retry() {
-    if !provider_test_gate::should_run_provider_dependent_test(
-        "integration_webhook_duplicate_provider_event_id_failed_can_retry",
-    ) {
-        return;
-    }
+    local_providers::start();
 
     use core_db_entities::entity::payment_intents;
     use core_db_entities::entity::webhook_events;
@@ -939,18 +945,9 @@ async fn integration_webhook_duplicate_provider_event_id_failed_can_retry() {
         .expect("connect to test DB");
     let txn = db.begin().await.expect("begin transaction");
 
-    let razorpay_order_id = format!(
-        "order_peid_failed_{}",
-        std::time::SystemTime::now().elapsed().unwrap().as_millis()
-    );
-    let payment_id = format!(
-        "pay_peid_failed_{}",
-        std::time::SystemTime::now().elapsed().unwrap().as_millis()
-    );
-    let provider_event_id = format!(
-        "evt_peid_failed_{}",
-        std::time::SystemTime::now().elapsed().unwrap().as_millis()
-    );
+    let razorpay_order_id = format!("order_peid_failed_{}", uuid::Uuid::new_v4().simple());
+    let payment_id = format!("pay_peid_failed_{}", uuid::Uuid::new_v4().simple());
+    let provider_event_id = format!("evt_peid_failed_{}", uuid::Uuid::new_v4().simple());
     let payload = serde_json::json!({
         "event": "payment.captured",
         "payload": {
@@ -959,7 +956,9 @@ async fn integration_webhook_duplicate_provider_event_id_failed_can_retry() {
                     "id": payment_id,
                     "order_id": razorpay_order_id,
                     "amount": 18_250,
-                    "currency": "INR"
+                    "currency": "INR",
+                    "status": "captured",
+                    "captured": true
                 }
             }
         }
@@ -974,7 +973,9 @@ async fn integration_webhook_duplicate_provider_event_id_failed_can_retry() {
             payload_json: payload.to_string(),
             signature_verified: true,
             provider_event_id: Some(provider_event_id.clone()),
-            raw_signature: None,
+            raw_signature: Some(local_providers::razorpay_webhook_signature(
+                &payload.to_string(),
+            )),
         }),
     )
     .await
@@ -986,12 +987,13 @@ async fn integration_webhook_duplicate_provider_event_id_failed_can_retry() {
     .expect("first response item");
     assert_eq!(first.status, "failed");
 
+    let (order_id, user_id) = seed_unpaid_order(&txn, 18_250).await;
     let intent = payment_intents::ActiveModel {
         intent_id: ActiveValue::NotSet,
         razorpay_order_id: ActiveValue::Set(razorpay_order_id.clone()),
-        order_id: ActiveValue::Set(None),
+        order_id: ActiveValue::Set(Some(order_id)),
         active_order_id: ActiveValue::NotSet,
-        user_id: ActiveValue::Set(None),
+        user_id: ActiveValue::Set(Some(user_id)),
         amount_paise: ActiveValue::Set(18_250),
         currency: ActiveValue::Set(Some("INR".to_string())),
         status: ActiveValue::Set(core_db_entities::entity::sea_orm_active_enums::Status::Pending),
@@ -1013,7 +1015,9 @@ async fn integration_webhook_duplicate_provider_event_id_failed_can_retry() {
             payload_json: payload.to_string(),
             signature_verified: true,
             provider_event_id: Some(provider_event_id.clone()),
-            raw_signature: None,
+            raw_signature: Some(local_providers::razorpay_webhook_signature(
+                &payload.to_string(),
+            )),
         }),
     )
     .await
@@ -1054,11 +1058,7 @@ async fn integration_webhook_duplicate_provider_event_id_failed_can_retry() {
 #[tokio::test]
 #[ignore = "requires TEST_DATABASE_URL and migrated schema"]
 async fn integration_webhook_internal_replay_by_id_reprocesses_failed() {
-    if !provider_test_gate::should_run_provider_dependent_test(
-        "integration_webhook_internal_replay_by_id_reprocesses_failed",
-    ) {
-        return;
-    }
+    local_providers::start();
 
     use core_db_entities::entity::payment_intents;
     use sea_orm::{ActiveModelTrait, ActiveValue, EntityTrait};
@@ -1068,18 +1068,9 @@ async fn integration_webhook_internal_replay_by_id_reprocesses_failed() {
         .expect("connect to test DB");
     let txn = db.begin().await.expect("begin transaction");
 
-    let razorpay_order_id = format!(
-        "order_internal_replay_{}",
-        std::time::SystemTime::now().elapsed().unwrap().as_millis()
-    );
-    let payment_id = format!(
-        "pay_internal_replay_{}",
-        std::time::SystemTime::now().elapsed().unwrap().as_millis()
-    );
-    let webhook_id = format!(
-        "razorpay:internal-replay:{}",
-        std::time::SystemTime::now().elapsed().unwrap().as_millis()
-    );
+    let razorpay_order_id = format!("order_internal_replay_{}", uuid::Uuid::new_v4().simple());
+    let payment_id = format!("pay_internal_replay_{}", uuid::Uuid::new_v4().simple());
+    let webhook_id = format!("razorpay:internal-replay:{}", uuid::Uuid::new_v4().simple());
     let payload = serde_json::json!({
         "event": "payment.captured",
         "payload": {
@@ -1088,7 +1079,9 @@ async fn integration_webhook_internal_replay_by_id_reprocesses_failed() {
                     "id": payment_id,
                     "order_id": razorpay_order_id,
                     "amount": 21_000,
-                    "currency": "INR"
+                    "currency": "INR",
+                    "status": "captured",
+                    "captured": true
                 }
             }
         }
@@ -1103,7 +1096,9 @@ async fn integration_webhook_internal_replay_by_id_reprocesses_failed() {
             payload_json: payload.to_string(),
             signature_verified: true,
             provider_event_id: None,
-            raw_signature: None,
+            raw_signature: Some(local_providers::razorpay_webhook_signature(
+                &payload.to_string(),
+            )),
         }),
     )
     .await
@@ -1115,12 +1110,13 @@ async fn integration_webhook_internal_replay_by_id_reprocesses_failed() {
     .expect("first response item");
     assert_eq!(first.status, "failed");
 
+    let (order_id, user_id) = seed_unpaid_order(&txn, 21_000).await;
     let intent = payment_intents::ActiveModel {
         intent_id: ActiveValue::NotSet,
         razorpay_order_id: ActiveValue::Set(razorpay_order_id.clone()),
-        order_id: ActiveValue::Set(None),
+        order_id: ActiveValue::Set(Some(order_id)),
         active_order_id: ActiveValue::NotSet,
-        user_id: ActiveValue::Set(None),
+        user_id: ActiveValue::Set(Some(user_id)),
         amount_paise: ActiveValue::Set(21_000),
         currency: ActiveValue::Set(Some("INR".to_string())),
         status: ActiveValue::Set(core_db_entities::entity::sea_orm_active_enums::Status::Pending),

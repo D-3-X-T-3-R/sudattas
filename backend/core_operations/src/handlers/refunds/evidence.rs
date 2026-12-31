@@ -39,6 +39,65 @@ async fn review(txn: &DatabaseTransaction, order: i64, id: &str) -> Result<Outco
     Ok(Outcome::Review)
 }
 
+/// An admin pressed Mark settled and only then did Razorpay report the refund. It is the same
+/// money, so give the manual entry its real id instead of counting it twice.
+async fn adopt_manual_settlement(
+    txn: &DatabaseTransaction,
+    order_id: i64,
+    payment: &str,
+    id: &str,
+    amount: i64,
+) -> Result<(), Status> {
+    let settled = txn
+        .query_one(Statement::from_sql_and_values(
+            DbBackend::MySql,
+            r#"SELECT a.attempt_id
+               FROM RefundAttempts a
+               JOIN Refunds r ON r.gateway_refund_id = CONCAT('manual_', a.attempt_id)
+               WHERE a.order_id = ? AND a.razorpay_payment_id = ? AND r.amount_paise = ?
+                 AND a.amount_sent_to_gateway_paise = r.amount_paise
+                 AND a.status = 'resolved' AND a.gateway_refund_id IS NULL
+                 AND NOT EXISTS (SELECT 1 FROM Refunds known WHERE known.gateway_refund_id = ?)
+                 AND NOT EXISTS (
+                     SELECT 1 FROM RefundAttempts o
+                     WHERE o.order_id = a.order_id
+                       AND (o.gateway_refund_id = ?
+                         OR (o.gateway_refund_id IS NULL
+                           AND o.amount_sent_to_gateway_paise = a.amount_sent_to_gateway_paise
+                           AND o.status IN ('pending_external','submitting','submitted','needs_review'))))
+               ORDER BY a.attempt_id
+               LIMIT 1"#,
+            [
+                order_id.into(),
+                payment.into(),
+                amount.into(),
+                id.into(),
+                id.into(),
+            ],
+        ))
+        .await
+        .map_err(db_err)?;
+    let Some(settled) = settled else {
+        return Ok(());
+    };
+    let attempt_id: i64 = settled
+        .try_get("", "attempt_id")
+        .map_err(|e| Status::internal(e.to_string()))?;
+    for sql in [
+        "UPDATE Refunds SET gateway_refund_id=? WHERE gateway_refund_id=CONCAT('manual_', ?)",
+        "UPDATE RefundAttempts SET gateway_refund_id=? WHERE attempt_id=?",
+    ] {
+        txn.execute(Statement::from_sql_and_values(
+            DbBackend::MySql,
+            sql,
+            [id.into(), attempt_id.into()],
+        ))
+        .await
+        .map_err(db_err)?;
+    }
+    Ok(())
+}
+
 pub async fn apply(
     txn: &DatabaseTransaction,
     order_id: i64,
@@ -123,6 +182,7 @@ pub async fn apply(
     {
         return review(txn, order_id, id).await;
     }
+    adopt_manual_settlement(txn, order_id, payment, id, amount).await?;
     let existing = refunds::Entity::find()
         .filter(refunds::Column::GatewayRefundId.eq(id))
         .lock(LockType::Update)

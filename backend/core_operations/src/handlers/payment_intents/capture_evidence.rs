@@ -1,7 +1,9 @@
 //! The only prepaid paid-transition entry point. Call with authenticated provider
 //! evidence (raw-body verified webhook or authenticated read-only provider GET).
 use super::finalize_order_paid;
+use crate::cancellation_saga::run_order_settlement;
 use crate::handlers::db_errors::map_db_error_to_status as db_err;
+use crate::order_state_machine::{transition_order_status, OrderState};
 use core_db_entities::entity::sea_orm_active_enums::{PaymentStatus, Status as IntentStatus};
 use core_db_entities::entity::{orders, payment_intents};
 use sea_orm::{
@@ -11,6 +13,18 @@ use sea_orm::{
 };
 use tonic::Status;
 
+async fn mark_intent_paid(
+    txn: &DatabaseTransaction,
+    intent: payment_intents::Model,
+    payment: &str,
+) -> Result<(), Status> {
+    let mut active = intent.into_active_model();
+    active.razorpay_payment_id = ActiveValue::Set(Some(payment.into()));
+    active.status = ActiveValue::Set(IntentStatus::Processed);
+    active.update(txn).await.map_err(db_err)?;
+    Ok(())
+}
+
 pub async fn apply_captured_evidence(
     txn: &DatabaseTransaction,
     gateway: &str,
@@ -18,7 +32,7 @@ pub async fn apply_captured_evidence(
     amount: i64,
     currency: &str,
 ) -> Result<(), Status> {
-    if payment.is_empty() || gateway.is_empty() || amount <= 0 || currency != "INR" {
+    if payment.is_empty() || gateway.is_empty() || amount <= 0 || currency.is_empty() {
         return Err(Status::invalid_argument("Incomplete capture evidence"));
     }
     // Discovery only; every decision below uses current reads under locks.
@@ -49,6 +63,7 @@ pub async fn apply_captured_evidence(
         && intent.razorpay_order_id == gateway
         && intent.amount_paise as i64 == amount
         && order.grand_total_minor == amount
+        && currency == "INR"
         && intent.currency.as_deref() == Some(currency)
         && order.currency.as_deref() == Some(currency)
         && intent
@@ -67,6 +82,64 @@ pub async fn apply_captured_evidence(
             || matches!(status.as_str(), "refunded" | "cancelled"))
     {
         return Ok(());
+    }
+    // The payment is exactly what we asked for, but the order was cancelled or ran out before the
+    // money arrived. The stock is already released, so keep the payment id and give it all back.
+    let first_payment = association_ok
+        && order.payment_method.as_deref() != Some("cod")
+        && order.payment_status != Some(PaymentStatus::Captured);
+    if first_payment && status == "cancelled" {
+        mark_intent_paid(txn, intent, payment).await?;
+        txn.execute(Statement::from_sql_and_values(
+            DbBackend::MySql,
+            "UPDATE Orders SET payment_status='captured' WHERE OrderID=?",
+            [order_id.into()],
+        ))
+        .await
+        .map_err(db_err)?;
+        crate::handlers::order_events::create_order_event(
+            txn,
+            tonic::Request::new(proto::proto::core::CreateOrderEventRequest {
+                order_id,
+                event_type: "late_payment_refund".into(),
+                from_status: None,
+                to_status: None,
+                actor_type: "system".into(),
+                message: Some("Paid after the order was cancelled; refunding in full".into()),
+            }),
+        )
+        .await?;
+        return run_order_settlement(txn, order_id).await;
+    }
+    // Some items were cancelled while the customer paid for all of them. The others are still
+    // reserved: confirm those and return the money for the cancelled ones.
+    if first_payment
+        && status == "partially_cancelled"
+        && matches!(
+            intent.status,
+            IntentStatus::Pending | IntentStatus::ClientVerified
+        )
+    {
+        mark_intent_paid(txn, intent, payment).await?;
+        finalize_order_paid(
+            txn,
+            order_id,
+            "payment_captured",
+            "system",
+            "Verified provider capture",
+        )
+        .await?;
+        transition_order_status(
+            txn,
+            order_id,
+            OrderState::PartiallyCancelled,
+            "payment_captured",
+            "system",
+            Some("Some items were cancelled before the payment arrived"),
+            None,
+        )
+        .await?;
+        return run_order_settlement(txn, order_id).await;
     }
     let restored = txn.query_one(Statement::from_sql_and_values(DbBackend::MySql,
         "SELECT order_id FROM OrderInventoryRestores WHERE order_id=? LIMIT 1 FOR UPDATE",
@@ -108,10 +181,7 @@ pub async fn apply_captured_evidence(
     if order.payment_method.as_deref() == Some("cod") {
         return Err(Status::failed_precondition("Unexpected capture for COD"));
     }
-    let mut active = intent.into_active_model();
-    active.razorpay_payment_id = ActiveValue::Set(Some(payment.into()));
-    active.status = ActiveValue::Set(IntentStatus::Processed);
-    active.update(txn).await.map_err(db_err)?;
+    mark_intent_paid(txn, intent, payment).await?;
     // Captured legacy orders are adopted without a second ledger posting.
     finalize_order_paid(
         txn,

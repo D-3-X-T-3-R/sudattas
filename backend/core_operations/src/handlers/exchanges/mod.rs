@@ -535,13 +535,31 @@ pub async fn admin_mark_exchange_received(
 
     prep_txn.commit().await.map_err(map_db_error_to_status)?;
 
-    // Separate transaction: place_order_admin manages its own, and can't run nested inside one
-    // of ours. Line item is recorded at the real per-unit price (for accurate order/shipment
+    // The replacement order and its link to the exchange are saved together, with the exchange
+    // locked: a second click or a retry waits here, then finds the order that was already made.
+    let finish_txn = db
+        .begin()
+        .await
+        .map_err(|e| Status::internal(format!("failed to begin exchange-completion txn: {e}")))?;
+    let current = exchange_requests::Entity::find_by_id(row.exchange_id)
+        .lock(LockType::Update)
+        .one(&finish_txn)
+        .await
+        .map_err(map_db_error_to_status)?
+        .ok_or_else(|| Status::not_found("Exchange request not found"))?;
+    if current.replacement_order_id.is_some() {
+        finish_txn.commit().await.map_err(map_db_error_to_status)?;
+        return Ok(Response::new(ExchangeRequestsResponse {
+            items: vec![exchange_response(&current)],
+        }));
+    }
+
+    // Line item is recorded at the real per-unit price (for accurate order/shipment
     // records) but the order total is $0 — this replacement was already paid for as part of the
     // original order, so it must never look like a second real sale in revenue reporting.
-    let replacement = place_order_admin::place_order_admin(
-        db,
-        Request::new(PlaceOrderAdminRequest {
+    let replacement = place_order_admin::place_order_admin_in(
+        &finish_txn,
+        PlaceOrderAdminRequest {
             user_id: row.user_id,
             shipping_address_id: order.shipping_address_id,
             payment_method: "cod".to_string(),
@@ -554,7 +572,7 @@ pub async fn admin_mark_exchange_received(
             applied_coupon_id: None,
             applied_coupon_code: None,
             applied_discount_paise: None,
-        }),
+        },
     )
     .await?
     .into_inner()
@@ -563,10 +581,6 @@ pub async fn admin_mark_exchange_received(
     .next()
     .ok_or_else(|| Status::internal("place_order_admin returned no order"))?;
 
-    let finish_txn = db
-        .begin()
-        .await
-        .map_err(|e| Status::internal(format!("failed to begin exchange-completion txn: {e}")))?;
     finish_txn
         .execute(Statement::from_sql_and_values(
             DbBackend::MySql,

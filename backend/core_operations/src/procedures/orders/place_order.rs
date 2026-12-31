@@ -1,6 +1,8 @@
 use crate::handlers::coupons::{
-    eligibility::{check_coupon_scope, coupon_rejection_for_customer, CartProduct},
-    validate_coupon::check_coupon,
+    eligibility::{
+        check_coupon_scope, coupon_rejection_for_customer, total_limit_reached, CartProduct,
+    },
+    validate_coupon::{check_coupon, LIMIT_REACHED},
 };
 use crate::handlers::db_errors::is_deadlock_status;
 
@@ -16,7 +18,8 @@ use crate::handlers::{
 use crate::order_state_machine;
 
 use core_db_entities::entity::{
-    cart, orders, product_variants, sea_orm_active_enums::PaymentStatus, shipping_addresses,
+    cart, coupons, orders, product_variants, sea_orm_active_enums::PaymentStatus,
+    shipping_addresses,
 };
 use proto::proto::core::{
     CreateOrderDetailRequest, CreateOrderDetailsRequest, CreateOrderEventRequest,
@@ -571,12 +574,13 @@ async fn place_order_write(
     prepaid_razorpay_order_id: Option<String>,
 ) -> Result<Response<OrdersResponse>, Status> {
     // The coupon was checked before the courier and payment calls. Check it again under a lock, so
-    // two checkouts at once cannot both be this account's first order or last allowed use.
+    // two checkouts at once cannot both be this account's first order, or both take the last use.
     if let Some((coupon_id, code, _)) = &prep.coupon_snapshot {
-        // Take the coupon's lock first; saving the order needs a shared one anyway.
+        // Take the coupon's lock first, before any plain read: checkouts with the same coupon then
+        // take turns, and each sees the orders saved by the one before it.
         txn.query_one(Statement::from_sql_and_values(
             DbBackend::MySql,
-            "SELECT coupon_id FROM Coupons WHERE coupon_id = ? FOR SHARE",
+            "SELECT coupon_id FROM Coupons WHERE coupon_id = ? FOR UPDATE",
             [(*coupon_id).into()],
         ))
         .await
@@ -586,6 +590,14 @@ async fn place_order_write(
         {
             log::warn!("Coupon '{}' no longer usable at checkout: {}", code, reason);
             return Err(Status::failed_precondition(reason));
+        }
+        let coupon = coupons::Entity::find_by_id(*coupon_id)
+            .one(txn)
+            .await
+            .map_err(|e| Status::internal(e.to_string()))?
+            .ok_or_else(|| Status::not_found("Coupon not found"))?;
+        if total_limit_reached(txn, &coupon).await? {
+            return Err(Status::failed_precondition(LIMIT_REACHED));
         }
     }
 

@@ -639,14 +639,17 @@ export async function searchInventoryByVariantId(
   return data?.searchInventoryItem ?? [];
 }
 
-/** Update inventory row quantity/reorder level. */
+/** Update inventory row quantity/reorder level. Pass the stock the admin was looking at as
+ * expectedQuantityAvailable: the server refuses the new quantity if pieces sold since. */
 export async function updateInventoryItem(params: {
   inventoryId: string;
   quantityAvailable?: string;
+  expectedQuantityAvailable?: string;
   reorderLevel?: string;
 }): Promise<void> {
   const input: Record<string, string> = { inventoryId: params.inventoryId };
   if (params.quantityAvailable != null) input.quantityAvailable = params.quantityAvailable;
+  if (params.expectedQuantityAvailable != null) input.expectedQuantityAvailable = params.expectedQuantityAvailable;
   if (params.reorderLevel != null) input.reorderLevel = params.reorderLevel;
   await gqlAdmin<{ updateInventoryItem?: unknown[] }>(
     `mutation UpdateInventoryItem($input: InventoryItemMutation!) {

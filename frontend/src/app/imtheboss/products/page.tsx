@@ -745,11 +745,18 @@ export default function AdminProductsPage() {
 
           const inventoryRows = await searchInventoryByVariantId(variantId);
           if (inventoryRows.length > 0) {
-            await updateInventoryItem({
-              inventoryId: inventoryRows[0].inventoryId,
-              quantityAvailable,
-              reorderLevel,
-            });
+            // Pieces may have sold since the form was opened, so an untouched number is not sent,
+            // and a new one goes with the number the admin saw.
+            const stockChanged =
+              v.loadedQuantity === undefined || Number(quantityAvailable) !== Number(v.loadedQuantity);
+            if (stockChanged || reorderLevel !== undefined) {
+              await updateInventoryItem({
+                inventoryId: inventoryRows[0].inventoryId,
+                quantityAvailable: stockChanged ? quantityAvailable : undefined,
+                expectedQuantityAvailable: stockChanged ? v.loadedQuantity : undefined,
+                reorderLevel,
+              });
+            }
           } else {
             await createInventoryItem({
               variantId,
@@ -759,7 +766,8 @@ export default function AdminProductsPage() {
           }
         } catch (err) {
           console.error("Failed to sync variant/inventory:", err);
-          failures.push(`saving stock for ${rowLabel}`);
+          const reason = err instanceof Error && err.message ? ` (${err.message})` : "";
+          failures.push(`saving stock for ${rowLabel}${reason}`);
         }
       }
       // Delete variants removed from the edit form
@@ -1307,6 +1315,7 @@ export default function AdminProductsPage() {
         colorId: v.colorId ?? "",
         additionalPricePaise: paiseToRupeesInput(v.additionalPricePaise ?? "0"),
         quantityAvailable: String(v.quantity ?? 0),
+        loadedQuantity: String(v.quantity ?? 0),
         reorderLevel: undefined,
       }))
     );

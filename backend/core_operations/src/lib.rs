@@ -1156,7 +1156,7 @@ impl GrpcServices for MyGRPCServices {
     }
 
     // Unlike the other exchange endpoints, this one manages multiple transactions itself
-    // (restore stock, then place_order_admin's own transaction, then mark completed) — see the
+    // (restore stock, then create and link the replacement order) — see the
     // doc comment on handlers::exchanges::admin_mark_exchange_received.
     async fn admin_mark_exchange_received(
         &self,

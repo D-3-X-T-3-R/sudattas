@@ -955,6 +955,8 @@ message UpdateInventoryItemRequest {
     optional int64 variant_id = 2;
     optional int64 quantity_available = 3;
     optional int64 reorder_level = 4;
+    // The stock the editor saw when it opened. Stops an old number from undoing a sale.
+    optional int64 expected_quantity_available = 5;
 }
 
 message DeleteInventoryItemRequest {

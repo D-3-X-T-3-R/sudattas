@@ -8,7 +8,7 @@
 //! - `cargo test --test integration_order_state -- --ignored`
 
 mod integration_common;
-mod provider_test_gate;
+mod local_providers;
 
 use chrono::Utc;
 use integration_common::test_db_url;
@@ -341,11 +341,7 @@ async fn cleanup_order_state_fixtures(
 #[tokio::test]
 #[ignore = "requires TEST_DATABASE_URL and migrated schema"]
 async fn integration_order_update_pending_to_confirmed_and_order_event() {
-    if !provider_test_gate::should_run_provider_dependent_test(
-        "integration_order_update_pending_to_confirmed_and_order_event",
-    ) {
-        return;
-    }
+    local_providers::start();
 
     let db = Database::connect(&test_db_url())
         .await
@@ -410,11 +406,7 @@ async fn integration_order_update_pending_to_confirmed_and_order_event() {
 #[tokio::test]
 #[ignore = "requires TEST_DATABASE_URL and migrated schema"]
 async fn integration_order_cancel_restores_inventory() {
-    if !provider_test_gate::should_run_provider_dependent_test(
-        "integration_order_cancel_restores_inventory",
-    ) {
-        return;
-    }
+    local_providers::start();
 
     let db = Database::connect(&test_db_url())
         .await
@@ -471,11 +463,7 @@ async fn integration_order_cancel_restores_inventory() {
 #[tokio::test]
 #[ignore = "requires TEST_DATABASE_URL and migrated schema"]
 async fn integration_order_illegal_transition_returns_invalid_argument() {
-    if !provider_test_gate::should_run_provider_dependent_test(
-        "integration_order_illegal_transition_returns_invalid_argument",
-    ) {
-        return;
-    }
+    local_providers::start();
 
     let db = Database::connect(&test_db_url())
         .await
@@ -527,11 +515,7 @@ async fn integration_order_illegal_transition_returns_invalid_argument() {
 #[tokio::test]
 #[ignore = "requires TEST_DATABASE_URL and migrated schema"]
 async fn integration_admin_mark_shipped_creates_shipment() {
-    if !provider_test_gate::should_run_provider_dependent_test(
-        "integration_admin_mark_shipped_creates_shipment",
-    ) {
-        return;
-    }
+    local_providers::start();
 
     let db = Database::connect(&test_db_url())
         .await
@@ -629,11 +613,7 @@ async fn integration_admin_mark_shipped_creates_shipment() {
 #[tokio::test]
 #[ignore = "requires TEST_DATABASE_URL and migrated schema"]
 async fn integration_admin_mark_shipped_twice_updates_shipment() {
-    if !provider_test_gate::should_run_provider_dependent_test(
-        "integration_admin_mark_shipped_twice_updates_shipment",
-    ) {
-        return;
-    }
+    local_providers::start();
 
     let db = Database::connect(&test_db_url())
         .await
@@ -735,11 +715,7 @@ async fn integration_admin_mark_shipped_twice_updates_shipment() {
 #[tokio::test]
 #[ignore = "requires TEST_DATABASE_URL and migrated schema"]
 async fn integration_admin_mark_delivered_transitions_to_delivered() {
-    if !provider_test_gate::should_run_provider_dependent_test(
-        "integration_admin_mark_delivered_transitions_to_delivered",
-    ) {
-        return;
-    }
+    local_providers::start();
 
     let db = Database::connect(&test_db_url())
         .await
@@ -831,11 +807,7 @@ async fn integration_admin_mark_delivered_transitions_to_delivered() {
 #[tokio::test]
 #[ignore = "requires TEST_DATABASE_URL and migrated schema"]
 async fn integration_order_full_lifecycle_pending_to_delivered() {
-    if !provider_test_gate::should_run_provider_dependent_test(
-        "integration_order_full_lifecycle_pending_to_delivered",
-    ) {
-        return;
-    }
+    local_providers::start();
 
     let db = Database::connect(&test_db_url())
         .await

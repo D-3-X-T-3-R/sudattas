@@ -110,7 +110,7 @@ const schemas: Record<string, z.ZodType> = {
   NewProductVariant: z.object({ productId: id, sizeId: id.optional(), colorId: id.optional(), additionalPricePaise: money().optional() }),
   ProductVariantMutation: z.object({ variantId: id, productId: id.optional(), sizeId: id.optional(), colorId: z.string().max(128).optional(), additionalPricePaise: money().optional() }),
   NewInventoryItem: z.object({ variantId: id, quantityAvailable: integer("Stock quantity", 0), reorderLevel: integer("Reorder level", 0).optional() }),
-  InventoryItemMutation: z.object({ inventoryId: id, quantityAvailable: integer("Stock quantity", 0).optional(), reorderLevel: integer("Reorder level", 0).optional() }),
+  InventoryItemMutation: z.object({ inventoryId: id, quantityAvailable: integer("Stock quantity", 0).optional(), expectedQuantityAvailable: integer("Loaded stock quantity", 0).optional(), reorderLevel: integer("Reorder level", 0).optional() }),
   NewInventoryLog: z.object({ variantId: id, changeQuantity: integer("Stock change", -2_147_483_647).refine(value => Number(value) !== 0, "Stock change cannot be zero"), reason: text("Reason", 500) }),
 };
 
