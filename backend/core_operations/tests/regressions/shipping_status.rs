@@ -73,6 +73,13 @@ async fn close_refunds(db: &DatabaseConnection) {
     .await;
 }
 
+/// The gRPC service, which retries a webhook that lost a database deadlock. `ingest` does not.
+async fn webhook_service() -> Arc<core_operations::MyGRPCServices> {
+    let mut service = core_operations::MyGRPCServices::default();
+    service.init(Arc::new(isolated_db().await)).await.unwrap();
+    Arc::new(service)
+}
+
 async fn deliver_webhook(db: &DatabaseConnection, payload: Value, token: &str) -> String {
     let request = IngestWebhookRequest {
         provider: "shiprocket".into(),
@@ -599,25 +606,41 @@ async fn h18_a_wrong_token_or_a_repeated_event_has_no_effect() {
 #[tokio::test]
 #[ignore = "isolated MySQL"]
 async fn h18_copies_arriving_together_act_once() {
+    use proto::proto::core::grpc_services_server::GrpcServices;
     let _lock = ENV_LOCK.lock().await;
     let db = isolated_db().await;
     let _provider = Provider::start().await;
+    let service = webhook_service().await;
+    let send = |payload: Value| {
+        let request = IngestWebhookRequest {
+            provider: "shiprocket".into(),
+            event_type: "shiprocket.update".into(),
+            webhook_id: uuid::Uuid::new_v4().to_string(),
+            payload_json: payload.to_string(),
+            signature_verified: true,
+            provider_event_id: None,
+            raw_signature: Some(WEBHOOK_SECRET.into()),
+        };
+        let service = service.clone();
+        async move {
+            let saved = service.ingest_webhook(Request::new(request)).await;
+            assert_event_processed(saved.unwrap().into_inner());
+        }
+    };
     let p = booked_parcel(&db).await;
     let left = stock(&db, &p).await;
-    let send = || {
-        let payload = json!({"awb": p.awb, "shipment_status_id": 10});
-        async { deliver_webhook(&db, payload, WEBHOOK_SECRET).await }
-    };
-    tokio::join!(send(), send(), send());
+    let returned = json!({"awb": p.awb, "shipment_status_id": 10});
+    tokio::join!(
+        send(returned.clone()),
+        send(returned.clone()),
+        send(returned)
+    );
     assert_eq!(refunds_queued(&db, &p).await, 1);
     assert_eq!(stock(&db, &p).await, left + 1);
 
     let p = booked_parcel(&db).await;
-    let send = || {
-        let payload = json!({"awb": p.awb, "shipment_status_id": 12});
-        async { deliver_webhook(&db, payload, WEBHOOK_SECRET).await }
-    };
-    tokio::join!(send(), send(), send());
+    let lost = json!({"awb": p.awb, "shipment_status_id": 12});
+    tokio::join!(send(lost.clone()), send(lost.clone()), send(lost));
     assert_eq!(alerts(&db, &p).await, (1, 1));
     close_refunds(&db).await;
 }
@@ -668,9 +691,7 @@ async fn h18_updates_arriving_together_are_all_kept() {
     let _lock = ENV_LOCK.lock().await;
     let db = isolated_db().await;
     let _provider = Provider::start().await;
-    let mut service = core_operations::MyGRPCServices::default();
-    service.init(Arc::new(isolated_db().await)).await.unwrap();
-    let service = Arc::new(service);
+    let service = webhook_service().await;
     for round in 0..8 {
         let p = booked_parcel(&db).await;
         let left = stock(&db, &p).await;

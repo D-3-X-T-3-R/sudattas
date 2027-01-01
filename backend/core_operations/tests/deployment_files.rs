@@ -686,6 +686,7 @@ fn settings_given_to_cargo(shell: Shell, script: &str, dot_env: &str) -> (bool, 
         "NTFY_URL",
         "SHIPROCKET_API_BASE",
         "RAZORPAY_API_BASE",
+        "CARGO_BUILD_JOBS",
         "REDIS_URL",
         "TEST_REDIS_URL",
         "RUN_LIVE_LOGISTICS_TESTS",
@@ -866,6 +867,32 @@ fn local_end_to_end_tests_run_without_the_background_jobs() {
                 "{shell:?} leaves {switch} unset: {seen}"
             );
         }
+    }
+}
+
+/// The compiler ran out of memory building every test program at once.
+#[test]
+fn local_end_to_end_tests_build_only_what_they_run() {
+    for shell in shells() {
+        let dot_env = format!(
+            "{LIVE_ENV}{LIVE_SECRET}TEST_DATABASE_URL=mysql://a:b@127.0.0.1:3306/SUDATTAS_CLONED\n"
+        );
+        let (_, seen) = settings_given_to_cargo(shell, "run_e2e_local", &dot_env);
+        let seen = seen.expect("should run cargo");
+        let args = seen.lines().last().unwrap();
+        for test in [
+            "e2e_tests",
+            "e2e_all_graphql_operations",
+            "e2e_business_flows",
+        ] {
+            assert!(
+                args.contains(&format!("--test {test}")),
+                "{shell:?}: {args}"
+            );
+        }
+        assert!(args.contains("--bins"), "{shell:?}: {args}");
+        assert!(!args.contains("--tests"), "{shell:?}: {args}");
+        assert!(seen.contains("\nCARGO_BUILD_JOBS=4\n"), "{shell:?}: {seen}");
     }
 }
 

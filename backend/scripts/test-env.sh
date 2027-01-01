@@ -36,6 +36,8 @@ export EMAIL_PROVIDER=log
 export NTFY_URL="http://127.0.0.1:9"
 export SHIPROCKET_API_BASE="http://127.0.0.1:9"
 export RAZORPAY_API_BASE="http://127.0.0.1:9"
+# One compiler per processor core can run out of memory.
+export CARGO_BUILD_JOBS="${CARGO_BUILD_JOBS:-4}"
 # Without these the tests would find the shop's own database and server. A script that starts a
 # test server sets its own.
 export DATABASE_URL="mysql://unused:unused@127.0.0.1:9/UNUSED"

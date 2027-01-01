@@ -39,7 +39,8 @@ if command -v redis-cli >/dev/null 2>&1; then
 fi
 
 echo "Building core_operations, graphql, and E2E test binaries..."
-cargo build -p core_operations -p graphql --all-features --tests
+cargo build -p core_operations -p graphql --all-features --bins \
+  --test e2e_tests --test e2e_all_graphql_operations --test e2e_business_flows
 
 echo "Starting core_operations (gRPC) on 15051..."
 ./target/debug/core_operations >/tmp/sudattas_core_operations.log 2>&1 &

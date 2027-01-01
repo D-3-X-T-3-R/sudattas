@@ -41,7 +41,7 @@ if ($redisCli) {
 
 # Build binaries and test executables (before starting servers, so exe is not locked)
 Write-Host "Building core_operations, graphql, and E2E test binaries..."
-cargo build -p core_operations -p graphql --all-features --tests
+cargo build -p core_operations -p graphql --all-features --bins --test e2e_tests --test e2e_all_graphql_operations --test e2e_business_flows
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
 # Start gRPC server in background

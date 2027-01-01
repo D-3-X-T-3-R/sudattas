@@ -25,6 +25,8 @@ $env:EMAIL_PROVIDER = "log"
 $env:NTFY_URL = "http://127.0.0.1:9"
 $env:SHIPROCKET_API_BASE = "http://127.0.0.1:9"
 $env:RAZORPAY_API_BASE = "http://127.0.0.1:9"
+# One compiler per processor core can run out of memory.
+if (-not $env:CARGO_BUILD_JOBS) { $env:CARGO_BUILD_JOBS = "4" }
 # Without these the tests would find the shop's own database and server. A script that starts a
 # test server sets its own.
 $env:DATABASE_URL = "mysql://unused:unused@127.0.0.1:9/UNUSED"
