@@ -13,7 +13,7 @@ use std::time::{Duration, Instant};
 use thiserror::Error;
 use tracing::warn;
 
-use super::shiprocket_status::shiprocket_status_label_for_id;
+use super::shiprocket_status::{parse_shiprocket_status_id, shiprocket_status_label_for_id};
 
 const DEFAULT_API_BASE: &str = "https://apiv2.shiprocket.in/v1/external";
 const TOKEN_TTL: Duration = Duration::from_secs(200 * 3600);
@@ -715,7 +715,7 @@ where
 
     let (mut sr_id, mut sr_label) = extract_assign_shipment_status(&assign_json);
     if sr_id.is_none() {
-        sr_id = Some(3);
+        sr_id = Some(1);
     }
     if sr_label.is_none() {
         if let Some(id) = sr_id {
@@ -997,7 +997,7 @@ where
 
     let (mut sr_id, mut sr_label) = extract_assign_shipment_status(&assign_json);
     if sr_id.is_none() {
-        sr_id = Some(3);
+        sr_id = Some(1);
     }
     if sr_label.is_none() {
         if let Some(id) = sr_id {
@@ -1086,65 +1086,40 @@ pub async fn cancel_shiprocket_order(shiprocket_order_id: &str) -> Result<(), Sh
 pub struct ShiprocketTrackingSnapshot {
     pub status_id: Option<i32>,
     pub status_label: Option<String>,
-    /// Raw `shipment_track` array when the API returns it (stored as JSON timeline).
+    /// The scan history when the API returns it (stored as JSON timeline).
     pub scan_events: Option<Value>,
 }
 
 fn parse_track_api_response(v: &Value) -> ShiprocketTrackingSnapshot {
-    let td = v
+    let nothing = ShiprocketTrackingSnapshot {
+        status_id: None,
+        status_label: None,
+        scan_events: None,
+    };
+    let Some(data) = v
         .get("tracking_data")
         .or_else(|| v.pointer("/data/tracking_data"))
-        .or_else(|| v.get("data"));
-    let mut status_id = td
-        .and_then(|t| t.get("shipment_status_id"))
-        .and_then(|x| x.as_i64())
-        .map(|x| x as i32)
-        .or_else(|| {
-            v.get("shipment_status_id")
-                .and_then(|x| x.as_i64())
-                .map(|x| x as i32)
-        });
-    let mut status_label = td
-        .and_then(|t| t.get("shipment_status"))
-        .and_then(|x| x.as_str())
-        .map(std::string::ToString::to_string)
-        .or_else(|| {
-            v.get("shipment_status")
-                .and_then(|x| x.as_str())
-                .map(std::string::ToString::to_string)
-        });
-    let scan_events = td
-        .and_then(|t| t.get("shipment_track"))
-        .filter(|x| x.is_array())
-        .cloned();
-    // Some responses nest status only on the last scan row.
-    if status_id.is_none() {
-        if let Some(arr) = scan_events.as_ref().and_then(|x| x.as_array()) {
-            for row in arr.iter().rev() {
-                if let Some(id) = row
-                    .get("shipment_status_id")
-                    .and_then(|x| x.as_i64())
-                    .map(|x| x as i32)
-                {
-                    status_id = Some(id);
-                }
-                if status_label.is_none() {
-                    status_label = row
-                        .get("shipment_status")
-                        .or_else(|| row.get("activity"))
-                        .and_then(|x| x.as_str())
-                        .map(std::string::ToString::to_string);
-                }
-                if status_id.is_some() {
-                    break;
-                }
-            }
-        }
+    else {
+        return nothing;
+    };
+    // 0 means the lookup found nothing, even though the request itself succeeded.
+    if parse_shiprocket_status_id(data.get("track_status")) == Some(0) {
+        return nothing;
     }
+    let rows = |key: &str| {
+        data.get(key)
+            .filter(|x| x.as_array().is_some_and(|rows| !rows.is_empty()))
+    };
     ShiprocketTrackingSnapshot {
-        status_id,
-        status_label,
-        scan_events,
+        // Despite its name, `shipment_status` is the number.
+        status_id: parse_shiprocket_status_id(data.get("shipment_status")),
+        status_label: rows("shipment_track")
+            .and_then(|track| track[0].get("current_status"))
+            .and_then(|x| x.as_str())
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .map(String::from),
+        scan_events: rows("shipment_track_activities").cloned(),
     }
 }
 
@@ -1192,5 +1167,50 @@ fn split_name(full: &str) -> (String, String) {
         (parts[0].to_string(), String::new())
     } else {
         (parts[0].to_string(), parts[1..].join(" "))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::parse_track_api_response;
+    use serde_json::json;
+
+    #[test]
+    fn tracking_reads_the_documented_status_field() {
+        for status in [json!(18), json!("18")] {
+            let snap = parse_track_api_response(&json!({"tracking_data": {
+                "track_status": 1, "shipment_status": status,
+                "shipment_track": [{"current_status": "In Transit"}],
+                "shipment_track_activities": [
+                    {"date": "2027-01-01 10:00:00", "activity": "Hub", "sr-status": "18"}]
+            }}));
+            assert_eq!(snap.status_id, Some(18));
+            assert_eq!(snap.status_label.as_deref(), Some("In Transit"));
+            assert_eq!(snap.scan_events.unwrap()[0]["activity"], "Hub");
+        }
+    }
+
+    #[test]
+    fn a_failed_lookup_has_no_status() {
+        for data in [
+            json!({"track_status": 0, "shipment_status": 7, "error": "no activities"}),
+            json!({"track_status": 1, "shipment_status": ""}),
+            json!({"track_status": 1, "shipment_status": "NA"}),
+            json!({}),
+        ] {
+            let snap = parse_track_api_response(&json!({ "tracking_data": data }));
+            assert_eq!(snap.status_id, None, "{data}");
+        }
+        assert_eq!(parse_track_api_response(&json!([])).status_id, None);
+    }
+
+    /// The number in the scan history is for that scan, and order numbers are another list.
+    #[test]
+    fn tracking_does_not_guess_from_other_fields() {
+        let snap = parse_track_api_response(&json!({"tracking_data": {
+            "track_status": 1, "current_status_id": 7,
+            "shipment_track_activities": [{"sr-status": "7", "activity": "Delivered"}]
+        }}));
+        assert_eq!(snap.status_id, None);
     }
 }

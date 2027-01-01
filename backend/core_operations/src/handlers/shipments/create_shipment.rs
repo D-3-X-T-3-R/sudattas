@@ -12,8 +12,11 @@ use sea_orm::{
 use tonic::{Request, Response, Status as TonicStatus};
 
 fn derive_line_status(req: &CreateShipmentRequest) -> ShipmentStatus {
-    if let Some(id) = req.shiprocket_status_id {
-        return map_shiprocket_id_to_shipment_status(id);
+    if let Some(known) = req
+        .shiprocket_status_id
+        .and_then(map_shiprocket_id_to_shipment_status)
+    {
+        return known;
     }
     if req.awb_code.is_some() || req.shiprocket_order_id.is_some() {
         return ShipmentStatus::AwbAssigned;

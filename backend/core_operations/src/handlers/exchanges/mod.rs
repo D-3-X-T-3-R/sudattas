@@ -12,7 +12,9 @@ use crate::handlers::order_events::create_order_event;
 use crate::handlers::outbox::enqueue_admin_alert;
 use crate::handlers::returns::load_delivered_at;
 use crate::integrations::shiprocket::{self, ShiprocketError};
-use crate::integrations::shiprocket_status::shiprocket_status_label_for_id;
+use crate::integrations::shiprocket_status::{
+    courier_status, shiprocket_status_label_for_id, CourierEffect,
+};
 use crate::notifications::admin_alert::AdminAlert;
 use crate::order_policy;
 use crate::procedures::orders::place_order_admin;
@@ -708,8 +710,8 @@ pub async fn schedule_exchange_pickup(
 }
 
 /// Refreshes the reverse-pickup shipment's tracking from Shiprocket. Once the courier reports it
-/// delivered to the warehouse (status id 7/23, same "delivered" signal `apply_shiprocket_scan_to_shipment`
-/// uses for forward shipments), automatically proceeds exactly as if admin had clicked
+/// delivered to the warehouse (the same "delivered" statuses as for forward shipments;
+/// a partial delivery is left to the admin), automatically proceeds exactly as if admin had clicked
 /// "Mark received" — restoring stock and creating the replacement order — per the decision that
 /// courier confirmation is trusted without a separate manual click.
 pub async fn sync_exchange_pickup(
@@ -751,7 +753,9 @@ pub async fn sync_exchange_pickup(
         .clone()
         .or_else(|| snapshot.status_id.map(shiprocket_status_label_for_id));
     let mut active = row.clone().into_active_model();
-    active.pickup_status = ActiveValue::Set(label);
+    if label.is_some() {
+        active.pickup_status = ActiveValue::Set(label);
+    }
     if let Some(events) = snapshot.scan_events.clone() {
         if events.is_array() {
             active.pickup_tracking_events = ActiveValue::Set(Some(events));
@@ -760,7 +764,10 @@ pub async fn sync_exchange_pickup(
     active.update(&txn).await.map_err(map_db_error_to_status)?;
     txn.commit().await.map_err(map_db_error_to_status)?;
 
-    let delivered_to_warehouse = matches!(snapshot.status_id, Some(7) | Some(23));
+    let delivered_to_warehouse = snapshot
+        .status_id
+        .and_then(courier_status)
+        .is_some_and(|status| status.effect == CourierEffect::Delivered);
     if delivered_to_warehouse && status_allows_mark_received(&current_status) {
         return admin_mark_exchange_received(
             db,

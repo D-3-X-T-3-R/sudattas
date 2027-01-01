@@ -693,37 +693,7 @@ async fn main() {
 
     let options_routes = warp::options().map(warp::reply);
 
-    let shiprocket_webhook_route_inner = warp::post()
-        .and(warp::path("blastoff"))
-        .and(warp::path("parcelupdate"))
-        .and(warp::path::end())
-        .and(warp::body::content_length_limit(MAX_BODY_BYTES))
-        .and(warp::header::optional::<String>("x-razorpay-signature"))
-        .and(warp::header::optional::<String>("x-razorpay-event-id"))
-        .and(warp::header::optional::<String>("x-shiprocket-token"))
-        .and(warp::header::optional::<String>("x-api-key"))
-        .and(warp::body::bytes())
-        .and_then(
-            |sig: Option<String>,
-             event_id: Option<String>,
-             shiprocket_token: Option<String>,
-             shiprocket_api_key: Option<String>,
-             body: warp::hyper::body::Bytes| async move {
-                let resolved_shiprocket_token = shiprocket_token.or(shiprocket_api_key);
-                webhooks::handle_webhook(
-                    "shiprocket".to_string(),
-                    sig,
-                    event_id,
-                    resolved_shiprocket_token,
-                    body,
-                )
-                .await
-                .map_err(|e| {
-                    warn!("Webhook handler error: {:?}", e);
-                    warp::reject::reject()
-                })
-            },
-        );
+    let shiprocket_webhook_route_inner = webhooks::shiprocket_webhook_route(MAX_BODY_BYTES);
     let razorpay_webhook_route_inner = warp::post()
         .and(warp::path("wheresthemoney"))
         .and(warp::path("razorpay"))

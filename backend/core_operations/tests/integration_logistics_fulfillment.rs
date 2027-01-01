@@ -51,6 +51,11 @@ struct MockState {
     /// Last Shiprocket create-adhoc `order_id` (channel ref) payloads received.
     last_channel_order_ids: Vec<String>,
     create_order_calls: usize,
+    /// Shiprocket's own number for each channel order id.
+    shiprocket_orders: HashMap<String, i64>,
+    /// How many requests for a tracking number to refuse, and the shipments asked for.
+    awb_refusals: usize,
+    awb_requests: Vec<i64>,
     razorpay_order_calls: usize,
     pickup_calls: usize,
     cancel_calls: usize,
@@ -216,7 +221,12 @@ async fn spawn_mock_server(port: u16, state: Arc<Mutex<MockState>>) -> tokio::ta
                 .map(|v| v.len())
                 .unwrap_or(0);
             guard.create_order_item_counts.push(item_count);
-            let unique = unique_tag(0);
+            // The same channel order id always returns the same Shiprocket order.
+            let reference = body["order_id"].as_str().unwrap_or_default().to_string();
+            let unique = *guard
+                .shiprocket_orders
+                .entry(reference)
+                .or_insert_with(|| unique_tag(0));
             let shiprocket_shipment_id = 555000_i64 + (unique % 100000);
             let shiprocket_order_id = 444000_i64 + (unique % 100000);
             warp::reply::json(&json!({
@@ -229,15 +239,27 @@ async fn spawn_mock_server(port: u16, state: Arc<Mutex<MockState>>) -> tokio::ta
         .and(warp::body::json())
         .and(with_state.clone())
         .map(|body: serde_json::Value, state: Arc<Mutex<MockState>>| {
+            let mut guard = state.lock().expect("lock");
             if let Some(id) = body.get("courier_id").and_then(|x| x.as_i64()) {
-                state.lock().expect("lock").assigned_courier_ids.push(id);
+                guard.assigned_courier_ids.push(id);
+            }
+            guard
+                .awb_requests
+                .push(body["shipment_id"].as_i64().unwrap_or_default());
+            if guard.awb_refusals > 0 {
+                guard.awb_refusals -= 1;
+                // A low wallet balance: HTTP 200, but no tracking number.
+                return warp::reply::json(&json!({
+                    "message": "Please recharge your ShipRocket wallet.",
+                    "status_code": 350,
+                    "awb_assign_status": 0
+                }));
             }
             warp::reply::json(&json!({
+                "awb_assign_status": 1,
                 "response": { "data": {
                     "awb_code": unique_string_id("AWB"),
-                    "courier_name": "Delhivery Surface",
-                    "shipment_status_id": 3,
-                    "shipment_status": "AWB Assigned"
+                    "courier_name": "Delhivery Surface"
                 }}
             }))
         });
@@ -1078,6 +1100,20 @@ async fn ensure_delayed_shipment_booked(db: &sea_orm::DatabaseConnection, order_
     panic!("shipment was not fully booked for order {order_id} after delayed worker retries");
 }
 
+/// The customer cancelled, so Shiprocket's "cancelled" is the answer we are waiting for.
+async fn request_courier_cancellation(
+    db: &sea_orm::DatabaseConnection,
+    order_id: i64,
+    user_id: i64,
+) {
+    let txn = db.begin().await.expect("cancel request txn");
+    let err = cancel_order_via_logistics(&txn, order_id, Some(user_id))
+        .await
+        .expect_err("waits for the courier");
+    assert_eq!(err.code(), tonic::Code::Unavailable);
+    txn.commit().await.expect("commit cancel request");
+}
+
 async fn split_order_into_two_lines(db: &sea_orm::DatabaseConnection, order_id: i64) -> Vec<i64> {
     let txn = db.begin().await.expect("split txn");
     let row = txn
@@ -1712,6 +1748,80 @@ async fn integration_booking_intent_is_persisted_before_external_call_and_worker
     );
 }
 
+/// H20/H22: a retry sends the same order reference, so Shiprocket returns the order it already
+/// has, and the tracking number is asked for on that same shipment.
+#[tokio::test]
+#[ignore = "requires TEST_DATABASE_URL, migrated schema, and mocked local APIs"]
+async fn integration_booking_retry_reuses_the_same_shiprocket_order() {
+    let state = Arc::new(Mutex::new(MockState {
+        awb_refusals: 2,
+        ..MockState::default()
+    }));
+    let _server = spawn_mock_server(18137, state.clone()).await;
+    let db = Database::connect(&test_db_url()).await.expect("connect");
+    let tag = unique_tag(18137);
+    let (order_id, _user_id, _inventory_marker) = place_and_pay_order(&db, 18137, tag).await;
+    make_order_eligible_for_delayed_booking(&db, order_id).await;
+    book_order_after_validation(&db, order_id, Utc::now(), "itest_booking_retry")
+        .await
+        .expect("persist booking intent");
+
+    for _ in 0..2 {
+        process_booking_intents_batch(&db, 500)
+            .await
+            .expect("booking run without a tracking number");
+        assert_eq!(order_fulfillment_status(&db, order_id).await, "not_created");
+    }
+    // A restart in the middle of a booking: the row says "in progress" and nobody is working on it.
+    db.execute(Statement::from_sql_and_values(
+        sea_orm::DbBackend::MySql,
+        "UPDATE Shipments SET logistics_status = 'booking_in_progress' WHERE order_id = ?",
+        [order_id.into()],
+    ))
+    .await
+    .expect("simulate restart");
+    db.execute(Statement::from_sql_and_values(
+        sea_orm::DbBackend::MySql,
+        "UPDATE Orders SET updated_at = DATE_SUB(UTC_TIMESTAMP(), INTERVAL 1 DAY) WHERE OrderID = ?",
+        [order_id.into()],
+    ))
+    .await
+    .expect("age the order");
+    process_booking_intents_batch(&db, 500)
+        .await
+        .expect("booking run after the restart");
+
+    let reference = orders::Entity::find_by_id(order_id)
+        .one(&db)
+        .await
+        .expect("load order")
+        .expect("order row")
+        .public_order_ref;
+    {
+        let guard = state.lock().expect("lock");
+        assert_eq!(
+            channel_order_scoped_booking_call_count(&guard, &reference),
+            3
+        );
+        let shipment_id = 555000 + guard.shiprocket_orders[&reference] % 100000;
+        let asked = guard.awb_requests.iter().filter(|id| **id == shipment_id);
+        assert_eq!(asked.count(), 3);
+    }
+    assert_eq!(shipment_count(&db, order_id).await, 1);
+    assert_eq!(order_fulfillment_status(&db, order_id).await, "booked");
+    let row = core_db_entities::entity::shipments::Entity::find()
+        .filter(core_db_entities::entity::shipments::Column::OrderId.eq(order_id))
+        .one(&db)
+        .await
+        .expect("query shipment")
+        .expect("shipment");
+    assert_eq!(
+        row.shiprocket_status_id,
+        Some(1),
+        "AWB ASSIGNED is 1, not 3"
+    );
+}
+
 #[tokio::test]
 #[ignore = "requires TEST_DATABASE_URL, migrated schema, and mocked local APIs"]
 async fn integration_booking_worker_failure_before_external_call_creates_no_shiprocket_order() {
@@ -2157,13 +2267,15 @@ async fn integration_shiprocket_cancel_settlement_failure_marks_webhook_failed_n
     let _server = spawn_mock_server(18134, state.clone()).await;
     let db = Database::connect(&test_db_url()).await.expect("connect");
     let tag = unique_tag(18134);
-    let (order_id, _user_id, _inventory_marker) = place_and_pay_order(&db, 18134, tag).await;
+    let (order_id, user_id, _inventory_marker) = place_and_pay_order(&db, 18134, tag).await;
     ensure_delayed_shipment_booked(&db, order_id).await;
     let shipment = shipment_meta(&db, order_id).await;
     let shiprocket_order_id: String = shipment
         .try_get("", "shiprocket_order_id")
         .expect("shiprocket_order_id");
     let awb_code: String = shipment.try_get("", "awb_code").expect("awb_code");
+
+    request_courier_cancellation(&db, order_id, user_id).await;
 
     let trigger_name = format!("trg_itest_settlement_fail_{}", unique_tag(18134));
     create_trigger(
@@ -2409,7 +2521,7 @@ async fn integration_pre_pickup_cancel_restores_stock_and_refunds_once() {
 
 #[tokio::test]
 #[ignore = "requires TEST_DATABASE_URL, migrated schema, and mocked local APIs"]
-async fn integration_customer_cancel_and_webhook_cancel_race_refunds_once() {
+async fn integration_customer_cancel_and_returned_parcel_race_refunds_once() {
     let state = Arc::new(Mutex::new(MockState::default()));
     let _server = spawn_mock_server(18106, state.clone()).await;
     let db = Database::connect(&test_db_url()).await.expect("connect");
@@ -2454,8 +2566,8 @@ async fn integration_customer_cancel_and_webhook_cancel_race_refunds_once() {
                 payload_json: json!({
                     "awb": awb_code,
                     "shipment_id": shiprocket_order_id,
-                    "shipment_status_id": 8,
-                    "shipment_status": "CANCELLED"
+                    "shipment_status_id": 10,
+                    "shipment_status": "RTO DELIVERED"
                 })
                 .to_string(),
                 signature_verified: true,
@@ -2800,7 +2912,7 @@ async fn integration_refund_retry_reuses_same_idempotency_key() {
     )
     .await;
     let tag = unique_tag(18107);
-    let (order_id, _user_id, _inventory_marker) = place_and_pay_order(&db, 18107, tag).await;
+    let (order_id, user_id, _inventory_marker) = place_and_pay_order(&db, 18107, tag).await;
     let frozen_order_total = order_grand_total_minor(&db, order_id).await;
     ensure_delayed_shipment_booked(&db, order_id).await;
     let shipment = shipment_meta(&db, order_id).await;
@@ -2808,6 +2920,8 @@ async fn integration_refund_retry_reuses_same_idempotency_key() {
         .try_get("", "shiprocket_order_id")
         .expect("ship id");
     let awb_code: String = shipment.try_get("", "awb_code").expect("awb");
+
+    request_courier_cancellation(&db, order_id, user_id).await;
 
     let first_webhook_txn = db.begin().await.expect("first webhook txn");
     ingest_webhook(

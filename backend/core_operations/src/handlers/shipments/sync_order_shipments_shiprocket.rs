@@ -1,7 +1,9 @@
 //! Poll Shiprocket track-by-AWB for all shipments on an order (customer refresh / cron).
 
 use crate::handlers::db_errors::map_db_error_to_status;
-use crate::handlers::shipments::apply_shiprocket_scan::apply_shiprocket_scan_to_shipment;
+use crate::handlers::shipments::apply_shiprocket_scan::{
+    latest_scan_time, record_courier_update, CourierUpdate,
+};
 use crate::handlers::shipments::create_shipment::model_to_response;
 use crate::integrations::shiprocket::{track_shipment_by_awb, ShiprocketError};
 use core_db_entities::entity::shipments;
@@ -42,21 +44,13 @@ pub async fn sync_order_shipments_from_shiprocket(
             Err(e) => return Err(Status::failed_precondition(e.to_string())),
         };
         let txn = db.begin().await.map_err(map_db_error_to_status)?;
-        let fresh = shipments::Entity::find_by_id(s.shipment_id)
-            .one(&txn)
-            .await
-            .map_err(map_db_error_to_status)?
-            .ok_or_else(|| Status::not_found("shipment disappeared during sync"))?;
-        let fallback_sr_id = fresh.shiprocket_status_id;
-        let fallback_lbl = fresh.shiprocket_status_label.clone();
-        let updated = apply_shiprocket_scan_to_shipment(
-            &txn,
-            fresh,
-            snap.status_id.or(fallback_sr_id),
-            snap.status_label.or(fallback_lbl),
-            snap.scan_events,
-        )
-        .await?;
+        let update = CourierUpdate {
+            status_id: snap.status_id,
+            label: snap.status_label,
+            at: latest_scan_time(snap.scan_events.as_ref()),
+            scans: snap.scan_events,
+        };
+        let updated = record_courier_update(&txn, s.shipment_id, update).await?;
         txn.commit().await.map_err(map_db_error_to_status)?;
         items.push(model_to_response(updated));
     }

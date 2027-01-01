@@ -54,59 +54,11 @@ fn bool_to_i32(value: bool) -> i32 {
     }
 }
 
-fn shipment_cancel_allowed_for_status(logistics_status: Option<&str>) -> bool {
+pub(crate) fn shipment_cancel_allowed_for_status(logistics_status: Option<&str>) -> bool {
     matches!(
         logistics_status.unwrap_or("quote_selected"),
         "quote_selected" | "ready_to_ship" | "pickup_scheduled" | "booked"
     )
-}
-
-fn logistics_status_from_shiprocket(
-    shiprocket_status_id: Option<i32>,
-    shipment_status: Option<&str>,
-) -> &'static str {
-    if matches!(shiprocket_status_id, Some(5 | 13 | 26 | 42)) {
-        return "pickup_completed";
-    }
-    if matches!(shiprocket_status_id, Some(6 | 18 | 41 | 45)) {
-        return "in_transit";
-    }
-    if matches!(shiprocket_status_id, Some(17 | 38 | 56)) {
-        return "out_for_delivery";
-    }
-    if matches!(shiprocket_status_id, Some(7 | 23)) {
-        return "delivered";
-    }
-    if matches!(shiprocket_status_id, Some(9 | 14 | 15 | 16)) {
-        return "rto_initiated";
-    }
-    if matches!(shiprocket_status_id, Some(10)) {
-        return "rto_delivered";
-    }
-    if matches!(shiprocket_status_id, Some(8)) {
-        return "cancelled";
-    }
-    match shipment_status.unwrap_or("pending") {
-        "pickup_scheduled" => "pickup_scheduled",
-        "picked_up" => "pickup_completed",
-        "in_transit" => "in_transit",
-        "out_for_delivery" => "out_for_delivery",
-        "delivered" => "delivered",
-        "rto_initiated" => "rto_initiated",
-        "rto_delivered" => "rto_delivered",
-        "cancelled" => "cancelled",
-        _ => "ready_to_ship",
-    }
-}
-
-fn fulfillment_status_from_logistics(logistics_status: &str) -> &'static str {
-    match logistics_status {
-        "pickup_completed" => "pickup_completed",
-        "in_transit" | "out_for_delivery" => "in_transit",
-        "delivered" => "delivered",
-        "rto_initiated" | "rto_delivered" => "rto",
-        _ => "booked",
-    }
 }
 
 fn parse_dt_utc(row: &sea_orm::QueryResult, column: &str) -> Option<DateTime<Utc>> {
@@ -847,7 +799,7 @@ pub async fn process_booking_intent(
                         .into(),
                     booking.awb_code.clone().into(),
                     booking.courier_name.clone().into(),
-                    booking.shiprocket_status_id.unwrap_or(3).into(),
+                    booking.shiprocket_status_id.unwrap_or(1).into(),
                     booking
                         .shiprocket_status_label
                         .clone()
@@ -952,7 +904,7 @@ pub async fn process_booking_intent(
                             .into(),
                         booking.awb_code.clone().into(),
                         booking.courier_name.clone().into(),
-                        booking.shiprocket_status_id.unwrap_or(3).into(),
+                        booking.shiprocket_status_id.unwrap_or(1).into(),
                         booking
                             .shiprocket_status_label
                             .clone()
@@ -981,39 +933,6 @@ fn format_pickup_ist(at: DateTime<Utc>) -> String {
     at.with_timezone(&ist)
         .format("%d %b %Y, %I:%M %p IST")
         .to_string()
-}
-
-pub async fn update_cancelability_from_webhook(
-    txn: &DatabaseTransaction,
-    order_id: i64,
-    shiprocket_status_id: Option<i32>,
-    shipment_status: Option<&str>,
-) -> Result<(), TonicStatus> {
-    let logistics_status = logistics_status_from_shiprocket(shiprocket_status_id, shipment_status);
-    let can_cancel = shipment_cancel_allowed_for_status(Some(logistics_status));
-    let fulfillment_status = fulfillment_status_from_logistics(logistics_status);
-    txn.execute(Statement::from_sql_and_values(
-        DbBackend::MySql,
-        r#"UPDATE Shipments
-           SET logistics_status = ?,
-               can_customer_cancel = ?
-           WHERE order_id = ?"#,
-        [
-            logistics_status.into(),
-            bool_to_i32(can_cancel).into(),
-            order_id.into(),
-        ],
-    ))
-    .await
-    .map_err(map_db_error_to_status)?;
-    txn.execute(Statement::from_sql_and_values(
-        DbBackend::MySql,
-        "UPDATE Orders SET fulfillment_status = ?, updated_at = UTC_TIMESTAMP() WHERE OrderID = ?",
-        [fulfillment_status.into(), order_id.into()],
-    ))
-    .await
-    .map_err(map_db_error_to_status)?;
-    Ok(())
 }
 
 pub async fn cancel_order_via_logistics(

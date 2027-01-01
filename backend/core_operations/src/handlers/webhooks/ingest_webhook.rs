@@ -1,11 +1,6 @@
-use crate::cancellation_saga;
-use crate::handlers::coupons::release_coupon_use;
-use crate::handlers::db_errors::map_db_error_to_status;
+use crate::handlers::db_errors::{is_deadlock_status, map_db_error_to_status};
 
-use crate::handlers::shipments::{ensure_local_order_cancelled, update_cancelability_from_webhook};
-use crate::order_state_machine;
 use chrono::{DateTime, Duration, Utc};
-use core_db_entities::entity::orders;
 use core_db_entities::entity::payment_intents;
 use core_db_entities::entity::sea_orm_active_enums::Status;
 use core_db_entities::entity::webhook_events;
@@ -91,7 +86,7 @@ async fn apply_atomic(
     // Inbox/provenance are outside this savepoint. A failed business operation
     // cannot commit its intent/order/invoice/ledger writes with a Failed inbox row.
     let business = txn.begin().await.map_err(map_db_error_to_status)?;
-    let status = process_webhook_payload(&business, req, payload, true).await;
+    let status = process_webhook_payload(&business, req, payload, true).await?;
     if status == Status::Processed {
         business.commit().await.map_err(map_db_error_to_status)?;
     } else {
@@ -103,8 +98,8 @@ async fn apply_atomic(
 type HmacSha256 = Hmac<Sha256>;
 
 use crate::handlers::shipments::apply_shiprocket_scan::{
-    apply_shiprocket_scan_to_shipment, extract_scan_from_webhook_item,
-    find_shipment_for_shiprocket_event, flatten_shiprocket_webhook_items,
+    find_shipment_for_shiprocket_event, flatten_shiprocket_webhook_items, is_not_a_sale_update,
+    record_courier_update, CourierUpdate,
 };
 
 fn normalize_provider_event_id(value: Option<&str>) -> Option<String> {
@@ -285,46 +280,34 @@ fn choose_replay_payload(
     }
 }
 
+/// A failed business step is reported as `Status::Failed` and retried later. A deadlock is an
+/// error instead: the database has already undone the whole transaction, inbox row included.
 async fn process_webhook_payload(
     txn: &DatabaseTransaction,
     req: &IngestWebhookRequest,
     payload_json: &serde_json::Value,
     verified: bool,
-) -> Status {
-    if req.event_type == "payment.captured" && verified {
-        match process_payment_captured(txn, payload_json).await {
-            Ok(_) => Status::Processed,
-            Err(e) => {
-                warn!("payment.captured processing failed: {}", e);
-                crate::observability::record_webhook_processing_failed_total();
-                Status::Failed
-            }
-        }
-    } else if req.provider == "shiprocket" && verified {
-        match process_shiprocket_shipment_updates(txn, payload_json, &req.event_type).await {
-            Ok(_) => Status::Processed,
-            Err(e) => {
-                warn!("shiprocket webhook processing failed: {}", e);
-                crate::observability::record_webhook_processing_failed_total();
-                Status::Failed
-            }
-        }
-    } else if req.provider == "razorpay"
-        && verified
-        && razorpay_event_is_refund_like(&req.event_type)
-    {
-        match process_razorpay_refund_updates(txn, payload_json, &req.event_type).await {
-            Ok(_) => Status::Processed,
-            Err(e) => {
-                warn!("razorpay refund webhook processing failed: {}", e);
-                crate::observability::record_webhook_processing_failed_total();
-                Status::Failed
-            }
-        }
-    } else if verified {
-        Status::Processed
+) -> Result<Status, TonicStatus> {
+    if !verified {
+        return Ok(Status::Failed);
+    }
+    let result = if req.event_type == "payment.captured" {
+        process_payment_captured(txn, payload_json).await
+    } else if req.provider == "shiprocket" {
+        process_shiprocket_shipment_updates(txn, payload_json).await
+    } else if req.provider == "razorpay" && razorpay_event_is_refund_like(&req.event_type) {
+        process_razorpay_refund_updates(txn, payload_json, &req.event_type).await
     } else {
-        Status::Failed
+        Ok(())
+    };
+    match result {
+        Ok(()) => Ok(Status::Processed),
+        Err(e) if is_deadlock_status(&e) => Err(e),
+        Err(e) => {
+            warn!(provider = %req.provider, event_type = %req.event_type, "webhook processing failed: {e}");
+            crate::observability::record_webhook_processing_failed_total();
+            Ok(Status::Failed)
+        }
     }
 }
 
@@ -693,10 +676,12 @@ async fn process_payment_captured(
 async fn process_shiprocket_shipment_updates(
     txn: &DatabaseTransaction,
     payload: &serde_json::Value,
-    event_type: &str,
 ) -> Result<(), TonicStatus> {
-    let items = flatten_shiprocket_webhook_items(payload);
-    for item in items {
+    for item in flatten_shiprocket_webhook_items(payload) {
+        if is_not_a_sale_update(&item) {
+            info!("shiprocket webhook: setup test or return order; no sale to update");
+            continue;
+        }
         let Some(row) = find_shipment_for_shiprocket_event(txn, &item).await? else {
             warn!(
                 ?item,
@@ -704,138 +689,17 @@ async fn process_shiprocket_shipment_updates(
             );
             continue;
         };
-        let order_id = row.order_id;
-        info!(
-            order_id,
-            shipment_id = row.shipment_id,
-            awb = ?row.awb_code,
-            shiprocket_order_id = ?row.shiprocket_order_id,
-            "shiprocket webhook: matched shipment for order"
-        );
-        let (sid, lbl, scan) = extract_scan_from_webhook_item(&item);
-        let cancel_like =
-            shiprocket_event_or_payload_indicates_cancelled(event_type, &item, sid, lbl.as_deref());
-        if sid.is_none() && scan.is_none() && !cancel_like {
-            continue;
-        }
-        info!(
-            order_id,
-            shiprocket_status_id = ?sid,
-            shiprocket_status_label = ?lbl,
-            "shiprocket webhook: applying shipment scan/status update"
-        );
-        let updated = apply_shiprocket_scan_to_shipment(txn, row, sid, lbl.clone(), scan).await?;
-        let updated_status = format!("{:?}", updated.shipment_status).to_lowercase();
-        update_cancelability_from_webhook(txn, order_id, sid, Some(updated_status.as_str()))
-            .await?;
-        if shiprocket_status_indicates_cancelled_or_rto(sid) || cancel_like {
-            info!(
-                order_id,
-                shiprocket_status_id = ?sid,
-                event_type,
-                cancel_like,
-                "shiprocket webhook: cancellation/RTO detected, starting cancel+refund flow"
+        let update = CourierUpdate::from_webhook_item(&item);
+        if update.status_id.is_none() {
+            warn!(
+                order_id = row.order_id,
+                shipment_id = row.shipment_id,
+                "shiprocket webhook: no usable shipment_status_id; order left unchanged"
             );
-            // A parcel that was refused or came back keeps its coupon use; a cancelled order does not.
-            if courier_status_is_cancelled(sid, lbl.as_deref())
-                || order_awaits_courier_cancellation(txn, order_id).await?
-            {
-                release_coupon_use(txn, order_id).await?;
-            }
-            auto_transition_order_to_cancelled(txn, order_id).await?;
-            cancellation_saga::run_order_settlement(txn, order_id).await?;
         }
-        if shiprocket_status_indicates_delivered(sid) {
-            auto_transition_order_to_delivered(txn, order_id).await;
-        }
-        if shiprocket_status_indicates_handover_to_courier(sid) {
-            auto_transition_order_to_shipped(txn, order_id).await;
-        }
+        record_courier_update(txn, row.shipment_id, update).await?;
     }
     Ok(())
-}
-
-fn shiprocket_status_indicates_handover_to_courier(status_id: Option<i32>) -> bool {
-    matches!(
-        status_id,
-        // Picked up / handover / in-transit and beyond.
-        Some(42 | 41 | 45 | 6 | 18 | 17 | 38 | 56)
-    )
-}
-
-fn shiprocket_status_indicates_cancelled_or_rto(status_id: Option<i32>) -> bool {
-    matches!(
-        status_id,
-        // Cancelled and return-to-origin lifecycle updates.
-        Some(8 | 9 | 10 | 14 | 15 | 16)
-    )
-}
-
-/// The shipment was cancelled, as opposed to refused or returned to origin.
-fn courier_status_is_cancelled(status_id: Option<i32>, label: Option<&str>) -> bool {
-    match status_id {
-        Some(id) => matches!(id, 8 | 16),
-        None => label.is_some_and(|l| {
-            let l = l.trim();
-            l.eq_ignore_ascii_case("cancelled") || l.eq_ignore_ascii_case("canceled")
-        }),
-    }
-}
-
-/// True if the shop already cancelled the order and is waiting for the courier to confirm.
-async fn order_awaits_courier_cancellation(
-    txn: &DatabaseTransaction,
-    order_id: i64,
-) -> Result<bool, TonicStatus> {
-    let order = orders::Entity::find_by_id(order_id)
-        .one(txn)
-        .await
-        .map_err(map_db_error_to_status)?;
-    let Some(order) = order else {
-        return Ok(false);
-    };
-    let name = order_state_machine::get_status_name(txn, order.status_id).await?;
-    Ok(name.as_deref() == Some("cancel_pending_logistics"))
-}
-
-fn shiprocket_status_indicates_delivered(status_id: Option<i32>) -> bool {
-    matches!(status_id, Some(7 | 23))
-}
-
-fn shiprocket_event_or_payload_indicates_cancelled(
-    event_type: &str,
-    item: &serde_json::Value,
-    status_id: Option<i32>,
-    status_label: Option<&str>,
-) -> bool {
-    if shiprocket_status_indicates_cancelled_or_rto(status_id) {
-        return true;
-    }
-    let e = event_type.trim().to_lowercase();
-    if e.contains("cancel") || e.contains("rto") {
-        return true;
-    }
-    let mut hay = String::new();
-    for key in [
-        "shipment_status",
-        "current_status",
-        "status",
-        "order_status",
-        "status_label",
-        "remarks",
-        "message",
-    ] {
-        if let Some(v) = item.get(key).and_then(|x| x.as_str()) {
-            hay.push(' ');
-            hay.push_str(v);
-        }
-    }
-    if let Some(lbl) = status_label {
-        hay.push(' ');
-        hay.push_str(lbl);
-    }
-    let h = hay.to_lowercase();
-    h.contains("cancel") || h.contains("rto") || h.contains("returned")
 }
 
 fn razorpay_event_is_refund_like(event_type: &str) -> bool {
@@ -894,99 +758,6 @@ fn map_refund_status(raw: &str) -> Status {
         _ => Status::NeedsReview,
     }
 }
-async fn auto_transition_order_to_cancelled(
-    txn: &DatabaseTransaction,
-    order_id: i64,
-) -> Result<(), TonicStatus> {
-    if let Err(e) = ensure_local_order_cancelled(txn, order_id).await {
-        if e.code() == tonic::Code::InvalidArgument {
-            // Idempotent duplicate: already cancelled / transition no longer needed.
-            return Ok(());
-        }
-        warn!(
-            order_id,
-            error = %e,
-            "shiprocket webhook: failed to auto-transition order to cancelled"
-        );
-        return Err(e);
-    }
-    info!(
-        order_id,
-        "shiprocket webhook: order auto-transitioned to cancelled"
-    );
-    Ok(())
-}
-
-async fn auto_transition_order_to_shipped(txn: &DatabaseTransaction, order_id: i64) {
-    // Ensure flow compatibility when order is still "confirmed" (paid):
-    // confirmed -> processing -> shipped
-    if let Err(e) = order_state_machine::transition_order_status(
-        txn,
-        order_id,
-        order_state_machine::OrderState::Processing,
-        "shiprocket_handover",
-        "system",
-        Some("Shipment handed to courier"),
-        None,
-    )
-    .await
-    {
-        if e.code() != tonic::Code::InvalidArgument {
-            warn!(
-                order_id,
-                error = %e,
-                "shiprocket webhook: failed to auto-transition order to processing"
-            );
-        }
-    }
-
-    if let Err(e) = order_state_machine::transition_order_status(
-        txn,
-        order_id,
-        order_state_machine::OrderState::Shipped,
-        "shiprocket_handover",
-        "system",
-        Some("Shipment handed to courier"),
-        None,
-    )
-    .await
-    {
-        if e.code() != tonic::Code::InvalidArgument {
-            warn!(
-                order_id,
-                error = %e,
-                "shiprocket webhook: failed to auto-transition order to shipped"
-            );
-        }
-    }
-}
-
-async fn auto_transition_order_to_delivered(txn: &DatabaseTransaction, order_id: i64) {
-    // Ensure final transition remains valid when current state is still processing:
-    // processing -> shipped -> delivered
-    auto_transition_order_to_shipped(txn, order_id).await;
-
-    if let Err(e) = order_state_machine::transition_order_status(
-        txn,
-        order_id,
-        order_state_machine::OrderState::Delivered,
-        "shiprocket_delivered",
-        "system",
-        Some("Shipment marked delivered by courier"),
-        None,
-    )
-    .await
-    {
-        if e.code() != tonic::Code::InvalidArgument {
-            warn!(
-                order_id,
-                error = %e,
-                "shiprocket webhook: failed to auto-transition order to delivered"
-            );
-        }
-    }
-}
-
 pub fn model_to_response(m: webhook_events::Model) -> WebhookEventResponse {
     WebhookEventResponse {
         event_id: m.event_id,
@@ -1006,7 +777,6 @@ pub fn model_to_response(m: webhook_events::Model) -> WebhookEventResponse {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use serde_json::json;
 
     #[test]
     fn helper_detects_refund_events() {
@@ -1014,26 +784,6 @@ mod tests {
         assert!(razorpay_event_is_refund_like("refund.failed"));
         assert!(razorpay_event_is_refund_like("payment.refunded"));
         assert!(!razorpay_event_is_refund_like("payment.captured"));
-    }
-
-    #[test]
-    fn helper_detects_cancel_from_event_or_payload_without_status_id() {
-        let item = json!({
-            "order_status": "Cancelled by seller",
-            "message": "Shipment cancellation accepted"
-        });
-        assert!(shiprocket_event_or_payload_indicates_cancelled(
-            "shiprocket.order.cancelled",
-            &item,
-            None,
-            None
-        ));
-        assert!(shiprocket_event_or_payload_indicates_cancelled(
-            "shiprocket.update",
-            &item,
-            None,
-            None
-        ));
     }
 
     #[test]

@@ -42,14 +42,15 @@ pub async fn update_shipment(
             .clone()
             .unwrap_or_else(|| shiprocket_status_label_for_id(id));
         model.shiprocket_status_label = ActiveValue::Set(Some(lbl));
-        let next = map_shiprocket_id_to_shipment_status(id);
-        if matches!(
-            next,
-            ShipmentStatus::Delivered | ShipmentStatus::RtoDelivered
-        ) {
-            model.delivered_at = ActiveValue::Set(Some(Utc::now()));
+        if let Some(next) = map_shiprocket_id_to_shipment_status(id) {
+            if matches!(
+                next,
+                ShipmentStatus::Delivered | ShipmentStatus::RtoDelivered
+            ) {
+                model.delivered_at = ActiveValue::Set(Some(Utc::now()));
+            }
+            model.shipment_status = ActiveValue::Set(next);
         }
-        model.shipment_status = ActiveValue::Set(next);
     } else if let Some(lbl) = req.shiprocket_status_label {
         model.shiprocket_status_label = ActiveValue::Set(Some(lbl));
     }

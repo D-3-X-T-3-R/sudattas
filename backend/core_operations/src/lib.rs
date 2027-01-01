@@ -30,6 +30,9 @@ static GRPC_AUTH_RELAXED_WARNED: OnceLock<()> = OnceLock::new();
 /// phase) can reuse the same policy value instead of duplicating it.
 pub(crate) const DEADLOCK_MAX_RETRIES: u32 = 3;
 
+/// Webhooks get more attempts, because a lost one is not sent again.
+const WEBHOOK_MAX_RETRIES: u32 = 8;
+
 pub fn load_env_once() {
     DOTENV_LOADED.get_or_init(|| {
         let candidates = [
@@ -2982,16 +2985,39 @@ impl GrpcServices for MyGRPCServices {
         &self,
         request: Request<IngestWebhookRequest>,
     ) -> Result<Response<WebhookEventsResponse>, Status> {
-        let txn = self
-            .db
-            .as_ref()
-            .ok_or_else(|| Status::unavailable("database not initialized"))?
-            .begin()
-            .await
-            .map_err(map_db_error_to_status)?;
-        let res = handlers::webhooks::ingest_webhook(&txn, request).await?;
-        txn.commit().await.map_err(map_db_error_to_status)?;
-        Ok(res)
+        let req = request.into_inner();
+        let mut attempt: u32 = 0;
+        loop {
+            let txn = self
+                .db
+                .as_ref()
+                .ok_or_else(|| Status::unavailable("database not initialized"))?
+                .begin()
+                .await
+                .map_err(map_db_error_to_status)?;
+            let result =
+                match handlers::webhooks::ingest_webhook(&txn, Request::new(req.clone())).await {
+                    Ok(res) => txn
+                        .commit()
+                        .await
+                        .map_err(map_db_error_to_status)
+                        .map(|_| res),
+                    Err(status) => Err(status),
+                };
+            match result {
+                // Shiprocket never sends a failed webhook again, so it must not be dropped here.
+                Err(status) if attempt < WEBHOOK_MAX_RETRIES && is_deadlock_status(&status) => {
+                    attempt += 1;
+                    // An uneven pause, so that webhooks that blocked each other do not meet again.
+                    let uneven = uuid::Uuid::new_v4().as_u128() % 50;
+                    let pause = u64::from(attempt) * 20 + uneven as u64;
+                    tokio::time::sleep(Duration::from_millis(pause)).await;
+                    tracing::warn!(attempt, "ingest_webhook: retrying after InnoDB deadlock");
+                    continue;
+                }
+                other => return other,
+            }
+        }
     }
 
     async fn get_presigned_upload_url(

@@ -38,6 +38,12 @@ pub enum AdminAlert {
         /// Pre-formatted for display (IST), or `None` if pickup scheduling failed.
         pickup: Option<String>,
     },
+    /// The courier reported something that only a person can sort out.
+    ShipmentProblem {
+        status: String,
+        awb: String,
+        advice: String,
+    },
 }
 
 impl AdminAlert {
@@ -70,6 +76,16 @@ impl AdminAlert {
                 "awb": awb,
                 "shiprocket_order_id": shiprocket_order_id,
                 "pickup": pickup,
+            }),
+            AdminAlert::ShipmentProblem {
+                status,
+                awb,
+                advice,
+            } => json!({
+                "kind": "shipment_problem",
+                "status": status,
+                "awb": awb,
+                "advice": advice,
             }),
         };
         payload["order_id"] = json!(order_id);
@@ -105,6 +121,11 @@ impl AdminAlert {
                 from: str_field("from"),
                 to: str_field("to"),
                 reason: str_field("reason"),
+            },
+            Some("shipment_problem") => AdminAlert::ShipmentProblem {
+                status: str_field("status"),
+                awb: str_field("awb"),
+                advice: str_field("advice"),
             },
             Some("shipment_booked") => {
                 let opt_field = |key: &str| {
@@ -286,6 +307,37 @@ fn render(s: &OrderMailSnapshot, alert: &AdminAlert) -> Rendered {
                 push_body: format!("{}\n{}\nReason: {}", s.customer_name, swap, reason),
                 push_tags: "arrows_counterclockwise",
                 push_priority: "default",
+            }
+        }
+        AdminAlert::ShipmentProblem {
+            status,
+            awb,
+            advice,
+        } => {
+            let mut links = vec![admin_link];
+            if !awb.trim().is_empty() {
+                links.push(("Tracking", shiprocket_tracking_url(awb.trim())));
+            }
+            Rendered {
+                subject: format!("Shipment needs attention — order #{}: {status}", s.order_id),
+                headline: format!(
+                    "Shiprocket reports \"{status}\" for order #{} ({})",
+                    s.order_id, s.public_order_ref
+                ),
+                facts: vec![
+                    ("What to do", advice.clone()),
+                    ("AWB", awb.clone()),
+                    ("Payment", format!("{total} ({payment})")),
+                    ("Customer", customer),
+                ],
+                list_heading: "Items",
+                list: item_lines(s),
+                ship: Some(s.shipping_block.clone()),
+                links,
+                push_title: format!("Shipment needs attention - order #{}", s.order_id),
+                push_body: format!("{status} | AWB {awb}\n{}\n{advice}", s.customer_name),
+                push_tags: "warning",
+                push_priority: "high",
             }
         }
         AdminAlert::ShipmentBooked {
@@ -564,6 +616,24 @@ mod tests {
         assert!(subject.starts_with("Shipment booked — order #42 (Online)"));
         assert!(text.contains("Pickup: not scheduled"));
         assert!(text.contains("Pack these items:\n- Silk Saree x2"));
+    }
+
+    #[test]
+    fn shipment_problem_says_what_happened_and_what_to_do() {
+        let alert = AdminAlert::ShipmentProblem {
+            status: "Lost".to_string(),
+            awb: "AWB123".to_string(),
+            advice: "Nothing was refunded.".to_string(),
+        };
+        let payload = alert.to_payload(42, 7);
+        assert_eq!(payload["kind"], "shipment_problem");
+        assert_eq!(AdminAlert::from_payload(&payload), alert);
+        let (subject, text, _) = build_admin_email(&snapshot("prepaid"), &alert);
+        assert_eq!(subject, "Shipment needs attention — order #42: Lost");
+        assert!(text.contains("AWB: AWB123") && text.contains("Nothing was refunded."));
+        let r = render(&snapshot("prepaid"), &alert);
+        assert!(r.push_title.is_ascii());
+        assert!(r.push_body.contains("Nothing was refunded."));
     }
 
     #[test]

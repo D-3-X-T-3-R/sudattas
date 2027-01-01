@@ -16,6 +16,8 @@ mod critical_fixes;
 mod money_and_stock;
 #[path = "razorpay_sandbox.rs"]
 mod razorpay_sandbox;
+#[path = "shipping_status.rs"]
+mod shipping_status;
 
 const SECRET: &str = "regression-only-checkout-secret";
 const WEBHOOK_SECRET: &str = "regression-only-webhook-secret";
@@ -129,6 +131,8 @@ struct ProviderState {
     refund_pending: bool,
     order_payments: Vec<Value>,
     order_lookup_down: bool,
+    /// What `GET /courier/track/awb/{awb}` answers.
+    tracking: Value,
 }
 struct Provider {
     state: Arc<Mutex<ProviderState>>,
@@ -229,6 +233,8 @@ impl Provider {
                                     json!({"data":{"available_courier_companies":couriers}}),
                                     false,
                                 )
+                            } else if p.starts_with("/v1/external/courier/track/awb/") {
+                                (s.tracking.clone(), false)
                             } else {
                                 panic!("unexpected provider path: {p}");
                             }
@@ -2228,6 +2234,18 @@ async fn uses_after_courier_status(db: &DatabaseConnection, status_id: i32, labe
         vec![order.into(), awb.clone().into()],
     )
     .await;
+    if status_id == 8 {
+        // The customer cancelled, and we are waiting for the courier to confirm.
+        let txn = db.begin().await.unwrap();
+        ensure_order_status_row(&txn, "cancel_pending_logistics").await;
+        txn.commit().await.unwrap();
+        run_sql(
+            db,
+            "UPDATE Orders SET StatusID = (SELECT StatusID FROM OrderStatus WHERE StatusName = 'cancel_pending_logistics') WHERE OrderID = ?",
+            vec![order.into()],
+        )
+        .await;
+    }
     courier_webhook(db, &awb, status_id, label).await;
     assert_eq!(order_status(db, order).await, "cancelled");
     count(db, COUPON_USED, coupon).await
@@ -2239,7 +2257,7 @@ async fn refused_parcels_keep_the_coupon_use_but_cancelled_shipments_return_it()
     let _lock = ENV_LOCK.lock().await;
     let db = isolated_db().await;
     let _provider = Provider::start().await;
-    assert_eq!(uses_after_courier_status(&db, 9, "RTO Initiated").await, 1);
+    assert_eq!(uses_after_courier_status(&db, 10, "RTO Delivered").await, 1);
     assert_eq!(uses_after_courier_status(&db, 8, "Cancelled").await, 0);
 }
 
