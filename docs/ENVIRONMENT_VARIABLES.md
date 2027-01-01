@@ -39,7 +39,7 @@ This document defines public-safe vs server-only variables and startup validatio
 - `REDIS_URL` (optional; required for guest sessions)
 - `ALLOWED_ORIGINS` (optional comma-separated allowlist)
 - `RAZORPAY_WEBHOOK_SECRET` (required when webhook secret enforcement is enabled; validates `x-razorpay-signature` on `POST /wheresthemoney/razorpay`)
-- `SHIPROCKET_WEBHOOK_SECRET` (required when webhook secret enforcement is enabled; validates `x-shiprocket-token` on `POST /blastoff/parcelupdate`)
+- `SHIPROCKET_WEBHOOK_SECRET` (required when webhook secret enforcement is enabled; validates `x-api-key` on `POST /blastoff/parcelupdate`)
 - `REQUIRE_WEBHOOK_SECRETS` (default `true` when `APP_ENV`, `RUST_ENV`, or `NODE_ENV` is `production`, otherwise `false`; when enabled, GraphQL startup fails if webhook secrets are missing)
 - `RATE_LIMIT_PER_MINUTE` (default `240`)
 - `RATE_LIMIT_WEBHOOK_PER_MINUTE` (default `120`)

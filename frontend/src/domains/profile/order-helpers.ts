@@ -194,7 +194,7 @@ export function latestDeliveredAtForOrder(detail: AccountOrderDetailPayload | un
   if (deliveredAtValues.length) return Math.max(...deliveredAtValues);
   const status = (detail?.statusName ?? "").toLowerCase();
   const fulfillment = (detail?.fulfillmentState ?? "").toLowerCase();
-  if (status.includes("deliver") || fulfillment.includes("deliver")) {
+  if (status.includes("deliver") || fulfillment === "delivered") {
     const fallback = Date.parse(detail?.order?.orderDate ?? "");
     if (Number.isFinite(fallback)) return fallback;
   }

@@ -25,7 +25,7 @@ export function OrderTracking({ fulfillmentState, trackingEventsJson, awbCode, n
     if (courier.length === 0) {
       return fulfillmentTrackingSteps(fulfillmentState).map((step) => ({ ...step, sub: "" }));
     }
-    const delivered = courier.some((step) => step.label.toLowerCase().includes("deliver"));
+    const delivered = fulfillmentState === "delivered";
     return courier.map((step, index) => ({
       label: step.label,
       step: !delivered && index === courier.length - 1 ? ("current" as const) : ("done" as const),

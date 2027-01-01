@@ -24,7 +24,7 @@ Notes:
 
 - `RAZORPAY_KEY_SECRET` is for Razorpay API auth (server -> Razorpay).
 - `RAZORPAY_WEBHOOK_SECRET` is only for webhook signature validation (Razorpay -> server).
-- `SHIPROCKET_WEBHOOK_SECRET` is matched against header `x-shiprocket-token`.
+- `SHIPROCKET_WEBHOOK_SECRET` is matched against header `x-api-key`. It is a shared token, not a signature.
 - `REQUIRE_WEBHOOK_SECRETS=true` is recommended for staging/production so startup fails fast if either webhook secret is missing.
 
 ## 2) Public URL: Caddy reverse proxy (local tunnel now, domain in production)
@@ -90,11 +90,13 @@ published port, for the phone app.
 
 ## 4) Shiprocket dashboard configuration
 
-1. Shiprocket -> Settings -> Webhooks (or API Webhook section)
+1. Shiprocket -> Settings -> API -> Webhooks
 2. Set endpoint URL:
    - `https://<tunnel-domain>/blastoff/parcelupdate`
-3. Set token/header:
-   - `x-shiprocket-token: <SHIPROCKET_WEBHOOK_SECRET>`
+3. Set the security token to the same value as `SHIPROCKET_WEBHOOK_SECRET`, and choose `x-api-key`
+   as its header. The other choice, `Authorization`, is not read by this project and gives a `401`.
+4. Enable the webhook. Saving sends a test message (AWB `123456`, "delivered"). The backend accepts
+   it and changes no order.
 
 ## 5) Validate quickly
 
