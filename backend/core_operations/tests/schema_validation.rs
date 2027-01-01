@@ -79,6 +79,7 @@ async fn the_test_copy_has_no_waiting_bookings_cancellations_or_refunds() {
         "cancel_pending_logistics",
         "cancel_claimed",
         "cancel_in_progress",
+        "cancel_requested",
         "cancel_persist_pending",
         "cancelled",
     ] {

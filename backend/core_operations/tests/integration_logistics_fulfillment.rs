@@ -527,7 +527,11 @@ async fn spawn_mock_server(port: u16, state: Arc<Mutex<MockState>>) -> tokio::ta
         .or(rzp_refund_get)
         .or(rzp_payment_get);
 
-    tokio::spawn(warp::serve(routes).run(([127, 0, 0, 1], port)))
+    // Listening before this returns, so a test's first call can't be refused.
+    let listener = tokio::net::TcpListener::bind(("127.0.0.1", port))
+        .await
+        .expect("bind provider fake");
+    tokio::spawn(warp::serve(routes).incoming(listener).run())
 }
 
 async fn ensure_order_status(txn: &sea_orm::DatabaseTransaction, name: &str) -> i64 {
