@@ -71,7 +71,11 @@ services:
       - "127.0.0.1:50051:50051"
     env_file: .env
     environment:
-      DATABASE_URL: "mysql://root:${DB_ROOT_PASSWORD:?Set DB_ROOT_PASSWORD in .env}@mysql:3306/SUDATTAS"
+      # Not encrypted, because sqlx 0.8 can hang while sending a large value, such as an invoice,
+      # over an encrypted connection (sqlx issue 4248). Before launch: upgrade sqlx to 0.9 or later
+      # first, then change DISABLED to REQUIRED. With DISABLED, the service refuses to start if the
+      # database is on another machine.
+      DATABASE_URL: "mysql://root:${DB_ROOT_PASSWORD:?Set DB_ROOT_PASSWORD in .env}@mysql:3306/SUDATTAS?ssl-mode=DISABLED"
       REDIS_URL: redis://redis:6379
       GRPC_SERVER: "0.0.0.0:50051"
       # Publish to the bundled ntfy container unless .env points elsewhere (e.g. https://ntfy.sh).

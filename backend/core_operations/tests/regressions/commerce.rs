@@ -92,7 +92,8 @@ async fn isolated_db() -> DatabaseConnection {
             "test schema must have a distinct name"
         );
     }
-    Database::connect(url)
+    let address = url.split('?').next().unwrap_or("");
+    Database::connect(format!("{address}?ssl-mode=DISABLED"))
         .await
         .unwrap_or_else(|_| panic!("isolated MySQL connection failed"))
 }

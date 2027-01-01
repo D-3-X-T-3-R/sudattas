@@ -8,7 +8,8 @@ $backend = $PSScriptRoot
 Set-Location $backend
 
 . "$backend\scripts\test-env.ps1"
-$env:DATABASE_URL = $env:TEST_DATABASE_URL
+# Not encrypted, like the shop: see docker-compose.yml.
+$env:DATABASE_URL = ($env:TEST_DATABASE_URL -split '\?')[0] + "?ssl-mode=DISABLED"
 # Own ports: 8080 and 50051 belong to the running shop.
 $env:GRPC_SERVER = "127.0.0.1:15051"
 $env:GRPC_URL = "http://127.0.0.1:15051"
@@ -42,8 +43,19 @@ if ($redisCli) {
 
 # Build binaries and test executables (before starting servers, so exe is not locked)
 Write-Host "Building core_operations, graphql, and E2E test binaries..."
-cargo build -p core_operations -p graphql --all-features --bins --test e2e_tests --test e2e_all_graphql_operations --test e2e_business_flows
+$built = cargo build -p core_operations -p graphql --all-features --bins --test e2e_tests --test e2e_all_graphql_operations --test e2e_business_flows --message-format=json-render-diagnostics
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+# Take the paths cargo reports: target\debug\deps can also hold copies from older builds.
+$testPrograms = foreach ($name in "e2e_tests", "e2e_all_graphql_operations", "e2e_business_flows") {
+    $program = $built | Where-Object { $_ -like '*"executable":"*' } | ForEach-Object { $_ | ConvertFrom-Json } |
+        Where-Object { $_.target.name -eq $name -and $_.target.kind -contains "test" } | Select-Object -Last 1
+    if (-not $program) {
+        Write-Host "cargo did not report a test program for $name."
+        exit 1
+    }
+    $program.executable
+}
 
 # Start gRPC server in background
 Write-Host "Starting core_operations (gRPC) on 15051..."
@@ -73,21 +85,14 @@ for ($i = 0; $i -lt $max; $i++) {
 }
 
 try {
-    Write-Host "Running E2E tests (using pre-built test binaries to avoid locking graphql.exe)..."
-    $e2eTestsExe = Get-ChildItem "$backend\target\debug\deps\e2e_tests*.exe" | Where-Object { $_.Name -notmatch '\.d$' } | Select-Object -First 1
-    $e2eAllExe = Get-ChildItem "$backend\target\debug\deps\e2e_all_graphql_operations*.exe" | Where-Object { $_.Name -notmatch '\.d$' } | Select-Object -First 1
-    $e2eFlowsExe = Get-ChildItem "$backend\target\debug\deps\e2e_business_flows*.exe" | Where-Object { $_.Name -notmatch '\.d$' } | Select-Object -First 1
-    if (-not $e2eTestsExe -or -not $e2eAllExe -or -not $e2eFlowsExe) {
-        Write-Host "Test executables not found. Run: cargo build -p graphql --all-features --tests"
-        exit 1
+    # Not through cargo test: it could try to rebuild graphql.exe, which is locked while it runs.
+    Write-Host "Running E2E tests (using the test programs just built)..."
+    $failed = $false
+    foreach ($program in $testPrograms) {
+        & $program --ignored
+        if ($LASTEXITCODE -ne 0) { $failed = $true }
     }
-    & $e2eTestsExe.FullName --ignored
-    $e2e1 = $LASTEXITCODE
-    & $e2eAllExe.FullName --ignored
-    $e2e2 = $LASTEXITCODE
-    & $e2eFlowsExe.FullName --ignored
-    $e2e3 = $LASTEXITCODE
-    if ($e2e1 -ne 0 -or $e2e2 -ne 0 -or $e2e3 -ne 0) { exit 1 }
+    if ($failed) { exit 1 }
 } finally {
     Stop-Process -Id $grpc.Id -Force -ErrorAction SilentlyContinue
     Stop-Process -Id $gql.Id -Force -ErrorAction SilentlyContinue

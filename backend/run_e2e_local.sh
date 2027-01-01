@@ -10,7 +10,8 @@ backend="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd "${backend}"
 
 source scripts/test-env.sh
-export DATABASE_URL="$TEST_DATABASE_URL"
+# Not encrypted, like the shop: see docker-compose.yml.
+export DATABASE_URL="${TEST_DATABASE_URL%%\?*}?ssl-mode=DISABLED"
 # Own ports: 8080 and 50051 belong to the running shop.
 export GRPC_SERVER="127.0.0.1:15051"
 export GRPC_URL="http://127.0.0.1:15051"
@@ -40,8 +41,21 @@ if command -v redis-cli >/dev/null 2>&1; then
 fi
 
 echo "Building core_operations, graphql, and E2E test binaries..."
-cargo build -p core_operations -p graphql --all-features --bins \
-  --test e2e_tests --test e2e_all_graphql_operations --test e2e_business_flows
+built="$(cargo build -p core_operations -p graphql --all-features --bins \
+  --test e2e_tests --test e2e_all_graphql_operations --test e2e_business_flows \
+  --message-format=json-render-diagnostics)"
+
+# Take the paths cargo reports: target/debug/deps can also hold copies from older builds.
+test_programs=()
+for name in e2e_tests e2e_all_graphql_operations e2e_business_flows; do
+  program="$(sed -n "/\"kind\":\[\"test\"\]/{/\"name\":\"${name}\"/s/.*\"executable\":\"\([^\"]*\)\".*/\1/p;}" <<<"${built}" | tail -n 1)"
+  if [[ -z "${program}" ]]; then
+    echo "cargo did not report a test program for ${name}." >&2
+    exit 1
+  fi
+  # JSON doubles the backslashes in Windows paths.
+  test_programs+=("${program//\\\\//}")
+done
 
 echo "Starting core_operations (gRPC) on 15051..."
 ./target/debug/core_operations >/tmp/sudattas_core_operations.log 2>&1 &
@@ -72,19 +86,10 @@ for ((i=0; i<max; i++)); do
   sleep 2
 done
 
-echo "Running E2E tests (using pre-built test binaries)..."
-e2e_tests_exe="$(find "${backend}/target/debug/deps" -maxdepth 1 -type f -name 'e2e_tests-*' ! -name '*.d' | head -n 1)"
-e2e_all_exe="$(find "${backend}/target/debug/deps" -maxdepth 1 -type f -name 'e2e_all_graphql_operations-*' ! -name '*.d' | head -n 1)"
-e2e_flows_exe="$(find "${backend}/target/debug/deps" -maxdepth 1 -type f -name 'e2e_business_flows-*' ! -name '*.d' | head -n 1)"
-
-if [[ -z "${e2e_tests_exe}" || -z "${e2e_all_exe}" || -z "${e2e_flows_exe}" ]]; then
-  echo "Test executables not found. Run: cargo build -p graphql --all-features --tests" >&2
-  exit 1
-fi
-
-"${e2e_tests_exe}" --ignored
-"${e2e_all_exe}" --ignored
-"${e2e_flows_exe}" --ignored
+echo "Running E2E tests (using the test programs just built)..."
+for program in "${test_programs[@]}"; do
+  "${program}" --ignored
+done
 
 echo "E2E tests passed."
 

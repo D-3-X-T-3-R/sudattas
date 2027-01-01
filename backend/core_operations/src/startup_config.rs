@@ -28,6 +28,7 @@ impl StartupConfig {
         let production_env = is_production_env();
         let strict_startup_validation =
             parse_bool_or_default("STRICT_STARTUP_VALIDATION", production_env)?;
+        refuse_unencrypted_remote_database()?;
         let grpc_auth_required = production_env || strict_startup_validation;
 
         if strict_startup_validation {
@@ -53,6 +54,33 @@ fn is_production_env() -> bool {
         .filter_map(|key| std::env::var(key).ok())
         .map(|value| value.trim().to_ascii_lowercase())
         .any(|value| value == "production")
+}
+
+/// docker-compose.yml turns off encryption to MySQL, which is only safe on the same machine.
+fn refuse_unencrypted_remote_database() -> Result<(), String> {
+    let Some(url) = std::env::var("DATABASE_URL")
+        .ok()
+        .and_then(|raw| reqwest::Url::parse(raw.trim()).ok())
+    else {
+        return Ok(()); // Connecting reports a missing or malformed address.
+    };
+    let unencrypted = url.query_pairs().any(|(key, value)| {
+        matches!(&*key, "ssl-mode" | "sslmode") && value.eq_ignore_ascii_case("disabled")
+    });
+    let host = url.host_str().unwrap_or_default();
+    let host = host.trim_matches(['[', ']']);
+    let on_this_machine = match host.parse::<std::net::IpAddr>() {
+        Ok(ip) => ip.is_loopback(),
+        // A name without a dot is localhost or another container.
+        Err(_) => !host.contains('.'),
+    };
+    if unencrypted && !on_this_machine {
+        return Err(format!(
+            "DATABASE_URL turns off encryption (ssl-mode=DISABLED) for a database on another \
+             machine ({host}); use ssl-mode=REQUIRED"
+        ));
+    }
+    Ok(())
 }
 
 fn require_non_empty_env(key: &str) -> Result<(), String> {
@@ -192,6 +220,52 @@ mod tests {
         env.set("EMAIL_PROVIDER", "resend");
         env.set("RESEND_API_KEY", "test_resend_key");
         env.set("EMAIL_FROM", "orders@example.com");
+    }
+
+    #[test]
+    fn an_unencrypted_database_connection_must_stay_on_this_machine() {
+        let env = StartupEnvGuard::new();
+        for key in [
+            "APP_ENV",
+            "RUST_ENV",
+            "NODE_ENV",
+            "STRICT_STARTUP_VALIDATION",
+        ] {
+            env.remove(key);
+        }
+        for (url, allowed) in [
+            ("mysql://u:p@mysql:3306/SHOP?ssl-mode=DISABLED", true),
+            ("mysql://u:p@127.0.0.1:3306/SHOP?ssl-mode=DISABLED", true),
+            ("mysql://u:p@localhost/SHOP?sslmode=disabled", true),
+            ("mysql://u:p@[::1]:3306/SHOP?ssl-mode=DISABLED", true),
+            (
+                "mysql://u:p@db.example.com:3306/SHOP?ssl-mode=DISABLED",
+                false,
+            ),
+            (
+                "mysql://u:p@10.0.0.5:3306/SHOP?charset=utf8mb4&sslmode=disabled",
+                false,
+            ),
+            (
+                "mysql://u:p@[2001:db8::1]:3306/SHOP?ssl-mode=DISABLED",
+                false,
+            ),
+            ("mysql://u:p@db.example.com:3306/SHOP", true),
+            (
+                "mysql://u:p@db.example.com:3306/SHOP?ssl-mode=REQUIRED",
+                true,
+            ),
+        ] {
+            env.set("DATABASE_URL", url);
+            match StartupConfig::from_env() {
+                Ok(_) => assert!(allowed, "accepted {url}"),
+                Err(error) => {
+                    assert!(!allowed, "refused {url}: {error}");
+                    assert!(error.contains("ssl-mode"), "{error}");
+                    assert!(!error.contains("u:p"), "shows the password: {error}");
+                }
+            }
+        }
     }
 
     #[test]

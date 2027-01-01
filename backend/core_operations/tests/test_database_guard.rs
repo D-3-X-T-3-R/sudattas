@@ -30,7 +30,8 @@ fn only_a_clearly_named_test_database_is_accepted() {
     set("EMAIL_PROVIDER", Some("resend"));
     set("NTFY_TOPIC", Some("shop"));
     set("TEST_DATABASE_URL", Some(CLONE));
-    assert_eq!(test_db_url(), CLONE);
+    // A large value can hang on an encrypted connection.
+    assert_eq!(test_db_url(), format!("{CLONE}?ssl-mode=DISABLED"));
     assert_eq!(std::env::var("EMAIL_PROVIDER").as_deref(), Ok("log"));
     assert_eq!(std::env::var("NTFY_TOPIC").as_deref(), Ok(""));
 
@@ -43,5 +44,5 @@ fn only_a_clearly_named_test_database_is_accepted() {
     // GitHub's throwaway MySQL uses the shop's schema name.
     set("CI", Some("true"));
     set("GITHUB_ACTIONS", Some("true"));
-    assert_eq!(test_db_url(), LIVE);
+    assert_eq!(test_db_url(), format!("{LIVE}?ssl-mode=DISABLED"));
 }

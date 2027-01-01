@@ -787,7 +787,9 @@ fn test_scripts_use_the_test_database() {
             assert!(seen.contains("\nEMAIL_PROVIDER=log"), "{seen}");
             assert!(seen.contains("\nNTFY_URL=http://127.0.0.1:9"), "{seen}");
             if script == "run_e2e_local" {
-                assert!(seen.contains(&format!("\nDATABASE_URL={URL}")), "{seen}");
+                // A large value can hang on an encrypted connection.
+                let url = format!("\nDATABASE_URL={URL}?ssl-mode=DISABLED\n");
+                assert!(seen.contains(&url), "{seen}");
                 // The running shop owns 8080 and 50051.
                 assert!(
                     !seen.contains(":8080") && !seen.contains(":50051"),
@@ -893,6 +895,84 @@ fn local_end_to_end_tests_build_only_what_they_run() {
         assert!(args.contains("--bins"), "{shell:?}: {args}");
         assert!(!args.contains("--tests"), "{shell:?}: {args}");
         assert!(seen.contains("\nCARGO_BUILD_JOBS=4\n"), "{shell:?}: {seen}");
+    }
+}
+
+/// Cargo leaves the old file behind when the code in a test program's name changes.
+#[test]
+fn local_end_to_end_tests_never_run_an_older_build() {
+    const PROGRAMS: [&str; 3] = [
+        "e2e_tests",
+        "e2e_all_graphql_operations",
+        "e2e_business_flows",
+    ];
+    for shell in shells() {
+        let (script, helper) = match shell {
+            Shell::Bash => ("run_e2e_local.sh", "scripts/test-env.sh"),
+            Shell::PowerShell => ("run_e2e_local.ps1", "scripts/test-env.ps1"),
+        };
+        let sandbox = Sandbox::new(&[script, helper], &format!("{TEST_ENV}{LIVE_SECRET}"));
+        let dir = &sandbox.0;
+        let deps = dir.join("target/debug/deps");
+        std::fs::create_dir_all(&deps).unwrap();
+        let mut built = String::new();
+        for name in PROGRAMS {
+            let (old, new, program) = match shell {
+                Shell::Bash => ("", "", "#!/bin/sh\necho RAN $(basename \"$0\") \"$@\"\n"),
+                Shell::PowerShell => (".exe", ".cmd", "@echo RAN %~n0 %*\r\n"),
+            };
+            std::fs::write(deps.join(format!("{name}-00old{old}")), program).unwrap();
+            let new = deps.join(format!("{name}-99new{new}"));
+            std::fs::write(&new, program).unwrap();
+            let target = serde_json::json!({"kind": ["test"], "name": name});
+            built += &serde_json::json!({"reason": "compiler-artifact", "target": target,
+                                         "executable": new, "fresh": true})
+            .to_string();
+            built += "\n";
+        }
+        built += "{\"reason\":\"build-finished\",\"success\":true}\n";
+        std::fs::write(dir.join("built.json"), built).unwrap();
+        std::fs::write(dir.join("bin/cargo"), "#!/bin/sh\ncat built.json\n").unwrap();
+        for quiet in ["sleep", "curl", "redis-cli"] {
+            std::fs::write(dir.join("bin").join(quiet), "#!/bin/sh\nexit 0\n").unwrap();
+        }
+        let output = match shell {
+            Shell::Bash => bash()
+                .args([
+                    "-c",
+                    "chmod +x bin/* target/debug/deps/*; export PATH=\"$PWD/bin:$PATH\"; \
+                     bash ./run_e2e_local.sh",
+                ])
+                .current_dir(dir)
+                .env_remove("TEST_DATABASE_URL")
+                .output(),
+            Shell::PowerShell => Command::new("powershell")
+                .args([
+                    "-NoProfile",
+                    "-ExecutionPolicy",
+                    "Bypass",
+                    "-Command",
+                    "function global:cargo { Get-Content built.json; $global:LASTEXITCODE = 0 }; \
+                     function global:redis-cli { }; function global:Start-Sleep { }; \
+                     function global:Start-Process { @{ Id = 0 } }; \
+                     function global:Stop-Process { }; function global:Invoke-WebRequest { }; \
+                     & ./run_e2e_local.ps1; exit $LASTEXITCODE",
+                ])
+                .current_dir(dir)
+                .env_remove("TEST_DATABASE_URL")
+                .output(),
+        }
+        .unwrap();
+        let text = String::from_utf8_lossy(&output.stdout).replace('\r', "");
+        let ran: Vec<&str> = text.lines().filter(|l| l.starts_with("RAN ")).collect();
+        let expected = PROGRAMS.map(|name| format!("RAN {name}-99new --ignored"));
+        assert_eq!(
+            ran,
+            expected,
+            "{shell:?}: {text}{}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+        assert!(output.status.success(), "{shell:?}: {text}");
     }
 }
 

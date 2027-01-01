@@ -6,7 +6,8 @@ pub fn disable_real_messages() {
     std::env::set_var("NTFY_TOPIC", "");
 }
 
-/// The test database from `TEST_DATABASE_URL`. Never falls back to `DATABASE_URL`: that is the
+/// The test database from `TEST_DATABASE_URL`, without encryption: sqlx 0.8 can hang while sending
+/// a large value, such as an invoice, over an encrypted connection (sqlx issue 4248). Never falls back to `DATABASE_URL`: that is the
 /// shop's own database, and these tests change and delete rows.
 #[allow(dead_code)]
 pub fn test_db_url() -> String {
@@ -34,5 +35,5 @@ pub fn test_db_url_optional() -> Option<String> {
         "TEST_DATABASE_URL points at `{schema}`, which is not a test database: \
          its name must contain TEST or CLONED"
     );
-    Some(url)
+    Some(format!("{without_query}?ssl-mode=DISABLED"))
 }
