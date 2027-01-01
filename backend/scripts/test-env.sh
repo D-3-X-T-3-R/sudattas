@@ -31,6 +31,12 @@ case "$(printf '%s' "$test_schema" | tr '[:lower:]' '[:upper:]')" in
     exit 1 ;;
 esac
 
-# .env selects the real email provider and push server; what is set here wins over it.
+# .env selects the real providers; what is set here wins over it. Nothing listens on port 9.
 export EMAIL_PROVIDER=log
 export NTFY_URL="http://127.0.0.1:9"
+export SHIPROCKET_API_BASE="http://127.0.0.1:9"
+export RAZORPAY_API_BASE="http://127.0.0.1:9"
+# Without these the tests would find the shop's own database and server. A script that starts a
+# test server sets its own.
+export DATABASE_URL="mysql://unused:unused@127.0.0.1:9/UNUSED"
+export GRPC_URL="http://127.0.0.1:9"

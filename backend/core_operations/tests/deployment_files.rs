@@ -12,6 +12,11 @@ fn read(name: &str) -> String {
     std::fs::read_to_string(backend_file(name)).unwrap()
 }
 
+/// Git stores most scripts as not executable, which is how a Linux server gets them.
+fn copy_without_executable_bit(from: &Path, to: &Path) {
+    std::fs::write(to, std::fs::read(from).unwrap()).unwrap();
+}
+
 /// A temporary folder holding copies of `scripts`; deleted when dropped.
 struct Sandbox(PathBuf);
 
@@ -22,7 +27,7 @@ impl Sandbox {
             std::fs::create_dir_all(dir.join(folder)).unwrap();
         }
         for script in scripts {
-            std::fs::copy(backend_file(script), dir.join(script)).unwrap();
+            copy_without_executable_bit(&backend_file(script), &dir.join(script));
         }
         std::fs::write(dir.join(".env"), dot_env).unwrap();
         Self(dir)
@@ -75,7 +80,7 @@ fn run_tests_sh_takes_the_secret_from_dot_env() {
     let sandbox = Sandbox::new(&["run_tests.sh", "scripts/test-env.sh"], TEST_ENV);
     std::fs::write(
         sandbox.0.join("bin/cargo"),
-        "#!/bin/sh\necho \"secret=$INTERNAL_API_SECRET\"\necho \"db=$DATABASE_URL\"\n",
+        "#!/bin/sh\necho \"secret=$INTERNAL_API_SECRET\"\necho \"db=$TEST_DATABASE_URL\"\n",
     )
     .unwrap();
     let output = bash()
@@ -97,7 +102,7 @@ fn run_tests_ps1_takes_the_secret_from_dot_env() {
     let sandbox = Sandbox::new(&["run_tests.ps1", "scripts/test-env.ps1"], TEST_ENV);
     std::fs::write(
         sandbox.0.join("bin/cargo.cmd"),
-        "@echo secret=%INTERNAL_API_SECRET%\r\n@echo db=%DATABASE_URL%\r\n",
+        "@echo secret=%INTERNAL_API_SECRET%\r\n@echo db=%TEST_DATABASE_URL%\r\n",
     )
     .unwrap();
     let output = Command::new("powershell")
@@ -198,6 +203,7 @@ impl Shop {
             include_str!("fixtures/fake_docker.sh").replace('\r', ""),
         )
         .unwrap();
+        std::fs::write(dir.join("bin/sleep"), "#!/bin/sh\n").unwrap();
         Self { sandbox, shell }
     }
 
@@ -242,13 +248,18 @@ impl Shop {
     }
 
     fn run(&self, script: &str, flag: &str, failing: &str) -> bool {
+        self.run_and_read(script, flag, failing).0
+    }
+
+    /// Whether the script succeeded, and everything it printed.
+    fn run_and_read(&self, script: &str, flag: &str, failing: &str) -> (bool, String) {
         let mut command = match self.shell {
             Shell::Bash => {
                 let mut command = bash();
                 command.args([
                     "-c",
                     &format!(
-                        "chmod +x bin/docker *.sh; export PATH=\"$PWD/bin:/usr/bin:/bin\"; bash ./{script}.sh {flag}"
+                        "chmod +x bin/*; export PATH=\"$PWD/bin:/usr/bin:/bin\"; bash ./{script}.sh {flag}"
                     ),
                 ]);
                 command
@@ -262,7 +273,8 @@ impl Shop {
                     "Bypass",
                     "-Command",
                     &format!(
-                        "function global:docker {{ & '{bash}' '{fake}' @args }}; & ./{script}.ps1 {flag}; exit $LASTEXITCODE",
+                        "function global:docker {{ & '{bash}' '{fake}' @args }}; \
+                         function global:Start-Sleep {{ }}; & ./{script}.ps1 {flag}; exit $LASTEXITCODE",
                         fake = self.sandbox.0.join("bin/docker").display()
                     ),
                 ]);
@@ -278,14 +290,13 @@ impl Shop {
             .current_dir(&self.sandbox.0)
             .output()
             .unwrap();
+        let text = String::from_utf8_lossy(&output.stdout).into_owned()
+            + &String::from_utf8_lossy(&output.stderr);
         println!(
-            "[{:?} {script} {flag}] {}\n{}{}",
-            self.shell,
-            output.status,
-            String::from_utf8_lossy(&output.stdout),
-            String::from_utf8_lossy(&output.stderr)
+            "[{:?} {script} {flag}] {}\n{text}",
+            self.shell, output.status
         );
-        output.status.success()
+        (output.status.success(), text)
     }
 
     fn start(&self, flag: &str) -> bool {
@@ -296,6 +307,33 @@ impl Shop {
         match self.shell {
             Shell::Bash => bash,
             Shell::PowerShell => powershell,
+        }
+    }
+}
+
+/// R4: on a server the second start failed with "Permission denied". Git Bash on Windows ignores
+/// the executable bit, so running the scripts there cannot show this.
+#[test]
+fn scripts_start_each_other_through_bash() {
+    for folder in ["", "scripts"] {
+        for entry in std::fs::read_dir(backend_file(folder)).unwrap() {
+            let path = entry.unwrap().path();
+            if path.extension().is_none_or(|extension| extension != "sh") {
+                continue;
+            }
+            for line in std::fs::read_to_string(&path).unwrap().lines() {
+                let command = line
+                    .trim()
+                    .trim_start_matches("if ")
+                    .trim_start_matches("! ");
+                let program = command.split_whitespace().next().unwrap_or("");
+                let program = program.trim_end_matches(';').trim_matches('"');
+                assert!(
+                    program.contains('=') || !program.ends_with(".sh"),
+                    "{} needs the executable bit: {line}",
+                    path.display()
+                );
+            }
         }
     }
 }
@@ -359,6 +397,57 @@ fn a_failed_backup_stops_the_start_and_leaves_no_broken_dump() {
     }
 }
 
+/// R17: MySQL keeps the password its data was created with, whatever `.env` says later.
+#[test]
+fn a_changed_password_is_reported_as_such_and_changes_nothing() {
+    for shell in shells() {
+        let shop = Shop::with_unnamed_volume(shell);
+        let (started, text) = shop.run_and_read("start-services", "", "WRONG_PASSWORD");
+        assert!(!started, "{shell:?}");
+        // PowerShell wraps long error lines.
+        let text = text.split_whitespace().collect::<Vec<_>>().join(" ");
+        assert!(text.contains("SECRETS_ROTATION.md"), "{shell:?}: {text}");
+        assert!(!text.contains("did not become ready"), "{shell:?}: {text}");
+        assert!(shop.state("running").exists(), "{shell:?} removed MySQL");
+        assert_eq!(shop.backups(), Vec::<PathBuf>::new(), "{shell:?}");
+    }
+}
+
+/// R19: the container's data used to replace the volume's, which had no backup.
+#[test]
+fn two_databases_are_reported_and_both_can_be_kept() {
+    for shell in shells() {
+        let shop = Shop::with_unnamed_volume(shell);
+        shop.set("named", "newer shop\n");
+        for flag in [
+            "",
+            shop.flag("--restore-latest", "-RestoreLatest"),
+            shop.flag("--fresh", "-Fresh"),
+        ] {
+            assert!(!shop.start(flag), "{shell:?} {flag} should stop and ask");
+            assert_eq!(shop.database().as_deref(), Some("newer shop\n"));
+            assert!(shop.state("unnamed").exists(), "{shell:?} {flag}");
+        }
+
+        // The way out that the message describes.
+        assert!(shop.run("backup-db", "", "NOTHING_FAILS"));
+        // Backups are named by the second, and this test is faster than a person.
+        let by_hand = shop.backups().remove(0);
+        std::fs::rename(&by_hand, by_hand.with_file_name("db-backup-by-hand.sql")).unwrap();
+        for lost_with_the_container in ["container", "running", "unnamed"] {
+            std::fs::remove_file(shop.state(lost_with_the_container)).unwrap();
+        }
+        assert!(shop.start(shop.flag("--restore-latest", "-RestoreLatest")));
+        assert_eq!(shop.database().as_deref(), Some(TODAY), "{shell:?}");
+        let saved: String = shop
+            .backups()
+            .iter()
+            .map(|path| std::fs::read_to_string(path).unwrap())
+            .collect();
+        assert!(saved.contains("newer shop") && saved.contains(TODAY));
+    }
+}
+
 #[test]
 fn a_failed_restore_is_finished_by_the_next_start() {
     for shell in shells() {
@@ -371,6 +460,26 @@ fn a_failed_restore_is_finished_by_the_next_start() {
         shop.set("named", "tomorrow\n");
         assert!(shop.start(""));
         assert_eq!(shop.database().as_deref(), Some("tomorrow\n"), "{shell:?}");
+    }
+}
+
+/// R18: the first try backs up the current data, which made that the newest file.
+#[test]
+fn retrying_a_restore_uses_the_same_backup_again() {
+    for shell in shells() {
+        let shop = Shop::new(shell);
+        shop.add_old_backup();
+        shop.set("named", TODAY);
+        let flag = shop.flag("--restore-latest", "-RestoreLatest");
+        assert!(!shop.run("start-services", flag, "FAIL_RESTORE"));
+        assert!(shop.start(flag));
+        assert_eq!(
+            shop.database().as_deref(),
+            Some("last month\n"),
+            "{shell:?}"
+        );
+        // The half restored database is not worth a backup.
+        assert_eq!(shop.backups().len(), 2, "{shell:?}");
     }
 }
 
@@ -426,7 +535,7 @@ fn shop_for_rehearsal(shell: Shell) -> (Shop, String) {
         let path = entry.unwrap().path();
         let name = path.file_name().unwrap().to_string_lossy().into_owned();
         if name.starts_with("rehears") {
-            std::fs::copy(&path, dir.join("scripts").join(name)).unwrap();
+            copy_without_executable_bit(&path, &dir.join("scripts").join(name));
         }
     }
     std::fs::write(
@@ -538,6 +647,18 @@ fn the_testing_guide_loads_the_schema_into_the_test_database_only() {
     }
 }
 
+/// The jobs main.rs runs in the background, by the setting that turns each one off.
+fn worker_off_switches() -> Vec<String> {
+    let mut names: Vec<String> = read("core_operations/src/main.rs")
+        .split('"')
+        .filter(|text| text.ends_with("_DISABLE_WORKER") && !text.contains(' '))
+        .map(str::to_owned)
+        .collect();
+    names.sort();
+    names.dedup();
+    names
+}
+
 const TEST_SCRIPTS: [&str; 3] = ["run_tests", "run_e2e_local", "scripts/run-all-tests"];
 
 /// Runs a test script with a `cargo` that writes down its settings and fails, which ends the
@@ -548,18 +669,39 @@ fn settings_given_to_cargo(shell: Shell, script: &str, dot_env: &str) -> (bool, 
     for name in ["run_tests", "run_e2e_local"] {
         for extension in ["sh", "ps1"] {
             let name = format!("{name}.{extension}");
-            std::fs::copy(backend_file(&name), dir.join(&name)).unwrap();
+            copy_without_executable_bit(&backend_file(&name), &dir.join(&name));
         }
     }
     for entry in std::fs::read_dir(backend_file("scripts")).unwrap() {
         let path = entry.unwrap().path();
-        std::fs::copy(&path, dir.join("scripts").join(path.file_name().unwrap())).unwrap();
+        copy_without_executable_bit(&path, &dir.join("scripts").join(path.file_name().unwrap()));
     }
     std::fs::write(dir.join("scripts/wait_for_http_ready.sh"), "exit 0\n").unwrap();
+    let mut names: Vec<String> = [
+        "TEST_DATABASE_URL",
+        "DATABASE_URL",
+        "GRAPHQL_URL",
+        "GRPC_URL",
+        "EMAIL_PROVIDER",
+        "NTFY_URL",
+        "SHIPROCKET_API_BASE",
+        "RAZORPAY_API_BASE",
+        "REDIS_URL",
+        "TEST_REDIS_URL",
+        "RUN_LIVE_LOGISTICS_TESTS",
+        "RUN_RAZORPAY_SANDBOX",
+        "COMMERCE_TEST_ISOLATED_STORAGE",
+        "COMMERCE_TEST_ISOLATED_REDIS",
+    ]
+    .map(str::to_owned)
+    .into();
+    names.extend(worker_off_switches());
     std::fs::write(
         dir.join("bin/cargo"),
-        "#!/bin/sh\n{ for n in TEST_DATABASE_URL DATABASE_URL GRAPHQL_URL GRPC_URL EMAIL_PROVIDER NTFY_URL; \
-         do eval \"echo \\\"$n=\\$$n\\\"\"; done; } > \"$SEEN\"\nexit 1\n",
+        format!(
+            "#!/bin/sh\n{{ for n in {}; do eval \"echo \\\"$n=\\$$n\\\"\"; done; echo \"ARGS=$*\"; }} > \"$SEEN\"\nexit 1\n",
+            names.join(" ")
+        ),
     )
     .unwrap();
     let mut command = match shell {
@@ -567,9 +709,7 @@ fn settings_given_to_cargo(shell: Shell, script: &str, dot_env: &str) -> (bool, 
             let mut command = bash();
             command.args([
                 "-c",
-                &format!(
-                    "chmod +x bin/* scripts/*.sh; export PATH=\"$PWD/bin:$PATH\"; bash ./{script}.sh"
-                ),
+                &format!("chmod +x bin/cargo; export PATH=\"$PWD/bin:$PATH\"; bash ./{script}.sh"),
             ]);
             command
         }
@@ -591,14 +731,7 @@ fn settings_given_to_cargo(shell: Shell, script: &str, dot_env: &str) -> (bool, 
             command
         }
     };
-    for name in [
-        "TEST_DATABASE_URL",
-        "DATABASE_URL",
-        "GRAPHQL_URL",
-        "GRPC_URL",
-        "EMAIL_PROVIDER",
-        "NTFY_URL",
-    ] {
+    for name in &names {
         command.env_remove(name);
     }
     let output = command
@@ -664,6 +797,78 @@ fn test_scripts_use_the_test_database() {
     }
 }
 
+/// R21: some tests insist that the live and the test database differ, the shop's own servers
+/// listen on 50051 and in Redis database 0, and one failing suite used to hide the rest.
+#[test]
+fn run_tests_gives_every_suite_what_it_needs_and_leaves_the_shop_alone() {
+    const URL: &str = "mysql://a:b@127.0.0.1:3306/SUDATTAS_CLONED";
+    for shell in shells() {
+        let dot_env = format!("{LIVE_ENV}{LIVE_SECRET}TEST_DATABASE_URL={URL}\n");
+        let (_, seen) = settings_given_to_cargo(shell, "run_tests", &dot_env);
+        let seen = seen.expect("should run cargo");
+        for setting in [
+            "DATABASE_URL=mysql://unused:unused@127.0.0.1:9/UNUSED",
+            "GRPC_URL=http://127.0.0.1:9",
+            "REDIS_URL=redis://127.0.0.1:6379/15",
+            "TEST_REDIS_URL=redis://127.0.0.1:6379/15",
+            "RUN_LIVE_LOGISTICS_TESTS=0",
+            "RUN_RAZORPAY_SANDBOX=0",
+            "COMMERCE_TEST_ISOLATED_STORAGE=1",
+            "COMMERCE_TEST_ISOLATED_REDIS=1",
+        ] {
+            assert!(
+                seen.lines().any(|line| line == setting),
+                "{shell:?} does not set {setting}: {seen}"
+            );
+        }
+        let args = seen.lines().last().unwrap();
+        for arg in ["--no-fail-fast", "--skip e2e_", "--skip razorpay_sandbox"] {
+            assert!(args.contains(arg), "{shell:?} lacks {arg}: {args}");
+        }
+    }
+}
+
+/// R5: `.env` holds the real Shiprocket and Razorpay accounts, and core reads it by itself.
+#[test]
+fn test_scripts_cannot_reach_the_courier_or_the_payment_provider() {
+    for shell in shells() {
+        for script in TEST_SCRIPTS {
+            let dot_env = format!(
+                "{LIVE_ENV}{LIVE_SECRET}TEST_DATABASE_URL=mysql://a:b@127.0.0.1:3306/SUDATTAS_CLONED\n\
+                 SHIPROCKET_API_BASE=https://courier.example\nRAZORPAY_API_BASE=https://pay.example\n"
+            );
+            let (_, seen) = settings_given_to_cargo(shell, script, &dot_env);
+            let seen = seen.unwrap_or_else(|| panic!("{shell:?} {script} should run cargo"));
+            for provider in ["SHIPROCKET", "RAZORPAY"] {
+                assert!(
+                    seen.contains(&format!("\n{provider}_API_BASE=http://127.0.0.1:9")),
+                    "{shell:?} {script}: {seen}"
+                );
+            }
+        }
+    }
+}
+
+/// R5: the jobs would book, cancel and refund the orders copied from the shop.
+#[test]
+fn local_end_to_end_tests_run_without_the_background_jobs() {
+    let switches = worker_off_switches();
+    assert_eq!(switches.len(), 5, "{switches:?}");
+    for shell in shells() {
+        let dot_env = format!(
+            "{LIVE_ENV}{LIVE_SECRET}TEST_DATABASE_URL=mysql://a:b@127.0.0.1:3306/SUDATTAS_CLONED\n"
+        );
+        let (_, seen) = settings_given_to_cargo(shell, "run_e2e_local", &dot_env);
+        let seen = seen.expect("should run cargo");
+        for switch in &switches {
+            assert!(
+                seen.lines().any(|line| line == format!("{switch}=1")),
+                "{shell:?} leaves {switch} unset: {seen}"
+            );
+        }
+    }
+}
+
 /// H29: the copy used to keep real customers and their unsent emails.
 #[test]
 fn the_test_copy_of_the_database_is_anonymised() {
@@ -682,6 +887,32 @@ fn a_test_copy_that_could_not_be_anonymised_is_removed() {
         shop.run("start-services", "", "FAIL_ANONYMISE");
         assert!(!shop.state("clone").exists(), "{shell:?}");
         assert_eq!(shop.database().as_deref(), Some(TODAY), "{shell:?}");
+    }
+}
+
+/// R20: on Linux a failed copy, for example on a full disk, kept the shop offline.
+#[test]
+fn a_failed_test_copy_is_removed_and_does_not_stop_the_shop() {
+    for shell in shells() {
+        let shop = Shop::with_unnamed_volume(shell);
+        assert!(shop.run("start-services", "", "FAIL_COPY"), "{shell:?}");
+        assert!(shop.state("site").exists(), "{shell:?} site not started");
+        assert!(
+            !shop.state("clone").exists(),
+            "{shell:?} kept a partial copy"
+        );
+    }
+}
+
+#[test]
+fn a_production_server_gets_no_test_copy() {
+    for shell in shells() {
+        let shop = Shop::with_unnamed_volume(shell);
+        let dot_env = format!("{LIVE_ENV}APP_ENV=\"production\"\n");
+        std::fs::write(shop.sandbox.0.join(".env"), dot_env).unwrap();
+        assert!(shop.start(""));
+        assert!(shop.state("site").exists(), "{shell:?} site not started");
+        assert!(!shop.state("clone").exists(), "{shell:?} made a copy");
     }
 }
 

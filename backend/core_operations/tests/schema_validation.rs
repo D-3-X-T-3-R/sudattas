@@ -30,6 +30,112 @@ fn missing_required_table_is_a_hard_failure() {
     assert!(err.contains("ReturnRequestItems"));
 }
 
+/// The SQL that start-services applies to the test copy.
+async fn anonymise(txn: &sea_orm::DatabaseTransaction) {
+    use sea_orm::ConnectionTrait;
+    let sql = include_str!("../../database/anonymise_test_copy.sql")
+        .lines()
+        .filter(|line| !line.starts_with("--"))
+        .collect::<Vec<_>>()
+        .join("\n");
+    for statement in sql.split(';').filter(|s| !s.trim().is_empty()) {
+        txn.execute_unprepared(statement).await.expect(statement);
+    }
+}
+
+/// R5: core's background jobs would act on these if it ran on the test copy.
+#[tokio::test]
+#[ignore = "requires TEST_DATABASE_URL and migrated schema"]
+async fn the_test_copy_has_no_waiting_bookings_cancellations_or_refunds() {
+    use sea_orm::{ConnectionTrait, DbBackend, Statement, TransactionTrait};
+
+    let db = Database::connect(&test_db_url()).await.expect("connect");
+    let txn = db.begin().await.expect("begin");
+    let tag = uuid::Uuid::new_v4().simple().to_string();
+    for sql in [
+        format!(
+            "INSERT INTO Users (Username, auth_provider, google_sub, Email, FullName) \
+             VALUES ('{tag}', 'google', '{tag}', '{tag}@example.com', '{tag}')"
+        ),
+        "SET @user = LAST_INSERT_ID()".to_owned(),
+        "INSERT INTO ShippingAddresses (UserID, Country, StateRegion, City, PostalCode, Road) \
+         VALUES (@user, 'IN', 'WB', 'Kolkata', '700001', 'real')"
+            .to_owned(),
+        format!(
+            "INSERT INTO Orders (UserID, ShippingAddressID, PublicOrderRef, StatusID, \
+             subtotal_minor, grand_total_minor) \
+             SELECT @user, LAST_INSERT_ID(), '{tag}', MIN(StatusID), 100, 100 FROM OrderStatus"
+        ),
+        "SET @order = LAST_INSERT_ID()".to_owned(),
+    ] {
+        txn.execute_unprepared(&sql).await.expect(&sql);
+    }
+    for state in [
+        "booking_pending",
+        "booking_failed",
+        "booking_claimed",
+        "booking_persist_pending",
+        "booking_in_progress",
+        "cancel_pending_logistics",
+        "cancel_claimed",
+        "cancel_in_progress",
+        "cancel_persist_pending",
+        "cancelled",
+    ] {
+        txn.execute_unprepared(&format!(
+            "INSERT INTO Shipments (order_id, logistics_status) VALUES (@order, '{state}')"
+        ))
+        .await
+        .expect(state);
+    }
+    for state in ["pending_external", "submitting", "submitted", "processed"] {
+        txn.execute_unprepared(&format!(
+            "INSERT INTO RefundAttempts (order_id, amount_requested_paise, \
+             amount_sent_to_gateway_paise, status, idempotency_key) \
+             VALUES (@order, 100, 100, '{state}', '{tag}{state}')"
+        ))
+        .await
+        .expect(state);
+    }
+
+    anonymise(&txn).await;
+
+    for (rows, expected) in [
+        (
+            "Orders WHERE fulfillment_status = 'not_created' AND COALESCE(earliest_booking_at, \
+             cancel_window_ends_at, created_at) < DATE_ADD(UTC_TIMESTAMP(), INTERVAL 1 YEAR)",
+            0,
+        ),
+        (
+            "Shipments WHERE logistics_status LIKE 'booking\\_%' \
+             OR logistics_status LIKE 'cancel\\_%'",
+            0,
+        ),
+        (
+            "RefundAttempts WHERE status IN ('pending_external', 'submitting', 'submitted')",
+            0,
+        ),
+        // What is already finished stays as it was.
+        (
+            "Shipments WHERE order_id = @order AND logistics_status = 'cancelled'",
+            1,
+        ),
+        (
+            "RefundAttempts WHERE order_id = @order AND status = 'processed'",
+            1,
+        ),
+    ] {
+        let sql = format!("SELECT COUNT(*) AS n FROM {rows}");
+        let row = txn
+            .query_one(Statement::from_string(DbBackend::MySql, sql))
+            .await
+            .expect(rows)
+            .expect("count");
+        assert_eq!(row.try_get::<i64>("", "n").unwrap(), expected, "{rows}");
+    }
+    txn.rollback().await.expect("rollback");
+}
+
 /// H29: runs the SQL that start-services applies to the test copy, then rolls it back.
 #[tokio::test]
 #[ignore = "requires TEST_DATABASE_URL and migrated schema"]
@@ -55,14 +161,7 @@ async fn the_test_copy_keeps_no_customers_and_no_unsent_messages() {
         txn.execute_unprepared(&sql).await.expect("seed");
     }
 
-    let anonymise = include_str!("../../database/anonymise_test_copy.sql")
-        .lines()
-        .filter(|line| !line.starts_with("--"))
-        .collect::<Vec<_>>()
-        .join("\n");
-    for statement in anonymise.split(';').filter(|s| !s.trim().is_empty()) {
-        txn.execute_unprepared(statement).await.expect(statement);
-    }
+    anonymise(&txn).await;
 
     for leftover in [
         "Users WHERE Email NOT LIKE '%@example.invalid' OR Username <> CONCAT('user', UserID) \

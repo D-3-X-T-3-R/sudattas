@@ -6,6 +6,16 @@ DELETE FROM OutboxEvents;
 DELETE FROM WebhookVerificationV2;
 DELETE FROM Sessions;
 
+-- Parcels waiting to be booked or cancelled, and refunds waiting to be sent: core's background
+-- jobs would act on them.
+UPDATE Orders SET earliest_booking_at = '2037-01-01' WHERE fulfillment_status = 'not_created';
+UPDATE Shipments SET logistics_status = NULL WHERE logistics_status IN (
+    'booking_pending', 'booking_failed', 'booking_claimed', 'booking_persist_pending',
+    'booking_in_progress', 'cancel_pending_logistics', 'cancel_claimed', 'cancel_in_progress',
+    'cancel_persist_pending');
+UPDATE RefundAttempts SET status = 'failed', provider_error = 'Cleared in the test copy'
+WHERE status IN ('pending_external', 'submitting', 'submitted');
+
 UPDATE Users SET
     Username = CONCAT('user', UserID),
     Email = CONCAT('user', UserID, '@example.invalid'),

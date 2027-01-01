@@ -48,6 +48,7 @@ case "$1" in
           [ -f "$STATE/$kind" ] || echo "empty schema" > "$STATE/$kind"
         fi
         touch "$STATE/running" ;;
+      *" up "*graphql*) touch "$STATE/site" ;;
     esac ;;
   cp)
     case "$2" in
@@ -56,11 +57,17 @@ case "$1" in
     esac ;;
   exec)
     [ -f "$STATE/running" ] || exit 1
+    if [ -n "$WRONG_PASSWORD" ]; then
+      echo "ERROR 1045 (28000): Access denied for user 'root'@'127.0.0.1' (using password: YES)" >&2
+      exit 1
+    fi
     case "$all" in
       *anonymise_test_copy.sql*)
         [ -z "$FAIL_ANONYMISE" ] || exit 1
         grep -q "UPDATE Users" "$STATE/tmp-anonymise_test_copy.sql" && echo anonymised > "$STATE/clone" ;;
-      *mysqldump*SUDATTAS_CLONED*) cat "$(data)" > "$STATE/clone" ;;
+      *mysqldump*SUDATTAS_CLONED*)
+        if [ -n "$FAIL_COPY" ]; then echo partial > "$STATE/clone"; echo "ERROR 1114: table is full" >&2; exit 1; fi
+        cat "$(data)" > "$STATE/clone" ;;
       *"DROP DATABASE"*SUDATTAS_CLONED*) rm -f "$STATE/clone" ;;
       *mysqldump*)
         dump="$STATE/dump"

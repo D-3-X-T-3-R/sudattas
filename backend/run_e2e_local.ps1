@@ -15,6 +15,12 @@ $env:GRPC_URL = "http://127.0.0.1:15051"
 $env:GRAPHQL_LISTEN_ADDR = "127.0.0.1:18080"
 $env:GRAPHQL_URL = "http://127.0.0.1:18080"
 $env:E2E_TEST_SERVER = "1"
+# The background jobs would act on the orders copied from the shop.
+$env:OUTBOX_DISABLE_WORKER = "1"
+$env:STALE_ORDER_EXPIRY_DISABLE_WORKER = "1"
+$env:CANCEL_PENDING_LOGISTICS_DISABLE_WORKER = "1"
+$env:DELAYED_SHIPMENT_CREATION_DISABLE_WORKER = "1"
+$env:REFUND_ATTEMPTS_DISABLE_WORKER = "1"
 $env:GRAPHQL_SESSION_ID = "ci-e2e-session"
 if (-not $env:REDIS_URL) { $env:REDIS_URL = "redis://127.0.0.1:6379" }
 if (-not $env:OAUTH_DOMAIN) { $env:OAUTH_DOMAIN = "https://accounts.google.com/" }

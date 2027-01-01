@@ -20,6 +20,12 @@ if ($testSchema -notmatch 'TEST|CLONED') {
     throw "TEST_DATABASE_URL points at '$testSchema', which is not a test database: its name must contain TEST or CLONED."
 }
 
-# .env selects the real email provider and push server; what is set here wins over it.
+# .env selects the real providers; what is set here wins over it. Nothing listens on port 9.
 $env:EMAIL_PROVIDER = "log"
 $env:NTFY_URL = "http://127.0.0.1:9"
+$env:SHIPROCKET_API_BASE = "http://127.0.0.1:9"
+$env:RAZORPAY_API_BASE = "http://127.0.0.1:9"
+# Without these the tests would find the shop's own database and server. A script that starts a
+# test server sets its own.
+$env:DATABASE_URL = "mysql://unused:unused@127.0.0.1:9/UNUSED"
+$env:GRPC_URL = "http://127.0.0.1:9"

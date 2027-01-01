@@ -7,7 +7,8 @@
 # 3) DB mode:
 #    - --preserve-data (default): keep the current data. A MySQL container from before the
 #      volume existed has its data moved into the volume, once.
-#    - --restore-latest: replace the data with the newest file in database/db-backups/
+#    - --restore-latest: replace the data with the newest file in database/db-backups/, or finish
+#      the restore that was interrupted last time
 #    - --fresh: replace the data with an empty database/sql_dump/01_schema.sql
 # 4) Apply forward migrations, regenerate SeaORM entities
 # 5) Start Core Operations + GraphQL (skipped with --orm)
@@ -80,13 +81,19 @@ read_db_credentials() {
 }
 
 wait_for_mysql() {
-  local max_attempts=45 attempt=0
+  local max_attempts=45 attempt=0 answer
   echo "Waiting for MySQL to accept connections..."
   while [[ $attempt -lt $max_attempts ]]; do
     attempt=$((attempt + 1))
-    if docker exec -e MYSQL_PWD="$DB_PASSWORD" "$DB_CONTAINER_NAME" \
-      sh -c "mysql -h127.0.0.1 -u$DB_USER -e 'select 1'" &>/dev/null; then
+    if answer="$(docker exec -e MYSQL_PWD="$DB_PASSWORD" "$DB_CONTAINER_NAME" \
+      sh -c "mysql -h127.0.0.1 -u$DB_USER -e 'select 1'" 2>&1)"; then
       return 0
+    fi
+    if [[ "$answer" == *"Access denied"* ]]; then
+      echo "ERROR: MySQL refused the password in DATABASE_URL. The database keeps its old password" >&2
+      echo "when .env changes. Put the old one back in .env, or change it inside MySQL first:" >&2
+      echo "see docs/SECRETS_ROTATION.md. Never run 'docker compose down -v': it deletes the data." >&2
+      return 1
     fi
     sleep 2
   done
@@ -107,6 +114,16 @@ load_fresh_schema() {
   echo "Fresh schema loaded."
 }
 
+# Clone SUDATTAS into SUDATTAS_CLONED for integration tests (TEST_DATABASE_URL), without its
+# customers, unsent emails, and waiting bookings and refunds.
+make_test_copy() {
+  docker cp "$BACKEND_ROOT/database/anonymise_test_copy.sql" "$DB_CONTAINER_NAME:/tmp/anonymise_test_copy.sql" &&
+    docker exec -i -e MYSQL_PWD="$DB_PASSWORD" "$DB_CONTAINER_NAME" sh -c \
+      "set -o pipefail; mysql -u$DB_USER -e 'DROP DATABASE IF EXISTS SUDATTAS_CLONED; CREATE DATABASE SUDATTAS_CLONED;' && mysqldump --set-gtid-purged=OFF -u$DB_USER SUDATTAS | mysql -u$DB_USER SUDATTAS_CLONED" &&
+    docker exec -e MYSQL_PWD="$DB_PASSWORD" "$DB_CONTAINER_NAME" sh -c \
+      "mysql -u$DB_USER SUDATTAS_CLONED < /tmp/anonymise_test_copy.sql"
+}
+
 compose() {
   if docker compose version &>/dev/null; then
     (cd "$BACKEND_ROOT" && docker compose "$@")
@@ -123,6 +140,11 @@ db_volume_exists() {
   docker volume inspect "$DB_VOLUME_NAME" &>/dev/null
 }
 
+container_uses_volume() {
+  docker inspect --format '{{range .Mounts}}{{.Destination}}={{.Name}};{{end}}' "$DB_CONTAINER_NAME" |
+    grep -q "/var/lib/mysql=$DB_VOLUME_NAME;"
+}
+
 if ! docker ps >/dev/null; then
   echo "ERROR: Docker is not running." >&2
   exit 1
@@ -133,8 +155,18 @@ read_db_credentials
 LATEST_BACKUP="$(ls -t "$BACKUP_DIR"/db-backup-*.sql 2>/dev/null | head -1 || true)"
 RESTORE_FILE=""
 
+if db_container_exists && db_volume_exists && ! container_uses_volume; then
+  echo "ERROR: There are two databases: one in the container '$DB_CONTAINER_NAME' and one in the" >&2
+  echo "Docker volume '$DB_VOLUME_NAME'. Nothing was changed. To keep both safe:" >&2
+  echo "  1. docker start $DB_CONTAINER_NAME, then ./backup-db.sh (saves the container's data)" >&2
+  echo "  2. docker rm -f $DB_CONTAINER_NAME" >&2
+  echo "  3. ./start-services.sh to use the volume's data, or" >&2
+  echo "     ./start-services.sh --restore-latest to use the container's data" >&2
+  exit 1
+fi
+
 # 1) Back up the current database
-if [[ -f "$PENDING_FILE" && "$DB_MODE" == "preserve-data" ]]; then
+if [[ -f "$PENDING_FILE" && "$DB_MODE" != "fresh" ]]; then
   RESTORE_FILE="$BACKUP_DIR/$(cat "$PENDING_FILE")"
   echo "The last restore did not finish. Restoring $RESTORE_FILE again."
 elif db_container_exists || db_volume_exists; then
@@ -145,14 +177,12 @@ elif db_container_exists || db_volume_exists; then
   fi
   wait_for_mysql
   BACKUP_FILE="$BACKUP_DIR/db-backup-$(date +%Y%m%d-%H%M%S).sql"
-  if ! "$BACKEND_ROOT/backup-db.sh" "$BACKUP_FILE"; then
+  if ! bash "$BACKEND_ROOT/backup-db.sh" "$BACKUP_FILE"; then
     echo "ERROR: Backup failed, so nothing was changed." >&2
     exit 1
   fi
   # A container from before the named volume existed takes its data with it when removed.
-  if [[ "$DB_MODE" == "preserve-data" ]] && ! docker inspect \
-    --format '{{range .Mounts}}{{.Destination}}={{.Name}};{{end}}' "$DB_CONTAINER_NAME" |
-    grep -q "/var/lib/mysql=$DB_VOLUME_NAME;"; then
+  if [[ "$DB_MODE" == "preserve-data" ]] && ! container_uses_volume; then
     echo "Moving the database into the Docker volume '$DB_VOLUME_NAME'..."
     RESTORE_FILE="$BACKUP_FILE"
   fi
@@ -164,7 +194,7 @@ elif [[ "$DB_MODE" == "preserve-data" && -n "$LATEST_BACKUP" ]]; then
   exit 1
 fi
 
-if [[ "$DB_MODE" == "restore-latest" ]]; then
+if [[ "$DB_MODE" == "restore-latest" && -z "$RESTORE_FILE" ]]; then
   if [[ -z "$LATEST_BACKUP" ]]; then
     echo "ERROR: No db-backup-*.sql files in '$BACKUP_DIR'." >&2
     exit 1
@@ -198,7 +228,7 @@ wait_for_mysql
 if [[ "$DB_MODE" == "fresh" ]]; then
   load_fresh_schema
 elif [[ -n "$RESTORE_FILE" ]]; then
-  if ! "$BACKEND_ROOT/restore-db.sh" "$RESTORE_FILE"; then
+  if ! bash "$BACKEND_ROOT/restore-db.sh" "$RESTORE_FILE"; then
     echo "ERROR: Restore failed. The data is safe in $RESTORE_FILE; run this script again to retry." >&2
     exit 1
   fi
@@ -227,25 +257,22 @@ else
   ) || { echo "Entity regeneration failed." >&2; exit 1; }
 fi
 
-# Clone SUDATTAS into SUDATTAS_CLONED for integration tests (TEST_DATABASE_URL), without its
-# customers and unsent emails. A copy that still holds them is removed.
-read_db_credentials
-docker cp "$BACKEND_ROOT/database/anonymise_test_copy.sql" "$DB_CONTAINER_NAME:/tmp/anonymise_test_copy.sql"
-docker exec -i -e MYSQL_PWD="$DB_PASSWORD" "$DB_CONTAINER_NAME" sh -c \
-  "mysql -u$DB_USER -e 'DROP DATABASE IF EXISTS SUDATTAS_CLONED; CREATE DATABASE SUDATTAS_CLONED;' && mysqldump --set-gtid-purged=OFF -u$DB_USER SUDATTAS | mysql -u$DB_USER SUDATTAS_CLONED"
-if ! docker exec -e MYSQL_PWD="$DB_PASSWORD" "$DB_CONTAINER_NAME" sh -c \
-  "mysql -u$DB_USER SUDATTAS_CLONED < /tmp/anonymise_test_copy.sql"; then
-  echo "WARNING: could not anonymise the test copy SUDATTAS_CLONED. Removing it; the tests will not run." >&2
-  docker exec -e MYSQL_PWD="$DB_PASSWORD" "$DB_CONTAINER_NAME" sh -c \
-    "mysql -u$DB_USER -e 'DROP DATABASE IF EXISTS SUDATTAS_CLONED'"
-fi
-
 # 5) Build and start app services after DB + entities are ready (optional)
 if [[ "$ORM_ONLY" == "true" ]]; then
   echo "ORM-only mode (--orm): skipping Core Operations and GraphQL."
 else
   echo "Building and starting app services (Core Operations, GraphQL)..."
   compose up -d --build core_operations graphql caddy || { echo "Docker Compose (core services) failed." >&2; exit 1; }
+fi
+
+# The shop is up by now, so nothing here may stop the script.
+if grep -qiE '^[[:space:]]*APP_ENV="?production' "$ENV_FILE"; then
+  echo "Production server: not making a test copy of the database."
+elif ! make_test_copy; then
+  echo "WARNING: could not make the test copy SUDATTAS_CLONED. Removing it; the tests will not run." >&2
+  docker exec -e MYSQL_PWD="$DB_PASSWORD" "$DB_CONTAINER_NAME" sh -c \
+    "mysql -u$DB_USER -e 'DROP DATABASE IF EXISTS SUDATTAS_CLONED'" ||
+    echo "WARNING: could not remove SUDATTAS_CLONED. It may hold real customer data." >&2
 fi
 
 # Keep only the latest 50 DB dumps under database/db-backups

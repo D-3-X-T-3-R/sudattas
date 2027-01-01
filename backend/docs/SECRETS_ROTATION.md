@@ -6,11 +6,35 @@ This document describes how to rotate secrets used by the backend and how to rec
 
 | Secret | Where used | Rotation steps |
 |--------|------------|----------------|
-| **DATABASE_URL** | core_operations, graphql (gRPC client) | Update env/secret in deployment; restart services. No application-level rotation. |
+| **DATABASE_URL** | core_operations, graphql (gRPC client) | Change it inside MySQL first, then in `.env`: see [Database password](#database-password). |
 | **REDIS_URL** | graphql (sessions, idempotency), core_operations (session manager) | Update env; restart. Optionally drain sessions before switch. |
 | **JWT / JWKS** | graphql (auth) | Update JWKS URL or keys in IdP; set `GRAPHQL_JWKS_URL` if needed; restart graphql. |
 | **R2_*** (S3-compat)** | core_operations (image upload) | Rotate R2 API token in Cloudflare; set `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`; restart. |
 | **Webhook signing secrets** | graphql (Razorpay etc.) | Update secret in provider and in env (e.g. `RAZORPAY_WEBHOOK_SECRET`); restart. |
+
+## Database password
+
+MySQL reads `DB_ROOT_PASSWORD` only when it creates an empty database. Afterwards the password is
+stored with the data, in the Docker volume `sudattas-mysql-data`. Changing only `.env` locks the
+services and the scripts out. A new server with no database yet needs only step 3.
+
+Never use `docker compose down -v` to get past a refused password: it deletes the shop's data.
+
+1. Take a backup: `./backup-db.sh` or `.\backup-db.ps1`.
+2. Change the password while the old one still works. Use letters and digits only, because it
+   becomes part of a URL. This asks for the old password:
+
+   ```
+   docker exec -it sudattas-mysql mysql -uroot -p
+   ```
+
+   ```sql
+   ALTER USER 'root'@'localhost' IDENTIFIED BY '<new>', 'root'@'%' IDENTIFIED BY '<new>';
+   ```
+
+3. Put the new password in `DB_ROOT_PASSWORD`, `DATABASE_URL` and `TEST_DATABASE_URL` in
+   `backend/.env`.
+4. Run `./start-services.sh` or `.\start-services.ps1`.
 
 ## Audit after rotation
 

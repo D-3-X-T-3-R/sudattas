@@ -17,6 +17,12 @@ export GRPC_URL="http://127.0.0.1:15051"
 export GRAPHQL_LISTEN_ADDR="127.0.0.1:18080"
 export GRAPHQL_URL="http://127.0.0.1:18080"
 export E2E_TEST_SERVER=1
+# The background jobs would act on the orders copied from the shop.
+export OUTBOX_DISABLE_WORKER=1
+export STALE_ORDER_EXPIRY_DISABLE_WORKER=1
+export CANCEL_PENDING_LOGISTICS_DISABLE_WORKER=1
+export DELAYED_SHIPMENT_CREATION_DISABLE_WORKER=1
+export REFUND_ATTEMPTS_DISABLE_WORKER=1
 export GRAPHQL_SESSION_ID="${GRAPHQL_SESSION_ID:-ci-e2e-session}"
 export REDIS_URL="${REDIS_URL:-redis://127.0.0.1:6379}"
 export OAUTH_DOMAIN="${OAUTH_DOMAIN:-https://accounts.google.com/}"

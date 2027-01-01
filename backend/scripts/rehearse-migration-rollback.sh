@@ -58,7 +58,7 @@ POST_SNAPSHOT="$REHEARSAL_DIR/snapshot-post-$TS.txt"
 mkdir -p "$REHEARSAL_DIR"
 
 echo "Step 1/4: backing up the shop's database..."
-"$BACKEND_ROOT/backup-db.sh" "$BACKUP_PATH"
+bash "$BACKEND_ROOT/backup-db.sh" "$BACKUP_PATH"
 
 echo "Step 2/4: starting throwaway container '$CONTAINER'..."
 trap 'docker rm -f -v "$CONTAINER" >/dev/null 2>&1 || true' EXIT
