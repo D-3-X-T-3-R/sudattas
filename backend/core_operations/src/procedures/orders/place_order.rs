@@ -7,6 +7,7 @@ use crate::handlers::coupons::{
 use crate::handlers::db_errors::is_deadlock_status;
 
 use crate::handlers::order_events::create_order_event;
+use crate::handlers::shipping_address::checkout_address;
 use crate::integrations::shiprocket::ShiprocketCourierQuote;
 use crate::money::{paise_checked_add, paise_checked_mul};
 
@@ -19,7 +20,6 @@ use crate::order_state_machine;
 
 use core_db_entities::entity::{
     cart, coupons, orders, product_variants, sea_orm_active_enums::PaymentStatus,
-    shipping_addresses,
 };
 use proto::proto::core::{
     CreateOrderDetailRequest, CreateOrderDetailsRequest, CreateOrderEventRequest,
@@ -100,7 +100,7 @@ struct FrozenLinePricing {
     title: String,
 }
 
-fn allocate_discount_across_lines(
+pub(super) fn allocate_discount_across_lines(
     gross_line_totals_minor: &[i64],
     requested_discount_minor: i64,
 ) -> Vec<i64> {
@@ -293,6 +293,12 @@ pub async fn place_order(
     };
     let grand_total = paise_checked_add(prep.items_total_minor_after_discount, shipping_minor)
         .map_err(|e| Status::internal(e.to_string()))?;
+    if !prep.is_cod_checkout && grand_total < crate::razorpay::MIN_ORDER_PAISE {
+        lease.state(db, "preparing", "retryable", None).await?;
+        return Err(Status::failed_precondition(
+            "Online payment needs a total of at least ₹1. Add another item or remove the coupon",
+        ));
+    }
     lease.total(db, grand_total).await?;
     let gateway = if prep.is_cod_checkout {
         lease.state(db, "preparing", "ready", None).await?;
@@ -306,7 +312,15 @@ pub async fn place_order(
                 lease.state(db, "submitting", "ready", Some(&id)).await?;
                 Some(id)
             }
-            Err(_) => {
+            Err(crate::razorpay::CreateOrderError::NotCreated(e)) => {
+                log::error!("Razorpay did not create the payment order: {e}");
+                lease.state(db, "submitting", "retryable", None).await?;
+                return Err(Status::unavailable(
+                    "Online payment could not be started. No order was placed and nothing was charged. Please try again",
+                ));
+            }
+            Err(crate::razorpay::CreateOrderError::Unknown(e)) => {
+                log::error!("Razorpay payment order outcome unknown: {e}");
                 lease.state(db, "submitting", "needs_review", None).await?;
                 return Err(Status::unavailable("Payment order outcome unresolved; reconciliation required. Do not place another order."));
             }
@@ -349,7 +363,9 @@ pub async fn place_order(
                     attempt += 1;
                     continue;
                 }
-                lease.state(db, "ready", "needs_review", None).await?;
+                // Nothing was saved, and the customer never saw the Razorpay order, so nobody can
+                // pay it. The same checkout may be tried again.
+                lease.state(db, "ready", "retryable", None).await?;
                 return Err(e);
             }
         }
@@ -359,6 +375,14 @@ pub async fn place_order(
 /// Shown to the customer.
 pub const COUPONS_ONLINE_ONLY: &str =
     "Coupons work with online payment only. Pay online or remove the coupon";
+
+/// The customer chooses between another coupon and the full price; it is never dropped quietly.
+fn coupon_refused(code: &str, reason: &str) -> Status {
+    log::warn!("Coupon '{code}' refused at checkout: {reason}");
+    Status::failed_precondition(format!(
+        "{reason}. Remove the coupon to continue without it"
+    ))
+}
 
 async fn prepare_order(
     txn: &DatabaseTransaction,
@@ -468,53 +492,33 @@ async fn prepare_order(
     // Do not increment coupon usage_count here; only on verified payment (Phase 4).
     // P1: enforce per-customer limit and allowlist/denylist scope before applying.
     let (total_paise, coupon_snapshot) = if let Some(ref code) = req.coupon_code {
-        match check_coupon(txn, code, gross_paise, false).await {
-            Ok(result) if result.is_valid => {
-                let cart_for_scope: Vec<CartProduct> = cart_items
-                    .iter()
-                    .filter_map(|item| {
-                        let v = variants_by_id.get(&item.variant_id)?;
-                        let p = products_by_id.get(&v.product_id)?;
-                        Some(CartProduct {
-                            product_id: p.product_id,
-                            category_id: Some(p.category_id),
-                        })
-                    })
-                    .collect();
-                let rejection =
-                    coupon_rejection_for_customer(txn, result.coupon_id, req.user_id, false)
-                        .await
-                        .unwrap_or_else(|e| Some(format!("check failed: {}", e.message())));
-                let ok_scope = check_coupon_scope(txn, result.coupon_id, &cart_for_scope)
-                    .await
-                    .unwrap_or(false);
-                if rejection.is_none() && ok_scope {
-                    (
-                        result.final_amount_paise,
-                        Some((result.coupon_id, code.clone(), result.discount_amount_paise)),
-                    )
-                } else {
-                    if let Some(reason) = rejection {
-                        log::warn!("Coupon '{}' not applied: {}", code, reason);
-                    }
-                    if !ok_scope {
-                        log::warn!(
-                            "Coupon '{}' not applied: cart does not meet product/category scope",
-                            code
-                        );
-                    }
-                    (gross_paise, None)
-                }
-            }
-            Ok(result) => {
-                log::warn!("Coupon '{}' invalid at checkout: {}", code, result.reason);
-                (gross_paise, None)
-            }
-            Err(e) => {
-                log::warn!("Coupon check failed: {}", e);
-                (gross_paise, None)
-            }
+        let result = check_coupon(txn, code, gross_paise, false).await?;
+        if !result.is_valid {
+            return Err(coupon_refused(code, &result.reason));
         }
+        if let Some(reason) =
+            coupon_rejection_for_customer(txn, result.coupon_id, req.user_id, false).await?
+        {
+            return Err(coupon_refused(code, &reason));
+        }
+        let cart_for_scope: Vec<CartProduct> = cart_items
+            .iter()
+            .filter_map(|item| {
+                let v = variants_by_id.get(&item.variant_id)?;
+                let p = products_by_id.get(&v.product_id)?;
+                Some(CartProduct {
+                    product_id: p.product_id,
+                    category_id: Some(p.category_id),
+                })
+            })
+            .collect();
+        if !check_coupon_scope(txn, result.coupon_id, &cart_for_scope).await? {
+            return Err(coupon_refused(code, "Coupon not applicable to this cart"));
+        }
+        (
+            result.final_amount_paise,
+            Some((result.coupon_id, code.clone(), result.discount_amount_paise)),
+        )
     } else {
         (gross_paise, None)
     };
@@ -525,21 +529,7 @@ async fn prepare_order(
     let items_total_minor_after_discount = gross_paise.saturating_sub(applied_discount_total_minor);
     let total_units: i64 = cart_items.iter().map(|item| item.quantity.max(1)).sum();
 
-    let shipping_address = shipping_addresses::Entity::find_by_id(req.shipping_address_id)
-        .one(txn)
-        .await
-        .map_err(|e| Status::internal(e.to_string()))?
-        .ok_or_else(|| {
-            Status::invalid_argument(format!(
-                "Shipping address {} not found",
-                req.shipping_address_id
-            ))
-        })?;
-    if shipping_address.user_id != Some(req.user_id) {
-        return Err(Status::permission_denied(
-            "Shipping address does not belong to the requesting user",
-        ));
-    }
+    let shipping_address = checkout_address(txn, req.shipping_address_id, req.user_id).await?;
     let delivery_postcode = shipping_address.postal_code.trim().to_string();
 
     let free_shipping_threshold_minor = crate::order_policy::free_shipping_threshold_minor();
@@ -588,8 +578,7 @@ async fn place_order_write(
         if let Some(reason) =
             coupon_rejection_for_customer(txn, *coupon_id, req.user_id, true).await?
         {
-            log::warn!("Coupon '{}' no longer usable at checkout: {}", code, reason);
-            return Err(Status::failed_precondition(reason));
+            return Err(coupon_refused(code, &reason));
         }
         let coupon = coupons::Entity::find_by_id(*coupon_id)
             .one(txn)
@@ -597,7 +586,7 @@ async fn place_order_write(
             .map_err(|e| Status::internal(e.to_string()))?
             .ok_or_else(|| Status::not_found("Coupon not found"))?;
         if total_limit_reached(txn, &coupon).await? {
-            return Err(Status::failed_precondition(LIMIT_REACHED));
+            return Err(coupon_refused(code, LIMIT_REACHED));
         }
     }
 

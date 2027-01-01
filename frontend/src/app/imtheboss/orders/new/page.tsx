@@ -9,7 +9,7 @@ import { AdminPageShell } from "@/components/admin/admin-page-shell";
 import { AdminTableCard } from "@/components/admin/admin-cards";
 import { Button } from "@/components/ui/button";
 import type { CustomerListRow } from "@/lib/admin-queries";
-import { placeOrderAdmin } from "@/lib/admin-order-create";
+import { newAdminOrderKey, placeOrderAdmin } from "@/lib/admin-order-create";
 import {
   OrderCreateCustomerCard,
 } from "@/domains/admin/orders/components/order-create-customer-card";
@@ -26,6 +26,8 @@ export default function AdminCreateOrderPage() {
   const [paymentMethod, setPaymentMethod] = useState<"cod" | "prepaid">("cod");
   const [lines, setLines] = useState<OrderLineDraft[]>([]);
   const [submitError, setSubmitError] = useState("");
+  // Kept for the whole visit, so clicking again after a timeout cannot make a second order.
+  const [orderKey] = useState(newAdminOrderKey);
 
   const createMutation = useMutation({
     mutationFn: async () => {
@@ -33,7 +35,7 @@ export default function AdminCreateOrderPage() {
       if (!selectedAddressId) throw new Error("Select or add a shipping address.");
       if (lines.length === 0) throw new Error("Add at least one line item.");
 
-      return placeOrderAdmin({
+      const order = {
         userId: selectedCustomer.userId,
         shippingAddressId: selectedAddressId,
         paymentMethod,
@@ -42,7 +44,8 @@ export default function AdminCreateOrderPage() {
           quantity: l.quantity,
           pricePaise: String((Number(l.unitPricePaise) || 0) * (Number(l.quantity) || 0)),
         })),
-      });
+      };
+      return placeOrderAdmin(order, orderKey);
     },
     onSuccess: (orderId) => router.push(`/imtheboss/orders/${orderId}`),
     onError: (err: Error) => setSubmitError(err.message || "Failed to create order."),

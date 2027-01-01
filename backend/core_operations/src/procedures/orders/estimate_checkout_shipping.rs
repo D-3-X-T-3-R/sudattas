@@ -2,11 +2,12 @@ use crate::handlers::coupons::{
     eligibility::{check_coupon_scope, coupon_rejection_for_customer, CartProduct},
     validate_coupon::check_coupon,
 };
+use crate::handlers::shipping_address::checkout_address;
 use crate::handlers::{cart::get_cart_items, products::get_products_by_id};
 use crate::integrations::shiprocket::best_courier_quote_for_checkout;
 use crate::money::{paise_checked_add, paise_checked_mul};
 
-use core_db_entities::entity::{product_variants, shipping_addresses};
+use core_db_entities::entity::product_variants;
 use proto::proto::core::{
     EstimateCheckoutShippingRequest, EstimateCheckoutShippingResponse, GetCartItemsRequest,
     GetProductsByIdRequest,
@@ -195,21 +196,7 @@ pub async fn estimate_checkout_shipping(
         (gross_paise, None)
     };
 
-    let shipping_address = shipping_addresses::Entity::find_by_id(req.shipping_address_id)
-        .one(&txn)
-        .await
-        .map_err(|e| Status::internal(e.to_string()))?
-        .ok_or_else(|| {
-            Status::invalid_argument(format!(
-                "Shipping address {} not found",
-                req.shipping_address_id
-            ))
-        })?;
-    if shipping_address.user_id != Some(req.user_id) {
-        return Err(Status::permission_denied(
-            "Shipping address does not belong to the requesting user",
-        ));
-    }
+    let shipping_address = checkout_address(&txn, req.shipping_address_id, req.user_id).await?;
     let delivery_postcode = shipping_address.postal_code.trim().to_string();
     let total_units: i64 = cart_items.iter().map(|item| item.quantity.max(1)).sum();
 

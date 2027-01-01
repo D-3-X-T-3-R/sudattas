@@ -20,6 +20,22 @@ use crate::resolvers::{
     utils::{connect_grpc_client, parse_i64, parse_optional_id, to_i64, to_option_i64},
 };
 
+/// A key that cannot be passed on stops the order. Without it, a repeated request would be free to
+/// place a second one.
+fn parse_idempotency_key(
+    key: Option<&str>,
+) -> Result<Option<proto::tonic::metadata::AsciiMetadataValue>, GqlError> {
+    key.map(|key| {
+        key.parse().map_err(|_| {
+            GqlError::new(
+                "Invalid idempotency key",
+                crate::resolvers::error::Code::InvalidArgument,
+            )
+        })
+    })
+    .transpose()
+}
+
 #[instrument(skip_all)]
 pub(crate) async fn place_order(
     order: NewOrder,
@@ -27,6 +43,7 @@ pub(crate) async fn place_order(
     request_id: Option<&str>,
     idempotency_key: Option<&str>,
 ) -> Result<Vec<Order>, GqlError> {
+    let idempotency_key = parse_idempotency_key(idempotency_key)?;
     let mut client = grpc_client::connect_grpc_client_with_metadata(request_id).await?;
 
     let mut req = proto::tonic::Request::new(PlaceOrderRequest {
@@ -43,9 +60,7 @@ pub(crate) async fn place_order(
     });
 
     if let Some(key) = idempotency_key {
-        if let Ok(value) = key.parse() {
-            req.metadata_mut().insert("idempotency-key", value);
-        }
+        req.metadata_mut().insert("idempotency-key", key);
     }
 
     let response = client.place_order(req).await?;
@@ -273,7 +288,11 @@ pub(crate) async fn create_order_admin(input: CreateOrderInput) -> Result<Vec<Or
 /// Admin: place a full order (order + line items + immediate confirm/capture/invoice/event) in
 /// one atomic call, mirroring real checkout's COD path exactly except for a live Razorpay step.
 #[instrument(skip_all)]
-pub(crate) async fn place_order_admin(input: PlaceOrderAdminInput) -> Result<Vec<Order>, GqlError> {
+pub(crate) async fn place_order_admin(
+    input: PlaceOrderAdminInput,
+    idempotency_key: Option<&str>,
+) -> Result<Vec<Order>, GqlError> {
+    let idempotency_key = parse_idempotency_key(idempotency_key)?;
     let mut client = connect_grpc_client().await?;
     let line_items = input
         .line_items
@@ -286,28 +305,30 @@ pub(crate) async fn place_order_admin(input: PlaceOrderAdminInput) -> Result<Vec
             })
         })
         .collect::<Result<Vec<_>, GqlError>>()?;
-    let response = client
-        .place_order_admin(PlaceOrderAdminRequest {
-            user_id: parse_i64(&input.user_id, "user_id")?,
-            shipping_address_id: parse_i64(&input.shipping_address_id, "shipping_address_id")?,
-            payment_method: input.payment_method,
-            line_items,
-            shipping_minor: to_option_i64(input.shipping_minor),
-            applied_coupon_id: to_option_i64(input.applied_coupon_id),
-            applied_coupon_code: input.applied_coupon_code,
-            applied_discount_paise: input
-                .applied_discount_paise
-                .as_deref()
-                .map(|s| s.parse::<i32>())
-                .transpose()
-                .map_err(|_| {
-                    GqlError::new(
-                        "Failed to parse applied_discount_paise",
-                        crate::resolvers::error::Code::InvalidArgument,
-                    )
-                })?,
-        })
-        .await?;
+    let mut request = proto::tonic::Request::new(PlaceOrderAdminRequest {
+        user_id: parse_i64(&input.user_id, "user_id")?,
+        shipping_address_id: parse_i64(&input.shipping_address_id, "shipping_address_id")?,
+        payment_method: input.payment_method,
+        line_items,
+        shipping_minor: parse_optional_id(input.shipping_minor, "shipping_minor")?,
+        applied_coupon_id: parse_optional_id(input.applied_coupon_id, "applied_coupon_id")?,
+        applied_coupon_code: input.applied_coupon_code,
+        applied_discount_paise: input
+            .applied_discount_paise
+            .as_deref()
+            .map(|s| s.parse::<i32>())
+            .transpose()
+            .map_err(|_| {
+                GqlError::new(
+                    "Failed to parse applied_discount_paise",
+                    crate::resolvers::error::Code::InvalidArgument,
+                )
+            })?,
+    });
+    if let Some(key) = idempotency_key {
+        request.metadata_mut().insert("idempotency-key", key);
+    }
+    let response = client.place_order_admin(request).await?;
     Ok(response
         .into_inner()
         .items
@@ -370,4 +391,25 @@ pub(crate) async fn update_pickup_target(
         pickup_target_set_by: row.pickup_target_set_by,
         pickup_target_updated_at: row.pickup_target_updated_at,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::resolvers::error::Code;
+
+    /// Dropping the key quietly would leave a repeated request free to place a second order.
+    #[tokio::test]
+    async fn l9_an_unusable_idempotency_key_stops_the_order() {
+        let order = NewOrder {
+            shipping_address_id: "1".into(),
+            coupon_code: None,
+            selected_cart_ids: Some(vec!["1".into()]),
+            payment_mode: None,
+        };
+        let refused = place_order(order, "1".into(), None, Some("bad\nkey"))
+            .await
+            .unwrap_err();
+        assert_eq!(refused.code, Code::InvalidArgument, "{}", refused.message);
+    }
 }

@@ -296,20 +296,43 @@ pub async fn fetch_refund(id: &str) -> Result<RefundEvidence, String> {
         .map_err(|_| "Invalid refund evidence".into())
 }
 
+/// The smallest online payment Razorpay accepts.
+pub const MIN_ORDER_PAISE: i64 = 100;
+
+/// Why Razorpay has no order id for us. The details are for the log, not for customers.
+#[derive(Debug)]
+pub enum CreateOrderError {
+    /// Nothing was created, so the same checkout can safely be tried again.
+    NotCreated(String),
+    /// The request may have gone through, for example after a timeout.
+    Unknown(String),
+}
+
+impl std::fmt::Display for CreateOrderError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::NotCreated(e) | Self::Unknown(e) => f.write_str(e),
+        }
+    }
+}
+
 /// Create a Razorpay order; returns the Razorpay order ID (e.g. "order_xxx").
 /// Amount must be in paise (Razorpay minimum 100 for INR).
 pub async fn create_order(
     amount_paise: i64,
     currency: &str,
     receipt: &str,
-) -> Result<String, String> {
+) -> Result<String, CreateOrderError> {
+    use CreateOrderError::{NotCreated, Unknown};
     load_env_once();
-    let key_id = std::env::var("RAZORPAY_KEY_ID").map_err(|_| "RAZORPAY_KEY_ID not set")?;
-    let key_secret =
-        std::env::var("RAZORPAY_KEY_SECRET").map_err(|_| "RAZORPAY_KEY_SECRET not set")?;
+    let setting = |key: &str| std::env::var(key).map_err(|_| NotCreated(format!("{key} not set")));
+    let key_id = setting("RAZORPAY_KEY_ID")?;
+    let key_secret = setting("RAZORPAY_KEY_SECRET")?;
 
-    if amount_paise < 100 {
-        return Err("Razorpay minimum amount is 100 paise (INR 1.00)".to_string());
+    if amount_paise < MIN_ORDER_PAISE {
+        return Err(NotCreated(
+            "Razorpay minimum amount is 100 paise (INR 1.00)".to_string(),
+        ));
     }
 
     let body = serde_json::json!({
@@ -325,20 +348,34 @@ pub async fn create_order(
         .json(&body)
         .send()
         .await
-        .map_err(|e| format!("Razorpay request failed: {}", e))?;
+        .map_err(|e| {
+            let message = format!("Razorpay request failed: {e}");
+            if e.is_connect() {
+                NotCreated(message)
+            } else {
+                Unknown(message)
+            }
+        })?;
 
     let status = res.status();
     let text = res
         .text()
         .await
-        .map_err(|e| format!("Razorpay response read failed: {}", e))?;
+        .map_err(|e| Unknown(format!("Razorpay response read failed: {e}")))?;
 
     if !status.is_success() {
-        return Err(format!("Razorpay API error {}: {}", status, text));
+        let message = format!("Razorpay API error {status}: {text}");
+        // 408 and 409 can be about a request that is still being handled.
+        let refused = status.is_client_error() && !matches!(status.as_u16(), 408 | 409);
+        return Err(if refused {
+            NotCreated(message)
+        } else {
+            Unknown(message)
+        });
     }
 
     let parsed: RazorpayOrderResponse = serde_json::from_str(&text)
-        .map_err(|e| format!("Razorpay response parse failed: {}", e))?;
+        .map_err(|e| Unknown(format!("Razorpay response parse failed: {e}")))?;
     Ok(parsed.id)
 }
 

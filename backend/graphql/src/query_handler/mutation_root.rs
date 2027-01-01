@@ -874,7 +874,7 @@ impl MutationRoot {
         input: PlaceOrderAdminInput,
     ) -> FieldResult<Vec<Order>> {
         require_admin(context)?;
-        orders::handlers::place_order_admin(input)
+        orders::handlers::place_order_admin(input, context.idempotency_key())
             .await
             .map_err(|e| e.into_field_error())
     }

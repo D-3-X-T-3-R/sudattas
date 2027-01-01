@@ -634,8 +634,8 @@ async fn h16_an_unpaid_order_uses_up_the_customers_limit_until_it_is_given_up() 
     payload.selected_cart_ids = vec![add_to_bag(&db, user, variant, 1).await];
     let second = checkout(&db, payload, &uuid::Uuid::new_v4().to_string())
         .await
-        .unwrap();
-    assert_eq!(discount_of(&db, second).await, 0, "one use per customer");
+        .unwrap_err();
+    assert!(second.message().contains("waiting for payment"), "{second}");
 
     // Somebody else is not affected by this customer's unpaid order.
     let (other, _) = coupon_checkout(&db, &code).await;
@@ -865,4 +865,280 @@ async fn h10_a_new_stock_number_is_refused_if_something_sold_meanwhile() {
 
     // After a reload the same change goes through.
     assert_eq!(save_stock(&db, hold.variant, 9, Some(4)).await.unwrap(), 9);
+}
+
+// ---- M36, M37, R10, R11: exchanges. ----
+
+async fn set_exchange(
+    db: &DatabaseConnection,
+    exchange: i64,
+    status: &str,
+) -> Result<String, tonic::Status> {
+    let txn = db.begin().await.unwrap();
+    let request = proto::proto::core::AdminUpdateExchangeStatusRequest {
+        exchange_id: exchange,
+        status: status.into(),
+        note: None,
+    };
+    let saved = core_operations::handlers::exchanges::admin_update_exchange_status(
+        &txn,
+        Request::new(request),
+    )
+    .await?;
+    txn.commit().await.unwrap();
+    Ok(saved.into_inner().items.remove(0).status)
+}
+
+#[tokio::test]
+#[ignore = "isolated MySQL"]
+async fn m36_a_received_exchange_cannot_go_back_and_restock_again() {
+    let _guard = ENV_LOCK.lock().await;
+    let db = isolated_db().await;
+    let _provider = Provider::start().await;
+    let exchange = approved_exchange(&db, 0).await;
+    let before = stock(&db, exchange.returned).await;
+    // The new size is sold out, so the exchange stays at "received".
+    assert!(mark_received(&db, &exchange).await.is_err());
+    assert_eq!(stock(&db, exchange.returned).await, before + 1);
+
+    for target in [
+        "requested",
+        "approved",
+        "in_transit",
+        "rejected",
+        "cancelled",
+    ] {
+        let refused = set_exchange(&db, exchange.id, target).await.unwrap_err();
+        assert_eq!(refused.code(), tonic::Code::FailedPrecondition, "{target}");
+    }
+
+    // One that was moved back before this rule existed.
+    run_sql(
+        &db,
+        "UPDATE ExchangeRequests SET status = 'approved' WHERE exchange_id = ?",
+        vec![exchange.id.into()],
+    )
+    .await;
+    assert!(mark_received(&db, &exchange).await.is_err());
+    assert_eq!(stock(&db, exchange.returned).await, before + 1);
+}
+
+#[tokio::test]
+#[ignore = "isolated MySQL"]
+async fn m36_an_open_exchange_only_moves_forward() {
+    let _guard = ENV_LOCK.lock().await;
+    let db = isolated_db().await;
+    let _provider = Provider::start().await;
+    for (steps, refused) in [
+        (
+            vec!["approved", "in_transit"],
+            vec!["requested", "approved"],
+        ),
+        (
+            vec!["in_transit", "cancelled"],
+            vec!["approved", "rejected"],
+        ),
+        (
+            vec!["rejected"],
+            vec!["requested", "approved", "in_transit"],
+        ),
+    ] {
+        let exchange = approved_exchange(&db, 1).await;
+        run_sql(
+            &db,
+            "UPDATE ExchangeRequests SET status = 'requested' WHERE exchange_id = ?",
+            vec![exchange.id.into()],
+        )
+        .await;
+        for step in &steps {
+            assert_eq!(&set_exchange(&db, exchange.id, step).await.unwrap(), step);
+        }
+        for target in refused {
+            let error = set_exchange(&db, exchange.id, target).await.unwrap_err();
+            assert_eq!(
+                error.code(),
+                tonic::Code::FailedPrecondition,
+                "{steps:?} then {target}"
+            );
+        }
+    }
+}
+
+async fn schedule_pickup(
+    db: &DatabaseConnection,
+    exchange: i64,
+) -> Result<proto::proto::core::ExchangeRequestResponse, tonic::Status> {
+    let request = proto::proto::core::ScheduleExchangePickupRequest {
+        exchange_id: exchange,
+    };
+    core_operations::handlers::exchanges::schedule_exchange_pickup(db, Request::new(request))
+        .await
+        .map(|r| r.into_inner().items.remove(0))
+}
+
+#[tokio::test]
+#[ignore = "isolated MySQL"]
+async fn m37_a_double_click_books_one_exchange_pickup() {
+    let _guard = ENV_LOCK.lock().await;
+    let db = isolated_db().await;
+    let provider = Provider::start().await;
+    let exchange = approved_exchange(&db, 1).await;
+
+    let (a, b) = tokio::join!(
+        schedule_pickup(&db, exchange.id),
+        schedule_pickup(&db, exchange.id)
+    );
+    let results = [a, b];
+    let booked: Vec<_> = results.iter().flatten().collect();
+    assert_eq!(booked.len(), 1);
+    for refused in results.iter().filter_map(|r| r.as_ref().err()) {
+        assert_eq!(refused.code(), tonic::Code::FailedPrecondition, "{refused}");
+    }
+    assert_eq!(provider.state.lock().unwrap().return_pickups.len(), 1);
+
+    // Later clicks show the pickup that was booked.
+    let again = schedule_pickup(&db, exchange.id).await.unwrap();
+    assert!(again.pickup_awb_code.is_some());
+    assert_eq!(again.pickup_awb_code, booked[0].pickup_awb_code);
+    assert_eq!(provider.state.lock().unwrap().return_pickups.len(), 1);
+}
+
+#[tokio::test]
+#[ignore = "isolated MySQL"]
+async fn m37_a_refused_or_interrupted_exchange_pickup_can_be_booked_again() {
+    let _guard = ENV_LOCK.lock().await;
+    let db = isolated_db().await;
+    let provider = Provider::start().await;
+    let exchange = approved_exchange(&db, 1).await;
+
+    provider.state.lock().unwrap().refuse_return_pickups = true;
+    assert!(schedule_pickup(&db, exchange.id).await.is_err());
+    provider.state.lock().unwrap().refuse_return_pickups = false;
+    assert!(schedule_pickup(&db, exchange.id).await.is_ok());
+
+    // The service stopped while it was booking: refused at first, possible again later.
+    let exchange = approved_exchange(&db, 1).await;
+    for (minutes, allowed) in [(1, false), (30, true)] {
+        run_sql(
+            &db,
+            "UPDATE ExchangeRequests SET pickup_status = 'Booking pickup', \
+             pickup_scheduled_at = DATE_SUB(UTC_TIMESTAMP(), INTERVAL ? MINUTE) WHERE exchange_id = ?",
+            vec![minutes.into(), exchange.id.into()],
+        )
+        .await;
+        let result = schedule_pickup(&db, exchange.id).await;
+        assert_eq!(result.is_ok(), allowed, "{minutes} minutes: {result:?}");
+    }
+}
+
+/// The replacement order of a finished exchange.
+async fn replacement(db: &DatabaseConnection) -> (Exchange, i64) {
+    let exchange = approved_exchange(db, 3).await;
+    let done = mark_received(db, &exchange).await.unwrap();
+    let order = done.replacement_order_id.unwrap();
+    (exchange, order)
+}
+
+async fn replacement_alerts(db: &DatabaseConnection, order: i64) -> i64 {
+    count(
+        db,
+        "SELECT COUNT(*) AS n FROM OutboxEvents WHERE aggregate_id = ? \
+         AND event_type = 'AdminOrderEmail' \
+         AND JSON_UNQUOTE(JSON_EXTRACT(payload, '$.kind')) = 'shipment_problem' \
+         AND JSON_UNQUOTE(JSON_EXTRACT(payload, '$.advice')) LIKE '%exchange%'",
+        order,
+    )
+    .await
+}
+
+#[tokio::test]
+#[ignore = "isolated MySQL"]
+async fn r10_an_admin_hears_about_a_replacement_that_came_back() {
+    let _guard = ENV_LOCK.lock().await;
+    let db = isolated_db().await;
+    let _provider = Provider::start().await;
+    let (exchange, order) = replacement(&db).await;
+    let awb = format!("AWB{}", uuid::Uuid::new_v4().simple());
+    run_sql(
+        &db,
+        "INSERT INTO Shipments (order_id, awb_code, shiprocket_order_id, shiprocket_status_id, \
+         shipment_status, logistics_status, can_customer_cancel) \
+         VALUES (?, ?, ?, 1, 'awb_assigned', 'booked', 0)",
+        vec![order.into(), awb.clone().into(), format!("7{order}").into()],
+    )
+    .await;
+    let back = json!({"awb": awb, "shipment_status_id": 10, "shipment_status": "RTO DELIVERED",
+                      "current_status": "RTO DELIVERED", "is_return": 0, "scans": null});
+    for _ in 0..2 {
+        let request = IngestWebhookRequest {
+            provider: "shiprocket".into(),
+            event_type: "shiprocket.update".into(),
+            webhook_id: uuid::Uuid::new_v4().to_string(),
+            payload_json: back.to_string(),
+            signature_verified: true,
+            provider_event_id: None,
+            raw_signature: Some(WEBHOOK_SECRET.into()),
+        };
+        assert_event_processed(ingest(&db, request).await.unwrap());
+    }
+    assert_eq!(order_status(&db, order).await, "cancelled");
+    assert_eq!(stock(&db, exchange.wanted).await, 3, "restocked once");
+    assert_eq!(replacement_alerts(&db, order).await, 1);
+}
+
+#[tokio::test]
+#[ignore = "isolated MySQL"]
+async fn r10_an_admin_hears_about_a_cancelled_replacement_but_not_about_other_orders() {
+    let _guard = ENV_LOCK.lock().await;
+    let db = isolated_db().await;
+    let _provider = Provider::start().await;
+    let (exchange, order) = replacement(&db).await;
+    cancel(&db, order, Some(exchange.user)).await.unwrap();
+    assert_eq!(replacement_alerts(&db, order).await, 1);
+
+    let normal = held_order(&db).await;
+    cancel(&db, normal.order, Some(normal.user)).await.unwrap();
+    assert_eq!(replacement_alerts(&db, normal.order).await, 0);
+}
+
+#[tokio::test]
+#[ignore = "isolated MySQL"]
+async fn r11_a_replacement_stays_free_when_it_is_booked() {
+    let _guard = ENV_LOCK.lock().await;
+    let db = isolated_db().await;
+    let _provider = Provider::start().await;
+    let (_, order) = replacement(&db).await;
+    run_sql(
+        &db,
+        "UPDATE Orders SET earliest_booking_at = '2020-01-01' WHERE OrderID = ?",
+        vec![order.into()],
+    )
+    .await;
+    core_operations::handlers::shipments::book_order_after_validation(
+        &db,
+        order,
+        Utc::now(),
+        "regression_r11",
+    )
+    .await
+    .unwrap();
+    // Leave nothing for a later booking-worker test to pick up.
+    run_sql(
+        &db,
+        "UPDATE Shipments SET logistics_status = 'cancelled' WHERE order_id = ?",
+        vec![order.into()],
+    )
+    .await;
+    let saved = orders::Entity::find_by_id(order)
+        .one(&db)
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(saved.grand_total_minor, 0);
+    assert_eq!(saved.shipping_charge_minor.unwrap_or(0), 0);
+    assert_eq!(
+        saved.payment_method.as_deref(),
+        Some("prepaid"),
+        "the courier must not collect cash"
+    );
 }

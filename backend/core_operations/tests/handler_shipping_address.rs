@@ -65,10 +65,10 @@ async fn create_shipping_address_inserts_and_returns_created_model() {
 }
 
 #[tokio::test]
-async fn update_shipping_address_updates_all_fields() {
+async fn update_shipping_address_saves_an_edit_as_a_new_row() {
     use core_operations::handlers::shipping_address::update_shipping_address;
 
-    let updated = make_address(2);
+    // Clear the other defaults, retire row 2, insert row 3.
     let db = MockDatabase::new(DatabaseBackend::MySql)
         .append_exec_results(vec![
             MockExecResult {
@@ -79,8 +79,16 @@ async fn update_shipping_address_updates_all_fields() {
                 last_insert_id: 0,
                 rows_affected: 1,
             },
+            MockExecResult {
+                last_insert_id: 3,
+                rows_affected: 1,
+            },
         ])
-        .append_query_results(vec![vec![updated]])
+        .append_query_results(vec![
+            vec![make_address(2)],
+            vec![make_address(2)],
+            vec![make_address(3)],
+        ])
         .into_connection();
     let txn = db.begin().await.expect("begin");
 
@@ -101,7 +109,7 @@ async fn update_shipping_address_updates_all_fields() {
     assert!(result.is_ok());
     let res = result.unwrap().into_inner();
     assert_eq!(res.items.len(), 1);
-    assert_eq!(res.items[0].shipping_address_id, 2);
+    assert_eq!(res.items[0].shipping_address_id, 3);
 }
 
 #[tokio::test]

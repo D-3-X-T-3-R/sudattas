@@ -339,7 +339,7 @@ fn decide_release(
     }
 }
 
-async fn record_capture(
+pub(crate) async fn record_capture(
     db: &DatabaseConnection,
     payment: &razorpay::PaymentEvidence,
 ) -> Result<(), Status> {

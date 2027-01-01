@@ -10,6 +10,8 @@ use serde_json::{json, Value};
 use std::sync::{Arc, Mutex};
 use warp::Filter;
 
+#[path = "checkout_and_refunds.rs"]
+mod checkout_and_refunds;
 #[path = "critical_fixes.rs"]
 mod critical_fixes;
 #[path = "jobs_and_alerts.rs"]
@@ -127,12 +129,18 @@ struct ProviderState {
     reject_pin: bool,
     quote_calls: usize,
     timeout_order_once: bool,
+    /// Answer new payment orders with this HTTP status instead of accepting them.
+    refuse_orders: Option<u16>,
     timeout_refund_once: bool,
     /// Answer refund requests with this HTTP status and error code instead of accepting them.
     refuse_refunds: Option<(u16, &'static str)>,
     /// What `GET /payments/{id}/refunds` lists.
     listed_refunds: Vec<Value>,
     refund_pending: bool,
+    /// Accepted refunds by id, as `GET /refunds/{id}` answers them, and how often it was asked.
+    refund_details: std::collections::HashMap<String, Value>,
+    refund_lookups: usize,
+    refund_lookup_down: bool,
     order_payments: Vec<Value>,
     order_lookup_down: bool,
     /// Answer order payment lookups this late.
@@ -142,6 +150,9 @@ struct ProviderState {
     /// Tracking numbers that were looked up, and those whose lookup fails.
     lookups: Vec<String>,
     failing_lookups: Vec<String>,
+    /// Exchange pickups that were created, by order id, and whether to refuse new ones.
+    return_pickups: Vec<String>,
+    refuse_return_pickups: bool,
 }
 struct Provider {
     state: Arc<Mutex<ProviderState>>,
@@ -169,7 +180,7 @@ impl Provider {
                 move |path: warp::path::FullPath,
                       method: warp::http::Method,
                       key: Option<String>,
-                      _body| {
+                      request: warp::hyper::body::Bytes| {
                     let shared = shared.clone();
                     async move {
                         let wait = {
@@ -182,6 +193,14 @@ impl Provider {
                             let mut s = shared.lock().unwrap();
                             let p = path.as_str().trim_end_matches('/');
                             if p == "/v1/orders" && method == warp::http::Method::POST {
+                                if let Some(code) = s.refuse_orders {
+                                    return Ok(warp::reply::with_status(
+                                        warp::reply::json(
+                                            &json!({"error":{"description":"secret detail"}}),
+                                        ),
+                                        warp::http::StatusCode::from_u16(code).unwrap(),
+                                    ));
+                                }
                                 let id = format!("order_{}", uuid::Uuid::new_v4().simple());
                                 s.orders.push(id.clone()); // Acceptance happens BEFORE response loss.
                                 let timeout = std::mem::take(&mut s.timeout_order_once);
@@ -223,8 +242,25 @@ impl Provider {
                                     "processed"
                                 };
                                 let body = json!({"id":id,"status":status});
+                                let request: Value =
+                                    serde_json::from_slice(&request).unwrap_or_default();
+                                let details = json!({"id":id,"payment_id":p.split('/').nth(3),
+                                    "amount":request["amount"],"currency":"INR"});
+                                s.refund_details.insert(id, details);
                                 let timeout = std::mem::take(&mut s.timeout_refund_once);
                                 (body, timeout)
+                            } else if let Some(id) = p.strip_prefix("/v1/refunds/") {
+                                s.refund_lookups += 1;
+                                let mut body = s.refund_details[id].clone();
+                                body["status"] = json!(if s.refund_pending {
+                                    "pending"
+                                } else {
+                                    "processed"
+                                });
+                                if s.refund_lookup_down {
+                                    body = json!({"unexpected": "outage page"});
+                                }
+                                (body, false)
                             } else if p.starts_with("/v1/payments/") && p.ends_with("/refunds") {
                                 (json!({"items": s.listed_refunds}), false)
                             } else if p.starts_with("/v1/payments/") {
@@ -258,6 +294,29 @@ impl Provider {
                                     ));
                                 }
                                 (s.tracking.clone(), false)
+                            } else if p.ends_with("/settings/company/pickup") {
+                                let here = json!({"pickup_location": "Fixture", "name": "Shop",
+                                    "address": "1 Test Road", "city": "Bengaluru", "state": "KA",
+                                    "country": "India", "pin_code": "560001",
+                                    "phone": "9000000000", "email": "shop@example.invalid"});
+                                (json!({"data":{"shipping_address":[here]}}), false)
+                            } else if p.ends_with("/orders/create/return") {
+                                if s.refuse_return_pickups {
+                                    return Ok(warp::reply::with_status(
+                                        warp::reply::json(&json!({"message": "refused"})),
+                                        warp::http::StatusCode::UNPROCESSABLE_ENTITY,
+                                    ));
+                                }
+                                let n = s.return_pickups.len() + 1;
+                                s.return_pickups.push(n.to_string());
+                                (json!({"order_id": 5000 + n, "shipment_id": 6000 + n}), false)
+                            } else if p.ends_with("/courier/assign/awb") {
+                                let awb = format!("RTN{}", uuid::Uuid::new_v4().simple());
+                                (
+                                    json!({"awb_assign_status":1,"response":{"data":
+                                        {"awb_code":awb,"courier_name":"Fixture"}}}),
+                                    false,
+                                )
                             } else {
                                 panic!("unexpected provider path: {p}");
                             }
@@ -1992,14 +2051,13 @@ async fn first_order_coupon_works_once_and_again_after_a_cancelled_order() {
     assert!(estimate.note.unwrap().contains("only for your first order"));
     let second = checkout(&db, payload.clone(), &uuid::Uuid::new_v4().to_string())
         .await
-        .unwrap();
-    assert_eq!(discount_of(&db, second).await, 0);
+        .unwrap_err();
+    assert!(second.message().contains("only for your first order"));
 
     // Expired and cancelled orders do not count, so the coupon comes back.
     hold_ended(&db, first.order, 1).await;
     run_expiry(&db).await;
     assert_eq!(order_status(&db, first.order).await, "cancelled");
-    cancel(&db, second, Some(user)).await.unwrap();
     assert!(offered(&db, user, &code).await);
     assert_eq!(apply_reason(&db, user, &code).await, "OK");
 }
@@ -2023,8 +2081,7 @@ async fn first_order_coupon_discounts_only_one_of_two_checkouts_at_once() {
 
     let keys = [uuid::Uuid::new_v4(), uuid::Uuid::new_v4()].map(|k| k.to_string());
     let (a, b) = tokio::join!(checkout(&db, one, &keys[0]), checkout(&db, two, &keys[1]));
-    // One may already see the other's order and go through at full price; otherwise it is refused
-    // with the reason. Either way a single order gets the discount.
+    // The other is refused with the reason, never placed at full price.
     let mut total = 0;
     for result in [a, b] {
         match result {

@@ -2561,27 +2561,7 @@ impl GrpcServices for MyGRPCServices {
             .as_ref()
             .ok_or_else(|| Status::unavailable("database not initialized"))?;
 
-        let mut req = request.into_inner();
-        let caller_supplied_order_id = req
-            .razorpay_order_id
-            .as_deref()
-            .map(str::trim)
-            .is_some_and(|v| !v.is_empty());
-        if !caller_supplied_order_id {
-            // Resolve the Razorpay order (external HTTP call, up to 15s) before opening the
-            // DB transaction below, so the round-trip doesn't hold a pooled connection idle.
-            let (razorpay_order_id, amount_paise, currency) =
-                handlers::payment_intents::resolve_server_created_razorpay_order(db, req.order_id)
-                    .await?;
-            req.razorpay_order_id = Some(razorpay_order_id);
-            req.amount_paise = amount_paise;
-            req.currency = Some(currency);
-        }
-
-        let txn = db.begin().await.map_err(map_db_error_to_status)?;
-        let res = handlers::payment_intents::create_payment_intent(&txn, Request::new(req)).await?;
-        txn.commit().await.map_err(map_db_error_to_status)?;
-        Ok(res)
+        handlers::payment_intents::start_payment_for_order(db, request).await
     }
 
     async fn capture_payment(

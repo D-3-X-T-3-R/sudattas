@@ -66,8 +66,30 @@ async fn start_over_if_refund_failed(
     Ok(())
 }
 
-/// The admin returned this money outside Razorpay. Record it like any other refund, then queue
-/// whatever is still owed on the order.
+/// Where Razorpay stands with the refund it accepted for this attempt, if it accepted one.
+async fn accepted_refund(
+    txn: &DatabaseTransaction,
+    attempt: &refund_attempts::Model,
+) -> Result<Option<(String, RefundStatus)>, Status> {
+    let Some(id) = attempt
+        .gateway_refund_id
+        .as_deref()
+        .filter(|id| !id.trim().is_empty())
+    else {
+        return Ok(None);
+    };
+    let status = refunds::Entity::find()
+        .filter(refunds::Column::GatewayRefundId.eq(id))
+        .one(txn)
+        .await
+        .map_err(map_db_error_to_status)?
+        .and_then(|refund| refund.status)
+        .unwrap_or(RefundStatus::Pending);
+    Ok(Some((id.to_string(), status)))
+}
+
+/// The admin says this money was returned. Record it like any other refund, then queue whatever is
+/// still owed on the order.
 async fn settle_manually(
     txn: &DatabaseTransaction,
     order: &orders::Model,
@@ -84,14 +106,21 @@ async fn settle_manually(
     } else {
         attempt.amount_requested_paise
     };
-    // Less, or nothing, if the admin already added this refund to the ledger by hand.
-    let amount = amount.min(owed);
+    // A refund that Razorpay accepted is the same money, so it is recorded under its own id and
+    // counted once, even when Razorpay confirms it later. If it failed there, the admin paid the
+    // customer another way.
+    let (amount, refund_id) = match accepted_refund(txn, attempt).await? {
+        Some((_, RefundStatus::Processed)) => (0, String::new()),
+        Some((id, status)) if status != RefundStatus::Failed && owed >= amount => (amount, id),
+        // Less, or nothing, if the admin already added this refund to the ledger by hand.
+        _ => (amount.min(owed), format!("manual_{}", attempt.attempt_id)),
+    };
     if amount > 0 {
         create_refund(
             txn,
             Request::new(CreateRefundRequest {
                 order_id: order.order_id,
-                gateway_refund_id: format!("manual_{}", attempt.attempt_id),
+                gateway_refund_id: refund_id,
                 amount_paise: amount,
                 currency: order.currency.clone(),
                 line_items_refunded_json: None,

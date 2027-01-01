@@ -3191,6 +3191,16 @@ END"#
         Some("failed")
     );
     drop_trigger(&db, &trigger_name).await;
+    // The app would try this webhook again in a minute, and queue a refund in the middle of a
+    // later test.
+    db.execute(Statement::from_sql_and_values(
+        sea_orm::DbBackend::MySql,
+        "UPDATE WebhookVerificationV2 v JOIN WebhookEvents e ON e.event_id = v.event_id \
+         SET v.exhausted = TRUE WHERE e.webhook_id = ?",
+        [webhook_id.into()],
+    ))
+    .await
+    .expect("stop retrying the webhook");
 }
 
 #[tokio::test]

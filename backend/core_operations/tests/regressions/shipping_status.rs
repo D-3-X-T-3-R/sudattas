@@ -74,7 +74,7 @@ async fn close_refunds(db: &DatabaseConnection) {
 }
 
 /// The gRPC service, which retries a webhook that lost a database deadlock. `ingest` does not.
-async fn webhook_service() -> Arc<core_operations::MyGRPCServices> {
+pub(super) async fn webhook_service() -> Arc<core_operations::MyGRPCServices> {
     let mut service = core_operations::MyGRPCServices::default();
     service.init(Arc::new(isolated_db().await)).await.unwrap();
     Arc::new(service)

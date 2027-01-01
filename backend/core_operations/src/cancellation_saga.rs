@@ -6,13 +6,17 @@ use crate::handlers::db_errors::map_db_error_to_status;
 use crate::handlers::order_events::create_order_event;
 use crate::handlers::payment_intents::review_evidence::{captured_payments, refund_by_hand_reason};
 use crate::handlers::refunds::create_refund;
+use crate::handlers::shipments::logistics_workflow::{
+    alert_shipment_problem, count_events, record_event,
+};
 
 use crate::money::paise_to_decimal;
 use crate::razorpay;
 use chrono::{DateTime, Duration, Utc};
 use core_db_entities::entity::sea_orm_active_enums::{PaymentStatus, Status as DbStatus};
 use core_db_entities::entity::{
-    order_details, order_inventory_restore_items, orders, payment_intents, refund_attempts, refunds,
+    exchange_requests, order_details, order_inventory_restore_items, orders, payment_intents,
+    refund_attempts, refunds,
 };
 use proto::proto::core::{CreateOrderEventRequest, CreateRefundRequest};
 use sea_orm::{
@@ -415,6 +419,41 @@ async fn payment_was_taken(
     }
 }
 
+/// Once per order. An exchange replacement costs nothing, so there is no refund when it is
+/// cancelled or comes back, and the customer is left with neither the item nor the money.
+async fn tell_admin_if_replacement_ended(
+    txn: &DatabaseTransaction,
+    order_id: i64,
+) -> Result<(), TonicStatus> {
+    const TOLD: &str = "exchange_replacement_ended";
+    let Some(exchange) = exchange_requests::Entity::find()
+        .filter(exchange_requests::Column::ReplacementOrderId.eq(order_id))
+        .one(txn)
+        .await
+        .map_err(map_db_error_to_status)?
+    else {
+        return Ok(());
+    };
+    if count_events(txn, order_id, TOLD).await? > 0 {
+        return Ok(());
+    }
+    let advice = format!(
+        "This order was the free replacement for exchange {} (original order {}). It was cancelled \
+         or came back, and no money was refunded. The customer has neither the item nor the money. \
+         Contact them, then send another replacement or refund the original order.",
+        exchange.exchange_id, exchange.order_id
+    );
+    record_event(txn, order_id, TOLD, &advice).await?;
+    alert_shipment_problem(
+        txn,
+        order_id,
+        "Exchange replacement not delivered",
+        "",
+        &advice,
+    )
+    .await
+}
+
 /// Unified settlement path for full and partial cancellations.
 pub async fn run_order_settlement(
     txn: &DatabaseTransaction,
@@ -439,6 +478,10 @@ pub async fn run_order_settlement(
     if details.is_empty() {
         set_order_refund_settlement_status(txn, order_id, "refund_not_applicable").await?;
         return Ok(());
+    }
+
+    if all_items_cancelled(&details) {
+        tell_admin_if_replacement_ended(txn, order_id).await?;
     }
 
     let target_refund_minor = compute_target_refund_minor(&details, order.grand_total_minor);
@@ -782,6 +825,11 @@ pub async fn settle_remaining_refund(
     run_order_settlement(txn, order_id).await
 }
 
+/// A refund can stay pending at Razorpay for days, and the webhook normally reports the end of it.
+/// So ask more rarely the older it gets, and wait longer after every failure in a row but the first, up to
+/// every 6 hours.
+const SUBMITTED_REFUND_CHECK_DUE: &str = "updated_at <= DATE_SUB(UTC_TIMESTAMP(), INTERVAL LEAST(21600, GREATEST(TIMESTAMPDIFF(SECOND, created_at, UTC_TIMESTAMP()) DIV 10, IF(attempt_count > 1, 30 << LEAST(attempt_count, 10), 0))) SECOND)";
+
 async fn claim_refund_attempt_ids(
     txn: &DatabaseTransaction,
     batch_limit: u64,
@@ -791,18 +839,21 @@ async fn claim_refund_attempt_ids(
     let rows = txn
         .query_all(Statement::from_sql_and_values(
             DbBackend::MySql,
-            r#"SELECT attempt_id
+            format!(
+                r#"SELECT attempt_id
                      , status
                      , updated_at
                FROM RefundAttempts
-               WHERE status IN ('pending_external', 'submitted')
+               WHERE status = 'pending_external'
+                  OR (status = 'submitted' AND {SUBMITTED_REFUND_CHECK_DUE})
                   OR (
                       status = 'submitting'
                       AND updated_at < DATE_SUB(UTC_TIMESTAMP(), INTERVAL ? MINUTE)
                   )
                ORDER BY updated_at ASC, attempt_id ASC
                LIMIT ?
-               FOR UPDATE SKIP LOCKED"#,
+               FOR UPDATE SKIP LOCKED"#
+            ),
             [
                 reclaim_timeout_minutes.into(),
                 i64::try_from(batch_limit).unwrap_or(i64::MAX).into(),
@@ -958,7 +1009,10 @@ async fn process_claimed_refund_attempt(
         .await
         .map_err(map_db_error_to_status)?
         .ok_or_else(|| TonicStatus::not_found("Refund attempt disappeared"))?;
-    if current.attempt_count != attempt.attempt_count || current.status != "submitting" {
+    if current.attempt_count != attempt.attempt_count
+        || current.updated_at != attempt.updated_at
+        || current.status != "submitting"
+    {
         txn.rollback().await.ok();
         return Ok(false); // expired/reclaimed claimant is fenced
     }
@@ -1026,6 +1080,14 @@ async fn process_claimed_refund_attempt(
     let processed = match result {
         Ok(outcome) => {
             business.commit().await.map_err(map_db_error_to_status)?;
+            // `attempt_count` counts failures in a row, and this check worked.
+            txn.execute(Statement::from_sql_and_values(
+                DbBackend::MySql,
+                "UPDATE RefundAttempts SET attempt_count = 0, updated_at = updated_at WHERE attempt_id = ?",
+                [attempt_id.into()],
+            ))
+            .await
+            .map_err(map_db_error_to_status)?;
             outcome == crate::handlers::refunds::evidence::Outcome::Processed
         }
         Err(e) => {

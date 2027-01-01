@@ -1,5 +1,7 @@
 //! Bounded inbox retries and read-only recovery of browser-verified payments.
 use crate::handlers::db_errors::map_db_error_to_status as db_err;
+use crate::procedures::stale_order_expiry::record_capture;
+use crate::razorpay::{self, OrderPaymentLookupError, OrderPaymentState};
 use sea_orm::{ConnectionTrait, DatabaseConnection, DbBackend, Statement, TransactionTrait};
 use tonic::Status;
 
@@ -94,6 +96,78 @@ pub async fn process(db: &DatabaseConnection) -> Result<(), Status> {
                 intent,
                 "payment confirmation exhausted; operator reconciliation required"
             );
+        }
+    }
+    find_late_payments(db).await
+}
+
+/// An order can be cancelled or run out while its payment is still on the way. The webhook
+/// normally reports that payment; if it never does, this finds it, and the money goes back.
+/// Razorpay itself returns a payment that was not captured within a few days, so older orders are
+/// left alone.
+async fn find_late_payments(db: &DatabaseConnection) -> Result<(), Status> {
+    let closed = db
+        .query_all(Statement::from_string(
+            DbBackend::MySql,
+            r#"SELECT p.intent_id, p.razorpay_order_id
+               FROM PaymentIntents p
+               JOIN Orders o ON o.OrderID = p.order_id
+               JOIN OrderStatus s ON s.StatusID = o.StatusID
+               LEFT JOIN PaymentReconciliationV2 r ON r.intent_id = p.intent_id
+               WHERE p.status IN ('pending', 'failed', 'needs_review')
+                 AND p.expires_at > DATE_SUB(UTC_TIMESTAMP(), INTERVAL 7 DAY)
+                 AND JSON_EXTRACT(p.metadata, '$.captured') IS NULL
+                 AND s.StatusName = 'cancelled'
+                 AND LOWER(COALESCE(o.payment_method, 'prepaid')) <> 'cod'
+                 AND COALESCE(o.payment_status, 'pending') <> 'captured'
+                 AND (r.intent_id IS NULL OR r.next_attempt_at <= UTC_TIMESTAMP(6))
+               ORDER BY COALESCE(r.next_attempt_at, p.expires_at)
+               LIMIT 25"#
+                .to_owned(),
+        ))
+        .await
+        .map_err(db_err)?;
+    for row in closed {
+        let intent: i64 = row
+            .try_get("", "intent_id")
+            .map_err(|e| Status::internal(e.to_string()))?;
+        let gateway: String = row
+            .try_get("", "razorpay_order_id")
+            .map_err(|e| Status::internal(e.to_string()))?;
+        // Ask again after 15 minutes, then 30, and so on up to 12 hours.
+        db.execute(Statement::from_sql_and_values(
+            DbBackend::MySql,
+            r#"INSERT INTO PaymentReconciliationV2 (intent_id, attempts, next_attempt_at)
+               VALUES (?, 1, DATE_ADD(UTC_TIMESTAMP(6), INTERVAL 15 MINUTE))
+               ON DUPLICATE KEY UPDATE
+                 attempts = attempts + 1,
+                 next_attempt_at = DATE_ADD(UTC_TIMESTAMP(6),
+                   INTERVAL LEAST(15 << LEAST(attempts - 1, 6), 720) MINUTE)"#,
+            [intent.into()],
+        ))
+        .await
+        .map_err(db_err)?;
+        // Network call outside a DB transaction.
+        match razorpay::fetch_order_payment_state(&gateway).await {
+            Ok(OrderPaymentState::Captured(payment)) => {
+                if let Err(err) = record_capture(db, &payment).await {
+                    tracing::warn!(intent, error = %err, "late payment could not be recorded yet");
+                }
+            }
+            Ok(OrderPaymentState::Authorized | OrderPaymentState::Unpaid)
+            | Err(OrderPaymentLookupError::UnknownOrder) => {}
+            // No answer about this order, or about the next ones.
+            Err(OrderPaymentLookupError::Unavailable | OrderPaymentLookupError::NotConfigured) => {
+                db.execute(Statement::from_sql_and_values(
+                    DbBackend::MySql,
+                    "UPDATE PaymentReconciliationV2 SET attempts = GREATEST(attempts - 1, 0), next_attempt_at = DATE_ADD(UTC_TIMESTAMP(6), INTERVAL 10 MINUTE) WHERE intent_id = ?",
+                    [intent.into()],
+                ))
+                .await
+                .map_err(db_err)?;
+                tracing::warn!("Razorpay did not answer; late payments will be checked later");
+                break;
+            }
         }
     }
     Ok(())

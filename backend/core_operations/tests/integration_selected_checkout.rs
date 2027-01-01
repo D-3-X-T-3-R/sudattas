@@ -474,20 +474,13 @@ async fn integration_selected_subset_coupon_logic_uses_only_selected_lines() {
             payment_mode: None,
         }),
     )
-    .await
-    .expect("place_order should succeed");
-    let order = place_res.into_inner().items[0].clone();
-
-    assert_eq!(
-        order.total_amount_paise, 120_000,
-        "coupon should not apply because selected subset is below min order"
-    );
-
-    let db_order = orders::Entity::find_by_id(order.order_id)
-        .one(&db)
+    .await;
+    let orders_placed = orders::Entity::find()
+        .filter(orders::Column::UserId.eq(user_id))
+        .all(&db)
         .await
-        .expect("query order")
-        .expect("order exists");
+        .expect("query orders")
+        .len();
 
     let coupon_row = coupons::Entity::find()
         .filter(coupons::Column::Code.eq(&code))
@@ -498,7 +491,7 @@ async fn integration_selected_subset_coupon_logic_uses_only_selected_lines() {
 
     cleanup_checkout_rows(
         &db,
-        &[order.order_id],
+        &[],
         &[user_id],
         &[role_id],
         &[selected_category_id, unselected_category_id],
@@ -508,11 +501,12 @@ async fn integration_selected_subset_coupon_logic_uses_only_selected_lines() {
     )
     .await;
 
+    let refused = place_res.expect_err("the selected items are below the coupon's minimum");
     assert!(
-        db_order.applied_coupon_id.is_none(),
-        "coupon snapshot should not be stored"
+        refused.message().contains("Order value too low"),
+        "{refused}"
     );
-    assert!(db_order.applied_coupon_code.is_none());
+    assert_eq!(orders_placed, 0);
 
     assert_eq!(
         coupon_row.usage_count,

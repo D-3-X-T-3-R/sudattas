@@ -1,8 +1,7 @@
 //! P1 Admin: update coupon (disable, set limits/expiry).
 
-use crate::handlers::coupons::create_coupon::model_to_admin_response;
+use crate::handlers::coupons::create_coupon::{model_to_admin_response, parse_end};
 use crate::handlers::db_errors::map_db_error_to_status;
-use chrono::{DateTime, Utc};
 use core_db_entities::entity::coupons;
 use core_db_entities::entity::sea_orm_active_enums::CouponStatus;
 use proto::proto::core::{CouponsAdminResponse, UpdateCouponRequest};
@@ -61,13 +60,7 @@ pub async fn update_coupon(
         if s.is_empty() {
             active.ends_at = ActiveValue::Set(None);
         } else {
-            let dt = DateTime::parse_from_rfc3339(s)
-                .map_err(|_| Status::invalid_argument("ends_at must be RFC3339"))?
-                .with_timezone(&Utc);
-            if dt <= starts_at {
-                return Err(Status::invalid_argument("ends_at must be after starts_at"));
-            }
-            active.ends_at = ActiveValue::Set(Some(dt));
+            active.ends_at = ActiveValue::Set(Some(parse_end(s, starts_at)?));
         }
     }
 

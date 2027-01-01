@@ -109,8 +109,8 @@ async fn integration_shipping_address_crud_end_to_end() {
     assert_eq!(found.country, "IN");
     assert_eq!(found.state_region, "MH");
 
-    // Update
-    let _ = core_operations::handlers::shipping_address::update_shipping_address(
+    // Update: saved as a new row, so that orders placed with the old one keep it.
+    let saved = core_operations::handlers::shipping_address::update_shipping_address(
         &txn,
         Request::new(UpdateShippingAddressRequest {
             shipping_address_id: addr_id,
@@ -128,16 +128,20 @@ async fn integration_shipping_address_crud_end_to_end() {
     )
     .await
     .expect("update_shipping_address should succeed");
+    let old_id = addr_id;
+    let addr_id = saved.into_inner().items[0].shipping_address_id;
+    assert_ne!(addr_id, old_id);
 
     let get_after = core_operations::handlers::shipping_address::get_shipping_address(
         &txn,
         Request::new(GetShippingAddressRequest {}),
     )
     .await
-    .expect("get_shipping_address should succeed");
+    .expect("get_shipping_address should succeed")
+    .into_inner()
+    .items;
+    assert!(!get_after.iter().any(|a| a.shipping_address_id == old_id));
     let updated = get_after
-        .into_inner()
-        .items
         .into_iter()
         .find(|a| a.shipping_address_id == addr_id)
         .expect("address should still exist after update");

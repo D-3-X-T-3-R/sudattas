@@ -8,6 +8,18 @@ use proto::proto::core::{CouponAdminResponse, CouponsAdminResponse, CreateCoupon
 use sea_orm::{ActiveModelTrait, ActiveValue, DatabaseTransaction};
 use tonic::{Request, Response, Status};
 
+/// When the coupon ends. An unclear date is refused, or the coupon would never expire.
+#[allow(clippy::result_large_err)]
+pub(super) fn parse_end(ends_at: &str, starts_at: DateTime<Utc>) -> Result<DateTime<Utc>, Status> {
+    let end = DateTime::parse_from_rfc3339(ends_at)
+        .map_err(|_| Status::invalid_argument("ends_at must be RFC3339"))?
+        .with_timezone(&Utc);
+    if end <= starts_at {
+        return Err(Status::invalid_argument("ends_at must be after starts_at"));
+    }
+    Ok(end)
+}
+
 pub async fn create_coupon(
     txn: &DatabaseTransaction,
     request: Request<CreateCouponRequest>,
@@ -20,15 +32,10 @@ pub async fn create_coupon(
     let starts_at = DateTime::parse_from_rfc3339(&req.starts_at)
         .map_err(|_| Status::invalid_argument("starts_at must be RFC3339"))?
         .with_timezone(&Utc);
-    let ends_at = req
-        .ends_at
-        .as_ref()
-        .filter(|s| !s.is_empty())
-        .and_then(|s| {
-            DateTime::parse_from_rfc3339(s)
-                .ok()
-                .map(|dt| dt.with_timezone(&Utc))
-        });
+    let ends_at = match req.ends_at.as_deref() {
+        None | Some("") => None,
+        Some(s) => Some(parse_end(s, starts_at)?),
+    };
 
     let discount_type = match req.discount_type.to_lowercase().as_str() {
         "percentage" => DiscountType::Percentage,
@@ -39,6 +46,28 @@ pub async fn create_coupon(
             ))
         }
     };
+
+    if req.discount_value <= 0 {
+        return Err(Status::invalid_argument(
+            "discount_value must be greater than zero",
+        ));
+    }
+    if discount_type == DiscountType::Percentage && req.discount_value > 100 {
+        return Err(Status::invalid_argument(
+            "a percentage discount must be between 1 and 100",
+        ));
+    }
+    for (field, value) in [
+        ("min_order_value_paise", req.min_order_value_paise),
+        ("usage_limit", req.usage_limit),
+        ("max_uses_per_customer", req.max_uses_per_customer),
+    ] {
+        if value.is_some_and(|v| v < 0) {
+            return Err(Status::invalid_argument(format!(
+                "{field} must not be negative"
+            )));
+        }
+    }
 
     if let Some(cap) = req.max_discount_paise {
         if discount_type != DiscountType::Percentage {

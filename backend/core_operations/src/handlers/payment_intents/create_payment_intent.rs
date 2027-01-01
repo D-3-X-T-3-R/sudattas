@@ -3,13 +3,14 @@ use crate::razorpay;
 use chrono::Utc;
 use core_db_entities::entity::orders;
 use core_db_entities::entity::payment_intents;
-use core_db_entities::entity::sea_orm_active_enums::Status;
+use core_db_entities::entity::sea_orm_active_enums::{PaymentStatus, Status};
 use proto::proto::core::{
     CreatePaymentIntentRequest, PaymentIntentResponse, PaymentIntentsResponse,
 };
 use sea_orm::{
     sea_query::LockType, ActiveModelTrait, ActiveValue, ColumnTrait, DatabaseConnection,
     DatabaseTransaction, EntityTrait, IntoActiveModel, QueryFilter, QueryOrder, QuerySelect,
+    TransactionTrait,
 };
 use tonic::{Request, Response, Status as TonicStatus};
 
@@ -89,6 +90,93 @@ pub async fn resolve_server_created_razorpay_order(
     Ok((razorpay_order_id, amount_paise, currency))
 }
 
+/// The order, if this customer can still pay for it online. The caller must hold no lock on the
+/// intent: every payment path locks the order first.
+async fn payable_order(
+    txn: &DatabaseTransaction,
+    order_id: i64,
+    user_id: i64,
+) -> Result<orders::Model, TonicStatus> {
+    let order = orders::Entity::find_by_id(order_id)
+        .lock(LockType::Update)
+        .one(txn)
+        .await
+        .map_err(map_db_error_to_status)?
+        .ok_or_else(|| TonicStatus::not_found(format!("Order {order_id} not found")))?;
+    if order.user_id != user_id {
+        return Err(TonicStatus::permission_denied(
+            "This order belongs to another customer",
+        ));
+    }
+    if order.payment_method.as_deref() == Some("cod") {
+        return Err(TonicStatus::failed_precondition(
+            "This order is paid in cash on delivery",
+        ));
+    }
+    let status = crate::order_state_machine::get_status_name(txn, order.status_id)
+        .await?
+        .unwrap_or_default();
+    if order.payment_status == Some(PaymentStatus::Captured)
+        || !matches!(
+            status.as_str(),
+            "active_sale" | "pending" | "partially_cancelled"
+        )
+    {
+        return Err(TonicStatus::failed_precondition(
+            "This order is already paid or closed",
+        ));
+    }
+    Ok(order)
+}
+
+/// Starts, or continues, the online payment of an order. The order decides the amount and the
+/// currency, and Razorpay the gateway id: whatever the caller sent for those is ignored.
+pub async fn start_payment_for_order(
+    db: &DatabaseConnection,
+    request: Request<CreatePaymentIntentRequest>,
+) -> Result<Response<PaymentIntentsResponse>, TonicStatus> {
+    let req = request.into_inner();
+    let txn = db.begin().await.map_err(map_db_error_to_status)?;
+    payable_order(&txn, req.order_id, req.user_id).await?;
+    let started = payment_intents::Entity::find()
+        .filter(payment_intents::Column::OrderId.eq(req.order_id))
+        .order_by_desc(payment_intents::Column::IntentId)
+        .one(&txn)
+        .await
+        .map_err(map_db_error_to_status)?
+        .filter(|intent| is_valid_razorpay_order_id(&intent.razorpay_order_id));
+    txn.commit().await.map_err(map_db_error_to_status)?;
+    if let Some(intent) = started {
+        return Ok(Response::new(PaymentIntentsResponse {
+            items: vec![model_to_response(intent)],
+        }));
+    }
+
+    // Up to 15 seconds, so outside any transaction. The order is checked again afterwards.
+    let (gateway, amount_paise, currency) =
+        resolve_server_created_razorpay_order(db, req.order_id).await?;
+    let txn = db.begin().await.map_err(map_db_error_to_status)?;
+    let order = payable_order(&txn, req.order_id, req.user_id).await?;
+    if order.grand_total_minor != amount_paise {
+        return Err(TonicStatus::aborted("The order changed. Please try again"));
+    }
+    let response = create_payment_intent(
+        &txn,
+        Request::new(CreatePaymentIntentRequest {
+            order_id: order.order_id,
+            user_id: order.user_id,
+            amount_paise,
+            currency: Some(currency),
+            razorpay_order_id: Some(gateway),
+        }),
+    )
+    .await?;
+    txn.commit().await.map_err(map_db_error_to_status)?;
+    Ok(response)
+}
+
+/// Saves the payment of an order. The caller vouches for the gateway id, amount and currency; for
+/// a request from outside use [`start_payment_for_order`].
 pub async fn create_payment_intent(
     txn: &DatabaseTransaction,
     request: Request<CreatePaymentIntentRequest>,

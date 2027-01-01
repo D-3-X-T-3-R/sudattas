@@ -44,15 +44,26 @@ const STATUS_COMPLETED: &str = "completed";
 const STATUS_REJECTED: &str = "rejected";
 const STATUS_CANCELLED: &str = "cancelled";
 
+/// Saved as the pickup status while the courier is being asked. `pickup_scheduled_at` then holds
+/// when that started, so a booking that was cut off can be tried again.
+const PICKUP_BOOKING: &str = "Booking pickup";
+const PICKUP_BOOKING_MINUTES: i64 = 10;
+
 fn normalize_status(raw: &str) -> String {
     raw.trim().to_ascii_lowercase()
 }
 
-fn status_allows_admin_reject_or_cancel(current_status: &str) -> bool {
-    matches!(
-        current_status,
-        STATUS_REQUESTED | STATUS_APPROVED | STATUS_IN_TRANSIT
-    )
+/// Forward only, and only while the item has not been received: from then on its stock is counted.
+fn admin_may_move(current_status: &str, target_status: &str) -> bool {
+    match target_status {
+        STATUS_APPROVED => current_status == STATUS_REQUESTED,
+        STATUS_IN_TRANSIT => matches!(current_status, STATUS_REQUESTED | STATUS_APPROVED),
+        STATUS_REJECTED | STATUS_CANCELLED => matches!(
+            current_status,
+            STATUS_REQUESTED | STATUS_APPROVED | STATUS_IN_TRANSIT
+        ),
+        _ => false,
+    }
 }
 
 fn status_allows_mark_received(current_status: &str) -> bool {
@@ -372,12 +383,10 @@ pub async fn admin_update_exchange_status(
         }));
     }
 
-    if matches!(target_status.as_str(), STATUS_REJECTED | STATUS_CANCELLED)
-        && !status_allows_admin_reject_or_cancel(&current_status)
-    {
-        return Err(Status::failed_precondition(
-            "Exchange cannot be rejected or cancelled in its current state",
-        ));
+    if row.received_at.is_some() || !admin_may_move(&current_status, &target_status) {
+        return Err(Status::failed_precondition(format!(
+            "An exchange cannot go from {current_status} to {target_status}"
+        )));
     }
 
     txn.execute(Statement::from_sql_and_values(
@@ -461,7 +470,7 @@ pub async fn admin_mark_exchange_received(
         }));
     }
 
-    let already_received = current_status == STATUS_RECEIVED;
+    let already_received = current_status == STATUS_RECEIVED || row.received_at.is_some();
     if !status_allows_mark_received(&current_status) && !already_received {
         return Err(Status::failed_precondition(
             "Exchange request cannot be marked received in its current state",
@@ -564,7 +573,8 @@ pub async fn admin_mark_exchange_received(
         PlaceOrderAdminRequest {
             user_id: row.user_id,
             shipping_address_id: order.shipping_address_id,
-            payment_method: "cod".to_string(),
+            // Nothing is left to pay. As a cash order it would gain a delivery charge at booking.
+            payment_method: "prepaid".to_string(),
             line_items: vec![PlaceOrderAdminLineItem {
                 variant_id: row.desired_variant_id,
                 quantity: row.quantity,
@@ -655,6 +665,22 @@ pub async fn schedule_exchange_pickup(
             "Pickup can only be scheduled once the exchange has been approved",
         ));
     }
+    let being_booked = row.pickup_status.as_deref() == Some(PICKUP_BOOKING)
+        && row.pickup_scheduled_at.is_some_and(|started| {
+            started > Utc::now() - chrono::Duration::minutes(PICKUP_BOOKING_MINUTES)
+        });
+    if being_booked {
+        return Err(Status::failed_precondition(
+            "A pickup is already being booked for this exchange. Refresh the page in a minute",
+        ));
+    }
+    let mut claim = row.into_active_model();
+    claim.pickup_status = ActiveValue::Set(Some(PICKUP_BOOKING.to_string()));
+    claim.pickup_scheduled_at = ActiveValue::Set(Some(Utc::now()));
+    claim
+        .update(&precheck_txn)
+        .await
+        .map_err(map_db_error_to_status)?;
     precheck_txn
         .commit()
         .await
@@ -662,9 +688,21 @@ pub async fn schedule_exchange_pickup(
 
     // Real network call, deliberately outside any open transaction — mirrors how place_order.rs
     // never holds a DB transaction across an outbound Razorpay/Shiprocket call.
-    let booking = shiprocket::create_reverse_pickup_for_exchange(db, req.exchange_id)
-        .await
-        .map_err(map_shiprocket_error)?;
+    let booking = match shiprocket::create_reverse_pickup_for_exchange(db, req.exchange_id).await {
+        Ok(booking) => booking,
+        Err(error) => {
+            // Give the claim back, so the admin can try again straight away.
+            db.execute(Statement::from_sql_and_values(
+                DbBackend::MySql,
+                "UPDATE ExchangeRequests SET pickup_status = NULL, pickup_scheduled_at = NULL \
+                 WHERE exchange_id = ? AND pickup_awb_code IS NULL AND pickup_status = ?",
+                [req.exchange_id.into(), PICKUP_BOOKING.into()],
+            ))
+            .await
+            .map_err(map_db_error_to_status)?;
+            return Err(map_shiprocket_error(error));
+        }
+    };
 
     let finish_txn = db.begin().await.map_err(|e| {
         Status::internal(format!("failed to begin exchange-pickup-booked txn: {e}"))

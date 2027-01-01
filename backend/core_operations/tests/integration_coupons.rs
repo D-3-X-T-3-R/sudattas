@@ -384,10 +384,10 @@ async fn integration_coupon_applied_at_checkout_reduces_total() {
     }
 }
 
-/// CP2 – Expired coupon (past ends_at) is ignored at checkout; full price charged and no coupon snapshot stored.
+/// CP2 – Expired coupon (past ends_at) stops the checkout and says why; no order is placed.
 #[tokio::test]
 #[ignore = "requires TEST_DATABASE_URL and migrated schema"]
-async fn integration_expired_coupon_ignored_at_checkout() {
+async fn integration_expired_coupon_is_refused_at_checkout() {
     local_providers::start();
 
     let db = Database::connect(&test_db_url())
@@ -433,29 +433,24 @@ async fn integration_expired_coupon_ignored_at_checkout() {
             payment_mode: None,
         }),
     )
-    .await
-    .expect("place_order should succeed");
-    let order = place_res.into_inner().items[0].clone();
-    assert_eq!(
-        order.total_amount_paise, cart_total,
-        "full price when coupon expired"
-    );
-
-    let db_order = orders::Entity::find_by_id(order.order_id)
-        .one(&db)
+    .await;
+    let orders_placed = orders::Entity::find()
+        .filter(orders::Column::UserId.eq(fixtures.user_id))
+        .all(&db)
         .await
-        .expect("query order")
-        .expect("order exists");
-    assert_eq!(db_order.grand_total_minor, cart_total);
-    assert!(db_order.applied_coupon_id.is_none());
-    assert!(db_order.applied_coupon_code.is_none());
+        .expect("query orders")
+        .len();
 
-    if let Err(e) =
-        cleanup_coupon_scenario_rows(&db, &fixtures, Some(code.as_str()), Some(order.order_id))
-            .await
-    {
+    if let Err(e) = cleanup_coupon_scenario_rows(&db, &fixtures, Some(code.as_str()), None).await {
         eprintln!("warning: scenario cleanup failed (non-fatal): {e}");
     }
+
+    let refused = place_res.expect_err("the coupon cannot be used");
+    assert!(
+        refused.message().contains("Coupon has expired"),
+        "{refused}"
+    );
+    assert_eq!(orders_placed, 0);
 }
 
 /// CP3 – apply_coupon is preview-only and does not increment usage_count.
@@ -580,10 +575,10 @@ async fn integration_coupon_usage_limit_preview_does_not_burn_limit() {
     txn.rollback().await.ok();
 }
 
-/// CP5 – Min order value not met: checkout rejects coupon and leaves order total undiscounted.
+/// CP5 – Min order value not met: checkout says why and places no order.
 #[tokio::test]
 #[ignore = "requires TEST_DATABASE_URL and migrated schema"]
-async fn integration_coupon_min_order_not_met_not_applied() {
+async fn integration_coupon_min_order_not_met_is_refused() {
     local_providers::start();
 
     let db = Database::connect(&test_db_url())
@@ -608,7 +603,7 @@ async fn integration_coupon_min_order_not_met_not_applied() {
             max_uses_per_customer: None,
             first_order_only: false,
             min_delivered_orders: None,
-            starts_at: Utc::now().to_rfc3339(),
+            starts_at: (Utc::now() - chrono::Duration::hours(1)).to_rfc3339(),
             ends_at: None,
         }),
     )
@@ -629,29 +624,24 @@ async fn integration_coupon_min_order_not_met_not_applied() {
             payment_mode: None,
         }),
     )
-    .await
-    .expect("place_order should succeed");
-    let order = place_res.into_inner().items[0].clone();
-    assert_eq!(
-        order.total_amount_paise, cart_total,
-        "total undiscounted when min not met"
-    );
-
-    let db_order = orders::Entity::find_by_id(order.order_id)
-        .one(&db)
+    .await;
+    let orders_placed = orders::Entity::find()
+        .filter(orders::Column::UserId.eq(fixtures.user_id))
+        .all(&db)
         .await
-        .expect("query order")
-        .expect("order exists");
-    assert_eq!(db_order.grand_total_minor, cart_total);
-    assert!(db_order.applied_coupon_id.is_none());
-    assert!(db_order.applied_coupon_code.is_none());
+        .expect("query orders")
+        .len();
 
-    if let Err(e) =
-        cleanup_coupon_scenario_rows(&db, &fixtures, Some(code.as_str()), Some(order.order_id))
-            .await
-    {
+    if let Err(e) = cleanup_coupon_scenario_rows(&db, &fixtures, Some(code.as_str()), None).await {
         eprintln!("warning: scenario cleanup failed (non-fatal): {e}");
     }
+
+    let refused = place_res.expect_err("the coupon cannot be used");
+    assert!(
+        refused.message().contains("Order value too low"),
+        "{refused}"
+    );
+    assert_eq!(orders_placed, 0);
 }
 
 /// CP6 – Free-shipping threshold is evaluated on post-discount items total: a coupon that takes the
