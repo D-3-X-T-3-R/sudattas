@@ -1,9 +1,10 @@
 //! The only prepaid paid-transition entry point. Call with authenticated provider
 //! evidence (raw-body verified webhook or authenticated read-only provider GET).
 use super::finalize_order_paid;
+use super::review_evidence::{captured_payments, with_captured, CapturedPayment};
 use crate::cancellation_saga::run_order_settlement;
 use crate::handlers::db_errors::map_db_error_to_status as db_err;
-use crate::order_state_machine::{transition_order_status, OrderState};
+use crate::order_state_machine::{can_transition_by_names, transition_order_status, OrderState};
 use core_db_entities::entity::sea_orm_active_enums::{PaymentStatus, Status as IntentStatus};
 use core_db_entities::entity::{orders, payment_intents};
 use sea_orm::{
@@ -13,7 +14,7 @@ use sea_orm::{
 };
 use tonic::Status;
 
-async fn mark_intent_paid(
+pub(crate) async fn mark_intent_paid(
     txn: &DatabaseTransaction,
     intent: payment_intents::Model,
     payment: &str,
@@ -22,6 +23,70 @@ async fn mark_intent_paid(
     active.razorpay_payment_id = ActiveValue::Set(Some(payment.into()));
     active.status = ActiveValue::Set(IntentStatus::Processed);
     active.update(txn).await.map_err(db_err)?;
+    Ok(())
+}
+
+/// Razorpay has this money, but it cannot simply pay for the order. Keep what is needed to return
+/// it, and put the order where an admin can resolve it.
+async fn send_to_review(
+    txn: &DatabaseTransaction,
+    order: &orders::Model,
+    status: &str,
+    intent: payment_intents::Model,
+    captured: CapturedPayment,
+) -> Result<(), Status> {
+    let message =
+        format!("Razorpay captured {captured}, which needs a check before the order can go on");
+    let metadata = with_captured(&intent, captured.clone());
+    // A payment the browser only claimed gives way to the one Razorpay really captured.
+    let keep_id = intent.razorpay_payment_id.is_some()
+        && (intent.status == IntentStatus::Processed || !captured_payments(&intent).is_empty());
+    let mut active = intent.into_active_model();
+    active.metadata = ActiveValue::Set(Some(metadata));
+    active.status = ActiveValue::Set(IntentStatus::NeedsReview);
+    if !keep_id {
+        active.razorpay_payment_id = ActiveValue::Set(Some(captured.payment_id));
+    }
+    active.update(txn).await.map_err(db_err)?;
+
+    // A shipment that is being cancelled must finish that first; its refund then waits for an admin.
+    let to_review = status != "needs_review"
+        && status != "cancel_pending_logistics"
+        && can_transition_by_names(status, "needs_review");
+    if to_review {
+        return transition_order_status(
+            txn,
+            order.order_id,
+            OrderState::NeedsReview,
+            "capture_needs_reconciliation",
+            "system",
+            Some(&message),
+            Some(PaymentStatus::NeedsReview),
+        )
+        .await;
+    }
+    txn.execute(Statement::from_sql_and_values(
+        DbBackend::MySql,
+        "UPDATE Orders SET payment_status='needs_review' WHERE OrderID=?",
+        [order.order_id.into()],
+    ))
+    .await
+    .map_err(db_err)?;
+    crate::handlers::order_events::create_order_event(
+        txn,
+        tonic::Request::new(proto::proto::core::CreateOrderEventRequest {
+            order_id: order.order_id,
+            event_type: "capture_needs_reconciliation".into(),
+            from_status: None,
+            to_status: None,
+            actor_type: "system".into(),
+            message: Some(message),
+        }),
+    )
+    .await?;
+    if status == "cancelled" {
+        return run_order_settlement(txn, order.order_id).await;
+    }
     Ok(())
 }
 
@@ -113,12 +178,7 @@ pub async fn apply_captured_evidence(
     }
     // Some items were cancelled while the customer paid for all of them. The others are still
     // reserved: confirm those and return the money for the cancelled ones.
-    if first_payment
-        && status == "partially_cancelled"
-        && matches!(
-            intent.status,
-            IntentStatus::Pending | IntentStatus::ClientVerified
-        )
+    if first_payment && status == "partially_cancelled" && intent.status != IntentStatus::Processed
     {
         mark_intent_paid(txn, intent, payment).await?;
         finalize_order_paid(
@@ -147,11 +207,9 @@ pub async fn apply_captured_evidence(
         || txn.query_one(Statement::from_sql_and_values(DbBackend::MySql,
         "SELECT order_id FROM OrderInventoryRestoreItems WHERE order_id=? LIMIT 1 FOR UPDATE",
         [order_id.into()])).await.map_err(db_err)?.is_some();
+    // The intent's own status does not matter here: our payment check may have given up on a good
+    // payment, or an earlier try failed. Only the order and its stock decide.
     if !association_ok
-        || matches!(
-            intent.status,
-            IntentStatus::Failed | IntentStatus::NeedsReview
-        )
         || matches!(
             status.as_str(),
             "cancelled"
@@ -162,21 +220,18 @@ pub async fn apply_captured_evidence(
         )
         || restored
     {
-        let mut active = intent.into_active_model();
-        active.status = ActiveValue::Set(IntentStatus::NeedsReview);
-        active.update(txn).await.map_err(db_err)?;
-        txn.execute(Statement::from_sql_and_values(
-            DbBackend::MySql,
-            "UPDATE Orders SET payment_status='needs_review' WHERE OrderID=?",
-            [order_id.into()],
-        ))
-        .await
-        .map_err(db_err)?;
-        crate::handlers::order_events::create_order_event(txn,tonic::Request::new(proto::proto::core::CreateOrderEventRequest {
-            order_id,event_type:"capture_needs_reconciliation".into(),from_status:None,to_status:Some("needs_review".into()),
-            actor_type:"system".into(),message:Some("Capture conflicts with association or released reservation; fulfilment blocked".into())
-        })).await?;
-        return Ok(());
+        return send_to_review(
+            txn,
+            &order,
+            &status,
+            intent,
+            CapturedPayment {
+                payment_id: payment.into(),
+                amount,
+                currency: currency.into(),
+            },
+        )
+        .await;
     }
     if order.payment_method.as_deref() == Some("cod") {
         return Err(Status::failed_precondition("Unexpected capture for COD"));

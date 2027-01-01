@@ -3,7 +3,7 @@ use super::*;
 use core_operations::handlers::refunds::resolve_refund_attempt_needs_review;
 use proto::proto::core::ResolveRefundAttemptNeedsReviewRequest;
 
-async fn resolve_attempt(
+pub(super) async fn resolve_attempt(
     db: &DatabaseConnection,
     attempt_id: i64,
     resolution: &str,
@@ -27,7 +27,7 @@ async fn settlement_status(db: &DatabaseConnection, order: i64) -> Option<String
     order.unwrap().refund_settlement_status
 }
 
-async fn attempts_of(db: &DatabaseConnection, order: i64) -> Vec<(i64, i64, String)> {
+pub(super) async fn attempts_of(db: &DatabaseConnection, order: i64) -> Vec<(i64, i64, String)> {
     use core_db_entities::entity::refund_attempts;
     refund_attempts::Entity::find()
         .filter(refund_attempts::Column::OrderId.eq(order))
@@ -569,7 +569,9 @@ async fn h13_a_mismatched_late_payment_still_goes_to_review() {
     ingest(&db, webhook_request(body, &format!("odd_{}", hold.order)))
         .await
         .unwrap();
-    assert!(attempts_of(&db, hold.order).await.is_empty());
+    let attempts = attempts_of(&db, hold.order).await;
+    assert_eq!(attempts.len(), 1);
+    assert_eq!(attempts[0].2, "needs_review", "an admin refunds it by hand");
     assert_eq!(
         intent_of(&db, hold.order).await.status,
         PaymentIntentStatus::NeedsReview

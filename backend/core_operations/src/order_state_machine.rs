@@ -170,19 +170,9 @@ pub async fn get_status_name(
     Ok(row.map(|r| r.status_name))
 }
 
-/// Returns true if transitioning from `from_status_id` to `to_status_id` is allowed.
-pub async fn can_transition_by_ids(
-    txn: &DatabaseTransaction,
-    from_status_id: i64,
-    to_status_id: i64,
-) -> Result<bool, tonic::Status> {
-    let from_name = get_status_name(txn, from_status_id).await?;
-    let to_name = get_status_name(txn, to_status_id).await?;
-    let (from_s, to_s) = match (from_name.as_deref(), to_name.as_deref()) {
-        (Some(a), Some(b)) => (status_name_to_state(a), status_name_to_state(b)),
-        _ => return Ok(false),
-    };
-    Ok(can_transition(from_s, to_s))
+/// Same as `can_transition`, for the names stored in OrderStatus.
+pub fn can_transition_by_names(from: &str, to: &str) -> bool {
+    can_transition(status_name_to_state(from), status_name_to_state(to))
 }
 
 /// Transition order to `to_state`. Validates the transition from current order status;
@@ -224,6 +214,12 @@ pub async fn transition_order_status(
             actor_type = %actor_type,
             "order status unchanged (already in target state)"
         );
+        // The payment can arrive after an admin already moved the order.
+        if set_payment_status.is_some() && order.payment_status != set_payment_status {
+            let mut active = order.into_active_model();
+            active.payment_status = ActiveValue::Set(set_payment_status);
+            active.update(txn).await.map_err(map_db_error_to_status)?;
+        }
         return Ok(());
     }
 

@@ -176,6 +176,11 @@ pub async fn cancel_order_items(
         .count(txn)
         .await
         .map_err(map_db_error_to_status)?;
+    if remaining_active > 0 && order_status_name.eq_ignore_ascii_case("needs_review") {
+        return Err(Status::failed_precondition(
+            "The payment for this order is being checked, so single items cannot be cancelled yet",
+        ));
+    }
     if !is_admin_override
         && remaining_active == 0
         && unpaid_order_cart_return::is_unpaid_prepaid_order(txn, &order, &order_status_name)

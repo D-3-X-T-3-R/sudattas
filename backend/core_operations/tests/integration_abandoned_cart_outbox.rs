@@ -660,6 +660,14 @@ async fn integration_shipped_delivered_enqueue_outbox_events() {
     let confirmed_id = ensure_order_status(&txn, "confirmed").await;
     let processing_id = ensure_order_status(&txn, "processing").await;
 
+    // Only a paid order can be confirmed from the status dropdown.
+    txn.execute(Statement::from_sql_and_values(
+        sea_orm::DatabaseBackend::MySql,
+        "UPDATE Orders SET payment_status = 'captured' WHERE OrderID = ?",
+        [order_id.into()],
+    ))
+    .await
+    .expect("mark order paid");
     let _ = core_operations::handlers::orders::update_order(
         &txn,
         Request::new(UpdateOrderRequest {

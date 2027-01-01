@@ -4,6 +4,7 @@
 
 use crate::handlers::db_errors::map_db_error_to_status;
 use crate::handlers::order_events::create_order_event;
+use crate::handlers::payment_intents::review_evidence::{captured_payments, refund_by_hand_reason};
 use crate::handlers::refunds::create_refund;
 
 use crate::money::paise_to_decimal;
@@ -380,22 +381,36 @@ pub async fn restore_inventory_once(
     restore_inventory_for_cancelled_items_impl(txn, order_id, None).await
 }
 
-/// An order sent to review after payment is no longer marked `captured`, but its processed payment
-/// shows the money was taken and must be returned.
+/// The payment to return: one that was accepted, or one in review that Razorpay really captured.
+async fn payment_to_refund(
+    txn: &DatabaseTransaction,
+    order_id: i64,
+) -> Result<Option<payment_intents::Model>, TonicStatus> {
+    Ok(payment_intents::Entity::find()
+        .filter(payment_intents::Column::OrderId.eq(order_id))
+        .filter(payment_intents::Column::Status.is_in([DbStatus::Processed, DbStatus::NeedsReview]))
+        .filter(payment_intents::Column::RazorpayPaymentId.is_not_null())
+        .order_by_desc(payment_intents::Column::IntentId)
+        .all(txn)
+        .await
+        .map_err(map_db_error_to_status)?
+        .into_iter()
+        .find(|intent| {
+            intent.status == DbStatus::Processed || !captured_payments(intent).is_empty()
+        }))
+}
+
+/// An order sent to review is no longer marked `captured`, but its payment shows whether money
+/// was taken and must be returned.
 async fn payment_was_taken(
     txn: &DatabaseTransaction,
     order: &orders::Model,
 ) -> Result<bool, TonicStatus> {
     match order.payment_status {
         Some(PaymentStatus::Captured) => Ok(true),
-        Some(PaymentStatus::NeedsReview) => Ok(payment_intents::Entity::find()
-            .filter(payment_intents::Column::OrderId.eq(order.order_id))
-            .filter(payment_intents::Column::Status.eq(DbStatus::Processed))
-            .filter(payment_intents::Column::RazorpayPaymentId.is_not_null())
-            .count(txn)
-            .await
-            .map_err(map_db_error_to_status)?
-            > 0),
+        Some(PaymentStatus::NeedsReview) => {
+            Ok(payment_to_refund(txn, order.order_id).await?.is_some())
+        }
         _ => Ok(false),
     }
 }
@@ -582,15 +597,7 @@ pub async fn run_order_settlement(
         return Ok(());
     }
 
-    let intent = match payment_intents::Entity::find()
-        .filter(payment_intents::Column::OrderId.eq(order_id))
-        .filter(payment_intents::Column::Status.eq(DbStatus::Processed))
-        .filter(payment_intents::Column::RazorpayPaymentId.is_not_null())
-        .order_by_desc(payment_intents::Column::IntentId)
-        .one(txn)
-        .await
-        .map_err(map_db_error_to_status)?
-    {
+    let intent = match payment_to_refund(txn, order_id).await? {
         Some(i) => i,
         None => {
             set_order_refund_settlement_status(txn, order_id, "refund_failed").await?;
@@ -653,6 +660,38 @@ pub async fn run_order_settlement(
         &idem,
     )
     .await?;
+    if let Some(reason) = refund_by_hand_reason(&order, &intent) {
+        // We cannot know what to send, so the refund starts out waiting for an admin.
+        txn.execute(Statement::from_sql_and_values(
+            DbBackend::MySql,
+            "UPDATE RefundAttempts SET status='needs_review',provider_error=? WHERE attempt_id=?",
+            [reason.clone().into(), attempt_id.into()],
+        ))
+        .await
+        .map_err(map_db_error_to_status)?;
+        create_order_event(
+            txn,
+            Request::new(CreateOrderEventRequest {
+                order_id,
+                event_type: "refund_needs_admin".to_string(),
+                from_status: None,
+                to_status: None,
+                actor_type: "system".to_string(),
+                message: Some(reason),
+            }),
+        )
+        .await?;
+        return Ok(());
+    }
+    if intent.status != DbStatus::Processed {
+        // The refund is only accepted for a payment that is no longer in question.
+        crate::handlers::payment_intents::capture_evidence::mark_intent_paid(
+            txn,
+            intent.clone(),
+            payment_id,
+        )
+        .await?;
+    }
     info!(
         order_id,
         payment_id,

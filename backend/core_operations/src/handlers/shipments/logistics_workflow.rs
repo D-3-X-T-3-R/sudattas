@@ -1,7 +1,6 @@
 use crate::cancellation_saga;
 use crate::handlers::db_errors::map_db_error_to_status;
 use crate::handlers::order_events::create_order_event;
-use crate::handlers::orders::update_order;
 use crate::handlers::outbox::enqueue_admin_alert;
 use crate::integrations::shiprocket;
 use crate::money::paise_to_decimal;
@@ -9,7 +8,7 @@ use crate::notifications::admin_alert::AdminAlert;
 use crate::order_state_machine;
 use chrono::{DateTime, Duration, Utc};
 use core_db_entities::entity::orders;
-use proto::proto::core::{CreateOrderEventRequest, UpdateOrderRequest};
+use proto::proto::core::CreateOrderEventRequest;
 use sea_orm::{
     ConnectionTrait, DatabaseConnection, DatabaseTransaction, DbBackend, EntityTrait, Statement,
     TransactionTrait,
@@ -1438,24 +1437,15 @@ pub async fn process_cancel_pending_logistics_orders(
 pub async fn ensure_local_order_cancelled(
     txn: &DatabaseTransaction,
     order_id: i64,
-) -> Result<tonic::Response<proto::proto::core::OrdersResponse>, TonicStatus> {
-    let existing_order = orders::Entity::find_by_id(order_id)
-        .one(txn)
-        .await
-        .map_err(map_db_error_to_status)?
-        .ok_or_else(|| TonicStatus::not_found(format!("Order {} not found", order_id)))?;
-    let cancelled_status_id = order_state_machine::get_status_id(txn, "cancelled")
-        .await?
-        .ok_or_else(|| TonicStatus::internal("OrderStatus 'cancelled' not found"))?;
-    update_order(
+) -> Result<(), TonicStatus> {
+    order_state_machine::transition_order_status(
         txn,
-        Request::new(UpdateOrderRequest {
-            order_id,
-            user_id: existing_order.user_id,
-            shipping_address_id: existing_order.shipping_address_id,
-            total_amount_paise: existing_order.grand_total_minor,
-            status_id: cancelled_status_id,
-        }),
+        order_id,
+        order_state_machine::OrderState::Cancelled,
+        "status_changed",
+        "system",
+        Some("Order cancelled with its shipment"),
+        None,
     )
     .await
 }

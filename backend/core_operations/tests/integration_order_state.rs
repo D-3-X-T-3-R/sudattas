@@ -363,6 +363,14 @@ async fn integration_order_update_pending_to_confirmed_and_order_event() {
 
     let confirmed_id = ensure_order_status(&txn, "confirmed").await;
 
+    // Only a paid order can be confirmed from the status dropdown.
+    txn.execute(Statement::from_sql_and_values(
+        sea_orm::DatabaseBackend::MySql,
+        "UPDATE Orders SET payment_status = 'captured' WHERE OrderID = ?",
+        [order_id.into()],
+    ))
+    .await
+    .expect("mark order paid");
     let _ = core_operations::handlers::orders::update_order(
         &txn,
         Request::new(UpdateOrderRequest {
@@ -537,6 +545,14 @@ async fn integration_admin_mark_shipped_creates_shipment() {
     let confirmed_id = ensure_order_status(&txn, "confirmed").await;
     let processing_id = ensure_order_status(&txn, "processing").await;
 
+    // Only a paid order can be confirmed from the status dropdown.
+    txn.execute(Statement::from_sql_and_values(
+        sea_orm::DatabaseBackend::MySql,
+        "UPDATE Orders SET payment_status = 'captured' WHERE OrderID = ?",
+        [order_id.into()],
+    ))
+    .await
+    .expect("mark order paid");
     let _ = core_operations::handlers::orders::update_order(
         &txn,
         Request::new(UpdateOrderRequest {
@@ -635,6 +651,14 @@ async fn integration_admin_mark_shipped_twice_updates_shipment() {
     let confirmed_id = ensure_order_status(&txn, "confirmed").await;
     let processing_id = ensure_order_status(&txn, "processing").await;
 
+    // Only a paid order can be confirmed from the status dropdown.
+    txn.execute(Statement::from_sql_and_values(
+        sea_orm::DatabaseBackend::MySql,
+        "UPDATE Orders SET payment_status = 'captured' WHERE OrderID = ?",
+        [order_id.into()],
+    ))
+    .await
+    .expect("mark order paid");
     let _ = core_operations::handlers::orders::update_order(
         &txn,
         Request::new(UpdateOrderRequest {
@@ -737,6 +761,14 @@ async fn integration_admin_mark_delivered_transitions_to_delivered() {
     let confirmed_id = ensure_order_status(&txn, "confirmed").await;
     let processing_id = ensure_order_status(&txn, "processing").await;
 
+    // Only a paid order can be confirmed from the status dropdown.
+    txn.execute(Statement::from_sql_and_values(
+        sea_orm::DatabaseBackend::MySql,
+        "UPDATE Orders SET payment_status = 'captured' WHERE OrderID = ?",
+        [order_id.into()],
+    ))
+    .await
+    .expect("mark order paid");
     let _ = core_operations::handlers::orders::update_order(
         &txn,
         Request::new(UpdateOrderRequest {
@@ -839,6 +871,14 @@ async fn integration_order_full_lifecycle_pending_to_delivered() {
         .expect("order exists");
     assert_eq!(order.status_id, active_sale_id);
 
+    // Only a paid order can be confirmed from the status dropdown.
+    txn.execute(Statement::from_sql_and_values(
+        sea_orm::DatabaseBackend::MySql,
+        "UPDATE Orders SET payment_status = 'captured' WHERE OrderID = ?",
+        [order_id.into()],
+    ))
+    .await
+    .expect("mark order paid");
     let _ = core_operations::handlers::orders::update_order(
         &txn,
         Request::new(UpdateOrderRequest {

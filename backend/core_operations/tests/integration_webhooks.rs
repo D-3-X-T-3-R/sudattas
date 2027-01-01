@@ -494,9 +494,10 @@ async fn integration_webhook_amount_mismatch_marked_needs_review_not_paid() {
         .expect("query");
     let payment_id_value: Option<String> =
         row2.and_then(|r| r.try_get::<String>("", "razorpay_payment_id").ok());
-    assert!(
-        payment_id_value.is_none() || payment_id_value.as_deref() == Some(""),
-        "payment id should not be set when we mark needs_review"
+    assert_eq!(
+        payment_id_value.as_deref(),
+        Some(payment_id.as_str()),
+        "the admin needs the payment id to return the money"
     );
 
     txn.rollback().await.ok();

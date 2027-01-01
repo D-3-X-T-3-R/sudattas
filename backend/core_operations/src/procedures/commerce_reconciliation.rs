@@ -85,6 +85,8 @@ pub async fn process(db: &DatabaseConnection) -> Result<(), Status> {
                 }
             }
         }
+        // Stop asking about this payment. The expiry job still asks about the order, and either
+        // records the payment or releases the stock within a day.
         if attempts >= 12 {
             db.execute(Statement::from_sql_and_values(DbBackend::MySql,
                 "UPDATE PaymentIntents SET status='needs_review' WHERE intent_id=? AND status='client_verified'",[intent.into()])).await.map_err(db_err)?;

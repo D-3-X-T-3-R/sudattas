@@ -12,3 +12,4 @@ pub use order_paid::finalize_order_paid;
 pub use search_payment_intent::search_payment_intent;
 pub use verify_razorpay_payment::verify_razorpay_payment;
 pub mod capture_evidence;
+pub mod review_evidence;

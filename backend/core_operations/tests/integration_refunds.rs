@@ -386,6 +386,14 @@ async fn transition_order_to_delivered(
     let confirmed_id = ensure_order_status(txn, "confirmed").await;
     let processing_id = ensure_order_status(txn, "processing").await;
 
+    // Only a paid order can be confirmed from the status dropdown.
+    txn.execute(Statement::from_sql_and_values(
+        sea_orm::DatabaseBackend::MySql,
+        "UPDATE Orders SET payment_status = 'captured' WHERE OrderID = ?",
+        [order_id.into()],
+    ))
+    .await
+    .expect("mark order paid");
     let _ = core_operations::handlers::orders::update_order(
         txn,
         Request::new(UpdateOrderRequest {
@@ -453,6 +461,14 @@ async fn transition_order_to_shipped(
     let confirmed_id = ensure_order_status(txn, "confirmed").await;
     let processing_id = ensure_order_status(txn, "processing").await;
 
+    // Only a paid order can be confirmed from the status dropdown.
+    txn.execute(Statement::from_sql_and_values(
+        sea_orm::DatabaseBackend::MySql,
+        "UPDATE Orders SET payment_status = 'captured' WHERE OrderID = ?",
+        [order_id.into()],
+    ))
+    .await
+    .expect("mark order paid");
     let _ = core_operations::handlers::orders::update_order(
         txn,
         Request::new(UpdateOrderRequest {
@@ -645,6 +661,14 @@ async fn integration_create_refund_duplicate_gateway_id_idempotent() {
     // back at the end, same as before.
     let txn = db.begin().await.expect("begin transaction");
     let confirmed_id = ensure_order_status(&txn, "confirmed").await;
+    // Only a paid order can be confirmed from the status dropdown.
+    txn.execute(Statement::from_sql_and_values(
+        sea_orm::DatabaseBackend::MySql,
+        "UPDATE Orders SET payment_status = 'captured' WHERE OrderID = ?",
+        [order_id.into()],
+    ))
+    .await
+    .expect("mark order paid");
     let _ = core_operations::handlers::orders::update_order(
         &txn,
         Request::new(UpdateOrderRequest {
@@ -776,7 +800,15 @@ async fn integration_create_refund_cancelled_order_succeeds() {
     let txn = db.begin().await.expect("begin transaction");
 
     let confirmed_id = ensure_order_status(&txn, "confirmed").await;
-    let cancelled_id = ensure_order_status(&txn, "cancelled").await;
+    ensure_order_status(&txn, "cancelled").await;
+    // Only a paid order can be confirmed from the status dropdown.
+    txn.execute(Statement::from_sql_and_values(
+        sea_orm::DatabaseBackend::MySql,
+        "UPDATE Orders SET payment_status = 'captured' WHERE OrderID = ?",
+        [order_id.into()],
+    ))
+    .await
+    .expect("mark order paid");
     let _ = core_operations::handlers::orders::update_order(
         &txn,
         Request::new(UpdateOrderRequest {
@@ -790,18 +822,11 @@ async fn integration_create_refund_cancelled_order_succeeds() {
     .await
     .expect("update to confirmed");
 
-    let _ = core_operations::handlers::orders::update_order(
-        &txn,
-        Request::new(UpdateOrderRequest {
-            order_id,
-            user_id,
-            shipping_address_id: shipping_id,
-            total_amount_paise: total_paise,
-            status_id: cancelled_id,
-        }),
+    core_operations::handlers::shipments::logistics_workflow::ensure_local_order_cancelled(
+        &txn, order_id,
     )
     .await
-    .expect("update to cancelled");
+    .expect("cancel the order");
 
     let create_res = core_operations::handlers::refunds::create_refund(
         &txn,

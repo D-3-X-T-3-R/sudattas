@@ -14,6 +14,8 @@ use warp::Filter;
 mod critical_fixes;
 #[path = "money_and_stock.rs"]
 mod money_and_stock;
+#[path = "order_review.rs"]
+mod order_review;
 #[path = "razorpay_sandbox.rs"]
 mod razorpay_sandbox;
 #[path = "shipping_status.rs"]
@@ -131,6 +133,8 @@ struct ProviderState {
     refund_pending: bool,
     order_payments: Vec<Value>,
     order_lookup_down: bool,
+    /// Answer order payment lookups this late.
+    order_lookup_delay_ms: u64,
     /// What `GET /courier/track/awb/{awb}` answers.
     tracking: Value,
 }
@@ -163,6 +167,12 @@ impl Provider {
                       _body| {
                     let shared = shared.clone();
                     async move {
+                        let wait = {
+                            let s = shared.lock().unwrap();
+                            let lookup = path.as_str().starts_with("/v1/orders/");
+                            if lookup { s.order_lookup_delay_ms } else { 0 }
+                        };
+                        tokio::time::sleep(std::time::Duration::from_millis(wait)).await;
                         let (body, timeout) = {
                             let mut s = shared.lock().unwrap();
                             let p = path.as_str().trim_end_matches('/');

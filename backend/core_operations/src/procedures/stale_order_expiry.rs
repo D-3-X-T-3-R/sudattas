@@ -19,7 +19,7 @@ use tracing::{info, warn};
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum ExpirySkipReason {
     IntentNotExpired,
-    IntentStatusNotPending,
+    IntentAlreadySettled,
     MissingOrder,
     CodOrder,
     CapturedOrder,
@@ -31,7 +31,7 @@ impl ExpirySkipReason {
     fn as_str(self) -> &'static str {
         match self {
             ExpirySkipReason::IntentNotExpired => "intent_not_expired",
-            ExpirySkipReason::IntentStatusNotPending => "intent_status_not_pending",
+            ExpirySkipReason::IntentAlreadySettled => "intent_already_settled",
             ExpirySkipReason::MissingOrder => "order_missing",
             ExpirySkipReason::CodOrder => "cod_order",
             ExpirySkipReason::CapturedOrder => "captured_order",
@@ -45,6 +45,7 @@ impl ExpirySkipReason {
 /// little longer. After this, release it anyway: a late capture still goes to manual review.
 const LOOKUP_UNAVAILABLE_GRACE_MINUTES: i64 = 60;
 /// An authorised payment is normally captured within minutes. Never hold stock for it past a day.
+/// The same limit applies if Razorpay can't be reached about a payment the customer finished.
 const AUTHORIZED_GRACE_MINUTES: i64 = 24 * 60;
 
 #[derive(Debug, Default)]
@@ -70,8 +71,15 @@ fn is_system_expiry_eligible(
     intent: &payment_intents::Model,
     now: DateTime<Utc>,
 ) -> Result<(), ExpirySkipReason> {
-    if !matches!(intent.status, PaymentIntentStatus::Pending) {
-        return Err(ExpirySkipReason::IntentStatusNotPending);
+    if !matches!(
+        intent.status,
+        PaymentIntentStatus::Pending
+            // The customer finished paying, but Razorpay never confirmed it.
+            | PaymentIntentStatus::ClientVerified
+            // The payment check gave up (see `commerce_reconciliation`).
+            | PaymentIntentStatus::NeedsReview
+    ) {
+        return Err(ExpirySkipReason::IntentAlreadySettled);
     }
     if intent.expires_at >= now {
         return Err(ExpirySkipReason::IntentNotExpired);
@@ -160,7 +168,7 @@ async fn claim_expired_pending_intent_ids(
                FROM PaymentIntents pi
                JOIN Orders o ON o.OrderID = pi.order_id
                JOIN OrderStatus os ON os.StatusID = o.StatusID
-               WHERE pi.status = 'pending'
+               WHERE pi.status IN ('pending', 'client_verified', 'needs_review')
                  AND pi.expires_at < ?
                  AND pi.order_id IS NOT NULL
                  AND LOWER(COALESCE(o.payment_method, 'prepaid')) <> 'cod'
@@ -223,7 +231,11 @@ async fn system_expire_stale_unpaid_order(
     else {
         return Ok(false);
     };
-    if current_intent.order_id != Some(order_id) {
+    // The customer may have finished paying after we asked Razorpay. Ask again on the next run.
+    if current_intent.order_id != Some(order_id)
+        || current_intent.status != intent.status
+        || current_intent.razorpay_payment_id != intent.razorpay_payment_id
+    {
         return Ok(false);
     }
     let from_status_name = load_order_status_name(txn, order.status_id).await?;
@@ -297,6 +309,7 @@ enum ReleaseDecision {
 
 fn decide_release(
     lookup: &Result<OrderPaymentState, OrderPaymentLookupError>,
+    customer_finished_paying: bool,
     expires_at: DateTime<Utc>,
     now: DateTime<Utc>,
 ) -> ReleaseDecision {
@@ -307,7 +320,12 @@ fn decide_release(
             within_grace(expires_at, now, AUTHORIZED_GRACE_MINUTES)
         }
         Err(OrderPaymentLookupError::Unavailable) => {
-            within_grace(expires_at, now, LOOKUP_UNAVAILABLE_GRACE_MINUTES)
+            let grace = if customer_finished_paying {
+                AUTHORIZED_GRACE_MINUTES
+            } else {
+                LOOKUP_UNAVAILABLE_GRACE_MINUTES
+            };
+            within_grace(expires_at, now, grace)
         }
         Ok(OrderPaymentState::Unpaid)
         | Err(OrderPaymentLookupError::NotConfigured | OrderPaymentLookupError::UnknownOrder) => {
@@ -409,7 +427,10 @@ pub async fn expire_stale_pending_orders(
             }
             continue;
         }
-        if decide_release(&lookup, intent.expires_at, Utc::now()) == ReleaseDecision::Defer {
+        let finished_paying = intent.razorpay_payment_id.is_some();
+        if decide_release(&lookup, finished_paying, intent.expires_at, Utc::now())
+            == ReleaseDecision::Defer
+        {
             stats.deferred += 1;
             continue;
         }
@@ -574,12 +595,12 @@ mod tests {
             ),
         ] {
             assert_eq!(
-                decide_release(&lookup, just_expired, now),
+                decide_release(&lookup, false, just_expired, now),
                 soon,
                 "{lookup:?}"
             );
             assert_eq!(
-                decide_release(&lookup, long_expired, now),
+                decide_release(&lookup, false, long_expired, now),
                 later,
                 "{lookup:?}"
             );
@@ -647,7 +668,7 @@ mod tests {
     }
 
     #[test]
-    fn expiry_rejects_fresh_or_non_pending_intent() {
+    fn expiry_takes_unconfirmed_intents_only_after_the_hold() {
         let now = Utc::now();
         let order = sample_order(
             Some("prepaid"),
@@ -660,11 +681,24 @@ mod tests {
             Err(ExpirySkipReason::IntentNotExpired)
         );
 
-        let non_pending =
-            sample_intent(PaymentIntentStatus::NeedsReview, now - Duration::minutes(1));
-        assert_eq!(
-            is_system_expiry_eligible(&order, "active_sale", &non_pending, now),
-            Err(ExpirySkipReason::IntentStatusNotPending)
-        );
+        for (status, expected) in [
+            (PaymentIntentStatus::Pending, Ok(())),
+            (PaymentIntentStatus::ClientVerified, Ok(())),
+            (PaymentIntentStatus::NeedsReview, Ok(())),
+            (
+                PaymentIntentStatus::Processed,
+                Err(ExpirySkipReason::IntentAlreadySettled),
+            ),
+            (
+                PaymentIntentStatus::Failed,
+                Err(ExpirySkipReason::IntentAlreadySettled),
+            ),
+        ] {
+            let intent = sample_intent(status, now - Duration::minutes(1));
+            assert_eq!(
+                is_system_expiry_eligible(&order, "active_sale", &intent, now),
+                expected
+            );
+        }
     }
 }
