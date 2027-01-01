@@ -175,6 +175,14 @@ pub fn can_transition_by_names(from: &str, to: &str) -> bool {
     can_transition(status_name_to_state(from), status_name_to_state(to))
 }
 
+/// Accepted, and not sent or closed yet: the order statuses in which a courier can be booked.
+pub fn is_waiting_to_ship(status_name: &str) -> bool {
+    matches!(
+        status_name_to_state(status_name),
+        OrderState::Paid | OrderState::Processing | OrderState::PartiallyCancelled
+    )
+}
+
 /// Transition order to `to_state`. Validates the transition from current order status;
 /// updates order.status_id (and payment_status when transitioning to Paid or NeedsReview);
 /// emits order_event. Returns error if transition is illegal.
@@ -322,6 +330,25 @@ fn status_name_to_state(name: &str) -> OrderState {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_accepted_orders_wait_to_ship() {
+        for name in ["confirmed", "processing", "partially_cancelled"] {
+            assert!(is_waiting_to_ship(name), "{name}");
+        }
+        for name in [
+            "active_sale",
+            "pending",
+            "shipped",
+            "delivered",
+            "cancelled",
+            "cancel_pending_logistics",
+            "refunded",
+            "needs_review",
+        ] {
+            assert!(!is_waiting_to_ship(name), "{name}");
+        }
+    }
 
     #[test]
     fn pending_can_transition_to_paid_needs_review_cancelled() {

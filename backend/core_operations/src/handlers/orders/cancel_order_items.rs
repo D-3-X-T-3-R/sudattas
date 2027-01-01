@@ -63,6 +63,15 @@ pub async fn cancel_order_items(
         ));
     }
 
+    // The order stays "not created" until its booking is saved.
+    if order.fulfillment_status == FulfillmentStatus::NotCreated
+        && logistics_workflow::booking_in_progress(txn, req.order_id).await?
+    {
+        return Err(Status::failed_precondition(
+            "A courier is being booked for this order right now. Try again in a few minutes.",
+        ));
+    }
+
     if order.fulfillment_status != FulfillmentStatus::NotCreated {
         if !is_admin_override {
             return Err(Status::failed_precondition(
@@ -87,14 +96,7 @@ pub async fn cancel_order_items(
                 // confirms. Don't also run the immediate item-cancellation path below: that would
                 // restore inventory before the physical shipment is actually confirmed stopped,
                 // and would stomp on the worker's own status transition.
-                let updated_order = orders::Entity::find_by_id(req.order_id)
-                    .one(txn)
-                    .await
-                    .map_err(map_db_error_to_status)?
-                    .ok_or_else(|| Status::not_found("Order not found"))?;
-                return Ok(Response::new(OrdersResponse {
-                    items: vec![order_response::from_model(&updated_order)],
-                }));
+                return order_as_it_is_now(txn, req.order_id).await;
             }
             // Anything else — e.g. pickup/logistics already in progress (same block a customer's
             // own cancel button would hit), or a data-integrity issue like a shipment with no
@@ -180,6 +182,18 @@ pub async fn cancel_order_items(
         return Err(Status::failed_precondition(
             "The payment for this order is being checked, so single items cannot be cancelled yet",
         ));
+    }
+    // A booking that failed halfway left an order at Shiprocket, which must be cancelled there too.
+    if remaining_active == 0 && order.fulfillment_status == FulfillmentStatus::NotCreated {
+        match logistics_workflow::cancel_order_via_logistics(txn, req.order_id, req.acting_user_id)
+            .await
+        {
+            Ok(_) => {}
+            Err(status) if status.code() == tonic::Code::Unavailable => {
+                return order_as_it_is_now(txn, req.order_id).await;
+            }
+            Err(status) => return Err(status),
+        }
     }
     if !is_admin_override
         && remaining_active == 0
@@ -278,7 +292,14 @@ pub async fn cancel_order_items(
         enqueue_admin_alert(txn, req.order_id, order.user_id, &alert).await;
     }
 
-    let updated_order = orders::Entity::find_by_id(req.order_id)
+    order_as_it_is_now(txn, req.order_id).await
+}
+
+async fn order_as_it_is_now(
+    txn: &DatabaseTransaction,
+    order_id: i64,
+) -> Result<Response<OrdersResponse>, Status> {
+    let updated_order = orders::Entity::find_by_id(order_id)
         .one(txn)
         .await
         .map_err(map_db_error_to_status)?

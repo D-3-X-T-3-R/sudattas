@@ -1,7 +1,7 @@
 use crate::cancellation_saga;
 use crate::handlers::db_errors::map_db_error_to_status;
 use crate::handlers::order_events::create_order_event;
-use crate::handlers::outbox::enqueue_admin_alert;
+use crate::handlers::outbox::{enqueue_admin_alert, enqueue_admin_alert_required};
 use crate::integrations::shiprocket;
 use crate::money::paise_to_decimal;
 use crate::notifications::admin_alert::AdminAlert;
@@ -10,12 +10,18 @@ use chrono::{DateTime, Duration, Utc};
 use core_db_entities::entity::orders;
 use proto::proto::core::CreateOrderEventRequest;
 use sea_orm::{
-    ConnectionTrait, DatabaseConnection, DatabaseTransaction, DbBackend, EntityTrait, Statement,
-    TransactionTrait,
+    sea_query::LockType, ConnectionTrait, DatabaseConnection, DatabaseTransaction, DbBackend,
+    EntityTrait, QuerySelect, Statement, TransactionTrait,
 };
 use serde_json::Value;
 use tonic::{Request, Status as TonicStatus};
 use tracing::{info, warn};
+
+/// Shiprocket took the cancellation, but has not confirmed it. Nothing is refunded until it does.
+const CANCEL_REQUESTED: &str = "cancel_requested";
+
+/// The parcel has a tracking number, but Shiprocket did not accept the pickup request yet.
+pub(crate) const PICKUP_PENDING: &str = "pickup_pending";
 
 #[derive(Debug, Clone)]
 pub struct ShipmentLogisticsRecord {
@@ -56,7 +62,7 @@ fn bool_to_i32(value: bool) -> i32 {
 pub(crate) fn shipment_cancel_allowed_for_status(logistics_status: Option<&str>) -> bool {
     matches!(
         logistics_status.unwrap_or("quote_selected"),
-        "quote_selected" | "ready_to_ship" | "pickup_scheduled" | "booked"
+        "quote_selected" | "ready_to_ship" | "pickup_scheduled" | "booked" | PICKUP_PENDING
     )
 }
 
@@ -69,10 +75,6 @@ fn parse_bool_like(row: &sea_orm::QueryResult, column: &str) -> bool {
         .map(|v| v != 0)
         .or_else(|_| row.try_get::<bool>("", column))
         .unwrap_or(false)
-}
-
-fn cod_status_allows_booking(status_name: &str) -> bool {
-    matches!(status_name, "confirmed" | "partially_cancelled")
 }
 
 fn shipment_is_fully_booked(shipment: &ShipmentLogisticsRecord) -> bool {
@@ -112,6 +114,13 @@ async fn upsert_booking_intent(
             return Err(TonicStatus::failed_precondition(
                 "Shipment already created for this order",
             ));
+        }
+        if matches!(
+            existing.logistics_status.as_deref(),
+            Some("booking_claimed" | "booking_in_progress" | "booking_persist_pending")
+        ) {
+            // Another run may still be talking to Shiprocket.
+            return Ok(existing.shipment_id);
         }
         txn.execute(Statement::from_sql_and_values(
             DbBackend::MySql,
@@ -247,9 +256,14 @@ pub async fn validate_order_can_be_booked(
             "Shipment already created for this order",
         ));
     }
-    if order_status_name.eq_ignore_ascii_case("cancelled") {
+    if order_is_closed(&order_status_name) || order_status_name == "cancel_pending_logistics" {
         return Err(TonicStatus::failed_precondition(
             "Cancelled orders cannot be booked",
+        ));
+    }
+    if order_status_name == "needs_review" {
+        return Err(TonicStatus::failed_precondition(
+            "The payment for this order is being checked, so it cannot be booked yet",
         ));
     }
     if !has_active_items {
@@ -270,7 +284,8 @@ pub async fn validate_order_can_be_booked(
             "Prepaid order is not captured and cannot be booked",
         ));
     }
-    if payment_method.eq_ignore_ascii_case("cod") && !cod_status_allows_booking(&order_status_name)
+    if payment_method.eq_ignore_ascii_case("cod")
+        && !order_state_machine::is_waiting_to_ship(&order_status_name)
     {
         return Err(TonicStatus::failed_precondition(
             "COD order is not in a bookable state",
@@ -557,6 +572,72 @@ pub async fn load_shipment_for_order(
     }))
 }
 
+/// True while a booking may be talking to Shiprocket or still has to save what it got. The caller
+/// must hold the lock on the order: a booking takes the same lock before it starts.
+pub async fn booking_in_progress(
+    txn: &DatabaseTransaction,
+    order_id: i64,
+) -> Result<bool, TonicStatus> {
+    let shipment = load_shipment_for_order(txn, order_id, true).await?;
+    Ok(shipment.is_some_and(|s| {
+        matches!(
+            s.logistics_status.as_deref(),
+            Some("booking_in_progress" | "booking_persist_pending")
+        )
+    }))
+}
+
+pub(crate) async fn lock_order_status(
+    txn: &DatabaseTransaction,
+    order_id: i64,
+) -> Result<String, TonicStatus> {
+    let order = orders::Entity::find_by_id(order_id)
+        .lock(LockType::Update)
+        .one(txn)
+        .await
+        .map_err(map_db_error_to_status)?
+        .ok_or_else(|| TonicStatus::not_found(format!("Order {order_id} not found")))?;
+    Ok(order_state_machine::get_status_name(txn, order.status_id)
+        .await?
+        .unwrap_or_default())
+}
+
+pub(crate) fn order_is_closed(status_name: &str) -> bool {
+    matches!(status_name, "cancelled" | "refunded")
+}
+
+/// If the order must not ship any more, ends its booking: what Shiprocket already has goes to the
+/// cancel worker. Returns whether it did.
+async fn stop_booking_if_order_closed(
+    txn: &DatabaseTransaction,
+    order_id: i64,
+    order_status: &str,
+) -> Result<bool, TonicStatus> {
+    if !order_is_closed(order_status) && order_status != "cancel_pending_logistics" {
+        return Ok(false);
+    }
+    let Some(shipment) = load_shipment_for_order(txn, order_id, true).await? else {
+        return Ok(false);
+    };
+    let next = if shipment_has_provider_booking_reference(&shipment) {
+        "cancel_pending_logistics"
+    } else {
+        "cancelled"
+    };
+    txn.execute(Statement::from_sql_and_values(
+        DbBackend::MySql,
+        "UPDATE Shipments SET logistics_status = ? WHERE shipment_id = ?",
+        [next.into(), shipment.shipment_id.into()],
+    ))
+    .await
+    .map_err(map_db_error_to_status)?;
+    warn!(
+        order_id,
+        order_status, next, "the order was closed, so its booking was stopped"
+    );
+    Ok(true)
+}
+
 pub async fn ensure_shiprocket_booking_for_paid_order(
     txn: &DatabaseTransaction,
     order_id: i64,
@@ -571,15 +652,215 @@ pub async fn ensure_shiprocket_booking_for_paid_order(
     Ok(())
 }
 
+const BOOKING_FAILED: &str = "shipment_booking_failed";
+const PICKUP_FAILED: &str = "pickup_request_failed";
+const SENT_TO_SHIPROCKET: &str = "shipment_sent_to_courier";
+const CANCEL_BY_HAND: &str = "shipment_cancel_by_hand";
+const ALERT_AFTER_FAILURES: i64 = 3;
+
+async fn record_event(
+    txn: &DatabaseTransaction,
+    order_id: i64,
+    event_type: &str,
+    message: &str,
+) -> Result<(), TonicStatus> {
+    let event = CreateOrderEventRequest {
+        order_id,
+        event_type: event_type.to_string(),
+        from_status: None,
+        to_status: None,
+        actor_type: "system".to_string(),
+        message: Some(message.to_string()),
+    };
+    create_order_event(txn, Request::new(event)).await?;
+    Ok(())
+}
+
+async fn count_events(
+    txn: &DatabaseTransaction,
+    order_id: i64,
+    event_type: &str,
+) -> Result<i64, TonicStatus> {
+    txn.query_one(Statement::from_sql_and_values(
+        DbBackend::MySql,
+        "SELECT COUNT(*) AS n FROM OrderEvents WHERE order_id = ? AND event_type = ?",
+        [order_id.into(), event_type.into()],
+    ))
+    .await
+    .map_err(map_db_error_to_status)?
+    .ok_or_else(|| TonicStatus::internal("event count returned no row"))?
+    .try_get("", "n")
+    .map_err(map_db_error_to_status)
+}
+
+async fn alert_shipment_problem(
+    txn: &DatabaseTransaction,
+    order_id: i64,
+    status: &str,
+    awb: &str,
+    advice: &str,
+) -> Result<(), TonicStatus> {
+    let order = orders::Entity::find_by_id(order_id)
+        .one(txn)
+        .await
+        .map_err(map_db_error_to_status)?
+        .ok_or_else(|| TonicStatus::not_found(format!("Order {order_id} not found")))?;
+    let alert = AdminAlert::ShipmentProblem {
+        status: status.to_string(),
+        awb: awb.to_string(),
+        advice: advice.to_string(),
+    };
+    enqueue_admin_alert_required(txn, order_id, order.user_id, &alert).await
+}
+
+/// Whether an item was cancelled after the order was last sent to Shiprocket. The minute covers
+/// rounded and slightly different clocks; sending the same items again changes nothing.
+async fn items_cancelled_since_sent(
+    txn: &DatabaseTransaction,
+    shipment: &ShipmentLogisticsRecord,
+) -> Result<bool, TonicStatus> {
+    let row = txn
+        .query_one(Statement::from_sql_and_values(
+            DbBackend::MySql,
+            r#"SELECT 1
+               FROM OrderDetails od
+               WHERE od.OrderID = ?
+                 AND od.item_status = 'cancelled'
+                 AND od.cancelled_at >= DATE_SUB(COALESCE(
+                     (SELECT MAX(e.created_at) FROM OrderEvents e
+                      WHERE e.order_id = od.OrderID AND e.event_type = ?),
+                     (SELECT s.created_at FROM Shipments s WHERE s.shipment_id = ?)
+                 ), INTERVAL 1 MINUTE)
+               LIMIT 1"#,
+            [
+                shipment.order_id.into(),
+                SENT_TO_SHIPROCKET.into(),
+                shipment.shipment_id.into(),
+            ],
+        ))
+        .await
+        .map_err(map_db_error_to_status)?;
+    Ok(row.is_some())
+}
+
+/// Talks to Shiprocket in steps that can each be repeated, and saves its numbers after the first
+/// one. A later try continues with the same Shiprocket order.
+async fn book_with_shiprocket(
+    db: &DatabaseConnection,
+    shipment: &ShipmentLogisticsRecord,
+) -> Result<shiprocket::ShiprocketBooking, TonicStatus> {
+    let order_id = shipment.order_id;
+    let provider = |e: shiprocket::ShiprocketError| TonicStatus::unavailable(e.to_string());
+
+    let txn = db.begin().await.map_err(map_db_error_to_status)?;
+    let items_changed = items_cancelled_since_sent(&txn, shipment).await?;
+    txn.commit().await.map_err(map_db_error_to_status)?;
+
+    let saved = shipment
+        .shiprocket_order_id
+        .clone()
+        .filter(|id| !id.trim().is_empty());
+    let sent = match saved {
+        Some(shipment_id) => shiprocket::ShiprocketOrderRef {
+            shipment_id,
+            order_id: shipment.shiprocket_external_order_id.clone(),
+        },
+        None => {
+            let sent = shiprocket::create_shiprocket_order(db, order_id)
+                .await
+                .map_err(provider)?;
+            let txn = db.begin().await.map_err(map_db_error_to_status)?;
+            // Saving the event also locks the order, so take that lock first, as cancelling does.
+            lock_order_status(&txn, order_id).await?;
+            txn.execute(Statement::from_sql_and_values(
+                DbBackend::MySql,
+                r#"UPDATE Shipments
+                   SET shiprocket_order_id = ?, shiprocket_external_order_id = ?
+                   WHERE shipment_id = ?"#,
+                [
+                    sent.shipment_id.clone().into(),
+                    sent.order_id.clone().into(),
+                    shipment.shipment_id.into(),
+                ],
+            ))
+            .await
+            .map_err(map_db_error_to_status)?;
+            // If this returned an older order, its items may still have to be updated below.
+            if !items_changed {
+                record_event(
+                    &txn,
+                    order_id,
+                    SENT_TO_SHIPROCKET,
+                    "Order sent to Shiprocket",
+                )
+                .await?;
+            }
+            txn.commit().await.map_err(map_db_error_to_status)?;
+            sent
+        }
+    };
+
+    // An earlier try may have got a tracking number without us seeing the answer. Shiprocket
+    // refuses to assign a second one.
+    if let Some(booking) = shiprocket::find_assigned_awb(&sent)
+        .await
+        .map_err(provider)?
+    {
+        if items_changed {
+            let txn = db.begin().await.map_err(map_db_error_to_status)?;
+            alert_shipment_problem(
+                &txn,
+                order_id,
+                "Parcel booked with cancelled items",
+                &booking.awb_code,
+                "An item was cancelled after Shiprocket had booked this parcel, so its items and \
+                 cash amount are out of date. Correct them in Shiprocket before the pickup.",
+            )
+            .await?;
+            txn.commit().await.map_err(map_db_error_to_status)?;
+        }
+        return Ok(booking);
+    }
+
+    if items_changed {
+        shiprocket::update_shiprocket_order(db, order_id)
+            .await
+            .map_err(provider)?;
+        let txn = db.begin().await.map_err(map_db_error_to_status)?;
+        record_event(
+            &txn,
+            order_id,
+            SENT_TO_SHIPROCKET,
+            "Items updated at Shiprocket",
+        )
+        .await?;
+        txn.commit().await.map_err(map_db_error_to_status)?;
+    }
+    shiprocket::assign_awb(db, order_id, &sent, shipment.selected_courier_id)
+        .await
+        .map_err(provider)
+}
+
 pub async fn process_booking_intent(
     db: &DatabaseConnection,
     order_id: i64,
 ) -> Result<bool, TonicStatus> {
     let prep_txn = db.begin().await.map_err(map_db_error_to_status)?;
+    // The order first, then the shipment: cancelling locks them in the same order.
+    let order_status = lock_order_status(&prep_txn, order_id).await?;
+    if stop_booking_if_order_closed(&prep_txn, order_id, &order_status).await? {
+        prep_txn.commit().await.map_err(map_db_error_to_status)?;
+        return Ok(false);
+    }
     let existing_shipment = load_shipment_for_order(&prep_txn, order_id, true).await?;
     if let Some(existing) = existing_shipment.as_ref() {
         if shipment_is_fully_booked(existing) {
-            if existing.logistics_status.as_deref() != Some("booked") {
+            let booked = if existing.pickup_scheduled_for.is_some() {
+                "booked"
+            } else {
+                PICKUP_PENDING
+            };
+            if existing.logistics_status.as_deref() != Some(booked) {
                 prep_txn
                     .execute(Statement::from_sql_and_values(
                         DbBackend::MySql,
@@ -591,9 +872,10 @@ pub async fn process_booking_intent(
                 prep_txn
                     .execute(Statement::from_sql_and_values(
                         DbBackend::MySql,
-                        "UPDATE Shipments SET logistics_status = 'booked', can_customer_cancel = ? WHERE shipment_id = ?",
+                        "UPDATE Shipments SET logistics_status = ?, can_customer_cancel = ? WHERE shipment_id = ?",
                         [
-                            bool_to_i32(shipment_cancel_allowed_for_status(Some("booked"))).into(),
+                            booked.into(),
+                            bool_to_i32(shipment_cancel_allowed_for_status(Some(booked))).into(),
                             existing.shipment_id.into(),
                         ],
                     ))
@@ -603,34 +885,6 @@ pub async fn process_booking_intent(
                 return Ok(true);
             }
             prep_txn.commit().await.map_err(map_db_error_to_status)?;
-            return Ok(false);
-        }
-
-        if shipment_has_provider_booking_reference(existing) {
-            prep_txn
-                .execute(Statement::from_sql_and_values(
-                    DbBackend::MySql,
-                    r#"UPDATE Shipments
-                       SET logistics_status = 'booking_persist_pending'
-                       WHERE shipment_id = ?
-                         AND logistics_status IN (
-                             'booking_pending',
-                             'booking_failed',
-                             'booking_claimed',
-                             'booking_in_progress',
-                             'booking_persist_pending'
-                         )"#,
-                    [existing.shipment_id.into()],
-                ))
-                .await
-                .map_err(map_db_error_to_status)?;
-            prep_txn.commit().await.map_err(map_db_error_to_status)?;
-            warn!(
-                order_id,
-                shipment_id = existing.shipment_id,
-                logistics_status = ?existing.logistics_status,
-                "shipment booking skipped because provider references already exist; avoiding duplicate Shiprocket booking"
-            );
             return Ok(false);
         }
     }
@@ -690,7 +944,6 @@ pub async fn process_booking_intent(
         .try_get("", "pickup_target_at")
         .map_err(|e| TonicStatus::internal(e.to_string()))?;
 
-    let preferred_courier_id = shipment.selected_courier_id;
     prep_txn.commit().await.map_err(map_db_error_to_status)?;
 
     // Recompute COD payable (its own Shiprocket quote call) after prep_txn has already
@@ -699,13 +952,7 @@ pub async fn process_booking_intent(
         recompute_cod_payable_before_booking(db, order_id).await?;
     }
 
-    let booking = match shiprocket::book_shipment_for_order_with_preferred_courier(
-        db,
-        order_id,
-        preferred_courier_id,
-    )
-    .await
-    {
+    let booking = match book_with_shiprocket(db, &shipment).await {
         Ok(booking) => booking,
         Err(error) => {
             warn!(
@@ -715,57 +962,67 @@ pub async fn process_booking_intent(
             );
             crate::observability::record_shiprocket_booking_failure_total("provider_error");
             let fail_txn = db.begin().await.map_err(map_db_error_to_status)?;
+            lock_order_status(&fail_txn, order_id).await?;
             fail_txn
                 .execute(Statement::from_sql_and_values(
                     DbBackend::MySql,
                     r#"UPDATE Shipments
                        SET logistics_status = 'booking_failed'
-                       WHERE order_id = ?
-                         AND shiprocket_order_id IS NULL
-                         AND awb_code IS NULL"#,
-                    [order_id.into()],
+                       WHERE shipment_id = ?
+                         AND logistics_status = 'booking_in_progress'"#,
+                    [shipment.shipment_id.into()],
                 ))
                 .await
                 .map_err(map_db_error_to_status)?;
-            let _ = create_order_event(
-                &fail_txn,
-                Request::new(CreateOrderEventRequest {
+            record_event(&fail_txn, order_id, BOOKING_FAILED, &error.to_string()).await?;
+            if count_events(&fail_txn, order_id, BOOKING_FAILED).await? == ALERT_AFTER_FAILURES {
+                alert_shipment_problem(
+                    &fail_txn,
                     order_id,
-                    event_type: "shipment_booking_failed".to_string(),
-                    from_status: None,
-                    to_status: None,
-                    actor_type: "system".to_string(),
-                    message: Some(error.to_string()),
-                }),
-            )
-            .await;
+                    "Courier booking failed",
+                    "",
+                    &format!(
+                        "We tried {ALERT_AFTER_FAILURES} times and Shiprocket gave no tracking \
+                         number. The last answer was: {error}. Check your Shiprocket wallet and \
+                         the order. We keep trying, at most every 6 hours."
+                    ),
+                )
+                .await?;
+            }
             fail_txn.commit().await.map_err(map_db_error_to_status)?;
             return Ok(false);
         }
     };
 
-    let (shipment_status, logistics_status, pickup_for_db) =
+    let (shipment_status, logistics_status, pickup_for_db, pickup_error) =
         match shiprocket::schedule_pickup_for_shipment(
             booking.shiprocket_shipment_id.as_str(),
             pickup_at,
+            false,
         )
         .await
         {
-            Ok(_) => ("pickup_scheduled", "booked", Some(pickup_at)),
+            Ok(at) => ("pickup_scheduled", "booked", Some(at), None),
             Err(error) => {
                 warn!(
                     order_id,
                     error = %error,
                     pickup_target_at = %pickup_at,
-                    "pickup scheduling failed after shipment booking; keeping shipment in booked state"
+                    "pickup request failed after shipment booking; it will be retried"
                 );
-                ("awb_assigned", "booked", None)
+                (
+                    "awb_assigned",
+                    PICKUP_PENDING,
+                    None,
+                    Some(error.to_string()),
+                )
             }
         };
     let can_customer_cancel = shipment_cancel_allowed_for_status(Some(logistics_status));
 
     let persist_txn = db.begin().await.map_err(map_db_error_to_status)?;
     let persist_result: Result<(), TonicStatus> = async {
+        let order_status = lock_order_status(&persist_txn, order_id).await?;
         let latest = load_shipment_for_order(&persist_txn, order_id, true).await?;
         let Some(latest_shipment) = latest else {
             return Ok(());
@@ -823,6 +1080,14 @@ pub async fn process_booking_intent(
             .await
             .map_err(map_db_error_to_status)?;
 
+        if stop_booking_if_order_closed(&persist_txn, order_id, &order_status).await? {
+            return Ok(());
+        }
+
+        if let Some(error) = pickup_error.as_deref() {
+            record_pickup_failure(&persist_txn, order_id, &booking.awb_code, error).await?;
+        }
+
         let booked_order = orders::Entity::find_by_id(order_id)
             .one(&persist_txn)
             .await
@@ -864,7 +1129,10 @@ pub async fn process_booking_intent(
                     },
                 ),
                 ("awb_code", booking.awb_code.clone()),
-                ("pickup_scheduled_for", pickup_at.to_rfc3339()),
+                (
+                    "pickup_scheduled_for",
+                    pickup_for_db.map(|at| at.to_rfc3339()).unwrap_or_default(),
+                ),
             ],
         );
         Ok(())
@@ -924,6 +1192,119 @@ pub async fn process_booking_intent(
             Err(err)
         }
     }
+}
+
+async fn record_pickup_failure(
+    txn: &DatabaseTransaction,
+    order_id: i64,
+    awb: &str,
+    error: &str,
+) -> Result<(), TonicStatus> {
+    record_event(txn, order_id, PICKUP_FAILED, error).await?;
+    if count_events(txn, order_id, PICKUP_FAILED).await? != ALERT_AFTER_FAILURES {
+        return Ok(());
+    }
+    alert_shipment_problem(
+        txn,
+        order_id,
+        "No courier pickup",
+        awb,
+        &format!(
+            "We asked {ALERT_AFTER_FAILURES} times and Shiprocket did not book a pickup. The last \
+             answer was: {error}. Request the pickup in Shiprocket. We keep trying, at most every \
+             6 hours."
+        ),
+    )
+    .await
+}
+
+/// Asks again for the pickups that Shiprocket refused, each at its own growing interval.
+pub async fn retry_failed_pickups(
+    db: &DatabaseConnection,
+    batch_limit: u64,
+) -> Result<(), TonicStatus> {
+    let due = retry_is_due(PICKUP_FAILED);
+    let rows = db
+        .query_all(Statement::from_sql_and_values(
+            DbBackend::MySql,
+            format!(
+                r#"SELECT s.order_id,
+                          COALESCE(o.pickup_target_at, DATE_ADD(o.created_at, INTERVAL ? HOUR))
+                              AS pickup_target_at
+                   FROM Shipments s
+                   JOIN Orders o ON o.OrderID = s.order_id
+                   WHERE s.logistics_status = ?
+                     AND {due}
+                   ORDER BY s.shipment_id ASC
+                   LIMIT ?"#
+            ),
+            [
+                crate::order_policy::pickup_delay_hours().into(),
+                PICKUP_PENDING.into(),
+                i64::try_from(batch_limit).unwrap_or(i64::MAX).into(),
+            ],
+        ))
+        .await
+        .map_err(map_db_error_to_status)?;
+    for row in rows {
+        let order_id: i64 = row
+            .try_get("", "order_id")
+            .map_err(map_db_error_to_status)?;
+        let pickup_at: DateTime<Utc> = row
+            .try_get("", "pickup_target_at")
+            .map_err(map_db_error_to_status)?;
+        if let Err(error) = retry_pickup(db, order_id, pickup_at).await {
+            warn!(order_id, error = %error, "pickup retry failed");
+        }
+    }
+    Ok(())
+}
+
+async fn retry_pickup(
+    db: &DatabaseConnection,
+    order_id: i64,
+    pickup_at: DateTime<Utc>,
+) -> Result<(), TonicStatus> {
+    let txn = db.begin().await.map_err(map_db_error_to_status)?;
+    let order_status = lock_order_status(&txn, order_id).await?;
+    let stopped = stop_booking_if_order_closed(&txn, order_id, &order_status).await?;
+    let shipment = load_shipment_for_order(&txn, order_id, true).await?;
+    txn.commit().await.map_err(map_db_error_to_status)?;
+    let Some(shipment) = shipment.filter(|_| !stopped) else {
+        return Ok(());
+    };
+    let shiprocket_shipment = shipment.shiprocket_order_id.as_deref().unwrap_or_default();
+    let asked =
+        shiprocket::schedule_pickup_for_shipment(shiprocket_shipment, pickup_at, true).await;
+
+    let txn = db.begin().await.map_err(map_db_error_to_status)?;
+    match asked {
+        Ok(at) => {
+            // A cancellation or courier update that arrived meanwhile wins.
+            txn.execute(Statement::from_sql_and_values(
+                DbBackend::MySql,
+                r#"UPDATE Shipments
+                   SET logistics_status = 'booked',
+                       shipment_status = 'pickup_scheduled',
+                       pickup_scheduled_for = ?
+                   WHERE shipment_id = ?
+                     AND logistics_status = ?"#,
+                [
+                    at.into(),
+                    shipment.shipment_id.into(),
+                    PICKUP_PENDING.into(),
+                ],
+            ))
+            .await
+            .map_err(map_db_error_to_status)?;
+        }
+        Err(error) => {
+            warn!(order_id, error = %error, "pickup request refused again");
+            let awb = shipment.awb_code.as_deref().unwrap_or_default();
+            record_pickup_failure(&txn, order_id, awb, &error.to_string()).await?;
+        }
+    }
+    txn.commit().await.map_err(map_db_error_to_status)
 }
 
 /// Pickup time as the admin reads it, e.g. "03 Nov 2026, 10:00 AM IST".
@@ -1059,7 +1440,18 @@ async fn claim_eligible_cancel_window_order_ids(
                FROM Orders o
                JOIN OrderStatus s ON s.StatusID = o.StatusID
                 WHERE o.fulfillment_status = 'not_created'
-                  AND s.StatusName <> 'cancelled'
+                  AND s.StatusName NOT IN (
+                      'cancelled', 'refunded', 'cancel_pending_logistics', 'needs_review'
+                  )
+                  AND NOT EXISTS (
+                      SELECT 1
+                      FROM Shipments sh
+                      WHERE sh.order_id = o.OrderID
+                        AND sh.logistics_status IN (
+                            'booking_pending', 'booking_failed', 'booking_claimed',
+                            'booking_in_progress', 'booking_persist_pending'
+                        )
+                  )
                  AND EXISTS (
                      SELECT 1
                      FROM OrderDetails od
@@ -1133,34 +1525,55 @@ pub async fn create_shipments_after_cancel_window_batch(
     Ok(processed)
 }
 
+/// SQL: the last failure of this kind is long enough ago. Waits 5 minutes, doubling up to 6 hours.
+fn retry_is_due(failure_event: &str) -> String {
+    format!(
+        r#"UTC_TIMESTAMP() >= COALESCE((
+               SELECT DATE_ADD(
+                   MAX(e.created_at),
+                   INTERVAL LEAST(5 * POW(2, LEAST(COUNT(*), 8) - 1), 360) MINUTE
+               )
+               FROM OrderEvents e
+               WHERE e.order_id = s.order_id
+                 AND e.event_type = '{failure_event}'
+           ), UTC_TIMESTAMP())"#
+    )
+}
+
 pub async fn process_booking_intents_batch(
     db: &DatabaseConnection,
     batch_limit: u64,
 ) -> Result<u64, TonicStatus> {
     let reclaim_timeout_minutes = crate::order_policy::shipment_booking_reclaim_timeout_minutes();
     let stale_before = Utc::now() - Duration::minutes(reclaim_timeout_minutes);
+    let due = retry_is_due(BOOKING_FAILED);
     let claim_txn = db.begin().await.map_err(map_db_error_to_status)?;
     let rows = claim_txn
         .query_all(Statement::from_sql_and_values(
             DbBackend::MySql,
-            r#"SELECT s.order_id,
+            format!(
+                r#"SELECT s.order_id,
                       s.logistics_status,
                       o.updated_at AS order_updated_at
                FROM Shipments s
                JOIN Orders o ON o.OrderID = s.order_id
                WHERE s.logistics_status IN (
                        'booking_pending',
-                       'booking_failed',
                        'booking_claimed',
                        'booking_persist_pending'
                     )
+                  OR (
+                      s.logistics_status = 'booking_failed'
+                      AND {due}
+                  )
                   OR (
                       s.logistics_status = 'booking_in_progress'
                       AND o.updated_at < DATE_SUB(UTC_TIMESTAMP(), INTERVAL ? MINUTE)
                   )
                ORDER BY s.shipment_id ASC
                LIMIT ?
-               FOR UPDATE SKIP LOCKED"#,
+               FOR UPDATE SKIP LOCKED"#
+            ),
             [
                 reclaim_timeout_minutes.into(),
                 i64::try_from(batch_limit).unwrap_or(i64::MAX).into(),
@@ -1253,10 +1666,16 @@ async fn claim_cancel_pending_logistics_order_ids(
     let rows = txn
         .query_all(Statement::from_sql_and_values(
             DbBackend::MySql,
-            r#"SELECT OrderID
+            r#"SELECT o.OrderID
                FROM Orders o
-               JOIN OrderStatus s ON s.StatusID = o.StatusID
-               WHERE s.StatusName = 'cancel_pending_logistics'
+               JOIN Shipments s ON s.order_id = o.OrderID
+               WHERE s.logistics_status IN (
+                         'cancel_pending_logistics',
+                         'cancel_claimed',
+                         'cancel_in_progress',
+                         'cancel_requested',
+                         'cancel_persist_pending'
+                     )
                ORDER BY o.OrderID ASC
                LIMIT ?
                FOR UPDATE SKIP LOCKED"#,
@@ -1284,11 +1703,67 @@ async fn claim_cancel_pending_logistics_order_ids(
             ))
             .await
             .map_err(map_db_error_to_status)?;
-        if claim.rows_affected() > 0 {
+        let waiting = load_shipment_for_order(txn, order_id, false)
+            .await?
+            .is_some_and(|s| s.logistics_status.as_deref() == Some(CANCEL_REQUESTED));
+        if claim.rows_affected() > 0 || waiting {
             order_ids.push(order_id);
         }
     }
     Ok(order_ids)
+}
+
+/// The Shiprocket order that holds our parcel. `None` if it is not known for certain: cancelling
+/// a guessed order could stop another customer's parcel.
+async fn shiprocket_order_to_cancel(
+    db: &DatabaseConnection,
+    shipment: &ShipmentLogisticsRecord,
+) -> Result<Option<String>, TonicStatus> {
+    let non_empty = |v: &Option<String>| {
+        v.as_deref()
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .map(String::from)
+    };
+    if let Some(id) = non_empty(&shipment.shiprocket_external_order_id) {
+        return Ok(Some(id));
+    }
+    let awb = non_empty(&shipment.awb_code);
+    let found = match non_empty(&shipment.shiprocket_order_id) {
+        Some(id) => match shiprocket::find_order_of_shipment(&id, awb.as_deref()).await {
+            Ok(found) => found,
+            Err(error) => {
+                warn!(order_id = shipment.order_id, error = %error, "could not look up the Shiprocket order to cancel");
+                return Ok(None);
+            }
+        },
+        None => None,
+    };
+    let txn = db.begin().await.map_err(map_db_error_to_status)?;
+    if let Some(id) = found.as_deref() {
+        txn.execute(Statement::from_sql_and_values(
+            DbBackend::MySql,
+            "UPDATE Shipments SET shiprocket_external_order_id = ? WHERE shipment_id = ?",
+            [id.into(), shipment.shipment_id.into()],
+        ))
+        .await
+        .map_err(map_db_error_to_status)?;
+    } else if count_events(&txn, shipment.order_id, CANCEL_BY_HAND).await? == 0 {
+        let advice = "We could not find this parcel's order in Shiprocket, so the cancellation was \
+                      not sent. Cancel it in Shiprocket, then press \"Sync from Shiprocket\" on the \
+                      order page. Nothing is refunded until then.";
+        record_event(&txn, shipment.order_id, CANCEL_BY_HAND, advice).await?;
+        alert_shipment_problem(
+            &txn,
+            shipment.order_id,
+            "Cancel this parcel yourself",
+            awb.as_deref().unwrap_or_default(),
+            advice,
+        )
+        .await?;
+    }
+    txn.commit().await.map_err(map_db_error_to_status)?;
+    Ok(found)
 }
 
 pub async fn process_cancel_pending_logistics_order(
@@ -1304,16 +1779,6 @@ pub async fn process_cancel_pending_logistics_order(
         prep_txn.commit().await.map_err(map_db_error_to_status)?;
         return Ok(false);
     }
-    let cancel_ref = shipment
-        .shiprocket_external_order_id
-        .as_deref()
-        .filter(|s| !s.trim().is_empty())
-        .or(shipment.shiprocket_order_id.as_deref())
-        .ok_or_else(|| {
-            TonicStatus::failed_precondition("Order has no Shiprocket identifier to cancel")
-        })?
-        .to_string();
-
     let external_cancel_already_succeeded = shipment.logistics_status.as_deref()
         == Some("cancel_persist_pending")
         || shipment
@@ -1321,7 +1786,19 @@ pub async fn process_cancel_pending_logistics_order(
             .as_deref()
             .is_some_and(|s| s.eq_ignore_ascii_case("cancelled"));
 
-    if !external_cancel_already_succeeded {
+    let already_requested = shipment.logistics_status.as_deref() == Some(CANCEL_REQUESTED);
+    prep_txn.commit().await.map_err(map_db_error_to_status)?;
+
+    let cancel_ref = if external_cancel_already_succeeded {
+        String::new()
+    } else {
+        match shiprocket_order_to_cancel(db, &shipment).await? {
+            Some(id) => id,
+            None => return Ok(false),
+        }
+    };
+    if !external_cancel_already_succeeded && !already_requested {
+        let prep_txn = db.begin().await.map_err(map_db_error_to_status)?;
         prep_txn
             .execute(Statement::from_sql_and_values(
                 DbBackend::MySql,
@@ -1339,7 +1816,9 @@ pub async fn process_cancel_pending_logistics_order(
             warn!(order_id, error = %error, "Shiprocket cancellation failed");
             crate::observability::record_shiprocket_cancel_failure_total("provider_error");
             let fail_txn = db.begin().await.map_err(map_db_error_to_status)?;
-            move_order_to_cancel_pending_logistics(&fail_txn, order_id).await?;
+            if !order_is_closed(&lock_order_status(&fail_txn, order_id).await?) {
+                move_order_to_cancel_pending_logistics(&fail_txn, order_id).await?;
+            }
             fail_txn
                 .execute(Statement::from_sql_and_values(
                     DbBackend::MySql,
@@ -1354,12 +1833,48 @@ pub async fn process_cancel_pending_logistics_order(
             fail_txn.commit().await.map_err(map_db_error_to_status)?;
             return Ok(false);
         }
-    } else {
-        prep_txn.commit().await.map_err(map_db_error_to_status)?;
+        // From here on we only ask whether it is done. A courier update that arrived meanwhile wins.
+        db.execute(Statement::from_sql_and_values(
+            DbBackend::MySql,
+            r#"UPDATE Shipments
+               SET logistics_status = ?
+               WHERE shipment_id = ?
+                 AND logistics_status = 'cancel_in_progress'"#,
+            [CANCEL_REQUESTED.into(), shipment.shipment_id.into()],
+        ))
+        .await
+        .map_err(map_db_error_to_status)?;
+    }
+
+    if !external_cancel_already_succeeded {
+        match shiprocket::shiprocket_order_is_cancelled(cancel_ref.as_str()).await {
+            Ok(true) => {}
+            Ok(false) => {
+                info!(
+                    order_id,
+                    "Shiprocket has not confirmed the cancellation yet; nothing is refunded"
+                );
+                return Ok(false);
+            }
+            Err(error) => {
+                warn!(order_id, error = %error, "could not check the cancellation at Shiprocket");
+                return Ok(false);
+            }
+        }
     }
 
     let persist_txn = db.begin().await.map_err(map_db_error_to_status)?;
     let persist_result: Result<(), TonicStatus> = async {
+        let order_status = lock_order_status(&persist_txn, order_id).await?;
+        // The same confirmation can also arrive as a courier update, which settles the order too.
+        let latest = load_shipment_for_order(&persist_txn, order_id, true).await?;
+        if latest.is_some_and(|s| {
+            !s.logistics_status
+                .as_deref()
+                .is_some_and(|status| status.starts_with("cancel_"))
+        }) {
+            return Ok(());
+        }
         persist_txn
             .execute(Statement::from_sql_and_values(
                 DbBackend::MySql,
@@ -1374,6 +1889,10 @@ pub async fn process_cancel_pending_logistics_order(
             .await
             .map_err(map_db_error_to_status)?;
 
+        if order_is_closed(&order_status) {
+            // Its refund and stock were settled when it was closed; only the parcel was left.
+            return Ok(());
+        }
         crate::handlers::coupons::release_coupon_use(&persist_txn, order_id).await?;
         if let Err(err) = ensure_local_order_cancelled(&persist_txn, order_id).await {
             if err.code() != tonic::Code::InvalidArgument {
@@ -1405,7 +1924,9 @@ pub async fn process_cancel_pending_logistics_order(
                 ))
                 .await
                 .map_err(map_db_error_to_status)?;
-            move_order_to_cancel_pending_logistics(&fallback_txn, order_id).await?;
+            if !order_is_closed(&lock_order_status(&fallback_txn, order_id).await?) {
+                move_order_to_cancel_pending_logistics(&fallback_txn, order_id).await?;
+            }
             fallback_txn
                 .commit()
                 .await
@@ -1484,34 +2005,10 @@ async fn move_order_to_cancel_pending_logistics(
 
 #[cfg(test)]
 mod tests {
-    use super::{
-        process_booking_intent, process_booking_intents_batch, shipment_booking_claimable,
-        shipment_has_provider_booking_reference, ShipmentLogisticsRecord,
-    };
+    use super::{process_booking_intents_batch, shipment_booking_claimable};
     use chrono::{Duration, Utc};
-    use core_db_entities::entity::sea_orm_active_enums::ShipmentStatus;
     use core_db_entities::entity::shipments;
-    use sea_orm::{DatabaseBackend, MockDatabase, MockExecResult};
-
-    fn sample_shipment() -> ShipmentLogisticsRecord {
-        ShipmentLogisticsRecord {
-            shipment_id: 1,
-            order_id: 101,
-            shiprocket_order_id: None,
-            shiprocket_external_order_id: None,
-            shipment_status: None,
-            awb_code: None,
-            carrier: None,
-            selected_courier_id: None,
-            selected_courier_name: None,
-            quoted_shipping_cost: None,
-            pickup_scheduled_for: None,
-            logistics_status: Some("booking_in_progress".to_string()),
-            can_customer_cancel: true,
-            razorpay_refund_id: None,
-            refund_status: None,
-        }
-    }
+    use sea_orm::{DatabaseBackend, MockDatabase};
 
     #[test]
     fn stale_booking_in_progress_is_claimable() {
@@ -1546,84 +2043,6 @@ mod tests {
             now,
             stale_before
         ));
-    }
-
-    #[test]
-    fn provider_identifiers_block_rebooking() {
-        let mut shipment = sample_shipment();
-        shipment.shiprocket_order_id = Some("555001".to_string());
-        assert!(
-            shipment_has_provider_booking_reference(&shipment),
-            "existing provider references must block duplicate booking calls"
-        );
-    }
-
-    #[test]
-    fn no_provider_identifiers_allows_booking_attempt() {
-        let shipment = sample_shipment();
-        assert!(!shipment_has_provider_booking_reference(&shipment));
-    }
-
-    #[tokio::test]
-    async fn provider_reference_path_skips_duplicate_external_booking_call() {
-        let now = Utc::now();
-        let shipment_row = shipments::Model {
-            shipment_id: 11,
-            order_id: 4011,
-            shiprocket_order_id: Some("555001".to_string()),
-            shiprocket_external_order_id: None,
-            awb_code: None,
-            carrier: None,
-            selected_courier_id: None,
-            selected_courier_name: None,
-            quoted_shipping_cost: None,
-            quoted_shipping_quote_payload: None,
-            shiprocket_status_id: None,
-            shiprocket_status_label: None,
-            shipment_status: ShipmentStatus::Pending,
-            tracking_events: None,
-            created_at: Some(now),
-            delivered_at: None,
-            pickup_scheduled_for: None,
-            logistics_status: Some("booking_in_progress".to_string()),
-            can_customer_cancel: 1,
-            razorpay_refund_id: None,
-            refund_status: None,
-            refund_initiated_at: None,
-        };
-        let db = MockDatabase::new(DatabaseBackend::MySql)
-            .append_query_results(vec![vec![shipment_row]])
-            .append_exec_results(vec![MockExecResult {
-                last_insert_id: 0,
-                rows_affected: 1,
-            }])
-            .into_connection();
-
-        let processed = process_booking_intent(&db, 4011)
-            .await
-            .expect("provider-reference short-circuit should succeed");
-        assert!(
-            !processed,
-            "row should be kept retryable without invoking provider again"
-        );
-
-        let logs = db.into_transaction_log();
-        let sql: Vec<String> = logs
-            .iter()
-            .flat_map(|txn| {
-                txn.statements()
-                    .iter()
-                    .map(|stmt| stmt.sql.to_ascii_lowercase())
-            })
-            .collect();
-        let persist_pending_update = sql.iter().any(|stmt| {
-            stmt.contains("update shipments")
-                && stmt.contains("set logistics_status = 'booking_persist_pending'")
-        });
-        assert!(
-            persist_pending_update,
-            "existing provider ids should move record to booking_persist_pending instead of re-booking"
-        );
     }
 
     #[tokio::test]

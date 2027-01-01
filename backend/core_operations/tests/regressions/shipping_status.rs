@@ -719,3 +719,137 @@ async fn h18_updates_arriving_together_are_all_kept() {
     }
     close_refunds(&db).await;
 }
+
+/// What the "Edit shipment" form does.
+async fn edit_awb(db: &DatabaseConnection, p: &Parcel, awb: &str) -> Result<(), tonic::Status> {
+    let shipment_id = shipment_of(db, p).await.shipment_id;
+    let txn = db.begin().await.unwrap();
+    let request = proto::proto::core::UpdateShipmentRequest {
+        shipment_id,
+        shiprocket_order_id: None,
+        awb_code: Some(awb.into()),
+        carrier: Some("New courier".into()),
+        status: None,
+        tracking_events_json: None,
+        shiprocket_status_id: None,
+        shiprocket_status_label: None,
+    };
+    core_operations::handlers::shipments::update_shipment(&txn, Request::new(request)).await?;
+    txn.commit().await.unwrap();
+    Ok(())
+}
+
+/// R9: a late "cancelled" for an earlier tracking number also names our order.
+#[tokio::test]
+#[ignore = "isolated MySQL"]
+async fn r9_an_update_for_another_tracking_number_is_ignored() {
+    let _lock = ENV_LOCK.lock().await;
+    let db = isolated_db().await;
+    let _provider = Provider::start().await;
+    let p = booked_parcel(&db).await;
+    let left = stock(&db, &p).await;
+    let reference = orders::Entity::find_by_id(p.order)
+        .one(&db)
+        .await
+        .unwrap()
+        .unwrap()
+        .public_order_ref;
+    for (key, value) in [
+        ("order_id", reference),
+        ("shipment_id", format!("7{}", p.order)),
+        ("sr_order_id", format!("8{}", p.order)),
+    ] {
+        let mut old = json!({"awb": format!("OLD{}", p.order), "shipment_status_id": 8});
+        old[key] = json!(value);
+        update(&db, old).await;
+        assert_eq!(line(&db, &p).await, "awb_assigned", "matched by {key}");
+        // Without a tracking number the reference is all there is, so it still counts.
+        let mut ours = json!({"shipment_status_id": 2});
+        ours[key] = json!(value);
+        update(&db, ours).await;
+        assert_eq!(shipment_of(&db, &p).await.shiprocket_status_id, Some(2));
+        report(&db, &p, 1, "AWB ASSIGNED").await;
+    }
+    assert_order_untouched(&db, &p, left, "old tracking number").await;
+    assert_eq!(alerts(&db, &p).await, (0, 0));
+}
+
+#[tokio::test]
+#[ignore = "isolated MySQL"]
+async fn r9_a_new_tracking_number_ships_the_order_again() {
+    let _lock = ENV_LOCK.lock().await;
+    let db = isolated_db().await;
+    let _provider = Provider::start().await;
+    let mut p = booked_parcel(&db).await;
+    let left = stock(&db, &p).await;
+    let old = Parcel {
+        awb: p.awb.clone(),
+        ..p
+    };
+    report(&db, &p, 8, "CANCELLED").await;
+    assert_eq!(line(&db, &p).await, "cancelled");
+
+    // Only a different number starts a new parcel.
+    edit_awb(&db, &p, &p.awb).await.unwrap();
+    assert_eq!(line(&db, &p).await, "cancelled");
+
+    p.awb = format!("NEW{}", uuid::Uuid::new_v4().simple());
+    edit_awb(&db, &p, &format!(" {} ", p.awb)).await.unwrap();
+    let parcel = shipment_of(&db, &p).await;
+    assert_eq!(line(&db, &p).await, "awb_assigned");
+    assert_eq!(parcel.awb_code.as_deref(), Some(p.awb.as_str()));
+    assert_eq!(parcel.logistics_status.as_deref(), Some("booked"));
+    assert_eq!(parcel.can_customer_cancel, 1);
+    assert_eq!(parcel.shiprocket_status_id, None);
+    assert_eq!(
+        parcel.shiprocket_external_order_id, None,
+        "the new parcel can belong to another Shiprocket order"
+    );
+
+    report(&db, &p, 42, "PICKED UP").await;
+    assert_eq!(order_status(&db, p.order).await, "shipped");
+    report(&db, &old, 8, "CANCELLED").await;
+    assert_eq!(line(&db, &p).await, "picked_up");
+    assert_order_untouched(&db, &p, left, "shipped again").await;
+}
+
+/// R12: "AWB assigned" says nothing about the pickup we still have to ask for.
+#[tokio::test]
+#[ignore = "isolated MySQL"]
+async fn r12_an_early_courier_update_does_not_end_the_pickup_retries() {
+    let _lock = ENV_LOCK.lock().await;
+    let db = isolated_db().await;
+    let _provider = Provider::start().await;
+    let p = booked_parcel(&db).await;
+    run_sql(
+        &db,
+        "UPDATE Shipments SET logistics_status = 'pickup_pending' WHERE order_id = ?",
+        vec![p.order.into()],
+    )
+    .await;
+    for (id, expected) in [(1, "pickup_pending"), (3, "pickup_scheduled")] {
+        report(&db, &p, id, "").await;
+        let row = shipment_of(&db, &p).await;
+        assert_eq!(row.logistics_status.as_deref(), Some(expected));
+        assert_eq!(row.can_customer_cancel, 1);
+    }
+}
+
+#[tokio::test]
+#[ignore = "isolated MySQL"]
+async fn r9_a_cancelled_order_gets_no_new_tracking_number() {
+    let _lock = ENV_LOCK.lock().await;
+    let db = isolated_db().await;
+    let _provider = Provider::start().await;
+    let p = booked_parcel(&db).await;
+    ask_courier_to_cancel(&db, &p).await;
+    for finished in [false, true] {
+        if finished {
+            report(&db, &p, 8, "CANCELLED").await;
+        }
+        let refused = edit_awb(&db, &p, "NEW-FOR-CANCELLED").await.unwrap_err();
+        assert_eq!(refused.code(), tonic::Code::FailedPrecondition);
+        assert_eq!(shipment_of(&db, &p).await.awb_code, Some(p.awb.clone()));
+    }
+    close_refunds(&db).await;
+}

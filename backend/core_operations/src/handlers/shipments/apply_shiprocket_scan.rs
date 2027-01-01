@@ -9,7 +9,7 @@ use crate::handlers::coupons::release_coupon_use;
 use crate::handlers::db_errors::map_db_error_to_status;
 use crate::handlers::outbox::enqueue::{enqueue_admin_alert_required, ADMIN_ORDER_EMAIL};
 use crate::handlers::shipments::logistics_workflow::{
-    ensure_local_order_cancelled, shipment_cancel_allowed_for_status,
+    ensure_local_order_cancelled, shipment_cancel_allowed_for_status, PICKUP_PENDING,
 };
 use crate::integrations::shiprocket_status::{
     courier_status, parse_shiprocket_status_id, shiprocket_status_label_for_id, CourierEffect,
@@ -164,7 +164,10 @@ pub async fn record_courier_update(
         .logistics_status
         .as_deref()
         .is_some_and(|s| s.starts_with("cancel_") || s.starts_with("booking_"));
-    let keep_workflow = workflow_busy && !decides_the_end;
+    // We still have to ask for the pickup until the courier says that one is arranged.
+    let pickup_missing = shipment.logistics_status.as_deref() == Some(PICKUP_PENDING)
+        && status.logistics == "ready_to_ship";
+    let keep_workflow = (workflow_busy && !decides_the_end) || pickup_missing;
 
     let mut active = shipment.into_active_model();
     set_reported_status(&mut active, id, &update);
@@ -236,7 +239,9 @@ async fn apply_to_order(
         }
         CourierEffect::Cancelled => Some(
             "We did not ask for this. Shiprocket cancels a shipment itself when the pickup never \
-             happened. The order is still open and was not refunded. Ship it again or cancel it."
+             happened. The order is still open and was not refunded. To ship it again, book it again \
+             in Shiprocket, then enter the new tracking number under \"Edit shipment\" on the order \
+             page. Otherwise cancel the order."
                 .to_string(),
         ),
         CourierEffect::NeedsAdmin if status_id == 14 => Some(
@@ -551,6 +556,21 @@ pub async fn find_shipment_for_shiprocket_event(
     item: &JsonVal,
 ) -> Result<Option<shipments::Model>, TonicStatus> {
     let awb = json_text(item, "awb").or_else(|| json_text(item, "awb_code"));
+    // A parcel that was booked again keeps our references, but has another tracking number.
+    let same_parcel = |m: shipments::Model| {
+        let ours = m.awb_code.as_deref().map(str::trim).unwrap_or_default();
+        match awb.as_deref() {
+            Some(theirs) if !ours.is_empty() && !ours.eq_ignore_ascii_case(theirs) => {
+                info!(
+                    order_id = m.order_id,
+                    awb = theirs,
+                    "courier update ignored: it is for another tracking number"
+                );
+                None
+            }
+            _ => Some(m),
+        }
+    };
     // `shiprocket_order_id` holds Shiprocket's shipment number, and
     // `shiprocket_external_order_id` its order number.
     let references = [
@@ -566,7 +586,7 @@ pub async fn find_shipment_for_shiprocket_event(
         .filter(|s| !s.is_empty())
         .map(String::from);
 
-    if let Some(a) = awb {
+    if let Some(a) = awb.as_deref() {
         if let Some(m) = shipments::Entity::find()
             .filter(shipments::Column::AwbCode.eq(a))
             .one(txn)
@@ -586,7 +606,7 @@ pub async fn find_shipment_for_shiprocket_event(
             .await
             .map_err(map_db_error_to_status)?
         {
-            return Ok(Some(m));
+            return Ok(same_parcel(m));
         }
     }
     if let Some(ref_id) = order_ref {
@@ -612,7 +632,7 @@ pub async fn find_shipment_for_shiprocket_event(
                 .await
                 .map_err(map_db_error_to_status)?
             {
-                return Ok(Some(m));
+                return Ok(same_parcel(m));
             }
         }
     }

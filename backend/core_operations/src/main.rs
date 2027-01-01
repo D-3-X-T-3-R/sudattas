@@ -111,7 +111,7 @@ async fn refresh_backlog_metrics(db: &core_db_entities::CoreDatabaseConnection) 
 
     let shipments_retry_backlog = query_count(
         db,
-        "SELECT COUNT(*) AS count FROM Shipments WHERE logistics_status IN ('booking_failed','booking_persist_pending','cancel_pending_logistics','cancel_persist_pending')",
+        "SELECT COUNT(*) AS count FROM Shipments WHERE logistics_status IN ('booking_failed','pickup_pending','booking_persist_pending','cancel_pending_logistics','cancel_requested','cancel_persist_pending')",
     )
     .await
     .unwrap_or(0.0);
