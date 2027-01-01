@@ -1,8 +1,9 @@
 use crate::cancellation_saga;
-use crate::handlers::db_errors::map_db_error_to_status;
+use crate::handlers::db_errors::{is_deadlock_status, map_db_error_to_status};
 use crate::handlers::order_events::create_order_event;
 use crate::handlers::outbox::{enqueue_admin_alert, enqueue_admin_alert_required};
 use crate::integrations::shiprocket;
+use crate::integrations::shiprocket_status::may_stay_unresolved;
 use crate::money::paise_to_decimal;
 use crate::notifications::admin_alert::AdminAlert;
 use crate::order_state_machine;
@@ -38,6 +39,7 @@ pub struct ShipmentLogisticsRecord {
     pub pickup_scheduled_for: Option<DateTime<Utc>>,
     pub logistics_status: Option<String>,
     pub can_customer_cancel: bool,
+    pub shiprocket_status_id: Option<i32>,
     pub razorpay_refund_id: Option<String>,
     pub refund_status: Option<String>,
 }
@@ -507,6 +509,7 @@ pub async fn load_shipment_for_order(
                   pickup_scheduled_for,
                   logistics_status,
                   can_customer_cancel,
+                  shiprocket_status_id,
                   razorpay_refund_id,
                   refund_status
            FROM Shipments
@@ -528,6 +531,7 @@ pub async fn load_shipment_for_order(
                   pickup_scheduled_for,
                   logistics_status,
                   can_customer_cancel,
+                  shiprocket_status_id,
                   razorpay_refund_id,
                   refund_status
            FROM Shipments
@@ -567,6 +571,7 @@ pub async fn load_shipment_for_order(
             .map(|v| v != 0)
             .or_else(|_| row.try_get::<bool>("", "can_customer_cancel"))
             .unwrap_or(true),
+        shiprocket_status_id: row.try_get("", "shiprocket_status_id").ok(),
         razorpay_refund_id: row.try_get("", "razorpay_refund_id").ok(),
         refund_status: row.try_get("", "refund_status").ok(),
     }))
@@ -656,9 +661,12 @@ const BOOKING_FAILED: &str = "shipment_booking_failed";
 const PICKUP_FAILED: &str = "pickup_request_failed";
 const SENT_TO_SHIPROCKET: &str = "shipment_sent_to_courier";
 const CANCEL_BY_HAND: &str = "shipment_cancel_by_hand";
+const CANCEL_FAILED: &str = "shipment_cancel_failed";
+/// When the courier began to report a status that it may never follow up.
+pub(crate) const COURIER_WAITING: &str = "courier_waiting";
 const ALERT_AFTER_FAILURES: i64 = 3;
 
-async fn record_event(
+pub(crate) async fn record_event(
     txn: &DatabaseTransaction,
     order_id: i64,
     event_type: &str,
@@ -676,7 +684,7 @@ async fn record_event(
     Ok(())
 }
 
-async fn count_events(
+pub(crate) async fn count_events(
     txn: &DatabaseTransaction,
     order_id: i64,
     event_type: &str,
@@ -693,7 +701,7 @@ async fn count_events(
     .map_err(map_db_error_to_status)
 }
 
-async fn alert_shipment_problem(
+pub(crate) async fn alert_shipment_problem(
     txn: &DatabaseTransaction,
     order_id: i64,
     status: &str,
@@ -841,6 +849,47 @@ async fn book_with_shiprocket(
         .map_err(provider)
 }
 
+/// Puts the booking back for a later try, each after a longer wait, and tells an admin once.
+async fn record_booking_failure(
+    db: &DatabaseConnection,
+    order_id: i64,
+    error: &str,
+) -> Result<(), TonicStatus> {
+    let txn = db.begin().await.map_err(map_db_error_to_status)?;
+    lock_order_status(&txn, order_id).await?;
+    let waiting = txn
+        .execute(Statement::from_sql_and_values(
+            DbBackend::MySql,
+            r#"UPDATE Shipments
+               SET logistics_status = 'booking_failed'
+               WHERE order_id = ?
+                 AND logistics_status IN ('booking_claimed', 'booking_in_progress')"#,
+            [order_id.into()],
+        ))
+        .await
+        .map_err(map_db_error_to_status)?;
+    if waiting.rows_affected() == 0 {
+        // Cancelled meanwhile, or booked and only waiting to be saved.
+        return txn.commit().await.map_err(map_db_error_to_status);
+    }
+    record_event(&txn, order_id, BOOKING_FAILED, error).await?;
+    if count_events(&txn, order_id, BOOKING_FAILED).await? == ALERT_AFTER_FAILURES {
+        alert_shipment_problem(
+            &txn,
+            order_id,
+            "Courier booking failed",
+            "",
+            &format!(
+                "We tried {ALERT_AFTER_FAILURES} times and the order got no tracking number. The \
+                 last answer was: {error}. Check your Shiprocket wallet and the order. We keep \
+                 trying, at most every 6 hours."
+            ),
+        )
+        .await?;
+    }
+    txn.commit().await.map_err(map_db_error_to_status)
+}
+
 pub async fn process_booking_intent(
     db: &DatabaseConnection,
     order_id: i64,
@@ -961,35 +1010,7 @@ pub async fn process_booking_intent(
                 "Shiprocket booking call failed for queued booking intent"
             );
             crate::observability::record_shiprocket_booking_failure_total("provider_error");
-            let fail_txn = db.begin().await.map_err(map_db_error_to_status)?;
-            lock_order_status(&fail_txn, order_id).await?;
-            fail_txn
-                .execute(Statement::from_sql_and_values(
-                    DbBackend::MySql,
-                    r#"UPDATE Shipments
-                       SET logistics_status = 'booking_failed'
-                       WHERE shipment_id = ?
-                         AND logistics_status = 'booking_in_progress'"#,
-                    [shipment.shipment_id.into()],
-                ))
-                .await
-                .map_err(map_db_error_to_status)?;
-            record_event(&fail_txn, order_id, BOOKING_FAILED, &error.to_string()).await?;
-            if count_events(&fail_txn, order_id, BOOKING_FAILED).await? == ALERT_AFTER_FAILURES {
-                alert_shipment_problem(
-                    &fail_txn,
-                    order_id,
-                    "Courier booking failed",
-                    "",
-                    &format!(
-                        "We tried {ALERT_AFTER_FAILURES} times and Shiprocket gave no tracking \
-                         number. The last answer was: {error}. Check your Shiprocket wallet and \
-                         the order. We keep trying, at most every 6 hours."
-                    ),
-                )
-                .await?;
-            }
-            fail_txn.commit().await.map_err(map_db_error_to_status)?;
+            record_booking_failure(db, order_id, &error.to_string()).await?;
             return Ok(false);
         }
     };
@@ -1318,7 +1339,7 @@ fn format_pickup_ist(at: DateTime<Utc>) -> String {
 pub async fn cancel_order_via_logistics(
     txn: &DatabaseTransaction,
     order_id: i64,
-    _acting_user_id: Option<i64>,
+    acting_user_id: Option<i64>,
 ) -> Result<Option<proto::proto::core::OrderResponse>, TonicStatus> {
     let Some(shipment) = load_shipment_for_order(txn, order_id, true).await? else {
         return Ok(None);
@@ -1337,7 +1358,12 @@ pub async fn cancel_order_via_logistics(
         return Ok(None);
     }
 
-    if !shipment.can_customer_cancel {
+    // The courier may never finish such a parcel, so an admin can still ask for the cancellation.
+    let admin_may_cancel = acting_user_id.is_none()
+        && shipment
+            .shiprocket_status_id
+            .is_some_and(may_stay_unresolved);
+    if !shipment.can_customer_cancel && !admin_may_cancel {
         return Err(TonicStatus::failed_precondition(
             "Order can no longer be cancelled because pickup/logistics is already in progress",
         ));
@@ -1430,6 +1456,8 @@ pub async fn book_order_after_validation(
     Ok(shipment_id)
 }
 
+/// Selects only what `validate_order_can_be_booked` accepts. Anything else would be refused on every
+/// run, and enough of those would fill each batch.
 async fn claim_eligible_cancel_window_order_ids(
     txn: &DatabaseTransaction,
     batch_limit: u64,
@@ -1451,6 +1479,19 @@ async fn claim_eligible_cancel_window_order_ids(
                             'booking_pending', 'booking_failed', 'booking_claimed',
                             'booking_in_progress', 'booking_persist_pending'
                         )
+                  )
+                  AND NOT EXISTS (
+                      SELECT 1
+                      FROM Shipments sh
+                      WHERE sh.order_id = o.OrderID
+                        AND sh.awb_code IS NOT NULL
+                        AND sh.shiprocket_order_id IS NOT NULL
+                  )
+                  AND (
+                      (o.payment_method = 'cod'
+                       AND s.StatusName IN ('confirmed', 'processing', 'partially_cancelled'))
+                      OR (COALESCE(o.payment_method, 'prepaid') <> 'cod'
+                          AND o.payment_status = 'captured')
                   )
                  AND EXISTS (
                      SELECT 1
@@ -1648,11 +1689,13 @@ pub async fn process_booking_intents_batch(
             Ok(true) => processed += 1,
             Ok(false) => {}
             Err(error) => {
-                warn!(
-                    order_id,
-                    error = %error,
-                    "queued shipment booking failed; will retry on next worker tick"
-                );
+                warn!(order_id, error = %error, "queued shipment booking failed");
+                if is_deadlock_status(&error) {
+                    continue; // Nothing is wrong with the order; the next run tries again.
+                }
+                if let Err(e) = record_booking_failure(db, order_id, &error.to_string()).await {
+                    warn!(order_id, error = %e, "could not record the booking failure");
+                }
             }
         }
     }
@@ -1663,22 +1706,29 @@ async fn claim_cancel_pending_logistics_order_ids(
     txn: &DatabaseTransaction,
     batch_limit: u64,
 ) -> Result<Vec<i64>, TonicStatus> {
+    // Those that only wait for Shiprocket's answer come last and in any order, so that many of
+    // them cannot keep others out of the batch.
+    let due = retry_is_due(CANCEL_FAILED);
     let rows = txn
         .query_all(Statement::from_sql_and_values(
             DbBackend::MySql,
-            r#"SELECT o.OrderID
+            format!(
+                r#"SELECT o.OrderID
                FROM Orders o
                JOIN Shipments s ON s.order_id = o.OrderID
-               WHERE s.logistics_status IN (
-                         'cancel_pending_logistics',
-                         'cancel_claimed',
-                         'cancel_in_progress',
-                         'cancel_requested',
-                         'cancel_persist_pending'
-                     )
-               ORDER BY o.OrderID ASC
+               WHERE s.logistics_status IN ('cancel_requested', 'cancel_persist_pending')
+                  OR (
+                      s.logistics_status IN (
+                          'cancel_pending_logistics',
+                          'cancel_claimed',
+                          'cancel_in_progress'
+                      )
+                      AND {due}
+                  )
+               ORDER BY s.logistics_status = 'cancel_requested', RAND()
                LIMIT ?
-               FOR UPDATE SKIP LOCKED"#,
+               FOR UPDATE SKIP LOCKED"#
+            ),
             [i64::try_from(batch_limit).unwrap_or(i64::MAX).into()],
         ))
         .await
@@ -1713,6 +1763,34 @@ async fn claim_cancel_pending_logistics_order_ids(
     Ok(order_ids)
 }
 
+/// Notes that the cancellation did not go through, which delays the next try, and tells an admin
+/// once when it keeps failing.
+async fn record_cancel_failure(
+    txn: &DatabaseTransaction,
+    shipment: &ShipmentLogisticsRecord,
+    error: &str,
+) -> Result<(), TonicStatus> {
+    let order_id = shipment.order_id;
+    record_event(txn, order_id, CANCEL_FAILED, error).await?;
+    if count_events(txn, order_id, CANCEL_FAILED).await? != ALERT_AFTER_FAILURES
+        || count_events(txn, order_id, CANCEL_BY_HAND).await? > 0
+    {
+        return Ok(());
+    }
+    alert_shipment_problem(
+        txn,
+        order_id,
+        "Courier did not cancel",
+        shipment.awb_code.as_deref().unwrap_or_default(),
+        &format!(
+            "We asked {ALERT_AFTER_FAILURES} times and Shiprocket did not cancel this parcel. The \
+             last answer was: {error}. Cancel it in Shiprocket. Nothing is refunded until \
+             Shiprocket confirms it. We keep trying, at most every 6 hours."
+        ),
+    )
+    .await
+}
+
 /// The Shiprocket order that holds our parcel. `None` if it is not known for certain: cancelling
 /// a guessed order could stop another customer's parcel.
 async fn shiprocket_order_to_cancel(
@@ -1734,6 +1812,9 @@ async fn shiprocket_order_to_cancel(
             Ok(found) => found,
             Err(error) => {
                 warn!(order_id = shipment.order_id, error = %error, "could not look up the Shiprocket order to cancel");
+                let txn = db.begin().await.map_err(map_db_error_to_status)?;
+                record_cancel_failure(&txn, shipment, &error.to_string()).await?;
+                txn.commit().await.map_err(map_db_error_to_status)?;
                 return Ok(None);
             }
         },
@@ -1748,19 +1829,23 @@ async fn shiprocket_order_to_cancel(
         ))
         .await
         .map_err(map_db_error_to_status)?;
-    } else if count_events(&txn, shipment.order_id, CANCEL_BY_HAND).await? == 0 {
-        let advice = "We could not find this parcel's order in Shiprocket, so the cancellation was \
-                      not sent. Cancel it in Shiprocket, then press \"Sync from Shiprocket\" on the \
-                      order page. Nothing is refunded until then.";
-        record_event(&txn, shipment.order_id, CANCEL_BY_HAND, advice).await?;
-        alert_shipment_problem(
-            &txn,
-            shipment.order_id,
-            "Cancel this parcel yourself",
-            awb.as_deref().unwrap_or_default(),
-            advice,
-        )
-        .await?;
+    } else {
+        if count_events(&txn, shipment.order_id, CANCEL_BY_HAND).await? == 0 {
+            let advice =
+                "We could not find this parcel's order in Shiprocket, so the cancellation \
+                          was not sent. Cancel it in Shiprocket, then press \"Sync from \
+                          Shiprocket\" on the order page. Nothing is refunded until then.";
+            record_event(&txn, shipment.order_id, CANCEL_BY_HAND, advice).await?;
+            alert_shipment_problem(
+                &txn,
+                shipment.order_id,
+                "Cancel this parcel yourself",
+                awb.as_deref().unwrap_or_default(),
+                advice,
+            )
+            .await?;
+        }
+        record_cancel_failure(&txn, shipment, "the order was not found in Shiprocket").await?;
     }
     txn.commit().await.map_err(map_db_error_to_status)?;
     Ok(found)
@@ -1812,24 +1897,42 @@ pub async fn process_cancel_pending_logistics_order(
             .map_err(map_db_error_to_status)?;
         prep_txn.commit().await.map_err(map_db_error_to_status)?;
 
-        if let Err(error) = shiprocket::cancel_shiprocket_order(cancel_ref.as_str()).await {
+        let mut refused = shiprocket::cancel_shiprocket_order(cancel_ref.as_str())
+            .await
+            .err();
+        // We may have been stopped right after an earlier request, which cannot be repeated.
+        if refused.is_some()
+            && matches!(
+                shiprocket::shiprocket_order_is_cancelled(cancel_ref.as_str()).await,
+                Ok(true)
+            )
+        {
+            refused = None;
+        }
+        if let Some(error) = refused {
             warn!(order_id, error = %error, "Shiprocket cancellation failed");
             crate::observability::record_shiprocket_cancel_failure_total("provider_error");
             let fail_txn = db.begin().await.map_err(map_db_error_to_status)?;
-            if !order_is_closed(&lock_order_status(&fail_txn, order_id).await?) {
-                move_order_to_cancel_pending_logistics(&fail_txn, order_id).await?;
-            }
-            fail_txn
+            let order_status = lock_order_status(&fail_txn, order_id).await?;
+            // A courier update that arrived meanwhile wins.
+            let waiting = fail_txn
                 .execute(Statement::from_sql_and_values(
                     DbBackend::MySql,
                     r#"UPDATE Shipments
                        SET logistics_status = 'cancel_pending_logistics',
                            can_customer_cancel = 1
-                       WHERE order_id = ?"#,
-                    [order_id.into()],
+                       WHERE shipment_id = ?
+                         AND logistics_status = 'cancel_in_progress'"#,
+                    [shipment.shipment_id.into()],
                 ))
                 .await
                 .map_err(map_db_error_to_status)?;
+            if waiting.rows_affected() > 0 {
+                if !order_is_closed(&order_status) {
+                    move_order_to_cancel_pending_logistics(&fail_txn, order_id).await?;
+                }
+                record_cancel_failure(&fail_txn, &shipment, &error.to_string()).await?;
+            }
             fail_txn.commit().await.map_err(map_db_error_to_status)?;
             return Ok(false);
         }
@@ -1912,6 +2015,7 @@ pub async fn process_cancel_pending_logistics_order(
         Err(err) => {
             persist_txn.rollback().await.ok();
             let fallback_txn = db.begin().await.map_err(map_db_error_to_status)?;
+            let order_status = lock_order_status(&fallback_txn, order_id).await?;
             fallback_txn
                 .execute(Statement::from_sql_and_values(
                     DbBackend::MySql,
@@ -1924,7 +2028,7 @@ pub async fn process_cancel_pending_logistics_order(
                 ))
                 .await
                 .map_err(map_db_error_to_status)?;
-            if !order_is_closed(&lock_order_status(&fallback_txn, order_id).await?) {
+            if !order_is_closed(&order_status) {
                 move_order_to_cancel_pending_logistics(&fallback_txn, order_id).await?;
             }
             fallback_txn
@@ -1971,6 +2075,7 @@ pub async fn ensure_local_order_cancelled(
     .await
 }
 
+/// Does nothing if the order is already waiting for the courier's cancellation.
 async fn move_order_to_cancel_pending_logistics(
     txn: &DatabaseTransaction,
     order_id: i64,
@@ -1978,17 +2083,22 @@ async fn move_order_to_cancel_pending_logistics(
     let status_id = order_state_machine::get_status_id(txn, "cancel_pending_logistics")
         .await?
         .ok_or_else(|| TonicStatus::internal("OrderStatus 'cancel_pending_logistics' not found"))?;
-    txn.execute(Statement::from_sql_and_values(
-        DbBackend::MySql,
-        r#"UPDATE Orders
-           SET StatusID = ?,
-               updated_at = UTC_TIMESTAMP()
-           WHERE OrderID = ?"#,
-        [status_id.into(), order_id.into()],
-    ))
-    .await
-    .map_err(map_db_error_to_status)?;
-    let _ = create_order_event(
+    let moved = txn
+        .execute(Statement::from_sql_and_values(
+            DbBackend::MySql,
+            r#"UPDATE Orders
+               SET StatusID = ?,
+                   updated_at = UTC_TIMESTAMP()
+               WHERE OrderID = ?
+                 AND StatusID <> ?"#,
+            [status_id.into(), order_id.into(), status_id.into()],
+        ))
+        .await
+        .map_err(map_db_error_to_status)?;
+    if moved.rows_affected() == 0 {
+        return Ok(());
+    }
+    create_order_event(
         txn,
         Request::new(CreateOrderEventRequest {
             order_id,
@@ -1999,7 +2109,7 @@ async fn move_order_to_cancel_pending_logistics(
             message: Some("Waiting for Shiprocket cancellation confirmation".to_string()),
         }),
     )
-    .await;
+    .await?;
     Ok(())
 }
 

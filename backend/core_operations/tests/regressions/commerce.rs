@@ -12,6 +12,8 @@ use warp::Filter;
 
 #[path = "critical_fixes.rs"]
 mod critical_fixes;
+#[path = "jobs_and_alerts.rs"]
+mod jobs_and_alerts;
 #[path = "money_and_stock.rs"]
 mod money_and_stock;
 #[path = "order_review.rs"]
@@ -137,6 +139,9 @@ struct ProviderState {
     order_lookup_delay_ms: u64,
     /// What `GET /courier/track/awb/{awb}` answers.
     tracking: Value,
+    /// Tracking numbers that were looked up, and those whose lookup fails.
+    lookups: Vec<String>,
+    failing_lookups: Vec<String>,
 }
 struct Provider {
     state: Arc<Mutex<ProviderState>>,
@@ -244,6 +249,14 @@ impl Provider {
                                     false,
                                 )
                             } else if p.starts_with("/v1/external/courier/track/awb/") {
+                                let awb = p.rsplit('/').next().unwrap_or_default().to_string();
+                                s.lookups.push(awb.clone());
+                                if s.failing_lookups.contains(&awb) {
+                                    return Ok(warp::reply::with_status(
+                                        warp::reply::json(&json!({"message": "no such AWB"})),
+                                        warp::http::StatusCode::NOT_FOUND,
+                                    ));
+                                }
                                 (s.tracking.clone(), false)
                             } else {
                                 panic!("unexpected provider path: {p}");

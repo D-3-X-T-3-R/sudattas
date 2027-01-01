@@ -1,5 +1,6 @@
 //! P1 Admin: mark order as shipped with enforced state machine; optional tracking.
 
+use crate::handlers::shipments::logistics_workflow::lock_order_status;
 use crate::handlers::shipments::{book_order_after_validation, create_shipment, update_shipment};
 use crate::order_state_machine;
 use core_db_entities::entity::shipments;
@@ -9,6 +10,16 @@ use proto::proto::core::{
 };
 use sea_orm::{ColumnTrait, DatabaseConnection, DatabaseTransaction, EntityTrait, QueryFilter};
 use tonic::{Request, Response, Status};
+
+/// Marking the order shipped tells the customer, so it waits until a courier has the booking. The
+/// booking itself goes on in the background.
+fn courier_not_booked_yet() -> Status {
+    Status::failed_precondition(
+        "The courier is being booked, so the order is not marked as shipped yet. It changes to \
+         shipped by itself when the courier picks it up, or you can mark it once it has a tracking \
+         number.",
+    )
+}
 
 pub async fn admin_mark_order_shipped(
     txn: &DatabaseTransaction,
@@ -25,36 +36,25 @@ pub async fn admin_mark_order_shipped(
 
     let has_tracking =
         req.awb_code.is_some() || req.carrier.is_some() || req.shiprocket_order_id.is_some();
-    let shipment_id: i64 = if req.shiprocket_book == Some(true) {
-        if let Some(ship) = existing {
-            ship.shipment_id
-        } else {
-            // book_order_after_validation manages its own short transactions internally (and
-            // makes an outbound Shiprocket call for COD orders with no transaction open) rather
-            // than running inside `txn`, so its writes commit independently of `txn`. `txn`'s
-            // own read snapshot was already fixed by the `existing = ...` query above (MySQL
-            // REPEATABLE READ fixes a transaction's consistent-read view at its first query),
-            // so re-reading the just-created row through `txn` would not see it — read through
-            // `db` instead, which always sees the latest committed state.
-            book_order_after_validation(
-                db,
-                req.order_id,
-                chrono::Utc::now(),
-                "shipment_booked_admin",
-            )
-            .await?;
-            shipments::Entity::find()
-                .filter(shipments::Column::OrderId.eq(req.order_id))
-                .one(db)
-                .await
-                .map_err(|e| Status::internal(e.to_string()))?
-                .map(|ship| ship.shipment_id)
-                .ok_or_else(|| {
-                    Status::internal("Shipment booking completed but no shipment row found")
-                })?
+    let shipment_id: i64 = if let Some(ship) = existing {
+        let booking = ship
+            .logistics_status
+            .as_deref()
+            .is_some_and(|s| s.starts_with("booking_"));
+        if booking && !has_tracking {
+            return Err(courier_not_booked_yet());
         }
-    } else if let Some(ship) = existing {
         ship.shipment_id
+    } else if req.shiprocket_book == Some(true) {
+        // Commits on its own, so the booking stays requested although `txn` is rolled back.
+        book_order_after_validation(
+            db,
+            req.order_id,
+            chrono::Utc::now(),
+            "shipment_booked_admin",
+        )
+        .await?;
+        return Err(courier_not_booked_yet());
     } else if has_tracking {
         let created = create_shipment(
             txn,
@@ -79,8 +79,10 @@ pub async fn admin_mark_order_shipped(
             "Shipment is not booked yet. Use delayed booking flow or shiprocket_book=true after eligibility.",
         ));
     };
+    // The order first, then the shipment: cancelling and courier updates lock them in that order.
+    lock_order_status(txn, req.order_id).await?;
     if has_tracking {
-        let _ = update_shipment(
+        update_shipment(
             txn,
             Request::new(UpdateShipmentRequest {
                 shipment_id,

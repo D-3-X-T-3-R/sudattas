@@ -854,7 +854,7 @@ fn test_scripts_cannot_reach_the_courier_or_the_payment_provider() {
 #[test]
 fn local_end_to_end_tests_run_without_the_background_jobs() {
     let switches = worker_off_switches();
-    assert_eq!(switches.len(), 5, "{switches:?}");
+    assert_eq!(switches.len(), 6, "{switches:?}");
     for shell in shells() {
         let dot_env = format!(
             "{LIVE_ENV}{LIVE_SECRET}TEST_DATABASE_URL=mysql://a:b@127.0.0.1:3306/SUDATTAS_CLONED\n"

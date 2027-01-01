@@ -18,9 +18,16 @@ pub fn map_auth_error_to_status(auth_error: AuthError) -> Status {
     }
 }
 
+/// How MySQL words error 1213.
+const DEADLOCK: &str = "Deadlock found";
+
 pub fn map_db_error_to_status(db_error: DbErr) -> Status {
     error!("Database error occurred: {:?}", db_error);
 
+    if db_error.to_string().contains(DEADLOCK) {
+        // The same message for every kind of statement, so that `is_deadlock_status` sees it.
+        return Status::internal(format!("{DEADLOCK}; the request can be repeated"));
+    }
     match db_error {
         DbErr::ConnectionAcquire(_) => Status::unavailable("Database connection acquire error"),
         DbErr::TryIntoErr { from, into, source } => Status::internal(format!(
@@ -88,8 +95,7 @@ pub fn map_product_db_error_to_status(db_error: DbErr) -> Status {
 /// back the losing transaction before returning this error, so retrying from scratch is safe and
 /// equivalent to the retried attempt never having raced in the first place.
 pub fn is_deadlock_status(status: &Status) -> bool {
-    status.code() == tonic::Code::Internal
-        && (status.message().contains("Deadlock found") || status.message().contains("1213"))
+    status.code() == tonic::Code::Internal && status.message().contains(DEADLOCK)
 }
 
 #[cfg(test)]

@@ -17,6 +17,7 @@ pub mod product_sku;
 pub mod product_state;
 pub mod razorpay;
 pub mod services;
+pub mod workers;
 
 static DOTENV_LOADED: OnceLock<()> = OnceLock::new();
 static GRPC_AUTH_RELAXED_WARNED: OnceLock<()> = OnceLock::new();

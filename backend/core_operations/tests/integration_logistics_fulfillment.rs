@@ -78,6 +78,8 @@ struct MockState {
     /// Answer pickup requests with HTTP 200 and `pickup_status` 0.
     refuse_pickups: bool,
     cancel_should_fail: bool,
+    /// Shiprocket cancelled the order before, and refuses to cancel it again.
+    already_cancelled: bool,
     /// Shiprocket accepts the cancellation, but the courier has not confirmed it yet.
     cancel_unconfirmed: bool,
     refund_should_fail: bool,
@@ -387,7 +389,7 @@ async fn spawn_mock_server(port: u16, state: Arc<Mutex<MockState>>) -> tokio::ta
                     }
                 }
             }
-            if guard.cancel_should_fail {
+            if guard.cancel_should_fail || guard.already_cancelled {
                 warp::reply::with_status(String::from("fail"), warp::http::StatusCode::BAD_GATEWAY)
             } else {
                 let message = if guard.cancel_unconfirmed {
@@ -2436,6 +2438,202 @@ async fn admin_cancel(
     delete_order(&txn, Request::new(request)).await?;
     txn.commit().await.expect("commit cancel");
     Ok(())
+}
+
+async fn order_events(db: &sea_orm::DatabaseConnection, order_id: i64, kind: &str) -> i64 {
+    db.query_one(Statement::from_sql_and_values(
+        sea_orm::DbBackend::MySql,
+        "SELECT COUNT(*) AS count FROM OrderEvents WHERE order_id = ? AND event_type = ?",
+        [order_id.into(), kind.into()],
+    ))
+    .await
+    .expect("query events")
+    .expect("count row")
+    .try_get("", "count")
+    .expect("count")
+}
+
+/// Cancellations that other tests left waiting would take this test's place in the batch.
+async fn drop_waiting_cancellations(db: &sea_orm::DatabaseConnection) {
+    db.execute(Statement::from_string(
+        sea_orm::DbBackend::MySql,
+        "UPDATE Shipments SET logistics_status = 'cancelled' WHERE logistics_status LIKE 'cancel\\_%'"
+            .to_owned(),
+    ))
+    .await
+    .expect("drop waiting cancellations");
+}
+
+/// M23: a refused cancellation used to be sent again every 90 seconds, each time with a new event
+/// on the order, and nobody was told.
+#[tokio::test]
+#[ignore = "requires TEST_DATABASE_URL, migrated schema, and mocked local APIs"]
+async fn integration_refused_cancellation_is_retried_slowly_and_reported_once() {
+    let state = Arc::new(Mutex::new(MockState {
+        cancel_should_fail: true,
+        ..MockState::default()
+    }));
+    let _server = spawn_mock_server(18149, state.clone()).await;
+    let db = Database::connect(&test_db_url()).await.expect("connect");
+    let (order_id, user_id, _) = place_and_pay_order(&db, 18149, unique_tag(18149)).await;
+    ensure_delayed_shipment_booked(&db, order_id).await;
+    request_courier_cancellation(&db, order_id, user_id).await;
+    let run = || async {
+        process_cancel_pending_logistics(&db, 500)
+            .await
+            .expect("cancel worker");
+    };
+
+    for tries in 1..=4 {
+        run().await;
+        run().await; // Too early for another try.
+        assert_eq!(courier_cancels(&db, &state, order_id).await, tries);
+        let alerts = i64::from(tries >= 3);
+        assert_eq!(shipment_alerts(&db, order_id).await, alerts, "try {tries}");
+        age_failures(&db, order_id).await;
+    }
+    assert_eq!(
+        order_events(&db, order_id, "cancel_pending_logistics").await,
+        1,
+        "the order changed its status once"
+    );
+    assert_eq!(refund_attempt_count(&db, order_id).await, 0);
+
+    state.lock().expect("lock").cancel_should_fail = false;
+    run().await;
+    assert_eq!(order_status_name(&db, order_id).await, "cancelled");
+    assert_eq!(refund_attempt_count(&db, order_id).await, 1);
+    neutralize_open_refund_attempts(&db, "itest cleanup").await;
+}
+
+/// M23: the service stopped right after Shiprocket cancelled, and Shiprocket refuses to do it twice.
+#[tokio::test]
+#[ignore = "requires TEST_DATABASE_URL, migrated schema, and mocked local APIs"]
+async fn integration_an_already_cancelled_parcel_counts_as_cancelled() {
+    let state = Arc::new(Mutex::new(MockState {
+        already_cancelled: true,
+        ..MockState::default()
+    }));
+    let _server = spawn_mock_server(18150, state.clone()).await;
+    let db = Database::connect(&test_db_url()).await.expect("connect");
+    let (order_id, user_id, _) = place_and_pay_order(&db, 18150, unique_tag(18150)).await;
+    ensure_delayed_shipment_booked(&db, order_id).await;
+    request_courier_cancellation(&db, order_id, user_id).await;
+    process_cancel_pending_logistics(&db, 500)
+        .await
+        .expect("cancel worker");
+    assert_eq!(order_status_name(&db, order_id).await, "cancelled");
+    assert_eq!(refund_attempt_count(&db, order_id).await, 1);
+    neutralize_open_refund_attempts(&db, "itest cleanup").await;
+}
+
+/// M23: cancellations that Shiprocket has not confirmed used to fill every batch.
+#[tokio::test]
+#[ignore = "requires TEST_DATABASE_URL, migrated schema, and mocked local APIs"]
+async fn integration_unconfirmed_cancellations_do_not_block_newer_ones() {
+    let state = Arc::new(Mutex::new(MockState {
+        cancel_unconfirmed: true,
+        ..MockState::default()
+    }));
+    let _server = spawn_mock_server(18151, state.clone()).await;
+    let db = Database::connect(&test_db_url()).await.expect("connect");
+    drop_waiting_cancellations(&db).await;
+    let mut orders = Vec::new();
+    for _ in 0..2 {
+        let (order_id, user_id, _) = place_and_pay_order(&db, 18151, unique_tag(18151)).await;
+        ensure_delayed_shipment_booked(&db, order_id).await;
+        request_courier_cancellation(&db, order_id, user_id).await;
+        process_cancel_pending_logistics(&db, 1)
+            .await
+            .expect("cancel worker with room for one order");
+        orders.push(order_id);
+    }
+    for order_id in orders {
+        assert_eq!(courier_cancels(&db, &state, order_id).await, 1);
+    }
+    drop_waiting_cancellations(&db).await;
+}
+
+/// M22: the customer used to be told "shipped" before Shiprocket had accepted the parcel.
+#[tokio::test]
+#[ignore = "requires TEST_DATABASE_URL, migrated schema, and mocked local APIs"]
+async fn integration_an_order_is_shipped_only_once_its_courier_is_booked() {
+    let state = Arc::new(Mutex::new(MockState {
+        refuse_awbs: true,
+        ..MockState::default()
+    }));
+    let _server = spawn_mock_server(18152, state.clone()).await;
+    let db = Database::connect(&test_db_url()).await.expect("connect");
+    let (order_id, _, _) = place_and_pay_order(&db, 18152, unique_tag(18152)).await;
+    make_order_eligible_for_delayed_booking(&db, order_id).await;
+    db.execute(Statement::from_sql_and_values(
+        sea_orm::DbBackend::MySql,
+        "UPDATE Orders SET StatusID = (SELECT StatusID FROM OrderStatus WHERE StatusName = 'processing' LIMIT 1) \
+         WHERE OrderID = ?",
+        [order_id.into()],
+    ))
+    .await
+    .expect("the order is being prepared");
+    let before = order_status_name(&db, order_id).await;
+    assert_eq!(before, "processing");
+    let mark_shipped = || async {
+        let txn = db.begin().await.expect("mark shipped txn");
+        let request = AdminMarkOrderShippedRequest {
+            order_id,
+            awb_code: None,
+            carrier: None,
+            shiprocket_book: Some(true),
+            shiprocket_order_id: None,
+            shiprocket_status_id: None,
+            shiprocket_status_label: None,
+        };
+        let result = admin_mark_order_shipped(&txn, &db, Request::new(request)).await;
+        match result {
+            Ok(_) => txn.commit().await.expect("commit"),
+            Err(_) => txn.rollback().await.expect("rollback"),
+        }
+        result.map(|_| ())
+    };
+    let told = || async {
+        db.query_one(Statement::from_sql_and_values(
+            sea_orm::DbBackend::MySql,
+            "SELECT COUNT(*) AS count FROM OutboxEvents WHERE aggregate_id = ? AND event_type = ?",
+            [
+                order_id.to_string().into(),
+                core_operations::handlers::outbox::SHIPPED.into(),
+            ],
+        ))
+        .await
+        .expect("query outbox")
+        .expect("count row")
+        .try_get::<i64>("", "count")
+        .expect("count")
+    };
+
+    // Asked for, then refused by Shiprocket.
+    for status in ["booking_pending", "booking_failed"] {
+        let early = mark_shipped().await.expect_err("no courier yet");
+        assert_eq!(early.code(), tonic::Code::FailedPrecondition, "{status}");
+        assert!(early.message().contains("courier"), "{}", early.message());
+        assert_eq!(
+            shipment_logistics_status(&db, order_id).await.as_deref(),
+            Some(status)
+        );
+        assert_eq!(order_status_name(&db, order_id).await, before);
+        assert_eq!(told().await, 0, "{status}");
+        process_booking_intents_batch(&db, 500)
+            .await
+            .expect("booking worker");
+    }
+
+    state.lock().expect("lock").refuse_awbs = false;
+    age_failures(&db, order_id).await;
+    process_booking_intents_batch(&db, 500)
+        .await
+        .expect("booking worker");
+    mark_shipped().await.expect("the courier is booked");
+    assert_eq!(order_status_name(&db, order_id).await, "shipped");
+    assert_eq!(told().await, 1);
 }
 
 /// H21: this used to refund and restock while the courier was being booked.

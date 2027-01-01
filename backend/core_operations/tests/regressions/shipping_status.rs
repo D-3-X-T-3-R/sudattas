@@ -853,3 +853,257 @@ async fn r9_a_cancelled_order_gets_no_new_tracking_number() {
     }
     close_refunds(&db).await;
 }
+
+// ---- R8 / M24: a courier update and a cancellation for one order must not block each other. ----
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+#[ignore = "isolated MySQL"]
+async fn r8_a_courier_update_waits_for_a_cancellation_instead_of_blocking_it() {
+    use sea_orm::QuerySelect;
+    let _lock = ENV_LOCK.lock().await;
+    let db = isolated_db().await;
+    let _provider = Provider::start().await;
+    let p = booked_parcel(&db).await;
+    // Cancelling locks the order first, and its shipment a moment later.
+    let cancelling = db.begin().await.unwrap();
+    orders::Entity::find_by_id(p.order)
+        .lock(sea_orm::sea_query::LockType::Update)
+        .one(&cancelling)
+        .await
+        .unwrap();
+    let (other, awb) = (isolated_db().await, p.awb.clone());
+    let courier = tokio::spawn(async move {
+        let payload = json!({"awb": awb, "shipment_status_id": 42, "is_return": 0});
+        deliver_webhook(&other, payload, WEBHOOK_SECRET).await
+    });
+    tokio::time::sleep(std::time::Duration::from_secs(1)).await;
+    shipments::Entity::find()
+        .filter(shipments::Column::OrderId.eq(p.order))
+        .lock(sea_orm::sea_query::LockType::Update)
+        .one(&cancelling)
+        .await
+        .expect("the courier update took the shipment while waiting for the order");
+    cancelling.commit().await.unwrap();
+    assert_eq!(courier.await.unwrap(), "processed");
+    assert_eq!(order_status(&db, p.order).await, "shipped");
+}
+
+async fn count_events(db: &DatabaseConnection, p: &Parcel, kind: &str) -> i64 {
+    let sql = format!(
+        "SELECT COUNT(*) AS n FROM OrderEvents WHERE order_id = ? AND event_type = '{kind}'"
+    );
+    count(db, &sql, p.order).await
+}
+
+/// R13: the courier never finished these, so nobody could cancel the order.
+#[tokio::test]
+#[ignore = "isolated MySQL"]
+async fn r13_an_admin_can_cancel_an_order_whose_parcel_is_stuck() {
+    let _lock = ENV_LOCK.lock().await;
+    let db = isolated_db().await;
+    let _provider = Provider::start().await;
+    for id in [16, 45, 76, 93] {
+        let p = booked_parcel(&db).await;
+        let left = stock(&db, &p).await;
+        report(&db, &p, id, "").await;
+        let customer = cancel(&db, p.order, Some(p.user)).await.unwrap_err();
+        assert_eq!(customer.code(), tonic::Code::FailedPrecondition, "{id}");
+
+        cancel(&db, p.order, None).await.unwrap();
+        // Shiprocket is asked first; the money waits for its answer.
+        assert_eq!(
+            order_status(&db, p.order).await,
+            "cancel_pending_logistics",
+            "{id}"
+        );
+        assert_eq!(refunds_queued(&db, &p).await, 0, "{id}");
+        assert_eq!(stock(&db, &p).await, left, "{id}");
+    }
+    // A parcel that is moving normally still cannot be cancelled.
+    let p = booked_parcel(&db).await;
+    report(&db, &p, 18, "IN TRANSIT").await;
+    let moving = cancel(&db, p.order, None).await.unwrap_err();
+    assert_eq!(moving.code(), tonic::Code::FailedPrecondition);
+}
+
+/// R14: the parcel of a cancelled order left anyway, and nobody was told until it was delivered.
+#[tokio::test]
+#[ignore = "isolated MySQL"]
+async fn r14_an_admin_is_told_once_when_a_closed_orders_parcel_is_moving() {
+    let _lock = ENV_LOCK.lock().await;
+    let db = isolated_db().await;
+    let _provider = Provider::start().await;
+    for (order, shipment) in [
+        ("cancelled", "awb_assigned"),
+        ("refunded", "awb_assigned"),
+        ("cancelled", "cancelled"),
+    ] {
+        let p = booked_parcel(&db).await;
+        run_sql(
+            &db,
+            "UPDATE Orders SET StatusID = (SELECT StatusID FROM OrderStatus WHERE StatusName = ? LIMIT 1) \
+             WHERE OrderID = ?",
+            vec![order.into(), p.order.into()],
+        )
+        .await;
+        run_sql(
+            &db,
+            "UPDATE Shipments SET shipment_status = ? WHERE order_id = ?",
+            vec![shipment.into(), p.order.into()],
+        )
+        .await;
+        for (id, time) in [(42, "10:00:00"), (18, "11:00:00"), (17, "12:00:00")] {
+            report_at(&db, &p, id, time).await;
+            assert_eq!(alerts(&db, &p).await, (1, 1), "{order}, {shipment}, {id}");
+        }
+        assert_eq!(order_status(&db, p.order).await, order);
+    }
+    // An old update that arrives after the cancellation is no reason to worry.
+    let p = booked_parcel(&db).await;
+    ask_courier_to_cancel(&db, &p).await;
+    report_at(&db, &p, 8, "12:00:00").await;
+    report_at(&db, &p, 42, "11:00:00").await;
+    assert_eq!(order_status(&db, p.order).await, "cancelled");
+    assert_eq!(alerts(&db, &p).await, (0, 0));
+    close_refunds(&db).await;
+}
+
+/// Checks the parcels of this test only: the newest ones in the database.
+async fn check_from(db: &DatabaseConnection, first: &Parcel, batch: u64) -> i64 {
+    let after = shipment_of(db, first).await.shipment_id - 1;
+    core_operations::procedures::courier_follow_up::check_parcels(db, after, batch)
+        .await
+        .unwrap()
+}
+
+/// Shiprocket does not send a webhook again that we missed.
+#[tokio::test]
+#[ignore = "isolated MySQL"]
+async fn missed_courier_updates_are_found_by_asking_for_them() {
+    let _lock = ENV_LOCK.lock().await;
+    let db = isolated_db().await;
+    let provider = Provider::start().await;
+    let asked = || std::mem::take(&mut provider.state.lock().unwrap().lookups);
+
+    let unknown = booked_parcel(&db).await;
+    let moving = booked_parcel(&db).await;
+    let lost = booked_parcel(&db).await;
+    report(&db, &lost, 12, "LOST").await;
+    let done = booked_parcel(&db).await;
+    report(&db, &done, 7, "DELIVERED").await;
+    let last = booked_parcel(&db).await;
+    {
+        let mut state = provider.state.lock().unwrap();
+        state.failing_lookups = vec![unknown.awb.clone()];
+        state.tracking = json!({"tracking_data": {"track_status": 1, "shipment_status": 7,
+            "shipment_track_activities": [
+                {"date": "2027-01-01 10:00:00", "activity": "Delivered", "sr-status": "7"}]}});
+    }
+
+    // Two at a time; the next run carries on where this one stopped.
+    let next = check_from(&db, &unknown, 2).await;
+    assert_eq!(asked(), [unknown.awb.clone(), moving.awb.clone()]);
+    assert_eq!(next, shipment_of(&db, &moving).await.shipment_id);
+    assert_eq!(line(&db, &unknown).await, "awb_assigned");
+    assert_eq!(line(&db, &moving).await, "delivered");
+    assert_eq!(order_status(&db, moving.order).await, "delivered");
+
+    let next = core_operations::procedures::courier_follow_up::check_parcels(&db, next, 2)
+        .await
+        .unwrap();
+    assert_eq!(
+        asked(),
+        std::slice::from_ref(&last.awb),
+        "finished parcels are left alone"
+    );
+    assert_eq!(next, 0, "the run after the last parcel starts again");
+}
+
+async fn follow_up(db: &DatabaseConnection) {
+    core_operations::procedures::courier_follow_up::alert_about_stuck_parcels(db)
+        .await
+        .unwrap();
+}
+
+/// Everything recorded about this order happened this much earlier.
+async fn hours_pass(db: &DatabaseConnection, p: &Parcel, hours: i64) {
+    run_sql(
+        db,
+        "UPDATE OrderEvents SET created_at = DATE_SUB(created_at, INTERVAL ? HOUR) WHERE order_id = ?",
+        vec![hours.into(), p.order.into()],
+    )
+    .await;
+}
+
+#[tokio::test]
+#[ignore = "isolated MySQL"]
+async fn a_parcel_stuck_for_48_hours_is_reported_once() {
+    let _lock = ENV_LOCK.lock().await;
+    let db = isolated_db().await;
+    let _provider = Provider::start().await;
+    for id in [16, 45, 76, 93] {
+        let p = booked_parcel(&db).await;
+        let left = stock(&db, &p).await;
+        report(&db, &p, id, "").await;
+        follow_up(&db).await;
+        hours_pass(&db, &p, 47).await;
+        // The courier repeating itself does not start the time again.
+        report(&db, &p, id, "").await;
+        follow_up(&db).await;
+        assert_eq!(alerts(&db, &p).await, (0, 0), "status {id}, 47 hours");
+        hours_pass(&db, &p, 2).await;
+        for _ in 0..2 {
+            follow_up(&db).await;
+            assert_eq!(alerts(&db, &p).await, (1, 1), "status {id}, 49 hours");
+        }
+        assert_order_untouched(&db, &p, left, &format!("status {id}")).await;
+    }
+}
+
+#[tokio::test]
+#[ignore = "isolated MySQL"]
+async fn a_parcel_that_moves_on_is_not_reported() {
+    let _lock = ENV_LOCK.lock().await;
+    let db = isolated_db().await;
+    let _provider = Provider::start().await;
+    let p = booked_parcel(&db).await;
+    report_at(&db, &p, 76, "10:00:00").await;
+    hours_pass(&db, &p, 49).await;
+    report_at(&db, &p, 18, "11:00:00").await;
+    follow_up(&db).await;
+    assert_eq!(alerts(&db, &p).await, (0, 0), "it was found");
+    report_at(&db, &p, 76, "12:00:00").await;
+    follow_up(&db).await;
+    assert_eq!(alerts(&db, &p).await, (0, 0), "missing again, since now");
+    hours_pass(&db, &p, 49).await;
+    follow_up(&db).await;
+    assert_eq!(alerts(&db, &p).await, (1, 1));
+}
+
+/// A cancellation that Shiprocket accepted and never confirmed keeps the refund waiting.
+#[tokio::test]
+#[ignore = "isolated MySQL"]
+async fn an_unconfirmed_cancellation_is_reported_after_48_hours() {
+    let _lock = ENV_LOCK.lock().await;
+    let db = isolated_db().await;
+    let _provider = Provider::start().await;
+    let p = booked_parcel(&db).await;
+    ask_courier_to_cancel(&db, &p).await;
+    run_sql(
+        &db,
+        "UPDATE Shipments SET logistics_status = 'cancel_requested' WHERE order_id = ?",
+        vec![p.order.into()],
+    )
+    .await;
+    follow_up(&db).await; // Nothing was noted yet, so the time starts here.
+    follow_up(&db).await;
+    assert_eq!(alerts(&db, &p).await, (0, 0));
+    assert_eq!(count_events(&db, &p, "courier_waiting").await, 1);
+    hours_pass(&db, &p, 49).await;
+    for _ in 0..2 {
+        follow_up(&db).await;
+        assert_eq!(alerts(&db, &p).await, (1, 1));
+    }
+    assert_eq!(order_status(&db, p.order).await, "cancel_pending_logistics");
+    assert_eq!(refunds_queued(&db, &p).await, 0);
+}

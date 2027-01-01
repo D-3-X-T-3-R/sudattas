@@ -148,6 +148,45 @@ impl AdminAlert {
     }
 }
 
+/// The payload of a message about the system itself rather than about one order.
+pub fn notice_payload(title: &str, message: &str) -> Value {
+    json!({ "kind": "notice", "title": title, "message": message })
+}
+
+fn render_notice(payload: &Value) -> Option<Rendered> {
+    if payload.get("kind").and_then(Value::as_str) != Some("notice") {
+        return None;
+    }
+    let text = |key: &str| payload.get(key).and_then(Value::as_str).unwrap_or_default();
+    let (title, message) = (text("title").to_string(), text("message").to_string());
+    Some(Rendered {
+        subject: title.clone(),
+        headline: title.clone(),
+        facts: vec![("What happened", message.clone())],
+        list_heading: "",
+        list: vec![],
+        ship: None,
+        links: vec![("Admin", admin_url(""))],
+        push_title: title,
+        push_body: message,
+        push_tags: "warning",
+        push_priority: "high",
+    })
+}
+
+/// (subject, text, html) if the payload is a notice; `None` if it is about an order.
+pub fn build_notice_email(payload: &Value) -> Option<(String, String, String)> {
+    render_notice(payload).map(to_email)
+}
+
+/// Pushes the payload if it is a notice. Returns whether it was one.
+pub async fn send_ntfy_notice(topic: &str, payload: &Value) -> Result<bool, Status> {
+    match render_notice(payload) {
+        Some(rendered) => push(topic, rendered).await.map(|()| true),
+        None => Ok(false),
+    }
+}
+
 /// Recipients from the saved business settings; empty disables the email channel.
 pub fn admin_notify_emails() -> Vec<String> {
     crate::business_settings::current().notification_emails
@@ -399,13 +438,17 @@ fn render(s: &OrderMailSnapshot, alert: &AdminAlert) -> Rendered {
 
 /// (subject, text, html) for the admin email.
 pub fn build_admin_email(s: &OrderMailSnapshot, alert: &AdminAlert) -> (String, String, String) {
-    let r = render(s, alert);
+    to_email(render(s, alert))
+}
 
+fn to_email(r: Rendered) -> (String, String, String) {
     let mut text = format!("{}\n", r.headline);
     for (label, value) in &r.facts {
         text.push_str(&format!("{label}: {value}\n"));
     }
-    text.push_str(&format!("\n{}:\n", r.list_heading));
+    if !r.list_heading.is_empty() {
+        text.push_str(&format!("\n{}:\n", r.list_heading));
+    }
     for item in &r.list {
         text.push_str(&format!("- {item}\n"));
     }
@@ -428,6 +471,11 @@ pub fn build_admin_email(s: &OrderMailSnapshot, alert: &AdminAlert) -> (String, 
         .iter()
         .map(|i| format!("<li>{}</li>", html_escape(i)))
         .collect::<String>();
+    let list_html = if r.list_heading.is_empty() {
+        String::new()
+    } else {
+        format!("<p>{}:</p><ul>{list_html}</ul>", r.list_heading)
+    };
     let ship_html = r
         .ship
         .as_deref()
@@ -447,11 +495,10 @@ pub fn build_admin_email(s: &OrderMailSnapshot, alert: &AdminAlert) -> (String, 
     let html = format!(
         "<p><strong>{headline}</strong></p>\
          <p>{facts_html}</p>\
-         <p>{list_heading}:</p><ul>{list_html}</ul>\
+         {list_html}\
          {ship_html}\
          <p>{links_html}</p>",
         headline = html_escape(&r.headline),
-        list_heading = r.list_heading,
     );
 
     (r.subject, text, html)
@@ -478,7 +525,12 @@ pub async fn send_ntfy(
     s: &OrderMailSnapshot,
     alert: &AdminAlert,
 ) -> Result<(), Status> {
-    let r = render(s, alert);
+    push(topic, render(s, alert)).await?;
+    info!(order_id = s.order_id, "admin alert pushed via ntfy");
+    Ok(())
+}
+
+async fn push(topic: &str, r: Rendered) -> Result<(), Status> {
     let base = std::env::var("NTFY_URL")
         .ok()
         .filter(|v| !v.trim().is_empty())
@@ -520,7 +572,6 @@ pub async fn send_ntfy(
             status, err_text
         )));
     }
-    info!(order_id = s.order_id, "admin alert pushed via ntfy");
     Ok(())
 }
 

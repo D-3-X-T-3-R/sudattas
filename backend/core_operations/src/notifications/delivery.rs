@@ -7,7 +7,8 @@ use crate::handlers::outbox::{
     ORDER_PLACED, PAYMENT_CAPTURED, REFUNDED, SHIPPED,
 };
 use crate::notifications::admin_alert::{
-    admin_notify_emails, build_admin_email, ntfy_topic, send_ntfy, AdminAlert,
+    admin_notify_emails, build_admin_email, build_notice_email, ntfy_topic, send_ntfy,
+    send_ntfy_notice, AdminAlert,
 };
 use crate::notifications::email_provider::{
     send_transactional_email, send_transactional_email_with_attachments, EmailAttachment,
@@ -172,12 +173,16 @@ async fn deliver_abandoned_cart(event: &outbox_events::Model) -> Result<(), Stat
     send_transactional_email(&to, &subject, &text, &html).await
 }
 
-/// Admin alert email to every saved notification recipient; skipped when empty.
+/// Admin alert email to the address in the event. Events queued before each address got its own
+/// go to every saved recipient, and are not repeated once one of them has it.
 async fn deliver_admin_order_email(
     db: &DatabaseConnection,
     event: &outbox_events::Model,
 ) -> Result<(), Status> {
-    let recipients = admin_notify_emails();
+    let recipients = match event.payload.get("to").and_then(|to| to.as_str()) {
+        Some(to) => vec![to.to_string()],
+        None => admin_notify_emails(),
+    };
     if recipients.is_empty() {
         info!(
             event_id = event.event_id,
@@ -185,14 +190,30 @@ async fn deliver_admin_order_email(
         );
         return Ok(());
     }
-    let Some(snap) = load_admin_alert_snapshot(db, event).await? else {
-        return Ok(());
+    let (subject, text, html) = match build_notice_email(&event.payload) {
+        Some(notice) => notice,
+        None => {
+            let Some(snap) = load_admin_alert_snapshot(db, event).await? else {
+                return Ok(());
+            };
+            build_admin_email(&snap, &AdminAlert::from_payload(&event.payload))
+        }
     };
-    let (subject, text, html) = build_admin_email(&snap, &AdminAlert::from_payload(&event.payload));
+    let mut delivered = false;
+    let mut failure = None;
     for to in &recipients {
-        send_transactional_email(to, &subject, &text, &html).await?;
+        match send_transactional_email(to, &subject, &text, &html).await {
+            Ok(()) => delivered = true,
+            Err(e) => {
+                warn!(event_id = event.event_id, error = %e.message(), "outbox: an admin address refused the alert");
+                failure = Some(e);
+            }
+        }
     }
-    Ok(())
+    match failure {
+        Some(e) if !delivered => Err(e),
+        _ => Ok(()),
+    }
 }
 
 /// Admin alert push via ntfy; skipped when `NTFY_TOPIC` is unset.
@@ -207,6 +228,9 @@ async fn deliver_admin_order_push(
         );
         return Ok(());
     };
+    if send_ntfy_notice(&topic, &event.payload).await? {
+        return Ok(());
+    }
     let Some(snap) = load_admin_alert_snapshot(db, event).await? else {
         return Ok(());
     };

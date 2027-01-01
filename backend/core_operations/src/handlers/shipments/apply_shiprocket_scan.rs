@@ -6,14 +6,16 @@
 
 use crate::cancellation_saga;
 use crate::handlers::coupons::release_coupon_use;
-use crate::handlers::db_errors::map_db_error_to_status;
+use crate::handlers::db_errors::{is_deadlock_status, map_db_error_to_status};
 use crate::handlers::outbox::enqueue::{enqueue_admin_alert_required, ADMIN_ORDER_EMAIL};
 use crate::handlers::shipments::logistics_workflow::{
-    ensure_local_order_cancelled, shipment_cancel_allowed_for_status, PICKUP_PENDING,
+    alert_shipment_problem, count_events, ensure_local_order_cancelled, lock_order_status,
+    order_is_closed, record_event, shipment_cancel_allowed_for_status, COURIER_WAITING,
+    PICKUP_PENDING,
 };
 use crate::integrations::shiprocket_status::{
-    courier_status, parse_shiprocket_status_id, shiprocket_status_label_for_id, CourierEffect,
-    CourierStage, CourierStatus,
+    courier_status, may_stay_unresolved, parse_shiprocket_status_id,
+    shiprocket_status_label_for_id, CourierEffect, CourierStage, CourierStatus,
 };
 use crate::notifications::admin_alert::AdminAlert;
 use crate::order_state_machine::{self, OrderState};
@@ -69,6 +71,14 @@ pub async fn record_courier_update(
     shipment_id: i64,
     update: CourierUpdate,
 ) -> Result<shipments::Model, TonicStatus> {
+    let order_id = shipments::Entity::find_by_id(shipment_id)
+        .one(txn)
+        .await
+        .map_err(map_db_error_to_status)?
+        .ok_or_else(|| TonicStatus::not_found("Shipment not found"))?
+        .order_id;
+    // The order first, then the shipment: cancelling and booking lock them in the same order.
+    lock_order_status(txn, order_id).await?;
     // Copies of one update can arrive together; the lock makes the second see the first.
     let shipment = shipments::Entity::find_by_id(shipment_id)
         .lock(LockType::Update)
@@ -76,7 +86,6 @@ pub async fn record_courier_update(
         .await
         .map_err(map_db_error_to_status)?
         .ok_or_else(|| TonicStatus::not_found("Shipment not found"))?;
-    let order_id = shipment.order_id;
     let finished = matches!(
         shipment.shipment_status,
         ShipmentStatus::Delivered | ShipmentStatus::Cancelled | ShipmentStatus::RtoDelivered
@@ -139,6 +148,11 @@ pub async fn record_courier_update(
                 finished_as(&shipment.shipment_status)
             );
             alert_admin(txn, &shipment, &status, &advice, true).await?;
+        } else if shipment.shipment_status == ShipmentStatus::Cancelled
+            && status.stage == CourierStage::WithCourier
+            && !is_older(&shipment, &update)
+        {
+            tell_admin_if_order_is_closed(txn, &shipment).await?;
         }
         return Ok(shipment);
     }
@@ -190,6 +204,9 @@ pub async fn record_courier_update(
         shiprocket_status_id = id,
         "courier update recorded"
     );
+    if may_stay_unresolved(id) && !repeated {
+        record_event(txn, order_id, COURIER_WAITING, status.label).await?;
+    }
     apply_to_order(txn, &updated, id, &status, repeated).await?;
     Ok(updated)
 }
@@ -209,7 +226,8 @@ async fn apply_to_order(
     let advice = match status.effect {
         CourierEffect::None => {
             if status.stage == CourierStage::WithCourier {
-                move_order_to_shipped(txn, order_id).await;
+                tell_admin_if_order_is_closed(txn, shipment).await?;
+                move_order_to_shipped(txn, order_id).await?;
             }
             None
         }
@@ -220,7 +238,7 @@ async fn apply_to_order(
                      or refunded. Contact the customer and decide."
                 ))
             } else {
-                move_order_to_delivered(txn, order_id).await;
+                move_order_to_delivered(txn, order_id).await?;
                 None
             }
         }
@@ -258,6 +276,26 @@ async fn apply_to_order(
         Some(advice) if !repeated => alert_admin(txn, shipment, status, &advice, false).await,
         _ => Ok(()),
     }
+}
+
+/// Once per order: its parcel is with the courier although the order is cancelled or refunded.
+async fn tell_admin_if_order_is_closed(
+    txn: &DatabaseTransaction,
+    shipment: &shipments::Model,
+) -> Result<(), TonicStatus> {
+    const TOLD: &str = "closed_order_parcel_moving";
+    let order_id = shipment.order_id;
+    let order = order_status_name(txn, order_id).await?.unwrap_or_default();
+    if !order_is_closed(&order) || count_events(txn, order_id, TOLD).await? > 0 {
+        return Ok(());
+    }
+    let advice = format!(
+        "The order is \"{order}\", but the courier has the parcel. Nothing was changed. Ask \
+         Shiprocket to stop it or send it back."
+    );
+    record_event(txn, order_id, TOLD, &advice).await?;
+    let awb = shipment.awb_code.as_deref().unwrap_or_default();
+    alert_shipment_problem(txn, order_id, "Closed order is on its way", awb, &advice).await
 }
 
 /// Cancels the order, restocks it and queues the refund. Returns what an admin must know if the
@@ -370,7 +408,7 @@ async fn step_order(
     to: OrderState,
     event: &str,
     message: &str,
-) {
+) -> Result<(), TonicStatus> {
     let name = to.as_status_name();
     if let Err(e) = order_state_machine::transition_order_status(
         txn,
@@ -383,22 +421,33 @@ async fn step_order(
     )
     .await
     {
+        if is_deadlock_status(&e) {
+            return Err(e); // MySQL has undone the whole update, so it must start again.
+        }
         if e.code() != tonic::Code::InvalidArgument {
             warn!(order_id, to = %name, error = %e, "courier update: failed to move the order");
         }
     }
+    Ok(())
 }
 
-async fn move_order_to_shipped(txn: &DatabaseTransaction, order_id: i64) {
+async fn move_order_to_shipped(
+    txn: &DatabaseTransaction,
+    order_id: i64,
+) -> Result<(), TonicStatus> {
     // A paid order passes through "processing" first.
     for to in [OrderState::Processing, OrderState::Shipped] {
         let message = "Shipment handed to courier";
-        step_order(txn, order_id, to, "shiprocket_handover", message).await;
+        step_order(txn, order_id, to, "shiprocket_handover", message).await?;
     }
+    Ok(())
 }
 
-async fn move_order_to_delivered(txn: &DatabaseTransaction, order_id: i64) {
-    move_order_to_shipped(txn, order_id).await;
+async fn move_order_to_delivered(
+    txn: &DatabaseTransaction,
+    order_id: i64,
+) -> Result<(), TonicStatus> {
+    move_order_to_shipped(txn, order_id).await?;
     step_order(
         txn,
         order_id,
@@ -406,7 +455,7 @@ async fn move_order_to_delivered(txn: &DatabaseTransaction, order_id: i64) {
         "shiprocket_delivered",
         "Shipment marked delivered by courier",
     )
-    .await;
+    .await
 }
 
 fn finished_as(status: &ShipmentStatus) -> &'static str {

@@ -4,7 +4,12 @@ use serde::Serialize;
 use tonic::Status;
 use tracing::{debug, info};
 
-const RESEND_API: &str = "https://api.resend.com/emails";
+const DEFAULT_RESEND_API: &str = "https://api.resend.com/emails";
+
+/// `RESEND_API_URL` points tests at a local stand-in.
+fn resend_api() -> String {
+    std::env::var("RESEND_API_URL").unwrap_or_else(|_| DEFAULT_RESEND_API.to_string())
+}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum EmailProviderKind {
@@ -137,7 +142,7 @@ pub async fn send_transactional_email_with_attachments(
             };
 
             let res = client
-                .post(RESEND_API)
+                .post(resend_api())
                 .header("Authorization", format!("Bearer {}", key))
                 .header("Content-Type", "application/json")
                 .json(&body)

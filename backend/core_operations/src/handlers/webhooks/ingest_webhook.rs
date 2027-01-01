@@ -48,6 +48,46 @@ async fn persist_verified_body(
     Ok(())
 }
 
+/// Tries after which an admin is told that a webhook keeps failing: about half an hour.
+const WEBHOOK_ALERT_AFTER_TRIES: i32 = 6;
+
+/// Minutes to wait after the given number of tries, or `None` to give up. The provider was told we
+/// have the webhook and won't send it again, so a fault on our side has a week to be put right:
+/// quickly at first, hourly for the first day, then every six hours.
+fn webhook_retry_wait_minutes(tries: i32) -> Option<i64> {
+    match tries {
+        ..=1 => Some(1),
+        2..=6 => Some(1 << (tries - 1)),
+        7..=30 => Some(60),
+        31..=54 => Some(360),
+        _ => None,
+    }
+}
+
+async fn tell_admin_webhook_is_failing(
+    txn: &DatabaseTransaction,
+    req: &IngestWebhookRequest,
+    event_id: i64,
+    given_up: bool,
+) -> Result<(), TonicStatus> {
+    let (title, what_next) = if given_up {
+        (
+            "Webhook given up",
+            "We tried for a week and have stopped. Check this payment or parcel by hand.",
+        )
+    } else {
+        (
+            "Webhook keeps failing",
+            "We keep trying for a week. Until it works, a payment, refund or parcel may show an old status.",
+        )
+    };
+    let message = format!(
+        "We could not process a {} update ({}). {what_next} Reference: {}, event {event_id}.",
+        req.provider, req.event_type, req.webhook_id
+    );
+    crate::handlers::outbox::enqueue_admin_notice(txn, title, &message).await
+}
+
 async fn apply_atomic(
     txn: &DatabaseTransaction,
     req: &IngestWebhookRequest,
@@ -70,29 +110,40 @@ async fn apply_atomic(
     let attempts: i32 = row
         .try_get("", "attempts")
         .map_err(|e| TonicStatus::internal(e.to_string()))?;
-    if attempts >= 5 {
-        txn.execute(Statement::from_sql_and_values(DbBackend::MySql,
-            "UPDATE WebhookVerificationV2 SET exhausted=TRUE,last_error='retry budget exhausted; operator review required' WHERE event_id=?",
-            [event_id.into()])).await.map_err(map_db_error_to_status)?;
-        tracing::error!(
-            event_id,
-            "webhook retry exhausted; operator reconciliation required"
-        );
-        return Ok(Status::NeedsReview);
-    }
+    let given_up: bool = row
+        .try_get("", "exhausted")
+        .map_err(|e| TonicStatus::internal(e.to_string()))?;
+    let tries = attempts.saturating_add(1);
+    let wait = webhook_retry_wait_minutes(tries);
     txn.execute(Statement::from_sql_and_values(DbBackend::MySql,
-        "UPDATE WebhookVerificationV2 SET attempts=attempts+1,next_attempt_at=DATE_ADD(UTC_TIMESTAMP(6),INTERVAL 60 SECOND) WHERE event_id=?",
-        [event_id.into()])).await.map_err(map_db_error_to_status)?;
+        "UPDATE WebhookVerificationV2 SET attempts=?,next_attempt_at=DATE_ADD(UTC_TIMESTAMP(6),INTERVAL ? MINUTE) WHERE event_id=?",
+        [tries.into(), wait.unwrap_or(0).into(), event_id.into()])).await.map_err(map_db_error_to_status)?;
     // Inbox/provenance are outside this savepoint. A failed business operation
     // cannot commit its intent/order/invoice/ledger writes with a Failed inbox row.
     let business = txn.begin().await.map_err(map_db_error_to_status)?;
     let status = process_webhook_payload(&business, req, payload, true).await?;
     if status == Status::Processed {
         business.commit().await.map_err(map_db_error_to_status)?;
-    } else {
-        business.rollback().await.map_err(map_db_error_to_status)?;
+        return Ok(status);
     }
-    Ok(status)
+    business.rollback().await.map_err(map_db_error_to_status)?;
+    if wait.is_some() {
+        if tries == WEBHOOK_ALERT_AFTER_TRIES {
+            tell_admin_webhook_is_failing(txn, req, event_id, false).await?;
+        }
+        return Ok(status);
+    }
+    txn.execute(Statement::from_sql_and_values(DbBackend::MySql,
+        "UPDATE WebhookVerificationV2 SET exhausted=TRUE,last_error='retry budget exhausted; operator review required' WHERE event_id=?",
+        [event_id.into()])).await.map_err(map_db_error_to_status)?;
+    tracing::error!(
+        event_id,
+        "webhook retry exhausted; operator reconciliation required"
+    );
+    if !given_up {
+        tell_admin_webhook_is_failing(txn, req, event_id, true).await?;
+    }
+    Ok(Status::NeedsReview)
 }
 
 type HmacSha256 = Hmac<Sha256>;

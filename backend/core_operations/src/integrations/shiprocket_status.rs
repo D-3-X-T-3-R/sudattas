@@ -39,6 +39,15 @@ pub struct CourierStatus {
     pub effect: CourierEffect,
 }
 
+/// Cancellation requested, cancelled before dispatch, untraceable, lost in a warehouse: none of these
+/// is final, but Shiprocket may never send anything after them.
+pub fn may_stay_unresolved(id: i32) -> bool {
+    matches!(id, 16 | 45 | 76 | 93)
+}
+
+/// Shiprocket sends nothing more about the parcel after these.
+pub const FINAL_STATUSES: [i32; 12] = [7, 8, 10, 12, 14, 23, 24, 25, 26, 44, 87, 96];
+
 /// `None` for a number Shiprocket has not documented. Callers keep the last known state.
 pub fn courier_status(id: i32) -> Option<CourierStatus> {
     use CourierEffect as E;
