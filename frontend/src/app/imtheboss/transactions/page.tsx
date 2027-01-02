@@ -1,12 +1,13 @@
 "use client";
 
+import { validatedRupeesToPaise } from "@/lib/admin-form-validation";
+
+import { RowsSkeleton } from "@/components/ui/skeleton";
+
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Receipt } from "lucide-react";
 import { AdminPageShell } from "@/components/admin/admin-page-shell";
-import { AdminGroupTabs } from "@/components/admin/admin-group-tabs";
-import { FINANCE_GROUP_TABS } from "@/lib/admin-nav-groups";
-import { AdminTableCard } from "@/components/admin/admin-cards";
+import { AdminTableCard, AdminField } from "@/components/admin/admin-cards";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { DeleteEntityDialog } from "@/components/admin/delete-entity-dialog";
@@ -18,7 +19,7 @@ import {
   updateTransactionAdmin,
   type TransactionRow as TransactionRowData,
 } from "@/lib/admin-transactions";
-import { paiseToRupeesInput, rupeesInputToPaise } from "@/lib/money";
+import { paiseToRupeesInput } from "@/lib/money";
 
 export default function AdminTransactionsPage() {
   const queryClient = useQueryClient();
@@ -43,7 +44,7 @@ export default function AdminTransactionsPage() {
     mutationFn: () =>
       createTransactionAdmin({
         userId: newUserId.trim(),
-        amountPaise: String(rupeesInputToPaise(newAmountRupees.trim())),
+        amountPaise: String(validatedRupeesToPaise(newAmountRupees)),
         type: newType.trim(),
       }),
     onSuccess: () => {
@@ -61,7 +62,7 @@ export default function AdminTransactionsPage() {
       updateTransactionAdmin({
         transactionId,
         userId: editState.userId.trim(),
-        amountPaise: String(rupeesInputToPaise(editState.amountRupees.trim())),
+        amountPaise: String(validatedRupeesToPaise(editState.amountRupees)),
         type: editState.type.trim(),
       }),
     onSuccess: () => {
@@ -85,26 +86,21 @@ export default function AdminTransactionsPage() {
   const transactions = txQuery.data ?? [];
 
   return (
-    <AdminPageShell
-      label="Transactions"
-      title="Transaction ledger"
-      description="A manually maintained payment ledger — nothing in checkout, refunds, or shipping writes here automatically yet, so entries only appear once added below."
-    >
-      <AdminGroupTabs tabs={FINANCE_GROUP_TABS} />
-      <AdminTableCard title="Transactions" icon={<Receipt className="h-4 w-4 text-[var(--color-green)]" />}>
+    <AdminPageShell>
+      <AdminTableCard title="Transactions" titleHidden>
         {txQuery.isLoading ? (
-          <p className="py-8 text-center text-sm text-[var(--color-muted)]">Loading transactions…</p>
+          <RowsSkeleton label="Loading transactions" />
         ) : null}
         {txQuery.isError ? (
-          <p className="py-8 text-center text-sm text-rose-700">Could not load transactions.</p>
+          <p data-error="true" className="py-8 text-center text-sm text-[var(--color-error)]">Could not load transactions.</p>
         ) : null}
         {!txQuery.isLoading && !txQuery.isError && transactions.length === 0 ? (
           <p className="py-8 text-center text-sm text-[var(--color-muted)]">No transactions recorded yet.</p>
         ) : null}
 
         {!txQuery.isLoading && !txQuery.isError && transactions.length > 0 ? (
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[640px] border-collapse text-[15px]">
+          <div className="relative overflow-x-auto">
+            <table className="admin-table w-full border-collapse text-sm md:min-w-[640px]">
               <caption className="sr-only">Transaction ledger</caption>
               <thead>
                 <tr className="border-b border-[var(--color-line)] text-left text-sm text-[var(--color-muted)]">
@@ -112,7 +108,9 @@ export default function AdminTransactionsPage() {
                   <th className="pb-2 pr-4 font-medium">User</th>
                   <th className="pb-2 pr-4 font-medium">Amount</th>
                   <th className="pb-2 pr-4 font-medium">Type</th>
-                  <th className="pb-2 font-medium sr-only">Actions</th>
+                  <th className="pb-2 font-medium">
+                    <span className="sr-only">Actions</span>
+                  </th>
                 </tr>
               </thead>
               <tbody>
@@ -149,32 +147,35 @@ export default function AdminTransactionsPage() {
           </div>
         ) : null}
         {rowError && (
-          <p className="mt-2 text-sm text-red-600" role="alert">
+          <p data-error="true" className="mt-2 text-sm text-[var(--color-error)]" role="alert">
             {rowError}
           </p>
         )}
 
         <div className="mt-4 border-t border-[var(--color-line)] pt-4">
-          <p className="mb-2 text-sm font-medium text-[var(--color-muted)]">Record a transaction</p>
-          <div className="flex flex-wrap items-end gap-2.5">
-            <Input
-              value={newUserId}
-              onChange={(e) => setNewUserId(e.target.value)}
-              placeholder="User ID"
-              className="h-10 max-w-[8rem] rounded-lg text-[15px]"
-            />
-            <Input
-              value={newAmountRupees}
-              onChange={(e) => setNewAmountRupees(e.target.value)}
-              placeholder="Amount (₹)"
-              className="h-10 max-w-[10rem] rounded-lg text-[15px]"
-            />
-            <Input
-              value={newType}
-              onChange={(e) => setNewType(e.target.value)}
-              placeholder="Type (e.g. payment, refund)"
-              className="h-10 max-w-[13rem] rounded-lg text-[15px]"
-            />
+          <p className="mb-3 text-sm font-semibold text-[var(--color-ink)]">Record a transaction</p>
+          <div className="grid gap-3 sm:flex sm:flex-wrap sm:items-end">
+            <AdminField label="User ID" className="sm:w-32">
+              <Input
+                value={newUserId}
+                onChange={(e) => setNewUserId(e.target.value)}
+                placeholder="e.g. 42"
+              />
+            </AdminField>
+            <AdminField label="Amount (₹)" className="sm:w-36">
+              <Input
+                value={newAmountRupees}
+                onChange={(e) => setNewAmountRupees(e.target.value)}
+                placeholder="e.g. 499"
+              />
+            </AdminField>
+            <AdminField label="Type" className="sm:w-56">
+              <Input
+                value={newType}
+                onChange={(e) => setNewType(e.target.value)}
+                placeholder="e.g. payment, refund"
+              />
+            </AdminField>
             <Button
               type="button"
               variant="outline"
@@ -186,7 +187,7 @@ export default function AdminTransactionsPage() {
             </Button>
           </div>
           {createError && (
-            <p className="mt-2 text-sm text-red-600" role="alert">
+            <p data-error="true" className="mt-2 text-sm text-[var(--color-error)]" role="alert">
               {createError}
             </p>
           )}

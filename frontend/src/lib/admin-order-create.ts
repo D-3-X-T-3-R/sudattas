@@ -5,8 +5,8 @@ import { gqlAdmin } from "./graphql-client";
  * COD path exactly — order creation, immediate order_state_machine transition to "confirmed",
  * payment capture, invoice generation, and an order_event — which also means it enqueues the same
  * PAYMENT_CAPTURED outbox event real orders do, so the customer *does* get the usual confirmation
- * notification. The only things it still doesn't do: decrement inventory, or run a live Razorpay
- * step (both payment methods are always treated as already settled). The older
+ * notification. It takes the items from stock too. The only thing it doesn't do is run a live
+ * Razorpay step (both payment methods are always treated as already settled). The older
  * createOrderAdmin + createOrderDetailsAdmin two-call flow below is lower-level — it leaves the
  * order at whatever raw status the caller picks, with none of the above side effects.
  */
@@ -135,6 +135,13 @@ export interface PlaceOrderAdminLineItem {
   pricePaise: string;
 }
 
+/** One key per form. `randomUUID` is missing when the page is opened over plain HTTP. */
+export function newAdminOrderKey(): string {
+  const id =
+    globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+  return `admin-order-${id}`;
+}
+
 export interface PlaceOrderAdminInput {
   userId: string;
   shippingAddressId: string;
@@ -144,6 +151,8 @@ export interface PlaceOrderAdminInput {
   paymentMethod: "cod" | "prepaid";
   lineItems: PlaceOrderAdminLineItem[];
   shippingMinor?: string;
+  /** Places the order even if it has more of a product than its "Maximum per order". */
+  allowOverLimit?: boolean;
 }
 
 /**
@@ -153,13 +162,20 @@ export interface PlaceOrderAdminInput {
  * shipment-booking eligibility). Replaces the old createOrderAdmin + createOrderDetailsAdmin
  * two-step flow, which left the order stuck at an admin-picked raw status with no payment
  * capture, no invoice, and no order_event — never actually reaching parity with a real order.
+ *
+ * Sending the same order again with the same `idempotencyKey`, for example after a timeout, returns
+ * the first order instead of making a second one.
  */
-export async function placeOrderAdmin(input: PlaceOrderAdminInput): Promise<string> {
+export async function placeOrderAdmin(
+  input: PlaceOrderAdminInput,
+  idempotencyKey: string
+): Promise<string> {
   const data = await gqlAdmin<{ placeOrderAdmin?: Array<{ orderId: string }> }>(
     `mutation AdminPlaceOrder($input: PlaceOrderAdminInput!) {
       placeOrderAdmin(input: $input) { orderId }
     }`,
-    { input }
+    { input },
+    { "Idempotency-Key": idempotencyKey }
   );
   const orderId = data?.placeOrderAdmin?.[0]?.orderId;
   if (!orderId) {

@@ -17,16 +17,33 @@ use crate::resolvers::{
     convert,
     error::GqlError,
     grpc_client,
-    utils::{connect_grpc_client, parse_i64, to_i64, to_option_i64},
+    utils::{connect_grpc_client, parse_i64, parse_optional_id, to_i64, to_option_i64},
 };
 
-#[instrument(skip(user_id))]
+/// A key that cannot be passed on stops the order. Without it, a repeated request would be free to
+/// place a second one.
+fn parse_idempotency_key(
+    key: Option<&str>,
+) -> Result<Option<proto::tonic::metadata::AsciiMetadataValue>, GqlError> {
+    key.map(|key| {
+        key.parse().map_err(|_| {
+            GqlError::new(
+                "Invalid idempotency key",
+                crate::resolvers::error::Code::InvalidArgument,
+            )
+        })
+    })
+    .transpose()
+}
+
+#[instrument(skip_all)]
 pub(crate) async fn place_order(
     order: NewOrder,
     user_id: String,
     request_id: Option<&str>,
     idempotency_key: Option<&str>,
 ) -> Result<Vec<Order>, GqlError> {
+    let idempotency_key = parse_idempotency_key(idempotency_key)?;
     let mut client = grpc_client::connect_grpc_client_with_metadata(request_id).await?;
 
     let mut req = proto::tonic::Request::new(PlaceOrderRequest {
@@ -43,9 +60,7 @@ pub(crate) async fn place_order(
     });
 
     if let Some(key) = idempotency_key {
-        if let Ok(value) = key.parse() {
-            req.metadata_mut().insert("idempotency-key", value);
-        }
+        req.metadata_mut().insert("idempotency-key", key);
     }
 
     let response = client.place_order(req).await?;
@@ -58,7 +73,7 @@ pub(crate) async fn place_order(
         .collect())
 }
 
-#[instrument(skip(user_id))]
+#[instrument(skip_all)]
 pub(crate) async fn estimate_checkout_shipping(
     input: EstimateCheckoutShippingInput,
     user_id: String,
@@ -90,7 +105,7 @@ pub(crate) async fn estimate_checkout_shipping(
     })
 }
 
-#[instrument]
+#[instrument(skip_all)]
 pub(crate) async fn search_order_status() -> Result<Vec<OrderStatus>, GqlError> {
     let mut client = connect_grpc_client().await?;
     let response = client
@@ -107,14 +122,16 @@ pub(crate) async fn search_order_status() -> Result<Vec<OrderStatus>, GqlError> 
         .collect())
 }
 
-#[instrument]
+#[instrument(skip_all)]
 pub(crate) async fn search_order(search: SearchOrder) -> Result<Vec<Order>, GqlError> {
+    let user_id = parse_optional_id(Some(search.user_id), "user id")?;
+    let order_id = parse_optional_id(search.order_id, "order id")?;
     let mut client = connect_grpc_client().await?;
 
     let response = client
         .search_order(SearchOrderRequest {
-            user_id: to_option_i64(search.user_id),
-            order_id: to_option_i64(search.order_id),
+            user_id,
+            order_id,
             order_date_start: to_option_i64(search.order_date_start),
             order_date_end: to_option_i64(search.order_date_end),
             status_id: to_option_i64(search.status_id),
@@ -131,7 +148,7 @@ pub(crate) async fn search_order(search: SearchOrder) -> Result<Vec<Order>, GqlE
         .collect())
 }
 
-#[instrument]
+#[instrument(skip_all)]
 pub(crate) async fn get_order_stats(input: GetOrderStatsInput) -> Result<OrderStats, GqlError> {
     let mut client = connect_grpc_client().await?;
     let resp = client
@@ -157,7 +174,7 @@ pub(crate) async fn get_order_stats(input: GetOrderStatsInput) -> Result<OrderSt
     })
 }
 
-#[instrument]
+#[instrument(skip_all)]
 pub(crate) async fn delete_order(
     order_id: String,
     acting_user_id: Option<i64>,
@@ -180,7 +197,7 @@ pub(crate) async fn delete_order(
         .collect())
 }
 
-#[instrument]
+#[instrument(skip_all)]
 pub(crate) async fn cancel_order_items(
     input: CancelOrderItemsInput,
     acting_user_id: Option<i64>,
@@ -208,7 +225,7 @@ pub(crate) async fn cancel_order_items(
         .collect())
 }
 
-#[instrument]
+#[instrument(skip_all)]
 pub(crate) async fn update_order(order: OrderMutation) -> Result<Vec<Order>, GqlError> {
     let mut client = connect_grpc_client().await?;
 
@@ -230,7 +247,7 @@ pub(crate) async fn update_order(order: OrderMutation) -> Result<Vec<Order>, Gql
         .collect())
 }
 
-#[instrument]
+#[instrument(skip_all)]
 pub(crate) async fn create_order_admin(input: CreateOrderInput) -> Result<Vec<Order>, GqlError> {
     let mut client = connect_grpc_client().await?;
     let response = client
@@ -270,8 +287,12 @@ pub(crate) async fn create_order_admin(input: CreateOrderInput) -> Result<Vec<Or
 
 /// Admin: place a full order (order + line items + immediate confirm/capture/invoice/event) in
 /// one atomic call, mirroring real checkout's COD path exactly except for a live Razorpay step.
-#[instrument]
-pub(crate) async fn place_order_admin(input: PlaceOrderAdminInput) -> Result<Vec<Order>, GqlError> {
+#[instrument(skip_all)]
+pub(crate) async fn place_order_admin(
+    input: PlaceOrderAdminInput,
+    idempotency_key: Option<&str>,
+) -> Result<Vec<Order>, GqlError> {
+    let idempotency_key = parse_idempotency_key(idempotency_key)?;
     let mut client = connect_grpc_client().await?;
     let line_items = input
         .line_items
@@ -284,28 +305,31 @@ pub(crate) async fn place_order_admin(input: PlaceOrderAdminInput) -> Result<Vec
             })
         })
         .collect::<Result<Vec<_>, GqlError>>()?;
-    let response = client
-        .place_order_admin(PlaceOrderAdminRequest {
-            user_id: parse_i64(&input.user_id, "user_id")?,
-            shipping_address_id: parse_i64(&input.shipping_address_id, "shipping_address_id")?,
-            payment_method: input.payment_method,
-            line_items,
-            shipping_minor: to_option_i64(input.shipping_minor),
-            applied_coupon_id: to_option_i64(input.applied_coupon_id),
-            applied_coupon_code: input.applied_coupon_code,
-            applied_discount_paise: input
-                .applied_discount_paise
-                .as_deref()
-                .map(|s| s.parse::<i32>())
-                .transpose()
-                .map_err(|_| {
-                    GqlError::new(
-                        "Failed to parse applied_discount_paise",
-                        crate::resolvers::error::Code::InvalidArgument,
-                    )
-                })?,
-        })
-        .await?;
+    let mut request = proto::tonic::Request::new(PlaceOrderAdminRequest {
+        user_id: parse_i64(&input.user_id, "user_id")?,
+        shipping_address_id: parse_i64(&input.shipping_address_id, "shipping_address_id")?,
+        payment_method: input.payment_method,
+        line_items,
+        shipping_minor: parse_optional_id(input.shipping_minor, "shipping_minor")?,
+        applied_coupon_id: parse_optional_id(input.applied_coupon_id, "applied_coupon_id")?,
+        applied_coupon_code: input.applied_coupon_code,
+        applied_discount_paise: input
+            .applied_discount_paise
+            .as_deref()
+            .map(|s| s.parse::<i32>())
+            .transpose()
+            .map_err(|_| {
+                GqlError::new(
+                    "Failed to parse applied_discount_paise",
+                    crate::resolvers::error::Code::InvalidArgument,
+                )
+            })?,
+        allow_over_limit: input.allow_over_limit.unwrap_or(false),
+    });
+    if let Some(key) = idempotency_key {
+        request.metadata_mut().insert("idempotency-key", key);
+    }
+    let response = client.place_order_admin(request).await?;
     Ok(response
         .into_inner()
         .items
@@ -314,7 +338,7 @@ pub(crate) async fn place_order_admin(input: PlaceOrderAdminInput) -> Result<Vec
         .collect())
 }
 
-#[instrument]
+#[instrument(skip_all)]
 pub(crate) async fn admin_mark_order_shipped(
     input: AdminMarkOrderShippedInput,
 ) -> Result<bool, GqlError> {
@@ -333,7 +357,7 @@ pub(crate) async fn admin_mark_order_shipped(
     Ok(true)
 }
 
-#[instrument]
+#[instrument(skip_all)]
 pub(crate) async fn admin_mark_order_delivered(
     input: AdminMarkOrderDeliveredInput,
 ) -> Result<bool, GqlError> {
@@ -346,7 +370,7 @@ pub(crate) async fn admin_mark_order_delivered(
     Ok(true)
 }
 
-#[instrument]
+#[instrument(skip_all)]
 pub(crate) async fn update_pickup_target(
     input: UpdatePickupTargetInput,
     actor_id: Option<String>,
@@ -368,4 +392,25 @@ pub(crate) async fn update_pickup_target(
         pickup_target_set_by: row.pickup_target_set_by,
         pickup_target_updated_at: row.pickup_target_updated_at,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::resolvers::error::Code;
+
+    /// Dropping the key quietly would leave a repeated request free to place a second order.
+    #[tokio::test]
+    async fn l9_an_unusable_idempotency_key_stops_the_order() {
+        let order = NewOrder {
+            shipping_address_id: "1".into(),
+            coupon_code: None,
+            selected_cart_ids: Some(vec!["1".into()]),
+            payment_mode: None,
+        };
+        let refused = place_order(order, "1".into(), None, Some("bad\nkey"))
+            .await
+            .unwrap_err();
+        assert_eq!(refused.code, Code::InvalidArgument, "{}", refused.message);
+    }
 }

@@ -8,7 +8,7 @@
 //! - `cargo test --test integration_coupons -- --ignored`
 
 mod integration_common;
-mod provider_test_gate;
+mod local_providers;
 
 use chrono::{Duration, Utc};
 use integration_common::test_db_url;
@@ -116,6 +116,8 @@ async fn ensure_pending_and_place_order_setup(
     .expect("insert ProductCategories");
 
     let prod = products::ActiveModel {
+        cost_price_paise: sea_orm::ActiveValue::Set(0),
+        max_per_order: sea_orm::ActiveValue::Set(None),
         product_id: ActiveValue::NotSet,
         sku: ActiveValue::Set(None),
         name: ActiveValue::Set("Coupon Test Product".to_string()),
@@ -207,7 +209,7 @@ async fn cleanup_coupon_scenario_rows(
             ("OrderEvents", "OrderID"),
             ("Orders", "OrderID"),
         ] {
-            db.execute(Statement::from_sql_and_values(
+            db.execute_raw(Statement::from_sql_and_values(
                 DbBackend::MySql,
                 format!("DELETE FROM `{table}` WHERE `{column}` = ?"),
                 [order_id.into()],
@@ -216,14 +218,14 @@ async fn cleanup_coupon_scenario_rows(
             .map_err(|e| format!("cleanup {table} for order_id={order_id}: {e}"))?;
         }
     }
-    db.execute(Statement::from_sql_and_values(
+    db.execute_raw(Statement::from_sql_and_values(
         DbBackend::MySql,
         "DELETE FROM `Cart` WHERE `UserID` = ?",
         [fixtures.user_id.into()],
     ))
     .await
     .map_err(|e| format!("cleanup Cart for user_id={}: {e}", fixtures.user_id))?;
-    db.execute(Statement::from_sql_and_values(
+    db.execute_raw(Statement::from_sql_and_values(
         DbBackend::MySql,
         "DELETE FROM `Inventory` WHERE `VariantID` = ?",
         [fixtures.variant_id.into()],
@@ -235,7 +237,7 @@ async fn cleanup_coupon_scenario_rows(
             fixtures.variant_id
         )
     })?;
-    db.execute(Statement::from_sql_and_values(
+    db.execute_raw(Statement::from_sql_and_values(
         DbBackend::MySql,
         "DELETE FROM `ProductVariants` WHERE `VariantID` = ?",
         [fixtures.variant_id.into()],
@@ -247,7 +249,7 @@ async fn cleanup_coupon_scenario_rows(
             fixtures.variant_id
         )
     })?;
-    db.execute(Statement::from_sql_and_values(
+    db.execute_raw(Statement::from_sql_and_values(
         DbBackend::MySql,
         "DELETE FROM `Products` WHERE `CategoryID` = ?",
         [fixtures.category_id.into()],
@@ -259,7 +261,7 @@ async fn cleanup_coupon_scenario_rows(
             fixtures.category_id
         )
     })?;
-    db.execute(Statement::from_sql_and_values(
+    db.execute_raw(Statement::from_sql_and_values(
         DbBackend::MySql,
         "DELETE FROM `ProductCategories` WHERE `CategoryID` = ?",
         [fixtures.category_id.into()],
@@ -271,7 +273,7 @@ async fn cleanup_coupon_scenario_rows(
             fixtures.category_id
         )
     })?;
-    db.execute(Statement::from_sql_and_values(
+    db.execute_raw(Statement::from_sql_and_values(
         DbBackend::MySql,
         "DELETE FROM `ShippingAddresses` WHERE `ShippingAddressID` = ?",
         [fixtures.shipping_id.into()],
@@ -279,7 +281,7 @@ async fn cleanup_coupon_scenario_rows(
     .await
     .map_err(|e| format!("cleanup ShippingAddresses id={}: {e}", fixtures.shipping_id))?;
     if let Some(code) = coupon_code {
-        db.execute(Statement::from_sql_and_values(
+        db.execute_raw(Statement::from_sql_and_values(
             DbBackend::MySql,
             "DELETE FROM `Coupons` WHERE `code` = ?",
             [code.into()],
@@ -287,14 +289,14 @@ async fn cleanup_coupon_scenario_rows(
         .await
         .map_err(|e| format!("cleanup Coupons for code={code}: {e}"))?;
     }
-    db.execute(Statement::from_sql_and_values(
+    db.execute_raw(Statement::from_sql_and_values(
         DbBackend::MySql,
         "DELETE FROM `Users` WHERE `UserID` = ?",
         [fixtures.user_id.into()],
     ))
     .await
     .map_err(|e| format!("cleanup Users for user_id={}: {e}", fixtures.user_id))?;
-    db.execute(Statement::from_sql_and_values(
+    db.execute_raw(Statement::from_sql_and_values(
         DbBackend::MySql,
         "DELETE FROM `UserRoles` WHERE `RoleID` = ?",
         [fixtures.role_id.into()],
@@ -308,11 +310,7 @@ async fn cleanup_coupon_scenario_rows(
 #[tokio::test]
 #[ignore = "requires TEST_DATABASE_URL and migrated schema"]
 async fn integration_coupon_applied_at_checkout_reduces_total() {
-    if !provider_test_gate::should_run_provider_dependent_test(
-        "integration_coupon_applied_at_checkout_reduces_total",
-    ) {
-        return;
-    }
+    local_providers::start();
 
     let db = Database::connect(&test_db_url())
         .await
@@ -332,8 +330,11 @@ async fn integration_coupon_applied_at_checkout_reduces_total() {
             discount_type: "fixed_amount".to_string(),
             discount_value: 500,
             min_order_value_paise: Some(1000),
+            max_discount_paise: None,
             usage_limit: Some(10),
             max_uses_per_customer: None,
+            first_order_only: false,
+            min_delivered_orders: None,
             starts_at: (Utc::now() - Duration::hours(1)).to_rfc3339(),
             ends_at: Some((Utc::now() + Duration::days(7)).to_rfc3339()),
         }),
@@ -384,15 +385,11 @@ async fn integration_coupon_applied_at_checkout_reduces_total() {
     }
 }
 
-/// CP2 – Expired coupon (past ends_at) is ignored at checkout; full price charged and no coupon snapshot stored.
+/// CP2 – Expired coupon (past ends_at) stops the checkout and says why; no order is placed.
 #[tokio::test]
 #[ignore = "requires TEST_DATABASE_URL and migrated schema"]
-async fn integration_expired_coupon_ignored_at_checkout() {
-    if !provider_test_gate::should_run_provider_dependent_test(
-        "integration_expired_coupon_ignored_at_checkout",
-    ) {
-        return;
-    }
+async fn integration_expired_coupon_is_refused_at_checkout() {
+    local_providers::start();
 
     let db = Database::connect(&test_db_url())
         .await
@@ -411,8 +408,11 @@ async fn integration_expired_coupon_ignored_at_checkout() {
             discount_type: "percentage".to_string(),
             discount_value: 20,
             min_order_value_paise: Some(0),
+            max_discount_paise: None,
             usage_limit: Some(100),
             max_uses_per_customer: None,
+            first_order_only: false,
+            min_delivered_orders: None,
             starts_at: (Utc::now() - Duration::days(1)).to_rfc3339(),
             ends_at: Some((Utc::now() - Duration::hours(1)).to_rfc3339()),
         }),
@@ -434,29 +434,24 @@ async fn integration_expired_coupon_ignored_at_checkout() {
             payment_mode: None,
         }),
     )
-    .await
-    .expect("place_order should succeed");
-    let order = place_res.into_inner().items[0].clone();
-    assert_eq!(
-        order.total_amount_paise, cart_total,
-        "full price when coupon expired"
-    );
-
-    let db_order = orders::Entity::find_by_id(order.order_id)
-        .one(&db)
+    .await;
+    let orders_placed = orders::Entity::find()
+        .filter(orders::Column::UserId.eq(fixtures.user_id))
+        .all(&db)
         .await
-        .expect("query order")
-        .expect("order exists");
-    assert_eq!(db_order.grand_total_minor, cart_total);
-    assert!(db_order.applied_coupon_id.is_none());
-    assert!(db_order.applied_coupon_code.is_none());
+        .expect("query orders")
+        .len();
 
-    if let Err(e) =
-        cleanup_coupon_scenario_rows(&db, &fixtures, Some(code.as_str()), Some(order.order_id))
-            .await
-    {
+    if let Err(e) = cleanup_coupon_scenario_rows(&db, &fixtures, Some(code.as_str()), None).await {
         eprintln!("warning: scenario cleanup failed (non-fatal): {e}");
     }
+
+    let refused = place_res.expect_err("the coupon cannot be used");
+    assert!(
+        refused.message().contains("Coupon has expired"),
+        "{refused}"
+    );
+    assert_eq!(orders_placed, 0);
 }
 
 /// CP3 – apply_coupon is preview-only and does not increment usage_count.
@@ -476,8 +471,11 @@ async fn integration_apply_coupon_is_preview_only() {
             discount_type: "fixed_amount".to_string(),
             discount_value: 100,
             min_order_value_paise: Some(500),
+            max_discount_paise: None,
             usage_limit: Some(5),
             max_uses_per_customer: None,
+            first_order_only: false,
+            min_delivered_orders: None,
             starts_at: (Utc::now() - Duration::seconds(1)).to_rfc3339(),
             ends_at: Some((Utc::now() + Duration::days(1)).to_rfc3339()),
         }),
@@ -491,6 +489,7 @@ async fn integration_apply_coupon_is_preview_only() {
         Request::new(ApplyCouponRequest {
             code: code.clone(),
             order_amount_paise: 1_000,
+            user_id: None,
         }),
     )
     .await
@@ -525,8 +524,11 @@ async fn integration_coupon_usage_limit_preview_does_not_burn_limit() {
             discount_type: "percentage".to_string(),
             discount_value: 10,
             min_order_value_paise: Some(0),
+            max_discount_paise: None,
             usage_limit: Some(1),
             max_uses_per_customer: None,
+            first_order_only: false,
+            min_delivered_orders: None,
             starts_at: (Utc::now() - Duration::seconds(1)).to_rfc3339(),
             ends_at: None,
         }),
@@ -540,6 +542,7 @@ async fn integration_coupon_usage_limit_preview_does_not_burn_limit() {
         Request::new(ApplyCouponRequest {
             code: code.clone(),
             order_amount_paise: 1_000,
+            user_id: None,
         }),
     )
     .await
@@ -551,6 +554,7 @@ async fn integration_coupon_usage_limit_preview_does_not_burn_limit() {
         Request::new(ApplyCouponRequest {
             code: code.clone(),
             order_amount_paise: 1_000,
+            user_id: None,
         }),
     )
     .await
@@ -572,15 +576,11 @@ async fn integration_coupon_usage_limit_preview_does_not_burn_limit() {
     txn.rollback().await.ok();
 }
 
-/// CP5 – Min order value not met: checkout rejects coupon and leaves order total undiscounted.
+/// CP5 – Min order value not met: checkout says why and places no order.
 #[tokio::test]
 #[ignore = "requires TEST_DATABASE_URL and migrated schema"]
-async fn integration_coupon_min_order_not_met_not_applied() {
-    if !provider_test_gate::should_run_provider_dependent_test(
-        "integration_coupon_min_order_not_met_not_applied",
-    ) {
-        return;
-    }
+async fn integration_coupon_min_order_not_met_is_refused() {
+    local_providers::start();
 
     let db = Database::connect(&test_db_url())
         .await
@@ -599,9 +599,12 @@ async fn integration_coupon_min_order_not_met_not_applied() {
             discount_type: "fixed_amount".to_string(),
             discount_value: 200,
             min_order_value_paise: Some(300_000),
+            max_discount_paise: None,
             usage_limit: Some(10),
             max_uses_per_customer: None,
-            starts_at: Utc::now().to_rfc3339(),
+            first_order_only: false,
+            min_delivered_orders: None,
+            starts_at: (Utc::now() - chrono::Duration::hours(1)).to_rfc3339(),
             ends_at: None,
         }),
     )
@@ -622,41 +625,32 @@ async fn integration_coupon_min_order_not_met_not_applied() {
             payment_mode: None,
         }),
     )
-    .await
-    .expect("place_order should succeed");
-    let order = place_res.into_inner().items[0].clone();
-    assert_eq!(
-        order.total_amount_paise, cart_total,
-        "total undiscounted when min not met"
-    );
-
-    let db_order = orders::Entity::find_by_id(order.order_id)
-        .one(&db)
+    .await;
+    let orders_placed = orders::Entity::find()
+        .filter(orders::Column::UserId.eq(fixtures.user_id))
+        .all(&db)
         .await
-        .expect("query order")
-        .expect("order exists");
-    assert_eq!(db_order.grand_total_minor, cart_total);
-    assert!(db_order.applied_coupon_id.is_none());
-    assert!(db_order.applied_coupon_code.is_none());
+        .expect("query orders")
+        .len();
 
-    if let Err(e) =
-        cleanup_coupon_scenario_rows(&db, &fixtures, Some(code.as_str()), Some(order.order_id))
-            .await
-    {
+    if let Err(e) = cleanup_coupon_scenario_rows(&db, &fixtures, Some(code.as_str()), None).await {
         eprintln!("warning: scenario cleanup failed (non-fatal): {e}");
     }
+
+    let refused = place_res.expect_err("the coupon cannot be used");
+    assert!(
+        refused.message().contains("Order value too low"),
+        "{refused}"
+    );
+    assert_eq!(orders_placed, 0);
 }
 
-/// CP6 – Free-shipping threshold is evaluated on post-discount items total.
-/// In test env, shipping quote is unavailable; crossing below threshold after coupon should fail checkout.
+/// CP6 – Free-shipping threshold is evaluated on post-discount items total: a coupon that takes the
+/// items below the threshold means shipping is charged.
 #[tokio::test]
 #[ignore = "requires TEST_DATABASE_URL and migrated schema"]
 async fn integration_free_shipping_threshold_uses_post_discount_total() {
-    if !provider_test_gate::should_run_provider_dependent_test(
-        "integration_free_shipping_threshold_uses_post_discount_total",
-    ) {
-        return;
-    }
+    local_providers::start();
 
     let db = Database::connect(&test_db_url())
         .await
@@ -675,8 +669,11 @@ async fn integration_free_shipping_threshold_uses_post_discount_total() {
             discount_type: "fixed_amount".to_string(),
             discount_value: 30_001,
             min_order_value_paise: Some(1),
+            max_discount_paise: None,
             usage_limit: Some(10),
             max_uses_per_customer: None,
+            first_order_only: false,
+            min_delivered_orders: None,
             starts_at: (Utc::now() - Duration::hours(1)).to_rfc3339(),
             ends_at: Some((Utc::now() + Duration::days(1)).to_rfc3339()),
         }),
@@ -688,7 +685,7 @@ async fn integration_free_shipping_threshold_uses_post_discount_total() {
     // see the comment on the equivalent commit in `integration_coupon_applied_at_checkout_reduces_total`.
     txn.commit().await.expect("commit setup txn");
 
-    let err = place_order(
+    let order = place_order(
         &db,
         Request::new(PlaceOrderRequest {
             shipping_address_id: fixtures.shipping_id,
@@ -699,19 +696,23 @@ async fn integration_free_shipping_threshold_uses_post_discount_total() {
         }),
     )
     .await
-    .expect_err("post-discount subtotal should require live shipping quote in this test env");
-
-    assert_eq!(err.code(), tonic::Code::Unavailable);
-    assert!(
-        err.message()
-            .contains("Live shipping quote is unavailable for this checkout"),
-        "unexpected error message: {}",
-        err.message()
+    .expect("place_order")
+    .into_inner()
+    .items
+    .remove(0);
+    let discounted_items = cart_total - 30_001;
+    assert!(cart_total >= local_providers::FREE_SHIPPING_THRESHOLD_PAISE);
+    assert!(discounted_items < local_providers::FREE_SHIPPING_THRESHOLD_PAISE);
+    assert_eq!(
+        order.total_amount_paise,
+        discounted_items + local_providers::SHIPPING_RATE_PAISE,
+        "shipping is charged once the discount takes the items below the threshold"
     );
 
-    // place_order failed during the external-call phase (no write transaction ever opened), so
-    // no Orders/OrderDetails row exists to clean up here — only the setup fixtures themselves.
-    if let Err(e) = cleanup_coupon_scenario_rows(&db, &fixtures, Some(code.as_str()), None).await {
+    if let Err(e) =
+        cleanup_coupon_scenario_rows(&db, &fixtures, Some(code.as_str()), Some(order.order_id))
+            .await
+    {
         eprintln!("warning: scenario cleanup failed (non-fatal): {e}");
     }
 }

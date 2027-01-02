@@ -1,9 +1,9 @@
 "use client";
 
+import { AdminAmount } from "@/components/admin/admin-number";
 import { Pencil, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { formatInrFromPaise } from "@/lib/money";
 import type { TransactionRow as TransactionRowData } from "@/lib/admin-transactions";
 
 function formatTxDate(raw: string): string {
@@ -51,31 +51,31 @@ export function TransactionRow({
   if (isEditing) {
     return (
       <tr className="border-b border-[var(--color-line)] last:border-0">
-        <td className="py-2.5 pr-4 text-[var(--color-muted)]">{formatTxDate(tx.transactionDate)}</td>
-        <td className="py-2.5 pr-4">
+        <td data-label="Date" className="py-2.5 pr-4 text-[var(--color-muted)]">{formatTxDate(tx.transactionDate)}</td>
+        <td data-label="User" className="py-2.5 pr-4">
           <Input
             value={editState.userId}
             onChange={(e) => setEditState({ ...editState, userId: e.target.value })}
-            className="h-9 max-w-[7rem] rounded-lg text-[15px]"
+            className="h-9 max-w-[7rem]"
           />
         </td>
-        <td className="py-2.5 pr-4">
+        <td data-label="Amount" className="py-2.5 pr-4">
           <Input
             value={editState.amountRupees}
             onChange={(e) => setEditState({ ...editState, amountRupees: e.target.value })}
             placeholder="Amount (₹)"
-            className="h-9 max-w-[9rem] rounded-lg text-[15px]"
+            className="h-9 max-w-[9rem]"
           />
         </td>
-        <td className="py-2.5 pr-4">
+        <td data-label="Type" className="py-2.5 pr-4">
           <Input
             value={editState.type}
             onChange={(e) => setEditState({ ...editState, type: e.target.value })}
             placeholder="Type"
-            className="h-9 max-w-[9rem] rounded-lg text-[15px]"
+            className="h-9 max-w-[9rem]"
           />
         </td>
-        <td className="py-2.5">
+        <td data-actions className="py-2.5">
           <div className="flex gap-1.5">
             <Button type="button" size="sm" disabled={isSaving} onClick={onSave}>
               {isSaving ? "Saving…" : "Save"}
@@ -91,28 +91,28 @@ export function TransactionRow({
 
   return (
     <tr className="border-b border-[var(--color-line)] last:border-0">
-      <td className="py-2.5 pr-4 text-[var(--color-muted)]">{formatTxDate(tx.transactionDate)}</td>
-      <td className="py-2.5 pr-4 text-[var(--color-ink)]">#{tx.userId}</td>
-      <td className="py-2.5 pr-4 text-[var(--color-ink)]">{formatInrFromPaise(tx.amountPaise)}</td>
-      <td className="py-2.5 pr-4 text-[var(--color-muted)] capitalize">{tx.type}</td>
-      <td className="py-2.5">
+      <td data-label="Date" className="py-2.5 pr-4 text-[var(--color-muted)]">{formatTxDate(tx.transactionDate)}</td>
+      <td data-label="User" className="py-2.5 pr-4 text-[var(--color-ink)]">#{tx.userId}</td>
+      <td data-label="Amount" className="py-2.5 pr-4 text-[var(--color-ink)]"><AdminAmount paise={tx.amountPaise} /></td>
+      <td data-label="Type" className="py-2.5 pr-4 text-[var(--color-muted)] capitalize">{tx.type}</td>
+      <td data-actions className="py-2.5">
         <div className="flex gap-1.5">
-          <button
+          <Button
             type="button"
             onClick={onBeginEdit}
             aria-label={`Edit transaction ${tx.transactionId}`}
-            className="rounded-md p-1.5 text-[var(--color-muted)] hover:bg-[var(--color-surface-soft)] hover:text-[var(--color-ink)]"
+            variant="ghost" size="icon" className="text-[var(--color-muted)] hover:bg-[var(--color-surface-soft)] hover:text-[var(--color-ink)]"
           >
             <Pencil className="h-4 w-4" />
-          </button>
-          <button
+          </Button>
+          <Button
             type="button"
             onClick={onRequestDelete}
             aria-label={`Delete transaction ${tx.transactionId}`}
-            className="rounded-md p-1.5 text-[var(--color-muted)] hover:bg-red-50 hover:text-red-600"
+            variant="ghost" size="icon" className="text-[var(--color-error)] hover:bg-[var(--color-error)]/10"
           >
             <Trash2 className="h-4 w-4" />
-          </button>
+          </Button>
         </div>
       </td>
     </tr>

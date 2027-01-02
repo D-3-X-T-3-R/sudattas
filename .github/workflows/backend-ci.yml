@@ -12,6 +12,8 @@ on:
       - 'backend/**'
 
 env:
+  # Without it the programs check their settings as on the live server and refuse to start.
+  APP_ENV: test
   CARGO_TERM_COLOR: always
   RUST_BACKTRACE: 1
   # Matches backend/rust-toolchain.toml — no nightly-only feature is used anywhere
@@ -95,7 +97,7 @@ jobs:
 
     services:
       mysql:
-        image: mysql:8.0
+        image: mysql:26.10.0
         env:
           MYSQL_ROOT_PASSWORD: test_password
           MYSQL_DATABASE: sudattas_test
@@ -211,7 +213,7 @@ jobs:
 
     services:
       mysql:
-        image: mysql:8.0
+        image: mysql:26.10.0
         env:
           MYSQL_ROOT_PASSWORD: test_password
           MYSQL_DATABASE: sudattas_test
@@ -276,8 +278,8 @@ jobs:
         # It's gated behind RUN_LIVE_LOGISTICS_TESTS=1 (set to "0" above) so it
         # wouldn't run today regardless, but it's left out of CI entirely so a
         # future config change here can't accidentally start hitting the real
-        # Shiprocket API. razorpay_connectivity is safe to keep: it points
-        # RAZORPAY_API_BASE at a local mock server and never calls the real API.
+        # Shiprocket API. The other suites always run: they start their own local
+        # stand-ins for Razorpay and Shiprocket (tests/local_providers).
         for test_binary in integration_abandoned_cart_outbox integration_cart integration_coupons integration_order_state integration_payments integration_products integration_refunds integration_reviews integration_shipping integration_users integration_users_carts_orders_products integration_webhooks integration_wishlist integration_launch_concurrency integration_place_order_atomicity integration_returns integration_invoices integration_coupon_redemption_consistency integration_logistics_fulfillment integration_selected_checkout razorpay_connectivity schema_validation; do
           if [[ "$test_binary" == "integration_launch_concurrency" ]]; then
             # Commerce regressions use their own ephemeral MySQL/Redis job below.
@@ -297,7 +299,7 @@ jobs:
 
     services:
       mysql:
-        image: mysql:8.0
+        image: mysql:26.10.0
         env:
           MYSQL_ROOT_PASSWORD: test_password
           MYSQL_DATABASE: sudattas_test
@@ -309,7 +311,7 @@ jobs:
           --health-timeout 5s
           --health-retries 5
       redis:
-        image: redis:7-alpine
+        image: redis:7.4.12-alpine
         ports:
           - 6379:6379
         options: >-
@@ -371,7 +373,7 @@ jobs:
 
     services:
       mysql:
-        image: mysql:8.0
+        image: mysql:26.10.0
         env:
           MYSQL_ROOT_PASSWORD: test_password
           MYSQL_DATABASE: sudattas_test
@@ -383,7 +385,7 @@ jobs:
           --health-timeout 5s
           --health-retries 5
       redis:
-        image: redis:7-alpine
+        image: redis:7.4.12-alpine
         ports:
           - 6379:6379
         options: >-
@@ -441,7 +443,7 @@ jobs:
       working-directory: ./backend
       env:
         DATABASE_URL: mysql://root:test_password@127.0.0.1:3306/SUDATTAS
-        GRPC_SERVER: 0.0.0.0:50051
+        GRPC_SERVER: 127.0.0.1:50051
         GRPC_URL: http://127.0.0.1:50051
         REDIS_URL: redis://127.0.0.1:6379
         OAUTH_DOMAIN: https://accounts.google.com/
@@ -453,6 +455,7 @@ jobs:
         GRAPHQL_E2E_CUSTOMER_USER_ID: "9002"
         GRAPHQL_E2E_ADMIN_USER_ID: "9001"
         ADMIN_ALLOWED_USER_IDS: "9001"
+        E2E_ALLOW_INTERNAL_CUSTOMER_ADMIN: "true"
       timeout-minutes: 8
       run: |
         ./target/debug/core_operations &

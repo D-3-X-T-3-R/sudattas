@@ -52,6 +52,15 @@ pub fn to_option_i64<T: Into<Option<String>>>(input: T) -> Option<i64> {
     input.into().and_then(|val| val.parse::<i64>().ok())
 }
 
+/// Parse an optional id filter. Missing or empty means "no filter"; anything else must be a
+/// valid i64. Never drop an unreadable owner id: core reads a missing owner as "everyone".
+pub fn parse_optional_id(input: Option<String>, label: &str) -> Result<Option<i64>, GqlError> {
+    match input.as_deref().map(str::trim) {
+        None | Some("") => Ok(None),
+        Some(value) => parse_i64(value, label).map(Some),
+    }
+}
+
 pub fn to_option_f64<T: Into<Option<String>>>(input: T) -> Option<f64> {
     input.into().and_then(|val| val.parse::<f64>().ok())
 }

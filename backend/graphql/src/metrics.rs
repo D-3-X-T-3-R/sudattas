@@ -24,6 +24,7 @@ pub fn record_place_order_total(success: bool, reason: Option<&str>) {
     let reason_static: &'static str = match reason {
         Some("insufficient_stock") => "insufficient_stock",
         Some("idempotency") => "idempotency",
+        None if success => "none",
         _ => "error",
     };
     metrics::counter!("place_order_total", "outcome" => outcome, "reason" => reason_static)
@@ -96,6 +97,24 @@ mod tests {
         install_test_recorder();
         record_graphql_request_total(true);
         record_graphql_request_total(false);
+    }
+
+    #[test]
+    fn l9_a_placed_order_is_not_counted_with_an_error_reason() {
+        let recorder = metrics_exporter_prometheus::PrometheusBuilder::new().build_recorder();
+        let handle = recorder.handle();
+        metrics::with_local_recorder(&recorder, || {
+            record_place_order_total(true, None);
+            record_place_order_total(false, Some("other"));
+        });
+        let text = handle.render();
+        let line = |outcome: &str| {
+            let label = format!("outcome=\"{outcome}\"");
+            let line = text.lines().find(|l| l.contains(&label));
+            line.unwrap_or_else(|| panic!("no {outcome} line in {text}"))
+        };
+        assert!(line("ok").contains("reason=\"none\""), "{text}");
+        assert!(line("error").contains("reason=\"error\""), "{text}");
     }
 
     #[test]

@@ -36,46 +36,6 @@ fn user_to_response(user: users::Model, status_map: &HashMap<i64, String>) -> Us
     }
 }
 
-async fn find_existing_google_identity(
-    txn: &DatabaseTransaction,
-    email: &str,
-    google_sub: Option<&str>,
-    phone: Option<&str>,
-) -> Result<Option<users::Model>, Status> {
-    if let Some(sub) = google_sub {
-        let by_sub = users::Entity::find()
-            .filter(users::Column::GoogleSub.eq(sub))
-            .one(txn)
-            .await
-            .map_err(map_db_error_to_status)?;
-        if by_sub.is_some() {
-            return Ok(by_sub);
-        }
-    }
-
-    let by_email = users::Entity::find()
-        .filter(users::Column::Email.eq(email))
-        .one(txn)
-        .await
-        .map_err(map_db_error_to_status)?;
-    if by_email.is_some() {
-        return Ok(by_email);
-    }
-
-    if let Some(p) = phone {
-        let by_phone = users::Entity::find()
-            .filter(users::Column::Phone.eq(p))
-            .one(txn)
-            .await
-            .map_err(map_db_error_to_status)?;
-        if by_phone.is_some() {
-            return Ok(by_phone);
-        }
-    }
-
-    Ok(None)
-}
-
 pub async fn create_user(
     txn: &DatabaseTransaction,
     request: Request<CreateUserRequest>,
@@ -111,16 +71,17 @@ pub async fn create_user(
         }
     };
 
+    let email = req.email;
     let model = users::ActiveModel {
         user_id: ActiveValue::NotSet,
         username: ActiveValue::Set(req.username),
-        email: ActiveValue::Set(req.email.clone()),
-        auth_provider: ActiveValue::Set(auth_provider.clone()),
+        email: ActiveValue::Set(email.clone()),
+        auth_provider: ActiveValue::Set(auth_provider),
         password_hash: ActiveValue::Set(password_hash),
         google_sub: ActiveValue::Set(google_sub.clone()),
         full_name: ActiveValue::Set(req.full_name),
         address: ActiveValue::Set(req.address),
-        phone: ActiveValue::Set(req.phone.clone()),
+        phone: ActiveValue::Set(req.phone),
         first_name: ActiveValue::NotSet,
         last_name: ActiveValue::NotSet,
         gender: ActiveValue::NotSet,
@@ -135,7 +96,16 @@ pub async fn create_user(
         updated_at: ActiveValue::NotSet,
     };
 
-    match model.insert(txn).await {
+    let mut inserted = model.clone().insert(txn).await;
+    if let (Err(_), Some(sub)) = (&inserted, google_sub.as_deref()) {
+        // The username is the Google display name, which is unique here but not in real life.
+        // Retry once with a name nobody else can have; any other conflict fails again below.
+        let mut renamed = model;
+        renamed.username = ActiveValue::Set(format!("google_{sub}"));
+        inserted = renamed.insert(txn).await;
+    }
+
+    match inserted {
         Ok(inserted) => {
             let status_map = fetch_status_code_map(txn).await?;
             Ok(Response::new(UsersResponse {
@@ -143,18 +113,25 @@ pub async fn create_user(
             }))
         }
         Err(e) => {
-            // Google sign-in provisioning must be idempotent across retries and
-            // mixed auth attempts (same email/phone/google_sub). On uniqueness
-            // conflicts, resolve and return the existing canonical user instead
-            // of creating drift through parallel inserts.
-            if auth_provider == AuthProvider::Google {
-                let existing = find_existing_google_identity(
-                    txn,
-                    req.email.as_str(),
-                    google_sub.as_deref(),
-                    req.phone.as_deref(),
-                )
-                .await?;
+            // Google sign-in must be idempotent across retries, so the same Google id gets
+            // its existing account back, and an account added by email (no Google id yet) is
+            // reused for the same verified email. An account that belongs to a different Google
+            // id is never returned: that would hand one customer's profile to another.
+            if let Some(sub) = google_sub.as_deref() {
+                let by_sub = users::Entity::find()
+                    .filter(users::Column::GoogleSub.eq(sub))
+                    .one(txn)
+                    .await
+                    .map_err(map_db_error_to_status)?;
+                let existing = match by_sub {
+                    Some(user) => Some(user),
+                    None => users::Entity::find()
+                        .filter(users::Column::Email.eq(&email))
+                        .filter(users::Column::GoogleSub.is_null())
+                        .one(txn)
+                        .await
+                        .map_err(map_db_error_to_status)?,
+                };
                 if let Some(user) = existing {
                     let status_map = fetch_status_code_map(txn).await?;
                     return Ok(Response::new(UsersResponse {

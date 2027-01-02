@@ -1,5 +1,8 @@
 "use client";
 
+import { StatsSkeleton } from "@/components/ui/skeleton";
+
+import { AdminNumber } from "@/components/admin/admin-number";
 import { useQuery } from "@tanstack/react-query";
 import {
   Activity,
@@ -44,16 +47,16 @@ export function DashboardObservability() {
 
   if (isLoading) {
     return (
-      <div className="mt-6 rounded-2xl border border-[var(--color-line)] bg-white p-5 shadow-[var(--admin-card-shadow)]">
-        <p className="text-sm text-[var(--color-muted)]">Checking store health...</p>
+      <div className="rounded-[var(--radius-panel)] border border-[var(--color-line)] bg-[var(--color-surface)] p-5">
+        <StatsSkeleton label="Checking store health" />
       </div>
     );
   }
 
   if (isError || !data) {
     return (
-      <div className="mt-6 rounded-2xl border border-amber-200 bg-amber-50 p-5 text-sm text-amber-800">
-        <p className="font-medium">Could not load store health summary.</p>
+      <div className="rounded-[var(--radius-panel)] border border-[var(--color-gold)] bg-[var(--color-gold)]/15 p-5 text-sm text-[var(--color-gold-text)]">
+        <p data-error="true" className="font-medium">Could not load store health summary.</p>
         <p className="mt-1 text-xs">{error instanceof Error ? error.message : "Unknown error"}</p>
       </div>
     );
@@ -65,7 +68,7 @@ export function DashboardObservability() {
     {
       key: "login",
       label: "Login failure rate",
-      value: pct(data.loginFailureRate.percent),
+      value: <AdminNumber value={data.loginFailureRate.percent} format={pct} digitScale={100} animateFromZero />,
       hint: `${data.loginFailureRate.numerator}/${data.loginFailureRate.denominator} failed`,
       Icon: LogIn,
     },
@@ -79,28 +82,28 @@ export function DashboardObservability() {
     {
       key: "checkout",
       label: "Checkout failure rate",
-      value: pct(data.checkoutFailureRate.percent),
+      value: <AdminNumber value={data.checkoutFailureRate.percent} format={pct} digitScale={100} animateFromZero />,
       hint: `${data.checkoutFailureRate.numerator}/${data.checkoutFailureRate.denominator} failed`,
       Icon: AlertTriangle,
     },
     {
       key: "payment",
       label: "Payment mismatch rate",
-      value: pct(data.paymentMismatchRate.percent),
+      value: <AdminNumber value={data.paymentMismatchRate.percent} format={pct} digitScale={100} animateFromZero />,
       hint: `${data.paymentMismatchRate.numerator}/${data.paymentMismatchRate.denominator} mismatch`,
       Icon: Activity,
     },
     {
       key: "admin",
       label: "Admin action failure rate",
-      value: pct(data.adminActionFailureRate.percent),
+      value: <AdminNumber value={data.adminActionFailureRate.percent} format={pct} digitScale={100} animateFromZero />,
       hint: `${data.adminActionFailureRate.numerator}/${data.adminActionFailureRate.denominator} failed`,
       Icon: ShieldAlert,
     },
     {
       key: "confidence",
       label: "Release confidence",
-      value: `${data.releaseConfidence.score}/100`,
+      value: <><AdminNumber value={data.releaseConfidence.score} animateFromZero />/100</>,
       hint: `Window: ${data.windowHours}h`,
       Icon: Gauge,
     },
@@ -109,7 +112,7 @@ export function DashboardObservability() {
       label: "Webhook latency (avg)",
       value:
         data.webhookProcessingLatency.available && typeof data.webhookProcessingLatency.averageMs === "number"
-          ? `${data.webhookProcessingLatency.averageMs.toFixed(2)} ms`
+          ? <><AdminNumber value={data.webhookProcessingLatency.averageMs} format={(value) => value.toFixed(2)} digitScale={100} animateFromZero /> ms</>
           : "N/A",
       hint:
         data.webhookProcessingLatency.available
@@ -120,64 +123,64 @@ export function DashboardObservability() {
     {
       key: "refund-failures",
       label: "Refund failures",
-      value: String(data.backendSignals?.refundFailureCount?.value ?? 0),
+      value: <AdminNumber value={data.backendSignals?.refundFailureCount?.value ?? 0} animateFromZero />,
       hint: "Refund create or reconciliation failures",
       Icon: Wallet,
     },
     {
       key: "booking-failures",
       label: "Shiprocket booking failures",
-      value: String(data.backendSignals?.shiprocketBookingFailureCount?.value ?? 0),
+      value: <AdminNumber value={data.backendSignals?.shiprocketBookingFailureCount?.value ?? 0} animateFromZero />,
       hint: "Auto-fulfillment booking failures",
       Icon: Truck,
     },
     {
       key: "stuck-pending",
       label: "Stuck pending orders",
-      value: String(data.backendSignals?.stuckPendingOrders?.value ?? 0),
+      value: <AdminNumber value={data.backendSignals?.stuckPendingOrders?.value ?? 0} animateFromZero />,
       hint: "Pending orders older than 15 minutes",
       Icon: PackageSearch,
     },
     {
       key: "cancel-backlog",
       label: "Cancel logistics backlog",
-      value: String(data.backendSignals?.cancelPendingLogisticsBacklog?.value ?? 0),
+      value: <AdminNumber value={data.backendSignals?.cancelPendingLogisticsBacklog?.value ?? 0} animateFromZero />,
       hint: "Orders waiting for logistics cancellation retry",
       Icon: RefreshCcw,
     },
     {
       key: "outbox-backlog",
       label: "Outbox backlog",
-      value: String(data.backendSignals?.outboxBacklog?.value ?? 0),
+      value: <AdminNumber value={data.backendSignals?.outboxBacklog?.value ?? 0} animateFromZero />,
       hint: "Pending notification/email events",
       Icon: Activity,
     },
   ] as const;
 
   return (
-    <section className="mt-6 space-y-4">
+    <section className="space-y-4">
       <div>
         <h2 className="text-base font-semibold text-[var(--color-ink)]">Store health</h2>
-        <p className="mt-1 text-sm text-[var(--color-muted)]">How things are running behind the scenes.</p>
+        <p className="mt-0.5 text-sm text-[var(--color-muted)]">How things are running behind the scenes.</p>
       </div>
 
       <div
         className={cn(
-          "flex items-start gap-3 rounded-2xl border p-5",
-          health.ok ? "border-emerald-200 bg-emerald-50" : "border-amber-200 bg-amber-50"
+          "flex items-start gap-3 rounded-[var(--radius-panel)] border p-5",
+          health.ok ? "border-[var(--color-green)]/30 bg-[var(--color-green)]/10" : "border-[var(--color-gold)] bg-[var(--color-gold)]/15"
         )}
       >
         {health.ok ? (
-          <CheckCircle2 className="mt-0.5 h-6 w-6 shrink-0 text-emerald-600" />
+          <CheckCircle2 className="mt-0.5 h-6 w-6 shrink-0 text-[var(--color-green)]" />
         ) : (
-          <AlertTriangle className="mt-0.5 h-6 w-6 shrink-0 text-amber-700" />
+          <AlertTriangle className="mt-0.5 h-6 w-6 shrink-0 text-[var(--color-gold-text)]" />
         )}
         <div>
-          <p className={cn("text-base font-semibold", health.ok ? "text-emerald-600" : "text-amber-900")}>
+          <p className={cn("text-base font-semibold", health.ok ? "text-[var(--color-green)]" : "text-[var(--color-gold-text)]")}>
             {health.ok ? "Everything looks fine today." : "A few things could use a look."}
           </p>
           {!health.ok ? (
-            <ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-amber-900/90">
+            <ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-[var(--color-ink)]">
               {health.issues.map((issue) => (
                 <li key={issue}>{issue}</li>
               ))}
@@ -188,16 +191,16 @@ export function DashboardObservability() {
 
       <CollapsibleSection
         title="Technical details"
-        description={`For your developer — raw system metrics from the last ${data.windowHours}h.`}
+        description={`For your developer: raw system metrics from the last ${data.windowHours}h.`}
       >
         <div className="grid grid-cols-1 gap-3 pt-1 md:grid-cols-2 xl:grid-cols-3">
           {cards.map(({ key, label, value, hint, Icon }) => (
             <article
               key={key}
-              className="rounded-xl border border-[var(--color-line)] bg-white p-4 shadow-[var(--admin-card-shadow)]"
+              className="rounded-[var(--radius-panel)] border border-[var(--color-line)] bg-white p-4"
             >
               <div className="flex items-center justify-between">
-                <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[var(--color-muted)]">
+                <p className="text-sm font-medium text-[var(--color-muted)]">
                   {label}
                 </p>
                 <Icon className="h-4 w-4 text-[var(--color-accent-gold)]" />

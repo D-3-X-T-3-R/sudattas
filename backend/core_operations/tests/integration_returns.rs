@@ -85,7 +85,7 @@ async fn ensure_order_status(txn: &sea_orm::DatabaseTransaction, name: &str) -> 
 }
 
 async fn ensure_return_tables(conn: &DatabaseConnection) {
-    conn.execute(Statement::from_string(
+    conn.execute_raw(Statement::from_string(
         DatabaseBackend::MySql,
         r#"
 CREATE TABLE IF NOT EXISTS ReturnRequests (
@@ -114,7 +114,7 @@ CREATE TABLE IF NOT EXISTS ReturnRequests (
     .await
     .expect("ensure ReturnRequests table");
 
-    conn.execute(Statement::from_string(
+    conn.execute_raw(Statement::from_string(
         DatabaseBackend::MySql,
         r#"
 CREATE TABLE IF NOT EXISTS ReturnRequestItems (
@@ -139,7 +139,7 @@ CREATE TABLE IF NOT EXISTS ReturnRequestItems (
 }
 
 async fn make_order_booking_eligible(txn: &sea_orm::DatabaseTransaction, order_id: i64) {
-    txn.execute(Statement::from_sql_and_values(
+    txn.execute_raw(Statement::from_sql_and_values(
         DatabaseBackend::MySql,
         r#"UPDATE Orders
            SET earliest_booking_at = DATE_SUB(UTC_TIMESTAMP(), INTERVAL 1 HOUR),
@@ -303,6 +303,8 @@ async fn place_order_fixture(
     .expect("insert category");
 
     let product = core_db_entities::entity::products::ActiveModel {
+        cost_price_paise: sea_orm::ActiveValue::Set(0),
+        max_per_order: sea_orm::ActiveValue::Set(None),
         product_id: ActiveValue::NotSet,
         sku: ActiveValue::Set(None),
         name: ActiveValue::Set("Return test product".to_string()),
@@ -446,7 +448,7 @@ async fn cleanup_return_test_rows(db: &DatabaseConnection, fx: &OrderFixture) {
     ];
     for (table, column, id) in deletes {
         if let Err(e) = db
-            .execute(Statement::from_sql_and_values(
+            .execute_raw(Statement::from_sql_and_values(
                 DatabaseBackend::MySql,
                 format!("DELETE FROM `{table}` WHERE `{column}` = ?"),
                 [id.into()],
@@ -466,6 +468,14 @@ async fn transition_order_to_delivered(
     let confirmed_id = ensure_order_status(txn, "confirmed").await;
     let processing_id = ensure_order_status(txn, "processing").await;
 
+    // Only a paid order can be confirmed from the status dropdown.
+    txn.execute_raw(Statement::from_sql_and_values(
+        sea_orm::DatabaseBackend::MySql,
+        "UPDATE Orders SET payment_status = 'captured' WHERE OrderID = ?",
+        [fx.order_id.into()],
+    ))
+    .await
+    .expect("mark order paid");
     core_operations::handlers::orders::update_order(
         txn,
         Request::new(UpdateOrderRequest {
@@ -545,7 +555,7 @@ async fn ensure_captured_payment_intent(
     .await
     .expect("insert processed payment intent");
 
-    txn.execute(Statement::from_sql_and_values(
+    txn.execute_raw(Statement::from_sql_and_values(
         DatabaseBackend::MySql,
         "UPDATE Orders SET payment_status = 'captured' WHERE OrderID = ?",
         [fx.order_id.into()],
@@ -674,7 +684,7 @@ async fn cod_delivered_cannot_request_return() {
     // Fresh transaction for the return flow -- see the comment in the first test above.
     let txn = db.begin().await.expect("begin txn");
     transition_order_to_delivered(&txn, &db, &fx).await;
-    txn.execute(Statement::from_sql_and_values(
+    txn.execute_raw(Statement::from_sql_and_values(
         DatabaseBackend::MySql,
         "UPDATE Orders SET payment_method = 'cod' WHERE OrderID = ?",
         [fx.order_id.into()],
@@ -740,7 +750,7 @@ async fn prepaid_not_delivered_cannot_request_return_and_post_window_is_rejected
         .contains("after delivery"));
 
     transition_order_to_delivered(&txn, &db, &fx).await;
-    txn.execute(Statement::from_sql_and_values(
+    txn.execute_raw(Statement::from_sql_and_values(
         DatabaseBackend::MySql,
         r#"UPDATE OrderEvents
            SET created_at = DATE_SUB(UTC_TIMESTAMP(), INTERVAL 8 DAY)
@@ -913,7 +923,7 @@ async fn refund_worker_processes_return_refund_exactly_once() {
     let attempt_id = received.refund_attempt_id.expect("attempt id");
     let gateway_refund_id = format!("rfnd_ret_once_{tag}");
     setup_txn
-        .execute(Statement::from_sql_and_values(
+        .execute_raw(Statement::from_sql_and_values(
             DatabaseBackend::MySql,
             r#"UPDATE RefundAttempts
                SET status = 'submitted',
@@ -973,7 +983,7 @@ async fn multi_step_partial_returns_preserve_exact_line_total_refund() {
     let txn = db.begin().await.expect("begin txn");
     transition_order_to_delivered(&txn, &db, &fx).await;
 
-    txn.execute(Statement::from_sql_and_values(
+    txn.execute_raw(Statement::from_sql_and_values(
         DatabaseBackend::MySql,
         r#"UPDATE OrderDetails
            SET line_total_minor = 100,
@@ -1022,7 +1032,7 @@ async fn return_window_uses_delivered_transition_timestamp_as_source_of_truth() 
     let txn = db.begin().await.expect("begin txn");
     transition_order_to_delivered(&txn, &db, &fx).await;
 
-    txn.execute(Statement::from_sql_and_values(
+    txn.execute_raw(Statement::from_sql_and_values(
         DatabaseBackend::MySql,
         r#"UPDATE OrderEvents
            SET created_at = DATE_SUB(UTC_TIMESTAMP(), INTERVAL 8 DAY)
@@ -1032,7 +1042,7 @@ async fn return_window_uses_delivered_transition_timestamp_as_source_of_truth() 
     ))
     .await
     .expect("backdate delivered transition event");
-    txn.execute(Statement::from_sql_and_values(
+    txn.execute_raw(Statement::from_sql_and_values(
         DatabaseBackend::MySql,
         r#"UPDATE Shipments
            SET delivered_at = UTC_TIMESTAMP()
@@ -1080,7 +1090,7 @@ async fn active_return_items_are_not_cancellable_even_with_stale_fulfillment_fla
     let _ = request_return_for_fixture(&txn, &fx, 1, "Do not cancel").await;
     let confirmed_id = ensure_order_status(&txn, "confirmed").await;
 
-    txn.execute(Statement::from_sql_and_values(
+    txn.execute_raw(Statement::from_sql_and_values(
         DatabaseBackend::MySql,
         r#"UPDATE Orders
            SET StatusID = ?,
@@ -1127,7 +1137,7 @@ async fn delivered_orders_remain_non_cancellable_even_if_fulfillment_flag_is_sta
     let txn = db.begin().await.expect("begin txn");
     transition_order_to_delivered(&txn, &db, &fx).await;
 
-    txn.execute(Statement::from_sql_and_values(
+    txn.execute_raw(Statement::from_sql_and_values(
         DatabaseBackend::MySql,
         r#"UPDATE Orders
            SET fulfillment_status = 'not_created',
@@ -1259,7 +1269,7 @@ async fn full_return_reaches_refunded_state_without_cancellation_side_effects() 
     let attempt_id = received.refund_attempt_id.expect("attempt id");
     let gateway_refund_id = format!("rfnd_ret_final_{tag}");
     setup_txn
-        .execute(Statement::from_sql_and_values(
+        .execute_raw(Statement::from_sql_and_values(
             DatabaseBackend::MySql,
             r#"UPDATE RefundAttempts
                SET status = 'submitted',

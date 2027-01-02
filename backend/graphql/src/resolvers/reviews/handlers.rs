@@ -29,7 +29,7 @@ fn review_response_to_gql(r: ReviewResponse) -> Review {
     }
 }
 
-#[instrument]
+#[instrument(skip_all)]
 pub(crate) async fn create_review(input: NewReview) -> Result<Vec<Review>, GqlError> {
     validation::validate_rating(input.rating)?;
     let mut client = connect_grpc_client().await?;
@@ -49,7 +49,7 @@ pub(crate) async fn create_review(input: NewReview) -> Result<Vec<Review>, GqlEr
         .collect())
 }
 
-#[instrument]
+#[instrument(skip_all)]
 pub(crate) async fn search_review(input: SearchReview) -> Result<Vec<Review>, GqlError> {
     let mut client = connect_grpc_client().await?;
     let review_id = input
@@ -76,7 +76,7 @@ pub(crate) async fn search_review(input: SearchReview) -> Result<Vec<Review>, Gq
         .collect())
 }
 
-#[instrument]
+#[instrument(skip_all)]
 pub(crate) async fn update_review(input: ReviewMutation) -> Result<Vec<Review>, GqlError> {
     if let Some(rating) = input.rating {
         validation::validate_rating(rating)?;
@@ -107,7 +107,7 @@ pub(crate) async fn update_review(input: ReviewMutation) -> Result<Vec<Review>, 
         .collect())
 }
 
-#[instrument]
+#[instrument(skip_all)]
 pub(crate) async fn delete_review(review_id: String) -> Result<Vec<Review>, GqlError> {
     let mut client = connect_grpc_client().await?;
     let response = client
@@ -123,7 +123,7 @@ pub(crate) async fn delete_review(review_id: String) -> Result<Vec<Review>, GqlE
         .collect())
 }
 
-#[instrument]
+#[instrument(skip_all)]
 pub(crate) async fn get_product_rating_summary(
     product_id: String,
 ) -> Result<ProductRatingSummary, GqlError> {
@@ -141,7 +141,7 @@ pub(crate) async fn get_product_rating_summary(
     })
 }
 
-#[instrument]
+#[instrument(skip_all)]
 pub(crate) async fn admin_update_review_status(
     input: AdminUpdateReviewStatusInput,
 ) -> Result<bool, GqlError> {

@@ -45,7 +45,7 @@ fn return_response_to_gql(row: ReturnRequestResponse) -> ReturnRequest {
 // Unused while the matching mutation in mutation_root.rs is commented out — drop the
 // allow when re-enabling it.
 #[allow(dead_code)]
-#[instrument(skip(user_id))]
+#[instrument(skip_all)]
 pub(crate) async fn request_return(
     input: RequestReturnInput,
     user_id: String,
@@ -80,7 +80,7 @@ pub(crate) async fn request_return(
         .collect())
 }
 
-#[instrument]
+#[instrument(skip_all)]
 pub(crate) async fn search_return_requests(
     input: SearchReturnRequestsInput,
 ) -> Result<Vec<ReturnRequest>, GqlError> {
@@ -113,7 +113,7 @@ pub(crate) async fn search_return_requests(
 }
 
 #[allow(dead_code)] // see request_return
-#[instrument]
+#[instrument(skip_all)]
 pub(crate) async fn admin_mark_return_received(
     input: AdminMarkReturnReceivedInput,
 ) -> Result<Vec<ReturnRequest>, GqlError> {
@@ -132,7 +132,7 @@ pub(crate) async fn admin_mark_return_received(
 }
 
 #[allow(dead_code)] // see request_return
-#[instrument]
+#[instrument(skip_all)]
 pub(crate) async fn admin_update_return_status(
     input: AdminUpdateReturnStatusInput,
 ) -> Result<Vec<ReturnRequest>, GqlError> {

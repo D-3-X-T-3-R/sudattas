@@ -3,11 +3,11 @@ import { cn } from "@/lib/utils";
 type StatusTone = "green" | "gold" | "blue" | "muted" | "red";
 
 const TONE_CLASSES: Record<StatusTone, string> = {
-  green: "border-emerald-200 bg-emerald-50 text-emerald-600",
-  gold: "border-amber-200 bg-amber-50 text-amber-800",
-  blue: "border-sky-200 bg-sky-50 text-sky-800",
+  green: "border-[var(--color-green)]/30 bg-[var(--color-green)]/10 text-[var(--color-green)]",
+  gold: "border-[var(--color-gold)] bg-[var(--color-gold)]/15 text-[var(--color-gold-text)]",
+  blue: "border-[var(--color-line-strong)] bg-[var(--color-bg-muted)] text-[var(--color-ink)]",
   muted: "border-[var(--color-line)] bg-[var(--color-surface-soft)] text-[var(--color-muted)]",
-  red: "border-rose-200 bg-rose-50 text-rose-800",
+  red: "border-[var(--color-error)] bg-[var(--color-error)]/10 text-[var(--color-error)]",
 };
 
 const STATUS_TONES: Record<string, StatusTone> = {
@@ -30,7 +30,9 @@ const STATUS_TONES: Record<string, StatusTone> = {
   client_verified: "blue",
   "client verified": "blue",
   requested: "gold",
-  approved: "blue",
+  approved: "green",
+  resolved: "green",
+  pending_external: "gold",
   in_transit: "blue",
   received: "blue",
   completed: "green",
@@ -54,7 +56,7 @@ export function StatusBadge({ label, className }: { label: string; className?: s
       )}
     >
       <span className="h-1.5 w-1.5 rounded-full bg-current" aria-hidden="true" />
-      {label}
+      {label.replace(/_/g, " ")}
     </span>
   );
 }

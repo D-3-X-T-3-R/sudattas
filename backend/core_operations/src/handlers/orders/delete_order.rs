@@ -51,7 +51,7 @@ pub async fn delete_order(
         }
 
         let cancel_window_row = txn
-            .query_one(Statement::from_sql_and_values(
+            .query_one_raw(Statement::from_sql_and_values(
                 DbBackend::MySql,
                 r#"SELECT COALESCE(cancel_window_ends_at, DATE_ADD(created_at, INTERVAL ? HOUR)) AS cancel_window_ends_at
                    FROM Orders

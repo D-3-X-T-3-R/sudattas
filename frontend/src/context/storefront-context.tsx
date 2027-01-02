@@ -13,13 +13,15 @@ import type { CartLine, Product } from "@/lib/schemas";
 import { useToast } from "@/components/ui/toast";
 import { useLiveAnnouncer } from "@/components/ui/live-announcer";
 import { paiseToRupeesNumber } from "@/lib/money";
+import { CART_CHANGED_EVENT } from "@/lib/cart-events";
 import { useStorefrontWishlist } from "@/domains/storefront/hooks/use-storefront-wishlist";
 import { useStorefrontCart } from "@/domains/storefront/hooks/use-storefront-cart";
 
 type StorefrontContextValue = {
   wishlist: Record<string, boolean>;
   toggleWish: (p: Product) => void;
-  addToCart: (p: Product, qty?: number, sizeName?: string | null) => void;
+  /** Resolves to true once the item is in the bag. */
+  addToCart: (p: Product, qty?: number, sizeName?: string | null) => Promise<boolean>;
   decCart: (lineId: string) => void;
   incCart: (lineId: string) => void;
   removeCart: (lineId: string) => void;
@@ -35,7 +37,7 @@ const StorefrontContext = createContext<StorefrontContextValue | null>(null);
 const DISABLED_STOREFRONT_CONTEXT: StorefrontContextValue = {
   wishlist: {},
   toggleWish: () => undefined,
-  addToCart: () => undefined,
+  addToCart: async () => false,
   decCart: () => undefined,
   incCart: () => undefined,
   removeCart: () => undefined,
@@ -52,11 +54,16 @@ function isAdminRoute(pathname: string | null): boolean {
 }
 
 function StorefrontProviderActive({ children }: { children: ReactNode }) {
-  const { status } = useSession();
+  const { status, data: session } = useSession();
   const { showToast } = useToast();
   const { announce } = useLiveAnnouncer();
 
-  const { wishlist, toggleWish } = useStorefrontWishlist({ status, showToast, announce });
+  const { wishlist, toggleWish } = useStorefrontWishlist({
+    status,
+    accountKey: session?.customerUserId ?? session?.user?.email,
+    showToast,
+    announce,
+  });
   const {
     cartLoading,
     cartLines,
@@ -69,11 +76,15 @@ function StorefrontProviderActive({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (typeof window === "undefined") return;
-    const onAuthChanged = () => {
+    const reloadCart = () => {
       void reloadCartFromBackend();
     };
-    window.addEventListener("sudattas-auth-changed", onAuthChanged);
-    return () => window.removeEventListener("sudattas-auth-changed", onAuthChanged);
+    window.addEventListener("sudattas-auth-changed", reloadCart);
+    window.addEventListener(CART_CHANGED_EVENT, reloadCart);
+    return () => {
+      window.removeEventListener("sudattas-auth-changed", reloadCart);
+      window.removeEventListener(CART_CHANGED_EVENT, reloadCart);
+    };
   }, [reloadCartFromBackend]);
 
   const cartCount = useMemo(

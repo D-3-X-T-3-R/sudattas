@@ -11,7 +11,7 @@ pub async fn update_occasion(
     let req = request.into_inner();
     let model = occasions::ActiveModel {
         occasion_id: ActiveValue::Set(req.occasion_id),
-        name: ActiveValue::Set(req.occasion_name),
+        name: ActiveValue::Set(crate::catalog_labels::normalize_label(&req.occasion_name)),
     };
 
     match model.update(txn).await {

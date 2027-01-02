@@ -26,7 +26,7 @@ fn logs_response_to_vec(resp: EventLogsResponse) -> Vec<EventLog> {
     resp.items.into_iter().map(log_response_to_gql).collect()
 }
 
-#[instrument]
+#[instrument(skip_all)]
 pub(crate) async fn create_event_log(input: NewEventLog) -> Result<Vec<EventLog>, GqlError> {
     let mut client = connect_grpc_client().await?;
     let resp = client
@@ -39,7 +39,7 @@ pub(crate) async fn create_event_log(input: NewEventLog) -> Result<Vec<EventLog>
     Ok(logs_response_to_vec(resp.into_inner()))
 }
 
-#[instrument]
+#[instrument(skip_all)]
 pub(crate) async fn search_event_log(
     input: SearchEventLogInput,
 ) -> Result<Vec<EventLog>, GqlError> {
@@ -52,7 +52,7 @@ pub(crate) async fn search_event_log(
     Ok(logs_response_to_vec(resp.into_inner()))
 }
 
-#[instrument]
+#[instrument(skip_all)]
 pub(crate) async fn update_event_log(input: EventLogMutation) -> Result<Vec<EventLog>, GqlError> {
     let mut client = connect_grpc_client().await?;
     let resp = client
@@ -70,7 +70,7 @@ pub(crate) async fn update_event_log(input: EventLogMutation) -> Result<Vec<Even
     Ok(logs_response_to_vec(resp.into_inner()))
 }
 
-#[instrument]
+#[instrument(skip_all)]
 pub(crate) async fn delete_event_log(
     input: DeleteEventLogInput,
 ) -> Result<Vec<EventLog>, GqlError> {

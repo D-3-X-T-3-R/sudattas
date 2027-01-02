@@ -12,7 +12,7 @@ use crate::resolvers::{
     utils::{connect_grpc_client, parse_i64, to_i64, to_option_i64},
 };
 
-#[instrument]
+#[instrument(skip_all)]
 pub(crate) async fn create_order_detail(
     order_detail: NewOrderDetails,
 ) -> Result<Vec<OrderDetails>, GqlError> {
@@ -48,7 +48,7 @@ pub(crate) async fn create_order_detail(
         .collect())
 }
 
-#[instrument]
+#[instrument(skip_all)]
 pub(crate) async fn search_order_detail(
     search: SearchOrderDetails,
 ) -> Result<Vec<OrderDetails>, GqlError> {
@@ -76,7 +76,7 @@ pub(crate) async fn search_order_detail(
         .collect())
 }
 
-#[instrument]
+#[instrument(skip_all)]
 pub(crate) async fn update_order_detail(
     order_detail: OrderDetailsMutation,
 ) -> Result<Vec<OrderDetails>, GqlError> {

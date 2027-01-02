@@ -1,5 +1,7 @@
 "use client";
 
+import { RowsSkeleton } from "@/components/ui/skeleton";
+
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
@@ -52,7 +54,7 @@ export function MoveImageDialog({
       }}
     >
       <DialogContent className="sm:max-w-md">
-        <p className="text-[15px] font-medium text-[var(--color-ink)]">Move image to another product</p>
+        <p className="text-sm font-medium text-[var(--color-ink)]">Move image to another product</p>
         <p className="mt-1 text-sm text-[var(--color-muted)]">
           Search for the product this image should belong to instead.
         </p>
@@ -64,13 +66,13 @@ export function MoveImageDialog({
             setSelectedId("");
           }}
           placeholder="Search products by name…"
-          className="mt-3 rounded-lg text-[15px]"
+          className="mt-3"
           autoFocus
         />
 
         <div className="mt-2 max-h-56 overflow-y-auto rounded-lg border border-[var(--color-line)]">
           {searchQuery.isLoading ? (
-            <p className="p-3 text-sm text-[var(--color-muted)]">Searching…</p>
+            <RowsSkeleton label="Searching" rows={3} />
           ) : results.length === 0 ? (
             <p className="p-3 text-sm text-[var(--color-muted)]">
               {search.trim() ? "No matching products." : "Type to search for a product."}
@@ -82,7 +84,7 @@ export function MoveImageDialog({
                   <button
                     type="button"
                     onClick={() => setSelectedId(p.productId)}
-                    className={`w-full px-3 py-2 text-left text-[15px] hover:bg-[var(--color-surface-soft)] ${
+                    className={`w-full px-3 py-2 text-left text-sm hover:bg-[var(--color-surface-soft)] ${
                       selectedId === p.productId ? "bg-[var(--color-surface-soft)] font-medium" : ""
                     }`}
                   >
@@ -95,7 +97,7 @@ export function MoveImageDialog({
         </div>
 
         {error && (
-          <p className="mt-2 text-sm text-red-600" role="alert">
+          <p data-error="true" className="mt-2 text-sm text-[var(--color-error)]" role="alert">
             {error}
           </p>
         )}

@@ -1,11 +1,11 @@
 "use client";
 
+import { RowsSkeleton } from "@/components/ui/skeleton";
+
+import { AdminAmount, AdminNumber } from "@/components/admin/admin-number";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Undo2 } from "lucide-react";
 import { AdminPageShell } from "@/components/admin/admin-page-shell";
-import { AdminGroupTabs } from "@/components/admin/admin-group-tabs";
-import { ORDERS_GROUP_TABS } from "@/lib/admin-nav-groups";
 import { AdminTableCard } from "@/components/admin/admin-cards";
 import { Button } from "@/components/ui/button";
 import { StatusBadge } from "@/components/admin/status-badge";
@@ -15,12 +15,11 @@ import {
   fetchReturnRequestsAdmin,
   type ReturnRequestRow,
 } from "@/lib/admin-returns";
-import { formatInrFromPaise } from "@/lib/money";
 
 const OPEN_STATUSES = ["requested", "approved", "in_transit"];
 
 function formatDate(raw: string): string {
-  if (!raw) return "—";
+  if (!raw) return "N/A";
   const d = new Date(raw);
   if (Number.isNaN(d.getTime())) return raw;
   return d.toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" });
@@ -61,18 +60,13 @@ export default function AdminReturnsPage() {
   const returns = returnsQuery.data ?? [];
 
   return (
-    <AdminPageShell
-      label="Returns"
-      title="Returns approval queue"
-      description="Review, approve, and process customer return requests. Marking an item received starts the refund against the original payment automatically."
-    >
-      <AdminGroupTabs tabs={ORDERS_GROUP_TABS} />
-      <AdminTableCard title="Return requests" icon={<Undo2 className="h-4 w-4 text-[var(--color-green)]" />}>
+    <AdminPageShell>
+      <AdminTableCard title="Return requests" titleHidden>
         {returnsQuery.isLoading ? (
-          <p className="py-8 text-center text-sm text-[var(--color-muted)]">Loading returns…</p>
+          <RowsSkeleton label="Loading returns" />
         ) : null}
         {returnsQuery.isError ? (
-          <p className="py-8 text-center text-sm text-rose-700">Could not load return requests.</p>
+          <p data-error="true" className="py-8 text-center text-sm text-[var(--color-error)]">Could not load return requests.</p>
         ) : null}
         {!returnsQuery.isLoading && !returnsQuery.isError && returns.length === 0 ? (
           <p className="py-8 text-center text-sm text-[var(--color-muted)]">No return requests yet.</p>
@@ -90,7 +84,7 @@ export default function AdminReturnsPage() {
                 >
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div>
-                      <p className="text-[15px] font-medium text-[var(--color-ink)]">
+                      <p className="text-sm font-medium text-[var(--color-ink)]">
                         Return #{r.returnId} · Order #{r.orderId}
                       </p>
                       <p className="mt-0.5 text-sm text-[var(--color-muted)]">
@@ -102,7 +96,7 @@ export default function AdminReturnsPage() {
                   </div>
 
                   <div className="mt-2.5 overflow-x-auto">
-                    <table className="w-full min-w-[420px] border-collapse text-sm">
+                    <table className="admin-table w-full border-collapse text-sm md:min-w-[420px]">
                       <thead>
                         <tr className="border-b border-[var(--color-line)] text-left text-[var(--color-muted)]">
                           <th className="pb-1.5 pr-4 font-medium">Order item</th>
@@ -114,12 +108,12 @@ export default function AdminReturnsPage() {
                       <tbody>
                         {r.items.map((item) => (
                           <tr key={item.orderDetailId} className="border-b border-[var(--color-line)] last:border-0">
-                            <td className="py-1.5 pr-4 text-[var(--color-ink)]">#{item.orderDetailId}</td>
-                            <td className="py-1.5 pr-4 text-[var(--color-muted)]">{item.quantity}</td>
-                            <td className="py-1.5 pr-4 text-[var(--color-ink)]">
-                              {formatInrFromPaise(item.refundAmountMinor)}
+                            <td data-label="Order item" className="py-1.5 pr-4 text-[var(--color-ink)]">#{item.orderDetailId}</td>
+                            <td data-label="Qty" className="py-1.5 pr-4 text-[var(--color-muted)]"><AdminNumber value={item.quantity} /></td>
+                            <td data-label="Refund amount" className="py-1.5 pr-4 text-[var(--color-ink)]">
+                              <AdminAmount paise={item.refundAmountMinor} />
                             </td>
-                            <td className="py-1.5 text-[var(--color-muted)]">{item.status}</td>
+                            <td data-label="Item status" className="py-1.5 text-[var(--color-muted)]">{item.status}</td>
                           </tr>
                         ))}
                       </tbody>
@@ -162,7 +156,7 @@ export default function AdminReturnsPage() {
                         type="button"
                         size="sm"
                         variant="outline"
-                        className="border-red-200 text-red-600 hover:bg-red-50"
+                        className="border-[var(--color-error)] text-[var(--color-error)] hover:bg-[var(--color-error)]/10"
                         disabled={pending}
                         onClick={() => statusMutation.mutate({ returnId: r.returnId, status: "rejected" })}
                       >
@@ -172,7 +166,7 @@ export default function AdminReturnsPage() {
                         type="button"
                         size="sm"
                         variant="outline"
-                        className="border-red-200 text-red-600 hover:bg-red-50"
+                        className="border-[var(--color-error)] text-[var(--color-error)] hover:bg-[var(--color-error)]/10"
                         disabled={pending}
                         onClick={() => statusMutation.mutate({ returnId: r.returnId, status: "cancelled" })}
                       >
@@ -181,7 +175,7 @@ export default function AdminReturnsPage() {
                     </div>
                   )}
                   {rowError[r.returnId] && (
-                    <p className="mt-2 text-sm text-red-600" role="alert">
+                    <p className="mt-2 text-sm text-[var(--color-error)]" role="alert">
                       {rowError[r.returnId]}
                     </p>
                   )}

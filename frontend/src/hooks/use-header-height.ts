@@ -1,22 +1,20 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 
-/** Live height (px) of the sticky site header, kept in sync via ResizeObserver. */
-export function useHeaderHeight(): number {
-  const [height, setHeight] = useState(0);
-
+export function useHeaderHeight(enabled: boolean): void {
   useEffect(() => {
-    const header = document.querySelector("header");
-    if (!(header instanceof HTMLElement)) return;
-
-    const update = () => setHeight(header.getBoundingClientRect().height);
-    update();
-
+    if (!enabled) return;
+    const header = document.querySelector("[data-storefront-header]");
+    if (!header) return;
+    const root = document.documentElement;
+    const update = () => root.style.setProperty("--site-header-h", `${header.getBoundingClientRect().height}px`);
     const observer = new ResizeObserver(update);
+    update();
     observer.observe(header);
-    return () => observer.disconnect();
-  }, []);
-
-  return height;
+    return () => {
+      observer.disconnect();
+      root.style.removeProperty("--site-header-h");
+    };
+  }, [enabled]);
 }

@@ -30,7 +30,7 @@ fn refunds_response_to_vec(resp: RefundsResponse) -> Vec<Refund> {
     resp.items.into_iter().map(refund_response_to_gql).collect()
 }
 
-#[instrument]
+#[instrument(skip_all)]
 pub(crate) async fn create_refund(input: NewRefund) -> Result<Vec<Refund>, GqlError> {
     let mut client = connect_grpc_client().await?;
     let resp = client
@@ -45,7 +45,7 @@ pub(crate) async fn create_refund(input: NewRefund) -> Result<Vec<Refund>, GqlEr
     Ok(refunds_response_to_vec(resp.into_inner()))
 }
 
-#[instrument]
+#[instrument(skip_all)]
 pub(crate) async fn resolve_needs_review(input: ResolveNeedsReviewInput) -> Result<bool, GqlError> {
     let mut client = connect_grpc_client().await?;
     let resp = client
@@ -58,7 +58,7 @@ pub(crate) async fn resolve_needs_review(input: ResolveNeedsReviewInput) -> Resu
     Ok(resp.into_inner().success)
 }
 
-#[instrument]
+#[instrument(skip_all)]
 pub(crate) async fn resolve_refund_attempt_needs_review(
     input: ResolveRefundAttemptNeedsReviewInput,
 ) -> Result<bool, GqlError> {
@@ -73,7 +73,7 @@ pub(crate) async fn resolve_refund_attempt_needs_review(
     Ok(resp.into_inner().success)
 }
 
-#[instrument]
+#[instrument(skip_all)]
 pub(crate) async fn get_refunds(input: GetRefund) -> Result<Vec<Refund>, GqlError> {
     let mut client = connect_grpc_client().await?;
     let resp = client
@@ -114,7 +114,7 @@ fn refund_attempt_response_to_gql(r: RefundAttemptResponse) -> RefundAttempt {
     }
 }
 
-#[instrument]
+#[instrument(skip_all)]
 pub(crate) async fn search_refund_attempts(
     input: SearchRefundAttemptsInput,
 ) -> Result<Vec<RefundAttempt>, GqlError> {

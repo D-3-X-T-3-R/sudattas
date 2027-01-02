@@ -1,6 +1,7 @@
-import { NextResponse } from "next/server";
-import type { NextRequest } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 import { getToken } from "next-auth/jwt";
+import { documentCsp, NONCE_HEADER, PATH_HEADER } from "@/lib/document-security";
+import { forwardedIpHeadersFromRequest } from "@/lib/forwarded-ip";
 import {
   STOREFRONT_COMING_SOON_PATH,
   STOREFRONT_GATE_HEADER,
@@ -66,7 +67,10 @@ function graphqlBaseUrlForMiddleware(): string {
 /// Fails open (not deactivated) on any missing config, network error, or backend error — this
 /// only drives a UX redirect; real enforcement is the backend's own `jwt_user_id()` gate on every
 /// actual mutation/query, regardless of what this returns.
-async function isAccountDeactivatedLive(customerUserId: string): Promise<boolean> {
+async function isAccountDeactivatedLive(
+  request: NextRequest,
+  customerUserId: string
+): Promise<boolean> {
   const now = Date.now();
   const cached = accountStatusCache.get(customerUserId);
   if (cached && cached.expiresAt > now) {
@@ -78,6 +82,8 @@ async function isAccountDeactivatedLive(customerUserId: string): Promise<boolean
     return false;
   }
 
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 1500);
   try {
     const res = await fetch(graphqlBaseUrlForMiddleware(), {
       method: "POST",
@@ -85,11 +91,13 @@ async function isAccountDeactivatedLive(customerUserId: string): Promise<boolean
         "Content-Type": "application/json",
         "X-Internal-Auth": secret,
         "X-Customer-User-Id": customerUserId,
+        ...forwardedIpHeadersFromRequest(request),
       },
       body: JSON.stringify({
         query: "query MiddlewareAccountStatus { authInfo { accountDeactivated } }",
       }),
       cache: "no-store",
+      signal: controller.signal,
     });
     const json = (await res.json().catch(() => ({}))) as {
       data?: { authInfo?: { accountDeactivated?: boolean } };
@@ -106,6 +114,8 @@ async function isAccountDeactivatedLive(customerUserId: string): Promise<boolean
     return deactivated;
   } catch {
     return false;
+  } finally {
+    clearTimeout(timeout);
   }
 }
 
@@ -125,7 +135,7 @@ function comingSoonUrl(request: NextRequest, reason: StorefrontGateReason): URL 
   return url;
 }
 
-export async function middleware(request: NextRequest) {
+async function handleRequest(request: NextRequest) {
   const { pathname } = request.nextUrl;
   const storefrontReady = isStorefrontReady();
 
@@ -179,7 +189,7 @@ export async function middleware(request: NextRequest) {
       secret: process.env.AUTH_SECRET ?? process.env.NEXTAUTH_SECRET,
     });
     const customerUserId = token && (token as { customerUserId?: string }).customerUserId;
-    if (customerUserId && (await isAccountDeactivatedLive(customerUserId))) {
+    if (customerUserId && (await isAccountDeactivatedLive(request, customerUserId))) {
       return NextResponse.redirect(new URL(ACCOUNT_DEACTIVATED_PATH, request.url));
     }
     return NextResponse.next();
@@ -202,3 +212,24 @@ export async function middleware(request: NextRequest) {
 export const config = {
   matcher: ["/((?!api|_next/static|_next/image|favicon.ico|.*\\..*).*)"],
 };
+
+export async function middleware(request: NextRequest) {
+  const nonce = btoa(crypto.randomUUID());
+  const csp = documentCsp(nonce);
+  const headers = new Headers(request.headers);
+  headers.set(NONCE_HEADER, nonce);
+  headers.set(PATH_HEADER, request.nextUrl.pathname);
+  headers.set("Content-Security-Policy", csp);
+  const securedRequest = new NextRequest(request, { headers });
+  const response = await handleRequest(securedRequest);
+  // Gate rewrites already carry all secured request headers. Normal responses need overrides.
+  if (!response.headers.has("x-middleware-override-headers")) {
+    const overrides = NextResponse.next({ request: { headers } });
+    overrides.headers.forEach((value, key) => {
+      if (key.startsWith("x-middleware-request-") || key === "x-middleware-override-headers") response.headers.set(key, value);
+    });
+  }
+  response.headers.set("Content-Security-Policy", csp);
+  response.headers.set("Cache-Control", "private, no-store");
+  return response;
+}

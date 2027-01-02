@@ -9,6 +9,49 @@ use sea_orm::{DatabaseBackend, MockDatabase, MockExecResult, TransactionTrait};
 use tonic::Request;
 
 #[tokio::test]
+async fn delete_unused_category_returns_the_deleted_category() {
+    use core_operations::handlers::categories::delete_category;
+    let db = MockDatabase::new(DatabaseBackend::MySql)
+        .append_query_results(vec![vec![product_categories::Model {
+            category_id: 7,
+            name: "Shrugs".into(),
+            exchange_eligible: 0,
+        }]])
+        .append_exec_results(vec![MockExecResult {
+            last_insert_id: 0,
+            rows_affected: 1,
+        }])
+        .into_connection();
+    let txn = db.begin().await.expect("begin");
+    let result = delete_category(&txn, Request::new(DeleteCategoryRequest { category_id: 7 }))
+        .await
+        .expect("delete")
+        .into_inner();
+    assert_eq!(result.items[0].category_id, 7);
+}
+
+#[tokio::test]
+async fn delete_used_category_explains_that_products_need_to_be_moved() {
+    use core_operations::handlers::categories::delete_category;
+    let db = MockDatabase::new(DatabaseBackend::MySql)
+        .append_query_results(vec![vec![product_categories::Model {
+            category_id: 7,
+            name: "Shrugs".into(),
+            exchange_eligible: 0,
+        }]])
+        .append_exec_errors(vec![sea_orm::DbErr::Exec(sea_orm::RuntimeErr::Internal(
+            "1451 foreign key constraint fails".into(),
+        ))])
+        .into_connection();
+    let txn = db.begin().await.expect("begin");
+    let error = delete_category(&txn, Request::new(DeleteCategoryRequest { category_id: 7 }))
+        .await
+        .expect_err("in use");
+    assert_eq!(error.code(), tonic::Code::FailedPrecondition);
+    assert!(error.message().contains("Move those products"));
+}
+
+#[tokio::test]
 async fn create_category_inserts_and_returns_created_model() {
     use core_operations::handlers::categories::create_category;
 

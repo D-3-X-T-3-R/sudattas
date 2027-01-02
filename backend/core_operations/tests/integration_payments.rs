@@ -9,7 +9,7 @@
 //! - `cargo test --test integration_payments -- --ignored`
 
 mod integration_common;
-mod provider_test_gate;
+mod local_providers;
 
 use chrono::Utc;
 use core_db_entities::entity::sea_orm_active_enums::{
@@ -93,6 +93,15 @@ async fn place_order_setup(
     cart_total_paise: i64,
     payment_mode: Option<&str>,
 ) -> PlaceOrderSetup {
+    // The expiry worker acts on the whole database, so push back unpaid orders that earlier or
+    // interrupted runs left behind. Otherwise the tests below would count them too.
+    db.execute_raw(Statement::from_string(
+        DbBackend::MySql,
+        "UPDATE PaymentIntents SET expires_at = DATE_ADD(UTC_TIMESTAMP(), INTERVAL 1 DAY) WHERE status = 'pending'",
+    ))
+    .await
+    .expect("defer unrelated pending intents");
+
     let txn = db.begin().await.expect("begin setup transaction");
 
     let pending = order_status::Entity::find()
@@ -166,6 +175,8 @@ async fn place_order_setup(
     .expect("insert ProductCategories");
 
     let prod = products::ActiveModel {
+        cost_price_paise: sea_orm::ActiveValue::Set(0),
+        max_per_order: sea_orm::ActiveValue::Set(None),
         product_id: ActiveValue::NotSet,
         sku: ActiveValue::Set(None),
         name: ActiveValue::Set("Payment Test Product".to_string()),
@@ -279,7 +290,7 @@ async fn cleanup_payment_test_rows(
             ("Orders", "OrderID"),
         ] {
             if let Err(e) = db
-                .execute(Statement::from_sql_and_values(
+                .execute_raw(Statement::from_sql_and_values(
                     DbBackend::MySql,
                     format!("DELETE FROM `{table}` WHERE `{column}` = ?"),
                     [order_id.into()],
@@ -303,7 +314,7 @@ async fn cleanup_payment_test_rows(
     ];
     for (table, column, id) in deletes {
         if let Err(e) = db
-            .execute(Statement::from_sql_and_values(
+            .execute_raw(Statement::from_sql_and_values(
                 DbBackend::MySql,
                 format!("DELETE FROM `{table}` WHERE `{column}` = ?"),
                 [id.into()],
@@ -315,7 +326,7 @@ async fn cleanup_payment_test_rows(
     }
     // Users last (ShippingAddresses/Cart above reference it), then UserRoles (Users references it).
     if let Err(e) = db
-        .execute(Statement::from_sql_and_values(
+        .execute_raw(Statement::from_sql_and_values(
             DbBackend::MySql,
             "DELETE FROM `Users` WHERE `UserID` = ?",
             [user_id.into()],
@@ -325,7 +336,7 @@ async fn cleanup_payment_test_rows(
         eprintln!("warning: cleanup Users for user_id={user_id} failed (non-fatal): {e}");
     }
     if let Err(e) = db
-        .execute(Statement::from_sql_and_values(
+        .execute_raw(Statement::from_sql_and_values(
             DbBackend::MySql,
             "DELETE FROM `UserRoles` WHERE `RoleID` = ?",
             [role_id.into()],
@@ -340,11 +351,7 @@ async fn cleanup_payment_test_rows(
 #[tokio::test]
 #[ignore = "requires TEST_DATABASE_URL and migrated schema"]
 async fn integration_place_order_creates_payment_intent() {
-    if !provider_test_gate::should_run_provider_dependent_test(
-        "integration_place_order_creates_payment_intent",
-    ) {
-        return;
-    }
+    local_providers::start();
 
     let db = Database::connect(&test_db_url())
         .await
@@ -467,6 +474,8 @@ async fn integration_place_order_prepaid_rolls_back_fully_when_razorpay_fails() 
     .await
     .expect("insert ProductCategories");
     let prod = products::ActiveModel {
+        cost_price_paise: sea_orm::ActiveValue::Set(0),
+        max_per_order: sea_orm::ActiveValue::Set(None),
         product_id: ActiveValue::NotSet,
         sku: ActiveValue::Set(None),
         name: ActiveValue::Set("Payment Failure Test Product".to_string()),
@@ -605,15 +614,12 @@ async fn integration_place_order_prepaid_rolls_back_fully_when_razorpay_fails() 
     .await;
 }
 
-/// P2 – Happy-path verify_razorpay_payment marks intent Processed, sets payment id, moves order to Paid.
+/// P2 – A valid browser callback keeps the payment id but proves nothing was captured; the signed
+/// webhook then marks the intent Processed and moves the order to Paid.
 #[tokio::test]
 #[ignore = "requires TEST_DATABASE_URL and migrated schema"]
 async fn integration_verify_razorpay_payment_success_updates_intent() {
-    if !provider_test_gate::should_run_provider_dependent_test(
-        "integration_verify_razorpay_payment_success_updates_intent",
-    ) {
-        return;
-    }
+    local_providers::start();
 
     const TEST_SECRET: &str = "itest_razorpay_secret";
     let original_secret = std::env::var("RAZORPAY_KEY_SECRET").ok();
@@ -640,7 +646,7 @@ async fn integration_verify_razorpay_payment_success_updates_intent() {
         .expect("query payment_intents");
     let intent = intents.into_iter().next().expect("one intent");
     let razorpay_order_id = intent.razorpay_order_id.clone();
-    let razorpay_payment_id = "pay_test_verified_123".to_string();
+    let razorpay_payment_id = format!("pay_test_verified_{now_tag}");
     let signature =
         compute_razorpay_signature(&razorpay_order_id, &razorpay_payment_id, TEST_SECRET);
 
@@ -667,11 +673,57 @@ async fn integration_verify_razorpay_payment_success_updates_intent() {
         .await
         .expect("query intent")
         .expect("intent exists");
-    assert_eq!(updated.status, PaymentIntentStatus::Processed);
+    assert_eq!(updated.status, PaymentIntentStatus::ClientVerified);
     assert_eq!(
         updated.razorpay_payment_id.as_deref(),
         Some(razorpay_payment_id.as_str())
     );
+    let unpaid_order = orders::Entity::find_by_id(order_id)
+        .one(&txn)
+        .await
+        .expect("query order")
+        .expect("order exists");
+    assert_ne!(
+        unpaid_order.status_id, confirmed_id,
+        "a browser callback alone must not mark the order paid"
+    );
+
+    let payload = serde_json::json!({
+        "event": "payment.captured",
+        "payload": {
+            "payment": {
+                "entity": {
+                    "id": razorpay_payment_id,
+                    "order_id": razorpay_order_id,
+                    "amount": 150_000,
+                    "currency": "INR",
+                    "status": "captured",
+                    "captured": true
+                }
+            }
+        }
+    })
+    .to_string();
+    core_operations::handlers::webhooks::ingest_webhook(
+        &txn,
+        Request::new(IngestWebhookRequest {
+            provider: "razorpay".to_string(),
+            event_type: "payment.captured".to_string(),
+            webhook_id: format!("razorpay:verified:{now_tag}"),
+            raw_signature: Some(local_providers::razorpay_webhook_signature(&payload)),
+            payload_json: payload,
+            signature_verified: true,
+            provider_event_id: None,
+        }),
+    )
+    .await
+    .expect("capture webhook");
+    let captured = payment_intents::Entity::find_by_id(updated.intent_id)
+        .one(&txn)
+        .await
+        .expect("query captured intent")
+        .expect("intent exists");
+    assert_eq!(captured.status, PaymentIntentStatus::Processed);
 
     let order_row = orders::Entity::find_by_id(order_id)
         .one(&txn)
@@ -680,7 +732,7 @@ async fn integration_verify_razorpay_payment_success_updates_intent() {
         .expect("order exists");
     assert_eq!(
         order_row.status_id, confirmed_id,
-        "verify should promote order to Paid (confirmed)"
+        "verified capture should promote order to Paid (confirmed)"
     );
 
     restore_env_var("RAZORPAY_KEY_SECRET", original_secret);
@@ -701,11 +753,7 @@ async fn integration_verify_razorpay_payment_success_updates_intent() {
 #[tokio::test]
 #[ignore = "requires TEST_DATABASE_URL and migrated schema"]
 async fn integration_verify_razorpay_payment_invalid_signature_no_update() {
-    if !provider_test_gate::should_run_provider_dependent_test(
-        "integration_verify_razorpay_payment_invalid_signature_no_update",
-    ) {
-        return;
-    }
+    local_providers::start();
 
     const TEST_SECRET: &str = "itest_razorpay_secret_p3";
     let original_secret = std::env::var("RAZORPAY_KEY_SECRET").ok();
@@ -774,11 +822,7 @@ async fn integration_verify_razorpay_payment_invalid_signature_no_update() {
 #[tokio::test]
 #[ignore = "requires TEST_DATABASE_URL, migrated schema, and shipping quote configuration"]
 async fn integration_stale_unpaid_order_expiry_restores_inventory() {
-    if !provider_test_gate::should_run_provider_dependent_test(
-        "integration_stale_unpaid_order_expiry_restores_inventory",
-    ) {
-        return;
-    }
+    local_providers::start();
 
     let db = Database::connect(&test_db_url())
         .await
@@ -885,11 +929,7 @@ async fn integration_stale_unpaid_order_expiry_restores_inventory() {
 #[tokio::test]
 #[ignore = "requires TEST_DATABASE_URL, migrated schema, and shipping quote configuration"]
 async fn integration_stale_unpaid_order_expiry_before_cancel_window_still_succeeds() {
-    if !provider_test_gate::should_run_provider_dependent_test(
-        "integration_stale_unpaid_order_expiry_before_cancel_window_still_succeeds",
-    ) {
-        return;
-    }
+    local_providers::start();
 
     let db = Database::connect(&test_db_url())
         .await
@@ -946,11 +986,7 @@ async fn integration_stale_unpaid_order_expiry_before_cancel_window_still_succee
 #[tokio::test]
 #[ignore = "requires TEST_DATABASE_URL, migrated schema, and shipping quote configuration"]
 async fn integration_stale_unpaid_order_expiry_skips_cod_orders() {
-    if !provider_test_gate::should_run_provider_dependent_test(
-        "integration_stale_unpaid_order_expiry_skips_cod_orders",
-    ) {
-        return;
-    }
+    local_providers::start();
 
     let db = Database::connect(&test_db_url())
         .await
@@ -1020,11 +1056,7 @@ async fn integration_stale_unpaid_order_expiry_skips_cod_orders() {
 #[tokio::test]
 #[ignore = "requires TEST_DATABASE_URL, migrated schema, and shipping quote configuration"]
 async fn integration_stale_unpaid_order_expiry_skips_captured_orders() {
-    if !provider_test_gate::should_run_provider_dependent_test(
-        "integration_stale_unpaid_order_expiry_skips_captured_orders",
-    ) {
-        return;
-    }
+    local_providers::start();
 
     let db = Database::connect(&test_db_url())
         .await
@@ -1084,15 +1116,11 @@ async fn integration_stale_unpaid_order_expiry_skips_captured_orders() {
     .await;
 }
 
-/// P4E - late captured webhook after system expiry is flagged for manual review, not auto-paid.
+/// P4E - money captured after the order expired is kept on record and refunded, never auto-paid.
 #[tokio::test]
 #[ignore = "requires TEST_DATABASE_URL, migrated schema, and shipping quote configuration"]
-async fn integration_late_captured_webhook_after_system_expiry_marks_needs_review() {
-    if !provider_test_gate::should_run_provider_dependent_test(
-        "integration_late_captured_webhook_after_system_expiry_marks_needs_review",
-    ) {
-        return;
-    }
+async fn integration_late_captured_webhook_after_system_expiry_queues_a_full_refund() {
+    local_providers::start();
 
     let db = Database::connect(&test_db_url())
         .await
@@ -1132,7 +1160,9 @@ async fn integration_late_captured_webhook_after_system_expiry_marks_needs_revie
                     "id": format!("pay_late_{}", now_tag),
                     "order_id": intent.razorpay_order_id,
                     "amount": 150_000,
-                    "currency": "INR"
+                    "currency": "INR",
+                    "status": "captured",
+                    "captured": true
                 }
             }
         }
@@ -1147,14 +1177,13 @@ async fn integration_late_captured_webhook_after_system_expiry_marks_needs_revie
             payload_json: payload.to_string(),
             signature_verified: true,
             provider_event_id: None,
-            raw_signature: None,
+            raw_signature: Some(local_providers::razorpay_webhook_signature(
+                &payload.to_string(),
+            )),
         }),
     )
     .await;
-    assert!(
-        ingest.is_ok(),
-        "late capture webhook should be accepted and flagged for review"
-    );
+    assert!(ingest.is_ok(), "late capture webhook should be accepted");
     let first_event = ingest
         .expect("already asserted ingest ok")
         .into_inner()
@@ -1172,7 +1201,9 @@ async fn integration_late_captured_webhook_after_system_expiry_marks_needs_revie
             payload_json: payload.to_string(),
             signature_verified: true,
             provider_event_id: None,
-            raw_signature: None,
+            raw_signature: Some(local_providers::razorpay_webhook_signature(
+                &payload.to_string(),
+            )),
         }),
     )
     .await
@@ -1192,8 +1223,18 @@ async fn integration_late_captured_webhook_after_system_expiry_marks_needs_revie
         .expect("intent exists");
     assert_eq!(
         refreshed_intent.status,
-        PaymentIntentStatus::NeedsReview,
-        "late capture after system expiry must require manual review"
+        PaymentIntentStatus::Processed,
+        "the money was taken, so the payment has to be on record"
+    );
+    let queued = core_db_entities::entity::refund_attempts::Entity::find()
+        .filter(core_db_entities::entity::refund_attempts::Column::OrderId.eq(order_id))
+        .all(&webhook_txn)
+        .await
+        .expect("query refund attempts");
+    assert_eq!(queued.len(), 1, "one refund, even after the replay");
+    assert_eq!(
+        queued[0].amount_sent_to_gateway_paise,
+        i64::from(refreshed_intent.amount_paise)
     );
 
     let cancelled_id = ensure_order_status(&webhook_txn, "cancelled").await;

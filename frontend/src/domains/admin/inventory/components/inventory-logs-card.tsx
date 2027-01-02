@@ -1,13 +1,17 @@
 "use client";
 
+import { RowsSkeleton } from "@/components/ui/skeleton";
+
+import { AdminNumber } from "@/components/admin/admin-number";
 import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { History, Trash2 } from "lucide-react";
+import { Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { AdminTableCard } from "@/components/admin/admin-cards";
+import { AdminTableCard, AdminField } from "@/components/admin/admin-cards";
 import { createInventoryLog, deleteInventoryLog, type InventoryLogRow } from "@/lib/admin-queries";
 import type { VariantLabelMap } from "@/domains/admin/inventory/types";
+import { NativeSelect } from "@/components/ui/native-select";
 
 function formatLogTime(raw: string): string {
   const d = new Date(raw);
@@ -57,18 +61,18 @@ export function InventoryLogsCard({ logs, isLoading, isError, variantLabels }: I
   const variantOptions = Array.from(variantLabels.entries());
 
   return (
-    <AdminTableCard title="Inventory logs" icon={<History className="h-4 w-4 text-[var(--color-green)]" />}>
+    <AdminTableCard title="Inventory logs">
       <p className="mb-3 text-sm text-[var(--color-muted)]">
-        A manual audit trail of stock changes — nothing in the system writes here automatically
+        A manual audit trail of stock changes. Nothing in the system writes here automatically
         yet (orders, cancellations, and restocks don&apos;t log here), so this stays empty unless
         entries are added below.
       </p>
 
       {isLoading ? (
-        <p className="py-6 text-center text-sm text-[var(--color-muted)]">Loading…</p>
+        <RowsSkeleton label="Loading" />
       ) : null}
       {isError ? (
-        <p className="py-6 text-center text-sm text-rose-700">Could not load inventory logs.</p>
+        <p data-error="true" className="py-6 text-center text-sm text-[var(--color-error)]">Could not load inventory logs.</p>
       ) : null}
 
       {!isLoading && !isError && logs.length === 0 ? (
@@ -77,7 +81,7 @@ export function InventoryLogsCard({ logs, isLoading, isError, variantLabels }: I
 
       {!isLoading && !isError && logs.length > 0 ? (
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[560px] border-collapse text-[15px]">
+          <table className="admin-table w-full border-collapse text-sm md:min-w-[560px]">
             <caption className="sr-only">Inventory change log</caption>
             <thead>
               <tr className="border-b border-[var(--color-line)] text-left text-sm text-[var(--color-muted)]">
@@ -93,22 +97,22 @@ export function InventoryLogsCard({ logs, isLoading, isError, variantLabels }: I
                 const label = variantLabels.get(log.variantId);
                 return (
                   <tr key={log.logId} className="border-b border-[var(--color-line)] last:border-0">
-                    <td className="py-3 pr-4 text-[var(--color-muted)]">{formatLogTime(log.logTime)}</td>
-                    <td className="py-3 pr-4 text-[var(--color-ink)]">
-                      {label ? `${label.productName} — ${label.sizeName}` : `Variant #${log.variantId}`}
+                    <td data-label="When" className="py-3 pr-4 text-[var(--color-muted)]">{formatLogTime(log.logTime)}</td>
+                    <td data-label="Variant" className="py-3 pr-4 text-[var(--color-ink)]">
+                      {label ? `${label.productName} (${label.sizeName})` : `Variant #${log.variantId}`}
                     </td>
-                    <td className="py-3 pr-4 text-[var(--color-ink)]">{log.changeQuantity}</td>
-                    <td className="py-3 pr-4 text-[var(--color-muted)]">{log.reason}</td>
-                    <td className="py-3 text-right">
-                      <button
+                    <td data-label="Change" className="py-3 pr-4 text-[var(--color-ink)]"><AdminNumber value={log.changeQuantity} /></td>
+                    <td data-label="Reason" className="py-3 pr-4 text-[var(--color-muted)]">{log.reason}</td>
+                    <td data-actions className="py-3 text-right">
+                      <Button
                         type="button"
                         onClick={() => deleteMutation.mutate(log.logId)}
                         disabled={deleteMutation.isPending}
                         aria-label="Delete log entry"
-                        className="rounded-md p-1.5 text-[var(--color-muted)] hover:bg-red-50 hover:text-red-600"
+                        variant="ghost" size="icon" className="text-[var(--color-error)] hover:bg-[var(--color-error)]/10"
                       >
                         <Trash2 className="h-4 w-4" />
-                      </button>
+                      </Button>
                     </td>
                   </tr>
                 );
@@ -119,32 +123,35 @@ export function InventoryLogsCard({ logs, isLoading, isError, variantLabels }: I
       ) : null}
 
       <div className="mt-4 border-t border-[var(--color-line)] pt-4">
-        <p className="mb-2 text-sm font-medium text-[var(--color-muted)]">Add a manual entry</p>
-        <div className="flex flex-wrap items-end gap-2.5">
-          <select
-            value={variantId}
-            onChange={(e) => setVariantId(e.target.value)}
-            className="h-10 min-w-[14rem] rounded-lg border border-[var(--color-line)] bg-white px-3 text-[15px] focus:outline-none focus:ring-2 focus:ring-[var(--color-focus)]"
-          >
-            <option value="">Select variant…</option>
-            {variantOptions.map(([id, label]) => (
-              <option key={id} value={id}>
-                {label.productName} — {label.sizeName}
-              </option>
-            ))}
-          </select>
-          <Input
-            value={changeQuantity}
-            onChange={(e) => setChangeQuantity(e.target.value)}
-            placeholder="Change (e.g. -2 or 10)"
-            className="h-10 max-w-[9rem] rounded-lg text-[15px]"
-          />
-          <Input
-            value={reason}
-            onChange={(e) => setReason(e.target.value)}
-            placeholder="Reason (e.g. Manual recount)"
-            className="h-10 max-w-[14rem] rounded-lg text-[15px]"
-          />
+        <p className="mb-3 text-sm font-semibold text-[var(--color-ink)]">Add a manual entry</p>
+        <div className="grid gap-3 sm:flex sm:flex-wrap sm:items-end">
+          <AdminField label="Product and size" className="sm:w-64">
+            <NativeSelect
+              value={variantId}
+              onChange={(e) => setVariantId(e.target.value)}
+            >
+              <option value="">Select variant…</option>
+              {variantOptions.map(([id, label]) => (
+                <option key={id} value={id}>
+                  {label.productName} ({label.sizeName})
+                </option>
+              ))}
+            </NativeSelect>
+          </AdminField>
+          <AdminField label="Change" className="sm:w-32">
+            <Input
+              value={changeQuantity}
+              onChange={(e) => setChangeQuantity(e.target.value)}
+              placeholder="e.g. -2 or 10"
+            />
+          </AdminField>
+          <AdminField label="Reason" className="sm:w-56">
+            <Input
+              value={reason}
+              onChange={(e) => setReason(e.target.value)}
+              placeholder="e.g. Manual recount"
+            />
+          </AdminField>
           <Button
             type="button"
             variant="outline"
@@ -156,7 +163,7 @@ export function InventoryLogsCard({ logs, isLoading, isError, variantLabels }: I
           </Button>
         </div>
         {formError && (
-          <p className="mt-2 text-sm text-red-600" role="alert">
+          <p data-error="true" className="mt-2 text-sm text-[var(--color-error)]" role="alert">
             {formError}
           </p>
         )}

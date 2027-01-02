@@ -1,6 +1,6 @@
 use crate::handlers::db_errors::map_db_error_to_status;
 use core_db_entities::entity::cart;
-use proto::proto::core::{CartItemResponse, CartItemsResponse, UpdateCartItemRequest};
+use proto::proto::core::{CartItemsResponse, UpdateCartItemRequest};
 use sea_orm::{
     ActiveModelTrait, ActiveValue, ColumnTrait, DatabaseTransaction, EntityTrait, QueryFilter,
 };
@@ -35,22 +35,19 @@ pub async fn update_cart_item(
         )));
     };
 
+    crate::order_limits::check_bag(
+        txn,
+        (existing.user_id, existing.session_id.as_deref()),
+        Some(&existing),
+        req.variant_id,
+        req.quantity,
+    )
+    .await?;
+
     let mut model: cart::ActiveModel = existing.into();
     model.variant_id = ActiveValue::Set(req.variant_id);
     model.quantity = ActiveValue::Set(req.quantity);
 
-    match model.update(txn).await {
-        Ok(cart_model) => {
-            let response = CartItemsResponse {
-                items: vec![CartItemResponse {
-                    cart_id: cart_model.cart_id,
-                    variant_id: cart_model.variant_id,
-                    quantity: cart_model.quantity,
-                    user_id: cart_model.user_id.unwrap_or(0),
-                }],
-            };
-            Ok(Response::new(response))
-        }
-        Err(e) => Err(map_db_error_to_status(e)),
-    }
+    let updated = model.update(txn).await.map_err(map_db_error_to_status)?;
+    super::cart_items_response(txn, vec![updated]).await
 }

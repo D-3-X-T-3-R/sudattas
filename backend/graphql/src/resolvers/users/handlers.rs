@@ -32,7 +32,7 @@ fn user_response_to_gql(u: UserResponse) -> User {
     }
 }
 
-#[instrument]
+#[instrument(skip_all)]
 pub(crate) async fn create_user(input: NewUser) -> Result<Vec<User>, GqlError> {
     validate_email(&input.email)?;
     validate_phone(input.phone.as_deref())?;
@@ -59,7 +59,7 @@ pub(crate) async fn create_user(input: NewUser) -> Result<Vec<User>, GqlError> {
         .collect())
 }
 
-#[instrument]
+#[instrument(skip_all)]
 pub(crate) async fn search_user(input: SearchUserInput) -> Result<Vec<User>, GqlError> {
     let mut client = connect_grpc_client().await?;
     let user_id = match input.user_id {
@@ -92,7 +92,7 @@ pub(crate) async fn search_user(input: SearchUserInput) -> Result<Vec<User>, Gql
     Ok(rows)
 }
 
-#[instrument]
+#[instrument(skip_all)]
 pub(crate) async fn update_user(input: UpdateUserInput) -> Result<Vec<User>, GqlError> {
     if let Some(ref email) = input.email {
         validate_email(email)?;
@@ -126,7 +126,7 @@ pub(crate) async fn update_user(input: UpdateUserInput) -> Result<Vec<User>, Gql
         .collect())
 }
 
-#[instrument]
+#[instrument(skip_all)]
 pub(crate) async fn delete_user(input: DeleteUserInput) -> Result<Vec<User>, GqlError> {
     let mut client = connect_grpc_client().await?;
     let user_id = parse_i64(&input.user_id, "user_id")?;
@@ -139,7 +139,7 @@ pub(crate) async fn delete_user(input: DeleteUserInput) -> Result<Vec<User>, Gql
         .collect())
 }
 
-#[instrument]
+#[instrument(skip_all)]
 pub(crate) async fn set_user_status(input: SetUserStatusInput) -> Result<Vec<User>, GqlError> {
     let mut client = connect_grpc_client().await?;
     let user_id = parse_i64(&input.user_id, "user_id")?;
@@ -157,7 +157,7 @@ pub(crate) async fn set_user_status(input: SetUserStatusInput) -> Result<Vec<Use
         .collect())
 }
 
-#[instrument]
+#[instrument(skip_all)]
 pub(crate) async fn record_security_audit_event(
     input: RecordSecurityAuditEventInput,
 ) -> Result<bool, GqlError> {

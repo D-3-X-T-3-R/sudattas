@@ -1,9 +1,10 @@
 "use client";
 
-import { createContext, useContext, useMemo, useState } from "react";
+import { createContext, useContext, useMemo, useRef, useState } from "react";
 import { signIn } from "next-auth/react";
 import Image from "next/image";
-import { Dialog, DialogContent } from "@/components/ui/dialog";
+import { BRAND_LOGO_IMAGE } from "@/lib/brand-logo";
+import { Dialog, DialogContent, DialogDescription } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Kicker, SectionHeading } from "@/components/ui/typography";
 import { trackClientTelemetry } from "@/lib/client-telemetry";
@@ -17,6 +18,7 @@ type LoginDialogProps = {
   busy: boolean;
   onOpenChange: (open: boolean) => void;
   onGoogleSignIn: () => void;
+  onCloseAutoFocus: (event: Event) => void;
 };
 
 const StorefrontLoginContext = createContext<StorefrontLoginContextValue>({
@@ -52,36 +54,41 @@ function StorefrontLoginDialog({
   busy,
   onOpenChange,
   onGoogleSignIn,
+  onCloseAutoFocus,
 }: LoginDialogProps) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
-        className="max-w-sm"
-        contentClassName="flex flex-col items-center px-8 py-10 text-center sm:px-10"
-        aria-describedby="login-dialog-desc"
+        title="Sign in to continue"
+        titleClassName="sr-only"
+        className="max-w-sm max-lg:!border-[var(--color-gold)] max-lg:!bg-[var(--color-green)]"
+        contentClassName="flex flex-col items-center px-8 py-10 text-center lg:px-10"
+        headerClassName="justify-end border-b-0 pb-0 max-lg:border-transparent"
+        closeButtonClassName="max-lg:border-[var(--color-gold-on-green)]/50 max-lg:bg-transparent max-lg:text-[var(--color-gold-on-green)] max-lg:hover:bg-white/10"
+        hasDescription
+        onCloseAutoFocus={onCloseAutoFocus}
       >
-        <Image
-          src="/hero/sudattas-logo.png"
-          alt="Sudatta's Designer Boutique"
-          width={148}
-          height={88}
-          priority
-          unoptimized
-          className="h-12 w-auto object-contain"
-        />
+        <div className="flex w-full justify-center">
+          <Image
+            {...BRAND_LOGO_IMAGE}
+            alt="Sudatta's Designer Boutique"
+            priority
+            sizes="(width < 64rem) 256px, 192px"
+            className="h-auto w-64 max-w-full object-contain lg:w-48"
+          />
+        </div>
 
-        <Kicker tone="accent" className="mt-7">
+        <Kicker tone="accent" className="mt-7 max-lg:text-[var(--color-gold-on-green)]">
           Welcome
         </Kicker>
-        <SectionHeading className="mt-2 text-[1.6rem] leading-tight md:text-[1.85rem]">
+        <SectionHeading className="mt-2 text-[1.6rem] leading-tight max-lg:text-[var(--color-ivory)] lg:text-[1.85rem]">
           Sign in to continue
         </SectionHeading>
-        <p
-          id="login-dialog-desc"
-          className="mt-3 max-w-[26rem] text-sm leading-relaxed text-[var(--color-muted)]"
+        <DialogDescription
+          className="mt-3 max-w-[26rem] text-sm leading-relaxed text-[var(--color-muted)] max-lg:text-[var(--color-ivory)]/80"
         >
           Sign in with Google to track orders, save your wishlist, and check out faster.
-        </p>
+        </DialogDescription>
 
         <Button
           type="button"
@@ -95,7 +102,7 @@ function StorefrontLoginDialog({
           Continue with Google
         </Button>
 
-        <p className="mt-6 text-xs leading-relaxed text-[var(--color-muted)]">
+        <p className="mt-6 text-xs leading-relaxed text-[var(--color-muted)] max-lg:text-[var(--color-ivory)]/70">
           By continuing, you agree to Sudatta&apos;s Terms and Privacy Policy.
         </p>
       </DialogContent>
@@ -111,8 +118,10 @@ export function StorefrontLoginProvider({
   const [open, setOpen] = useState(false);
   const [callbackUrl, setCallbackUrl] = useState<string | undefined>(undefined);
   const [busy, setBusy] = useState(false);
+  const opener = useRef<HTMLElement | null>(null);
 
   const openLogin = (nextCallbackUrl?: string) => {
+    opener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     setCallbackUrl(nextCallbackUrl);
     setOpen(true);
   };
@@ -268,6 +277,12 @@ export function StorefrontLoginProvider({
         busy={busy}
         onOpenChange={setOpen}
         onGoogleSignIn={() => void handleGoogleSignIn()}
+        onCloseAutoFocus={(event) => {
+          if (opener.current?.isConnected) {
+            event.preventDefault();
+            opener.current.focus();
+          }
+        }}
       />
     </StorefrontLoginContext.Provider>
   );

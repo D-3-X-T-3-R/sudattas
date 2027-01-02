@@ -16,6 +16,7 @@
 //! as before.
 
 mod integration_common;
+mod local_providers;
 
 use chrono::{Duration, Utc};
 use core_db_entities::entity::{
@@ -49,18 +50,6 @@ async fn ensure_order_status(txn: &sea_orm::DatabaseTransaction, name: &str) -> 
     .await
     .expect("insert OrderStatus");
     m.status_id
-}
-
-fn should_run_live_logistics_coupled_test() -> bool {
-    let flag = std::env::var("RUN_LIVE_LOGISTICS_TESTS").ok();
-    if flag.as_deref() == Some("1") {
-        return true;
-    }
-    let current = flag.unwrap_or_else(|| "<unset>".to_string());
-    eprintln!(
-        "skipping provider-coupled test: RUN_LIVE_LOGISTICS_TESTS must be exactly '1' (current: {current})"
-    );
-    false
 }
 
 /// AC1 – Stale user cart with marketing_opt_out = 0 triggers enqueue_abandoned_cart_events and enqueues one outbox event.
@@ -100,7 +89,7 @@ async fn integration_abandoned_cart_opt_in_enqueues_one_event() {
     let user_id = user_res.into_inner().items[0].user_id;
 
     let _ = txn
-        .execute(Statement::from_sql_and_values(
+        .execute_raw(Statement::from_sql_and_values(
             sea_orm::DatabaseBackend::MySql,
             "UPDATE Users SET marketing_opt_out = 0 WHERE UserID = ?",
             [user_id.into()],
@@ -118,6 +107,8 @@ async fn integration_abandoned_cart_opt_in_enqueues_one_event() {
     .expect("insert ProductCategories");
 
     let prod = products::ActiveModel {
+        cost_price_paise: sea_orm::ActiveValue::Set(0),
+        max_per_order: sea_orm::ActiveValue::Set(None),
         product_id: ActiveValue::NotSet,
         sku: ActiveValue::Set(None),
         name: ActiveValue::Set("AC Product".to_string()),
@@ -165,7 +156,7 @@ async fn integration_abandoned_cart_opt_in_enqueues_one_event() {
 
     let stale_at = Utc::now() - Duration::hours(25);
     let _ = txn
-        .execute(Statement::from_sql_and_values(
+        .execute_raw(Statement::from_sql_and_values(
             sea_orm::DatabaseBackend::MySql,
             "UPDATE Cart SET updated_at = ? WHERE UserID = ?",
             [stale_at.into(), user_id.into()],
@@ -255,6 +246,8 @@ async fn integration_abandoned_cart_opt_out_no_events() {
     .expect("insert ProductCategories");
 
     let prod = products::ActiveModel {
+        cost_price_paise: sea_orm::ActiveValue::Set(0),
+        max_per_order: sea_orm::ActiveValue::Set(None),
         product_id: ActiveValue::NotSet,
         sku: ActiveValue::Set(None),
         name: ActiveValue::Set("AC2 Product".to_string()),
@@ -302,7 +295,7 @@ async fn integration_abandoned_cart_opt_out_no_events() {
 
     let stale_at = Utc::now() - Duration::hours(25);
     let _ = txn
-        .execute(Statement::from_sql_and_values(
+        .execute_raw(Statement::from_sql_and_values(
             sea_orm::DatabaseBackend::MySql,
             "UPDATE Cart SET updated_at = ? WHERE UserID = ?",
             [stale_at.into(), user_id.into()],
@@ -357,10 +350,6 @@ struct OutboxOrderFixtures {
 /// admin_mark_* calls it is actually testing (those handlers are unaffected by the place_order
 /// restructuring and still take `&DatabaseTransaction`).
 async fn place_order_setup(db: &sea_orm::DatabaseConnection, now_tag: i64) -> OutboxOrderFixtures {
-    // Make checkout deterministic in CI/local by ensuring this test order
-    // always qualifies for free shipping and never needs a live quote.
-    std::env::set_var("FREE_SHIPPING_THRESHOLD_MINOR", "100000");
-
     let txn = db.begin().await.expect("begin transaction");
     let _ = ensure_order_status(&txn, "pending").await;
     let role = user_roles::ActiveModel {
@@ -418,6 +407,8 @@ async fn place_order_setup(db: &sea_orm::DatabaseConnection, now_tag: i64) -> Ou
     .expect("insert ProductCategories");
 
     let prod = products::ActiveModel {
+        cost_price_paise: sea_orm::ActiveValue::Set(0),
+        max_per_order: sea_orm::ActiveValue::Set(None),
         product_id: ActiveValue::NotSet,
         sku: ActiveValue::Set(None),
         name: ActiveValue::Set("Outbox Product".to_string()),
@@ -526,7 +517,7 @@ async fn cleanup_outbox_order_fixtures(
         ("OrderEvents", "OrderID"),
         ("Orders", "OrderID"),
     ] {
-        db.execute(Statement::from_sql_and_values(
+        db.execute_raw(Statement::from_sql_and_values(
             sea_orm::DatabaseBackend::MySql,
             format!("DELETE FROM `{table}` WHERE `{column}` = ?"),
             [fixtures.order_id.into()],
@@ -534,14 +525,14 @@ async fn cleanup_outbox_order_fixtures(
         .await
         .map_err(|e| format!("cleanup {table} for order_id={}: {e}", fixtures.order_id))?;
     }
-    db.execute(Statement::from_sql_and_values(
+    db.execute_raw(Statement::from_sql_and_values(
         sea_orm::DatabaseBackend::MySql,
         "DELETE FROM `Cart` WHERE `UserID` = ?",
         [fixtures.user_id.into()],
     ))
     .await
     .map_err(|e| format!("cleanup Cart for user_id={}: {e}", fixtures.user_id))?;
-    db.execute(Statement::from_sql_and_values(
+    db.execute_raw(Statement::from_sql_and_values(
         sea_orm::DatabaseBackend::MySql,
         "DELETE FROM `Inventory` WHERE `VariantID` = ?",
         [fixtures.variant_id.into()],
@@ -553,7 +544,7 @@ async fn cleanup_outbox_order_fixtures(
             fixtures.variant_id
         )
     })?;
-    db.execute(Statement::from_sql_and_values(
+    db.execute_raw(Statement::from_sql_and_values(
         sea_orm::DatabaseBackend::MySql,
         "DELETE FROM `ProductVariants` WHERE `VariantID` = ?",
         [fixtures.variant_id.into()],
@@ -565,7 +556,7 @@ async fn cleanup_outbox_order_fixtures(
             fixtures.variant_id
         )
     })?;
-    db.execute(Statement::from_sql_and_values(
+    db.execute_raw(Statement::from_sql_and_values(
         sea_orm::DatabaseBackend::MySql,
         "DELETE FROM `Products` WHERE `CategoryID` = ?",
         [fixtures.category_id.into()],
@@ -577,7 +568,7 @@ async fn cleanup_outbox_order_fixtures(
             fixtures.category_id
         )
     })?;
-    db.execute(Statement::from_sql_and_values(
+    db.execute_raw(Statement::from_sql_and_values(
         sea_orm::DatabaseBackend::MySql,
         "DELETE FROM `ProductCategories` WHERE `CategoryID` = ?",
         [fixtures.category_id.into()],
@@ -589,21 +580,21 @@ async fn cleanup_outbox_order_fixtures(
             fixtures.category_id
         )
     })?;
-    db.execute(Statement::from_sql_and_values(
+    db.execute_raw(Statement::from_sql_and_values(
         sea_orm::DatabaseBackend::MySql,
         "DELETE FROM `ShippingAddresses` WHERE `ShippingAddressID` = ?",
         [fixtures.shipping_id.into()],
     ))
     .await
     .map_err(|e| format!("cleanup ShippingAddresses id={}: {e}", fixtures.shipping_id))?;
-    db.execute(Statement::from_sql_and_values(
+    db.execute_raw(Statement::from_sql_and_values(
         sea_orm::DatabaseBackend::MySql,
         "DELETE FROM `Users` WHERE `UserID` = ?",
         [fixtures.user_id.into()],
     ))
     .await
     .map_err(|e| format!("cleanup Users for user_id={}: {e}", fixtures.user_id))?;
-    db.execute(Statement::from_sql_and_values(
+    db.execute_raw(Statement::from_sql_and_values(
         sea_orm::DatabaseBackend::MySql,
         "DELETE FROM `UserRoles` WHERE `RoleID` = ?",
         [fixtures.role_id.into()],
@@ -617,9 +608,7 @@ async fn cleanup_outbox_order_fixtures(
 #[tokio::test]
 #[ignore = "requires TEST_DATABASE_URL and migrated schema"]
 async fn integration_place_order_does_not_enqueue_order_placed_outbox() {
-    if !should_run_live_logistics_coupled_test() {
-        return;
-    }
+    local_providers::start();
 
     let db = Database::connect(&test_db_url())
         .await
@@ -651,9 +640,7 @@ async fn integration_place_order_does_not_enqueue_order_placed_outbox() {
 #[tokio::test]
 #[ignore = "requires TEST_DATABASE_URL and migrated schema"]
 async fn integration_shipped_delivered_enqueue_outbox_events() {
-    if !should_run_live_logistics_coupled_test() {
-        return;
-    }
+    local_providers::start();
 
     let db = Database::connect(&test_db_url())
         .await
@@ -676,6 +663,14 @@ async fn integration_shipped_delivered_enqueue_outbox_events() {
     let confirmed_id = ensure_order_status(&txn, "confirmed").await;
     let processing_id = ensure_order_status(&txn, "processing").await;
 
+    // Only a paid order can be confirmed from the status dropdown.
+    txn.execute_raw(Statement::from_sql_and_values(
+        sea_orm::DatabaseBackend::MySql,
+        "UPDATE Orders SET payment_status = 'captured' WHERE OrderID = ?",
+        [order_id.into()],
+    ))
+    .await
+    .expect("mark order paid");
     let _ = core_operations::handlers::orders::update_order(
         &txn,
         Request::new(UpdateOrderRequest {
@@ -705,7 +700,7 @@ async fn integration_shipped_delivered_enqueue_outbox_events() {
     // Shipping handlers now enforce shared booking eligibility:
     // booking window must be open and prepaid orders must be captured.
     let _ = txn
-        .execute(Statement::from_sql_and_values(
+        .execute_raw(Statement::from_sql_and_values(
             sea_orm::DatabaseBackend::MySql,
             r#"UPDATE Orders
                SET earliest_booking_at = DATE_SUB(UTC_TIMESTAMP(), INTERVAL 1 HOUR),

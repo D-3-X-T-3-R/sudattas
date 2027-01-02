@@ -19,7 +19,7 @@ pub async fn get_product_rating_summary(
         CAST(COUNT(*) AS SIGNED) AS rating_count \
         FROM Reviews WHERE ProductID = ?";
     let row = txn
-        .query_one(Statement::from_sql_and_values(
+        .query_one_raw(Statement::from_sql_and_values(
             DbBackend::MySql,
             sql,
             [req.product_id.into()],

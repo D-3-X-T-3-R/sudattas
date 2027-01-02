@@ -21,6 +21,9 @@ pub async fn search_inventory_item(
     if let Some(variant_id) = req.variant_id {
         query = query.filter(inventory::Column::VariantId.eq(variant_id));
     }
+    if !req.variant_ids.is_empty() {
+        query = query.filter(inventory::Column::VariantId.is_in(req.variant_ids));
+    }
 
     match query.all(txn).await {
         Ok(models) => {

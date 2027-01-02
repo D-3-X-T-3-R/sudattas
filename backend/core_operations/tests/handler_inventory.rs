@@ -55,6 +55,7 @@ async fn update_inventory_item_not_found_yields_not_found_status() {
         variant_id: None,
         quantity_available: None,
         reorder_level: None,
+        expected_quantity_available: None,
     });
     let result = update_inventory_item(&txn, req).await;
     assert!(result.is_err());
@@ -95,6 +96,7 @@ async fn update_inventory_item_merges_existing_and_new_values() {
         variant_id: Some(12),
         quantity_available: Some(10),
         reorder_level: Some(3),
+        expected_quantity_available: None,
     });
     let result = update_inventory_item(&txn, req).await;
     assert!(result.is_ok());
@@ -124,6 +126,7 @@ async fn search_inventory_item_filters_by_inventory_and_variant() {
     let req = Request::new(SearchInventoryItemRequest {
         inventory_id: Some(10),
         variant_id: Some(200),
+        variant_ids: vec![],
     });
     let result = search_inventory_item(&txn, req).await;
     assert!(result.is_ok());

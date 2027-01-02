@@ -10,12 +10,28 @@ pub struct Model {
     pub size_id: i64,
     #[sea_orm(column_name = "SizeName")]
     pub size_name: String,
+    #[sea_orm(column_name = "CategoryID")]
+    pub category_id: Option<i64>,
 }
 
 #[derive(Copy, Clone, Debug, EnumIter, DeriveRelation)]
 pub enum Relation {
+    #[sea_orm(
+        belongs_to = "super::product_categories::Entity",
+        from = "Column::CategoryId",
+        to = "super::product_categories::Column::CategoryId",
+        on_update = "NoAction",
+        on_delete = "SetNull"
+    )]
+    ProductCategories,
     #[sea_orm(has_many = "super::product_variants::Entity")]
     ProductVariants,
+}
+
+impl Related<super::product_categories::Entity> for Entity {
+    fn to() -> RelationDef {
+        Relation::ProductCategories.def()
+    }
 }
 
 impl Related<super::product_variants::Entity> for Entity {

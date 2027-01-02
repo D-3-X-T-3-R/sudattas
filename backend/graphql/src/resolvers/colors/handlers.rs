@@ -21,7 +21,7 @@ fn colors_response_to_vec(resp: ColorsResponse) -> Vec<Color> {
     resp.items.into_iter().map(color_response_to_gql).collect()
 }
 
-#[instrument]
+#[instrument(skip_all)]
 pub(crate) async fn create_color(input: NewColor) -> Result<Vec<Color>, GqlError> {
     let mut client = connect_grpc_client().await?;
     let resp = client
@@ -32,7 +32,7 @@ pub(crate) async fn create_color(input: NewColor) -> Result<Vec<Color>, GqlError
     Ok(colors_response_to_vec(resp.into_inner()))
 }
 
-#[instrument]
+#[instrument(skip_all)]
 pub(crate) async fn search_color(input: SearchColorInput) -> Result<Vec<Color>, GqlError> {
     let mut client = connect_grpc_client().await?;
     let resp = client
@@ -43,7 +43,7 @@ pub(crate) async fn search_color(input: SearchColorInput) -> Result<Vec<Color>, 
     Ok(colors_response_to_vec(resp.into_inner()))
 }
 
-#[instrument]
+#[instrument(skip_all)]
 pub(crate) async fn update_color(input: ColorMutation) -> Result<Vec<Color>, GqlError> {
     let mut client = connect_grpc_client().await?;
     let resp = client
@@ -55,7 +55,7 @@ pub(crate) async fn update_color(input: ColorMutation) -> Result<Vec<Color>, Gql
     Ok(colors_response_to_vec(resp.into_inner()))
 }
 
-#[instrument]
+#[instrument(skip_all)]
 pub(crate) async fn delete_color(input: DeleteColorInput) -> Result<Vec<Color>, GqlError> {
     let mut client = connect_grpc_client().await?;
     let resp = client

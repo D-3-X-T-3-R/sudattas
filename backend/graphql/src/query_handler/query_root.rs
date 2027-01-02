@@ -97,6 +97,13 @@ fn require_not_deactivated(context: &Context) -> Result<(), juniper::FieldError>
     Ok(())
 }
 
+pub(crate) fn cart_login_required() -> juniper::FieldError {
+    juniper::FieldError::new(
+        "Login or guest session required for cart access",
+        juniper::Value::null(),
+    )
+}
+
 fn require_jwt(context: &Context) -> Result<&str, juniper::FieldError> {
     require_not_deactivated(context)?;
     context.jwt_user_id().ok_or_else(|| {
@@ -139,6 +146,8 @@ pub(crate) async fn ensure_customer_can_access_order(
     if context.is_admin() {
         return Ok(());
     }
+    // An empty id would search all of the caller's orders and pass for any customer.
+    crate::resolvers::utils::parse_i64(order_id, "order id").map_err(|e| e.into_field_error())?;
     let uid = context.user_id().ok_or_else(|| {
         juniper::FieldError::new(
             "Authentication required for this operation",
@@ -213,14 +222,18 @@ impl QueryRoot {
         user_id: Option<String>,
         session_id: Option<String>,
     ) -> FieldResult<Vec<Cart>> {
+        require_not_deactivated(context)?;
         let (resolved_user_id, resolved_session_id) = if context.is_admin() {
             (user_id, session_id)
         } else if let Some(uid) = context.jwt_user_id() {
             (Some(uid.to_string()), None)
         } else if matches!(&context.auth, Some(super::AuthSource::Session(_))) {
             (None, context.guest_session_id().map(|sid| sid.to_string()))
-        } else {
+        } else if matches!(&context.auth, Some(super::AuthSource::InternalService)) {
+            // Only the storefront's own server may name whose cart it means.
             (user_id, session_id)
+        } else {
+            return Err(cart_login_required());
         };
 
         cart::handlers::get_cart_items(resolved_user_id, resolved_session_id)
@@ -233,14 +246,19 @@ impl QueryRoot {
     /// always forced to the "active" product status, regardless of what they pass — this
     /// is the only place draft/archived products are kept off the live storefront, so it
     /// must not be bypassable by a caller-supplied product_status_id.
+    async fn admin_product_costs(
+        context: &Context,
+        product_ids: Vec<String>,
+    ) -> FieldResult<Vec<product::schema::AdminProductCost>> {
+        require_admin(context)?;
+        product::handlers::admin_product_costs(product_ids)
+            .await
+            .map_err(|e| e.into_field_error())
+    }
+
     #[instrument(skip_all, err(Debug))]
     async fn search_product(context: &Context, search: SearchProduct) -> FieldResult<Vec<Product>> {
-        let restrict_to_status_code = if context.is_admin() {
-            None
-        } else {
-            Some("active")
-        };
-        product::handlers::search_product(search, restrict_to_status_code)
+        product::handlers::search_product(search, context.visible_product_status())
             .await
             .map_err(|e| e.into_field_error())
     }
@@ -274,7 +292,12 @@ impl QueryRoot {
 
     // ProductImages
     #[instrument(skip_all, err(Debug))]
-    async fn search_product_image(search: SearchProductImage) -> FieldResult<Vec<ProductImage>> {
+    async fn search_product_image(
+        context: &Context,
+        search: SearchProductImage,
+    ) -> FieldResult<Vec<ProductImage>> {
+        // Lists every product's pictures, including those not on sale yet.
+        require_admin(context)?;
         product_images::handlers::search_product_image(search)
             .await
             .map_err(|e| e.into_field_error())
@@ -448,6 +471,12 @@ impl QueryRoot {
     // Shipments
     #[instrument(skip_all, err(Debug))]
     async fn get_shipment(context: &Context, input: GetShipment) -> FieldResult<Vec<Shipment>> {
+        if input.shipment_id.is_some() && !context.is_admin() {
+            return Err(juniper::FieldError::new(
+                "Customers can only look up shipments by order_id",
+                juniper::Value::null(),
+            ));
+        }
         if let Some(order_id) = input.order_id.as_deref() {
             ensure_customer_can_access_order(context, order_id).await?;
         } else if !context.is_admin() {
@@ -464,8 +493,8 @@ impl QueryRoot {
     // Coupons
     #[instrument(skip_all, err(Debug))]
     async fn validate_coupon(context: &Context, input: ValidateCoupon) -> FieldResult<Vec<Coupon>> {
-        let _ = require_customer_actor(context)?;
-        coupons::handlers::validate_coupon(input)
+        let user_id = require_customer_actor(context)?;
+        coupons::handlers::validate_coupon(input, user_id)
             .await
             .map_err(|e| e.into_field_error())
     }
@@ -474,8 +503,8 @@ impl QueryRoot {
     /// list — so customers aren't limited to codes they already know from elsewhere.
     #[instrument(skip_all, err(Debug))]
     async fn list_active_coupons(context: &Context) -> FieldResult<Vec<PublicCoupon>> {
-        let _ = require_customer_actor(context)?;
-        coupons::handlers::list_active_coupons()
+        let user_id = require_customer_actor(context)?;
+        coupons::handlers::list_active_coupons(user_id)
             .await
             .map_err(|e| e.into_field_error())
     }
@@ -494,10 +523,25 @@ impl QueryRoot {
 
     // Reviews
     #[instrument(skip_all, err(Debug))]
-    async fn search_review(input: SearchReview) -> FieldResult<Vec<Review>> {
-        reviews::handlers::search_review(input)
+    async fn search_review(context: &Context, mut input: SearchReview) -> FieldResult<Vec<Review>> {
+        let public = !context.is_admin() && input.user_id.is_none();
+        if public {
+            input.status_filter = Some("approved".to_string());
+        } else if !context.is_admin() && input.user_id.as_deref() != Some(require_jwt(context)?) {
+            return Err(juniper::FieldError::new(
+                "Customers can only query their own reviews",
+                juniper::Value::null(),
+            ));
+        }
+        let mut reviews = reviews::handlers::search_review(input)
             .await
-            .map_err(|e| e.into_field_error())
+            .map_err(|e| e.into_field_error())?;
+        if public {
+            for review in &mut reviews {
+                review.user_id.clear();
+            }
+        }
+        Ok(reviews)
     }
 
     /// Server-computed star rating aggregate for a product (ceil-rounded average + count).
@@ -549,9 +593,16 @@ impl QueryRoot {
     #[instrument(skip_all, err(Debug))]
     async fn get_order_events(context: &Context, order_id: String) -> FieldResult<Vec<OrderEvent>> {
         ensure_customer_can_access_order(context, order_id.as_str()).await?;
-        order_events::handlers::get_order_events(order_id)
+        let mut events = order_events::handlers::get_order_events(order_id)
             .await
-            .map_err(|e| e.into_field_error())
+            .map_err(|e| e.into_field_error())?;
+        // Messages are written for admins: courier errors, alerts and their own notes.
+        if !context.is_admin() {
+            for event in &mut events {
+                event.message.clear();
+            }
+        }
+        Ok(events)
     }
 
     // Refunds
@@ -692,6 +743,19 @@ impl QueryRoot {
     async fn abandoned_cart_settings(context: &Context) -> FieldResult<AbandonedCartSettings> {
         require_admin(context)?;
         app_settings::handlers::abandoned_cart_settings()
+            .await
+            .map_err(|e| e.into_field_error())
+    }
+
+    async fn business_settings(context: &Context) -> FieldResult<String> {
+        require_admin(context)?;
+        app_settings::handlers::business_settings()
+            .await
+            .map_err(|e| e.into_field_error())
+    }
+
+    async fn storefront_settings() -> FieldResult<app_settings::schema::StorefrontSettings> {
+        app_settings::handlers::storefront_settings()
             .await
             .map_err(|e| e.into_field_error())
     }

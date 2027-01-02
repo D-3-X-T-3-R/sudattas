@@ -1,10 +1,11 @@
 "use client";
 
-import { useRef } from "react";
+import { useRef, useSyncExternalStore } from "react";
 import { motion, useInView, useReducedMotion } from "framer-motion";
 import { cn } from "@/lib/utils";
 
 const MOTION_OFFSET = 24;
+const subscribe = () => () => {};
 
 interface ScrollRevealProps {
   children: React.ReactNode;
@@ -32,13 +33,14 @@ export function ScrollReveal({
   const offset = directionOffset[direction];
 
   const initial = { opacity: 0, ...offset };
-  const visible = Boolean(reduceMotion) || inView;
+  const hydrated = useSyncExternalStore(subscribe, () => true, () => false);
+  const visible = !hydrated || Boolean(reduceMotion) || inView;
   const animate = visible ? { opacity: 1, x: 0, y: 0 } : initial;
 
   return (
     <motion.div
       ref={ref}
-      initial={initial}
+      initial={false}
       animate={animate}
       transition={
         reduceMotion

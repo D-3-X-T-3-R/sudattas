@@ -1,7 +1,7 @@
 //! Unit tests for order handlers using SeaORM MockDatabase.
 
-use core_db_entities::entity::sea_orm_active_enums::FulfillmentStatus;
-use core_db_entities::entity::{order_details, order_status, orders};
+use core_db_entities::entity::sea_orm_active_enums::{ActorType, FulfillmentStatus};
+use core_db_entities::entity::{order_details, order_events, order_status, orders};
 use proto::proto::core::{
     AdminMarkOrderDeliveredRequest, AdminMarkOrderShippedRequest, CancelOrderItemsRequest,
     CreateOrderRequest, DeleteOrderRequest, OrdersResponse, UpdateOrderRequest,
@@ -254,7 +254,7 @@ async fn update_order_preserves_original_order_date() {
     };
     let to_status = order_status::Model {
         status_id: 6,
-        status_name: "cancelled".to_string(),
+        status_name: "needs_review".to_string(),
     };
     let updated_order = orders::Model {
         status_id: 6,
@@ -264,22 +264,27 @@ async fn update_order_preserves_original_order_date() {
 
     let db = MockDatabase::new(DatabaseBackend::MySql)
         .append_query_results(vec![vec![existing_order]])
-        .append_query_results(vec![vec![from_status.clone()]])
-        .append_query_results(vec![vec![to_status.clone()]])
+        .append_query_results(vec![vec![from_status]])
+        .append_query_results(vec![vec![to_status]])
         .append_exec_results(vec![MockExecResult {
             last_insert_id: 0,
             rows_affected: 1,
         }])
         .append_query_results(vec![vec![updated_order]])
-        .append_query_results(vec![vec![to_status.clone()]])
         .append_exec_results(vec![MockExecResult {
-            last_insert_id: 0,
+            last_insert_id: 1,
             rows_affected: 1,
         }])
-        .append_query_results(vec![Vec::<order_details::Model>::new()])
-        .append_query_results(vec![vec![from_status.clone()]])
-        .append_query_results(vec![vec![to_status.clone()]])
-        .append_query_results(vec![Vec::<order_status::Model>::new()])
+        .append_query_results(vec![vec![order_events::Model {
+            event_id: 1,
+            order_id: 1,
+            event_type: "status_changed".to_string(),
+            from_status: Some("pending".to_string()),
+            to_status: Some("needs_review".to_string()),
+            actor_type: ActorType::Admin,
+            message: None,
+            created_at: None,
+        }]])
         .into_connection();
     let txn = db.begin().await.expect("begin");
 
@@ -750,6 +755,7 @@ async fn place_order_admin_invalid_payment_method_returns_invalid_argument() {
         applied_coupon_id: None,
         applied_coupon_code: None,
         applied_discount_paise: None,
+        allow_over_limit: false,
     });
 
     let result = place_order_admin(&db, req).await;
@@ -775,6 +781,7 @@ async fn place_order_admin_no_line_items_returns_invalid_argument() {
         applied_coupon_id: None,
         applied_coupon_code: None,
         applied_discount_paise: None,
+        allow_over_limit: false,
     });
 
     let result = place_order_admin(&db, req).await;

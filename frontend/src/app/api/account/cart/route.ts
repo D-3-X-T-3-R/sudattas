@@ -18,6 +18,7 @@ const CART_FIELDS = `
   userId
   variantId
   quantity
+  unavailable
   productDetails {
     productId
     name
@@ -26,9 +27,11 @@ const CART_FIELDS = `
     formatted
     categoryId
     fabric
+    weave
     occasion
+    maxPerOrder
     images { url thumbnailUrl }
-    variantStock { variantId sizeId sizeName quantity }
+    variantStock { variantId sizeId sizeName colorId additionalPricePaise quantity }
   }
 `;
 

@@ -27,13 +27,17 @@ fn coupon_response_to_gql(c: CouponResponse) -> Coupon {
     }
 }
 
-#[instrument]
-pub(crate) async fn validate_coupon(input: ValidateCoupon) -> Result<Vec<Coupon>, GqlError> {
+#[instrument(skip_all)]
+pub(crate) async fn validate_coupon(
+    input: ValidateCoupon,
+    user_id: &str,
+) -> Result<Vec<Coupon>, GqlError> {
     let mut client = connect_grpc_client().await?;
     let response = client
         .validate_coupon(ValidateCouponRequest {
             code: input.code,
             order_amount_paise: parse_i64(&input.order_amount_paise, "order_amount_paise")?,
+            user_id: Some(parse_i64(user_id, "user id")?),
         })
         .await?;
     Ok(response
@@ -44,13 +48,17 @@ pub(crate) async fn validate_coupon(input: ValidateCoupon) -> Result<Vec<Coupon>
         .collect())
 }
 
-#[instrument]
-pub(crate) async fn apply_coupon(input: ApplyCoupon) -> Result<Vec<Coupon>, GqlError> {
+#[instrument(skip_all)]
+pub(crate) async fn apply_coupon(
+    input: ApplyCoupon,
+    user_id: &str,
+) -> Result<Vec<Coupon>, GqlError> {
     let mut client = connect_grpc_client().await?;
     let response = client
         .apply_coupon(ApplyCouponRequest {
             code: input.code,
             order_amount_paise: parse_i64(&input.order_amount_paise, "order_amount_paise")?,
+            user_id: Some(parse_i64(user_id, "user id")?),
         })
         .await?;
     Ok(response
@@ -68,15 +76,20 @@ fn public_coupon_response_to_gql(c: PublicCouponResponse) -> PublicCoupon {
         discount_type: c.discount_type,
         discount_value: c.discount_value,
         min_order_value_paise: c.min_order_value_paise,
+        max_discount_paise: c.max_discount_paise,
+        first_order_only: c.first_order_only,
+        min_delivered_orders: c.min_delivered_orders,
         ends_at: c.ends_at,
     }
 }
 
-#[instrument]
-pub(crate) async fn list_active_coupons() -> Result<Vec<PublicCoupon>, GqlError> {
+#[instrument(skip_all)]
+pub(crate) async fn list_active_coupons(user_id: &str) -> Result<Vec<PublicCoupon>, GqlError> {
     let mut client = connect_grpc_client().await?;
     let response = client
-        .list_active_coupons(ListActiveCouponsRequest {})
+        .list_active_coupons(ListActiveCouponsRequest {
+            user_id: Some(parse_i64(user_id, "user id")?),
+        })
         .await?;
     Ok(response
         .into_inner()
@@ -86,7 +99,7 @@ pub(crate) async fn list_active_coupons() -> Result<Vec<PublicCoupon>, GqlError>
         .collect())
 }
 
-#[instrument]
+#[instrument(skip_all)]
 pub(crate) async fn create_coupon_admin(input: CreateCouponInput) -> Result<bool, GqlError> {
     let mut client = connect_grpc_client().await?;
     let _ = client
@@ -95,8 +108,11 @@ pub(crate) async fn create_coupon_admin(input: CreateCouponInput) -> Result<bool
             discount_type: input.discount_type,
             discount_value: input.discount_value,
             min_order_value_paise: input.min_order_value_paise,
+            max_discount_paise: input.max_discount_paise,
             usage_limit: input.usage_limit,
             max_uses_per_customer: input.max_uses_per_customer,
+            first_order_only: input.first_order_only.unwrap_or(false),
+            min_delivered_orders: input.min_delivered_orders,
             starts_at: input.starts_at,
             ends_at: input.ends_at,
         })
@@ -104,7 +120,7 @@ pub(crate) async fn create_coupon_admin(input: CreateCouponInput) -> Result<bool
     Ok(true)
 }
 
-#[instrument]
+#[instrument(skip_all)]
 pub(crate) async fn update_coupon_admin(input: UpdateCouponInput) -> Result<bool, GqlError> {
     let mut client = connect_grpc_client().await?;
     let _ = client
@@ -112,6 +128,7 @@ pub(crate) async fn update_coupon_admin(input: UpdateCouponInput) -> Result<bool
             coupon_id: crate::resolvers::utils::to_i64(Some(input.coupon_id)),
             status: input.status,
             usage_limit: input.usage_limit,
+            max_uses_per_customer: input.max_uses_per_customer,
             ends_at: input.ends_at,
         })
         .await?;
@@ -125,6 +142,9 @@ fn coupon_admin_response_to_gql(c: CouponAdminResponse) -> CouponAdmin {
         discount_type: c.discount_type,
         discount_value: c.discount_value,
         min_order_value_paise: c.min_order_value_paise,
+        max_discount_paise: c.max_discount_paise,
+        first_order_only: c.first_order_only,
+        min_delivered_orders: c.min_delivered_orders,
         usage_limit: c.usage_limit,
         usage_count: c.usage_count,
         max_uses_per_customer: c.max_uses_per_customer,
@@ -134,7 +154,7 @@ fn coupon_admin_response_to_gql(c: CouponAdminResponse) -> CouponAdmin {
     }
 }
 
-#[instrument]
+#[instrument(skip_all)]
 pub(crate) async fn search_coupon_admin(
     input: SearchCouponAdminInput,
 ) -> Result<Vec<CouponAdmin>, GqlError> {
@@ -156,7 +176,7 @@ pub(crate) async fn search_coupon_admin(
         .collect())
 }
 
-#[instrument]
+#[instrument(skip_all)]
 pub(crate) async fn delete_coupon_admin(
     input: DeleteCouponAdminInput,
 ) -> Result<Vec<CouponAdmin>, GqlError> {

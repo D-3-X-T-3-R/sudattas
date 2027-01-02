@@ -6,13 +6,19 @@ use std::time::Duration;
 
 // Phase 1 additions
 pub mod auth;
+pub mod business_settings;
 pub mod cancellation_saga;
+pub mod catalog_labels;
 pub mod money;
 pub mod observability;
+pub mod order_limits;
 pub mod order_policy;
+pub mod product_occasions;
+pub mod product_sku;
 pub mod product_state;
 pub mod razorpay;
 pub mod services;
+pub mod workers;
 
 static DOTENV_LOADED: OnceLock<()> = OnceLock::new();
 static GRPC_AUTH_RELAXED_WARNED: OnceLock<()> = OnceLock::new();
@@ -25,6 +31,9 @@ static GRPC_AUTH_RELAXED_WARNED: OnceLock<()> = OnceLock::new();
 /// `procedures::orders::place_order` (which owns its own deadlock-retry loop around its write
 /// phase) can reuse the same policy value instead of duplicating it.
 pub(crate) const DEADLOCK_MAX_RETRIES: u32 = 3;
+
+/// Webhooks get more attempts, because a lost one is not sent again.
+const WEBHOOK_MAX_RETRIES: u32 = 8;
 
 pub fn load_env_once() {
     DOTENV_LOADED.get_or_init(|| {
@@ -133,31 +142,6 @@ pub struct MyGRPCServices {
     session_manager: Option<auth::session::SessionManager>,
 }
 
-/// Names treated as safe-to-relax (permissive CORS/webhook/auth defaults). Anything
-/// else that APP_ENV/RUST_ENV/NODE_ENV is explicitly set to — including a typo like
-/// "prod" or "stage", or an unrecognized value — is treated as production so a
-/// misconfigured env var fails closed instead of silently disabling strict startup
-/// validation and gRPC auth. Only leaving these vars entirely unset (the local-dev
-/// convention in this repo's .env.example) is treated as safe-to-relax.
-const KNOWN_NON_PRODUCTION_ENV_VALUES: &[&str] = &["development", "dev", "local", "test"];
-
-fn is_production_env() -> bool {
-    let values: Vec<String> = ["APP_ENV", "RUST_ENV", "NODE_ENV"]
-        .into_iter()
-        .filter_map(|key| std::env::var(key).ok())
-        .map(|value| value.trim().to_ascii_lowercase())
-        .filter(|value| !value.is_empty())
-        .collect();
-
-    if values.is_empty() {
-        return false;
-    }
-
-    values
-        .iter()
-        .any(|value| !KNOWN_NON_PRODUCTION_ENV_VALUES.contains(&value.as_str()))
-}
-
 fn parse_bool_env_or_default(key: &str, default: bool) -> bool {
     match std::env::var(key) {
         Ok(raw) => match raw.trim().to_ascii_lowercase().as_str() {
@@ -173,7 +157,8 @@ fn parse_bool_env_or_default(key: &str, default: bool) -> bool {
 }
 
 fn is_grpc_auth_strict_mode() -> bool {
-    is_production_env() || parse_bool_env_or_default("STRICT_STARTUP_VALIDATION", false)
+    proto::environment::is_production()
+        || parse_bool_env_or_default("STRICT_STARTUP_VALIDATION", false)
 }
 
 fn configured_grpc_auth_token() -> Option<String> {
@@ -241,7 +226,7 @@ impl MyGRPCServices {
     /// `get_db()` and opening its own pool — so the process opens one bounded
     /// connection pool instead of one per component (gRPC service + N workers).
     pub async fn init(&mut self, db: Arc<CoreDatabaseConnection>) -> Result<(), Status> {
-        crate::schema_guard::validate_required_schema(&db)
+        crate::schema_guard::validate_required_schema(db.as_ref())
             .await
             .map_err(|e| Status::failed_precondition(e.to_string()))?;
         self.db = Some(db);
@@ -416,6 +401,24 @@ impl GrpcServices for MyGRPCServices {
     }
 
     // Product Services
+    async fn get_admin_product_costs(
+        &self,
+        request: Request<proto::proto::core::GetAdminProductCostsRequest>,
+    ) -> Result<Response<proto::proto::core::AdminProductCostsResponse>, Status> {
+        let db = self
+            .db
+            .as_ref()
+            .ok_or_else(|| Status::unavailable("database not initialized"))?;
+        let items = handlers::products::product_costs::get_admin_product_costs(
+            db.as_ref(),
+            request.into_inner().product_ids,
+        )
+        .await?;
+        Ok(Response::new(
+            proto::proto::core::AdminProductCostsResponse { items },
+        ))
+    }
+
     async fn create_product(
         &self,
         request: Request<CreateProductRequest>,
@@ -1134,7 +1137,7 @@ impl GrpcServices for MyGRPCServices {
     }
 
     // Unlike the other exchange endpoints, this one manages multiple transactions itself
-    // (restore stock, then place_order_admin's own transaction, then mark completed) — see the
+    // (restore stock, then create and link the replacement order) — see the
     // doc comment on handlers::exchanges::admin_mark_exchange_received.
     async fn admin_mark_exchange_received(
         &self,
@@ -2535,27 +2538,7 @@ impl GrpcServices for MyGRPCServices {
             .as_ref()
             .ok_or_else(|| Status::unavailable("database not initialized"))?;
 
-        let mut req = request.into_inner();
-        let caller_supplied_order_id = req
-            .razorpay_order_id
-            .as_deref()
-            .map(str::trim)
-            .is_some_and(|v| !v.is_empty());
-        if !caller_supplied_order_id {
-            // Resolve the Razorpay order (external HTTP call, up to 15s) before opening the
-            // DB transaction below, so the round-trip doesn't hold a pooled connection idle.
-            let (razorpay_order_id, amount_paise, currency) =
-                handlers::payment_intents::resolve_server_created_razorpay_order(db, req.order_id)
-                    .await?;
-            req.razorpay_order_id = Some(razorpay_order_id);
-            req.amount_paise = amount_paise;
-            req.currency = Some(currency);
-        }
-
-        let txn = db.begin().await.map_err(map_db_error_to_status)?;
-        let res = handlers::payment_intents::create_payment_intent(&txn, Request::new(req)).await?;
-        txn.commit().await.map_err(map_db_error_to_status)?;
-        Ok(res)
+        handlers::payment_intents::start_payment_for_order(db, request).await
     }
 
     async fn capture_payment(
@@ -2679,7 +2662,7 @@ impl GrpcServices for MyGRPCServices {
             .as_ref()
             .ok_or_else(|| Status::failed_precondition("database not initialized"))?;
         let order_id = request.into_inner().order_id;
-        handlers::shipments::sync_order_shipments_from_shiprocket(db, order_id).await
+        handlers::shipments::refresh_order_shipments(db, order_id).await
     }
 
     async fn validate_coupon(
@@ -2960,16 +2943,39 @@ impl GrpcServices for MyGRPCServices {
         &self,
         request: Request<IngestWebhookRequest>,
     ) -> Result<Response<WebhookEventsResponse>, Status> {
-        let txn = self
-            .db
-            .as_ref()
-            .ok_or_else(|| Status::unavailable("database not initialized"))?
-            .begin()
-            .await
-            .map_err(map_db_error_to_status)?;
-        let res = handlers::webhooks::ingest_webhook(&txn, request).await?;
-        txn.commit().await.map_err(map_db_error_to_status)?;
-        Ok(res)
+        let req = request.into_inner();
+        let mut attempt: u32 = 0;
+        loop {
+            let txn = self
+                .db
+                .as_ref()
+                .ok_or_else(|| Status::unavailable("database not initialized"))?
+                .begin()
+                .await
+                .map_err(map_db_error_to_status)?;
+            let result =
+                match handlers::webhooks::ingest_webhook(&txn, Request::new(req.clone())).await {
+                    Ok(res) => txn
+                        .commit()
+                        .await
+                        .map_err(map_db_error_to_status)
+                        .map(|_| res),
+                    Err(status) => Err(status),
+                };
+            match result {
+                // Shiprocket never sends a failed webhook again, so it must not be dropped here.
+                Err(status) if attempt < WEBHOOK_MAX_RETRIES && is_deadlock_status(&status) => {
+                    attempt += 1;
+                    // An uneven pause, so that webhooks that blocked each other do not meet again.
+                    let uneven = uuid::Uuid::new_v4().as_u128() % 50;
+                    let pause = u64::from(attempt) * 20 + uneven as u64;
+                    tokio::time::sleep(Duration::from_millis(pause)).await;
+                    tracing::warn!(attempt, "ingest_webhook: retrying after InnoDB deadlock");
+                    continue;
+                }
+                other => return other,
+            }
+        }
     }
 
     async fn get_presigned_upload_url(
@@ -2987,6 +2993,7 @@ impl GrpcServices for MyGRPCServices {
         &self,
         request: Request<ConfirmImageUploadRequest>,
     ) -> Result<Response<ProductImagesResponse>, Status> {
+        handlers::product_images::photo_rules::check_confirmed_photo(request.get_ref()).await?;
         let txn = self
             .db
             .as_ref()
@@ -3003,6 +3010,7 @@ impl GrpcServices for MyGRPCServices {
         &self,
         request: Request<SyncProductImagesRequest>,
     ) -> Result<Response<ProductImagesResponse>, Status> {
+        handlers::product_images::photo_rules::check_new_photos(request.get_ref()).await?;
         let txn = self
             .db
             .as_ref()
@@ -3030,6 +3038,44 @@ impl GrpcServices for MyGRPCServices {
             ok: true,
             error: None,
         }))
+    }
+
+    async fn get_business_settings(
+        &self,
+        _request: Request<proto::proto::core::GetBusinessSettingsRequest>,
+    ) -> Result<Response<proto::proto::core::BusinessSettingsResponse>, Status> {
+        let db = self
+            .db
+            .as_ref()
+            .ok_or_else(|| Status::unavailable("database not initialized"))?;
+        let settings = business_settings::load(db.as_ref()).await?;
+        business_settings::publish(settings.clone());
+        Ok(Response::new(
+            proto::proto::core::BusinessSettingsResponse {
+                settings_json: serde_json::to_string(&settings)
+                    .map_err(|_| Status::internal("Could not serialize settings"))?,
+            },
+        ))
+    }
+
+    async fn update_business_settings(
+        &self,
+        request: Request<proto::proto::core::UpdateBusinessSettingsRequest>,
+    ) -> Result<Response<proto::proto::core::BusinessSettingsResponse>, Status> {
+        let db = self
+            .db
+            .as_ref()
+            .ok_or_else(|| Status::unavailable("database not initialized"))?;
+        let txn = db.begin().await.map_err(map_db_error_to_status)?;
+        let settings = business_settings::save(&txn, &request.into_inner().settings_json).await?;
+        txn.commit().await.map_err(map_db_error_to_status)?;
+        business_settings::publish(settings.clone());
+        Ok(Response::new(
+            proto::proto::core::BusinessSettingsResponse {
+                settings_json: serde_json::to_string(&settings)
+                    .map_err(|_| Status::internal("Could not serialize settings"))?,
+            },
+        ))
     }
 
     async fn get_abandoned_cart_settings(
@@ -3142,36 +3188,19 @@ mod grpc_auth_tests {
     }
 
     #[test]
-    fn is_production_env_treats_unrecognized_value_as_production() {
+    fn m10_grpc_needs_a_login_unless_app_env_says_development() {
         let env = AuthEnvGuard::new();
-        env.remove("RUST_ENV");
-        env.remove("NODE_ENV");
-        for typo in ["staging", "prod", "Production", "garbage"] {
-            env.set("APP_ENV", typo);
-            assert!(
-                is_production_env(),
-                "APP_ENV={typo} should be treated as production-like (fail closed)"
-            );
+        for key in AUTH_ENV_KEYS {
+            env.remove(key);
         }
-    }
-
-    #[test]
-    fn is_production_env_allows_known_development_aliases_and_unset() {
-        let env = AuthEnvGuard::new();
-        env.remove("APP_ENV");
-        env.remove("RUST_ENV");
-        env.remove("NODE_ENV");
-        assert!(
-            !is_production_env(),
-            "unset env vars should not be production"
-        );
-
-        for safe_value in ["development", "dev", "local", "test", "Development"] {
-            env.set("APP_ENV", safe_value);
-            assert!(
-                !is_production_env(),
-                "APP_ENV={safe_value} should be treated as non-production"
-            );
+        assert!(check_auth(Request::new(())).is_err(), "nothing set");
+        for (name, open) in [
+            ("production", false),
+            ("prod", false),
+            ("development", true),
+        ] {
+            env.set("APP_ENV", name);
+            assert_eq!(check_auth(Request::new(())).is_ok(), open, "{name}");
         }
     }
 

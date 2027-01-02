@@ -23,12 +23,12 @@ export function SectionNav() {
           key={s.id}
           type="button"
           onClick={() => goTo(s.id, false)}
-          className="group flex items-center justify-end gap-2"
+          className="group flex min-h-6 min-w-6 items-center justify-end gap-2"
           aria-label={`Go to ${s.label}`}
           aria-current={active === s.id ? "true" : undefined}
         >
           <span
-            className="text-[10px] font-medium tracking-widest text-[var(--color-muted)] opacity-0 transition-opacity group-hover:opacity-100"
+            className="text-xs font-medium tracking-widest text-[var(--color-muted)] opacity-0 transition-opacity group-hover:opacity-100"
           >
             {s.label}
           </span>

@@ -3,6 +3,7 @@ use serde_json::Value;
 use std::num::NonZeroU32;
 use std::sync::OnceLock;
 use std::time::Duration;
+use warp::Filter;
 
 /// Shared HTTP client for Twilio Verify calls. `reqwest`'s defaults have no timeout,
 /// and these OTP endpoints are public/unauthenticated — a hang here would otherwise
@@ -150,4 +151,10 @@ pub async fn verify_sms_otp(phone: &str, code: &str) -> Result<bool, String> {
         .await
         .map_err(|_| "OTP_VERIFY_FAILED".to_string())?;
     Ok(data.get("status").and_then(Value::as_str) == Some("approved"))
+}
+
+/// JSON body of the public phone login routes, limited because anyone can call them.
+pub fn json_body<T: serde::de::DeserializeOwned + Send>(
+) -> impl Filter<Extract = (T,), Error = warp::Rejection> + Copy {
+    warp::body::content_length_limit(4096).and(warp::body::json())
 }

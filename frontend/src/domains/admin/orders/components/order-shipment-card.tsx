@@ -1,8 +1,10 @@
 "use client";
 
+import { RowsSkeleton } from "@/components/ui/skeleton";
+
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Truck } from "lucide-react";
+import { AdminField, adminCardTitleClass } from "@/components/admin/admin-cards";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardTitle } from "@/components/ui/card";
@@ -72,10 +74,9 @@ export function OrderShipmentCard({ orderId }: OrderShipmentCardProps) {
   const shipments = shipmentsQuery.data ?? [];
 
   return (
-    <Card className="bg-[var(--admin-surface-muted)]">
+    <Card className="p-4 md:p-6">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <CardTitle className="flex items-center gap-2.5 text-sm font-semibold normal-case tracking-normal text-[var(--color-ink)] md:text-[15px]">
-          <Truck className="h-4 w-4 text-[var(--color-green)]" />
+        <CardTitle className={adminCardTitleClass}>
           Shipment
         </CardTitle>
         <Button
@@ -90,9 +91,9 @@ export function OrderShipmentCard({ orderId }: OrderShipmentCardProps) {
       </div>
       <CardContent className="mt-4">
         {shipmentsQuery.isLoading ? (
-          <p className="text-sm text-[var(--color-muted)]">Loading…</p>
+          <RowsSkeleton label="Loading" />
         ) : shipmentsQuery.isError ? (
-          <p className="text-sm text-rose-700">Could not load shipment.</p>
+          <p data-error="true" className="text-sm text-[var(--color-error)]">Could not load shipment.</p>
         ) : shipments.length === 0 ? (
           <p className="text-sm text-[var(--color-muted)]">No shipment created for this order yet.</p>
         ) : (
@@ -113,25 +114,26 @@ export function OrderShipmentCard({ orderId }: OrderShipmentCardProps) {
         )}
 
         <div className="mt-4 border-t border-[var(--color-line)] pt-4">
-          <p className="mb-2 text-sm font-medium text-[var(--color-muted)]">
+          <p className="mb-3 text-sm font-semibold text-[var(--color-ink)]">
             {editingShipmentId ? "Edit shipment" : "Create shipment"}
           </p>
-          <div className="flex flex-wrap items-end gap-2.5">
-            <Input
-              value={awbDraft}
-              onChange={(e) => setAwbDraft(e.target.value)}
-              placeholder="AWB code"
-              className="h-10 max-w-[12rem] rounded-lg text-[15px]"
-            />
-            <Input
-              value={carrierDraft}
-              onChange={(e) => setCarrierDraft(e.target.value)}
-              placeholder="Carrier"
-              className="h-10 max-w-[12rem] rounded-lg text-[15px]"
-            />
+          <div className="grid gap-3 sm:flex sm:flex-wrap sm:items-end">
+            <AdminField label="AWB code" className="sm:w-48">
+              <Input
+                value={awbDraft}
+                onChange={(e) => setAwbDraft(e.target.value)}
+              />
+            </AdminField>
+            <AdminField label="Carrier" className="sm:w-48">
+              <Input
+                value={carrierDraft}
+                onChange={(e) => setCarrierDraft(e.target.value)}
+                placeholder="e.g. Delhivery"
+              />
+            </AdminField>
             <Button
               type="button"
-              size="sm"
+              variant="outline"
               disabled={createMutation.isPending || updateMutation.isPending}
               onClick={() =>
                 editingShipmentId
@@ -162,7 +164,7 @@ export function OrderShipmentCard({ orderId }: OrderShipmentCardProps) {
             )}
           </div>
           {formError && (
-            <p className="mt-2 text-sm text-red-600" role="alert">
+            <p data-error="true" className="mt-2 text-sm text-[var(--color-error)]" role="alert">
               {formError}
             </p>
           )}

@@ -8,7 +8,7 @@ use serde::{Deserialize, Serialize};
 pub struct Model {
     #[sea_orm(column_name = "RoleID", primary_key)]
     pub role_id: i64,
-    #[sea_orm(column_name = "RoleName")]
+    #[sea_orm(column_name = "RoleName", unique)]
     pub role_name: String,
 }
 

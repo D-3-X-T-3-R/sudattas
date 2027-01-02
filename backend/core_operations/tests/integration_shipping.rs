@@ -8,7 +8,7 @@
 //! - `cargo test --test integration_shipping -- --ignored`
 
 mod integration_common;
-mod provider_test_gate;
+mod local_providers;
 
 use chrono::Utc;
 use integration_common::test_db_url;
@@ -109,8 +109,8 @@ async fn integration_shipping_address_crud_end_to_end() {
     assert_eq!(found.country, "IN");
     assert_eq!(found.state_region, "MH");
 
-    // Update
-    let _ = core_operations::handlers::shipping_address::update_shipping_address(
+    // Update: saved as a new row, so that orders placed with the old one keep it.
+    let saved = core_operations::handlers::shipping_address::update_shipping_address(
         &txn,
         Request::new(UpdateShippingAddressRequest {
             shipping_address_id: addr_id,
@@ -128,16 +128,20 @@ async fn integration_shipping_address_crud_end_to_end() {
     )
     .await
     .expect("update_shipping_address should succeed");
+    let old_id = addr_id;
+    let addr_id = saved.into_inner().items[0].shipping_address_id;
+    assert_ne!(addr_id, old_id);
 
     let get_after = core_operations::handlers::shipping_address::get_shipping_address(
         &txn,
         Request::new(GetShippingAddressRequest {}),
     )
     .await
-    .expect("get_shipping_address should succeed");
+    .expect("get_shipping_address should succeed")
+    .into_inner()
+    .items;
+    assert!(!get_after.iter().any(|a| a.shipping_address_id == old_id));
     let updated = get_after
-        .into_inner()
-        .items
         .into_iter()
         .find(|a| a.shipping_address_id == addr_id)
         .expect("address should still exist after update");
@@ -175,11 +179,7 @@ async fn integration_shipping_address_crud_end_to_end() {
 #[tokio::test]
 #[ignore = "requires TEST_DATABASE_URL and migrated schema"]
 async fn integration_place_order_uses_expected_shipping_address() {
-    if !provider_test_gate::should_run_provider_dependent_test(
-        "integration_place_order_uses_expected_shipping_address",
-    ) {
-        return;
-    }
+    local_providers::start();
 
     use core_db_entities::entity::orders;
 
@@ -260,6 +260,8 @@ async fn integration_place_order_uses_expected_shipping_address() {
     .expect("insert ProductCategories");
 
     let product = products::ActiveModel {
+        cost_price_paise: sea_orm::ActiveValue::Set(0),
+        max_per_order: sea_orm::ActiveValue::Set(None),
         product_id: ActiveValue::NotSet,
         sku: ActiveValue::Set(None),
         name: ActiveValue::Set("SA2 Product".to_string()),
@@ -371,7 +373,7 @@ async fn integration_place_order_uses_expected_shipping_address() {
         ("Orders", "OrderID", order_id),
     ] {
         if let Err(e) = db
-            .execute(Statement::from_sql_and_values(
+            .execute_raw(Statement::from_sql_and_values(
                 DbBackend::MySql,
                 format!("DELETE FROM `{table}` WHERE `{column}` = ?"),
                 [value.into()],
@@ -382,7 +384,7 @@ async fn integration_place_order_uses_expected_shipping_address() {
         }
     }
     if let Err(e) = db
-        .execute(Statement::from_sql_and_values(
+        .execute_raw(Statement::from_sql_and_values(
             DbBackend::MySql,
             "DELETE FROM `Cart` WHERE `UserID` = ?",
             [user_id.into()],
@@ -392,7 +394,7 @@ async fn integration_place_order_uses_expected_shipping_address() {
         eprintln!("warning: cleanup Cart for user_id={user_id} failed (non-fatal): {e}");
     }
     if let Err(e) = db
-        .execute(Statement::from_sql_and_values(
+        .execute_raw(Statement::from_sql_and_values(
             DbBackend::MySql,
             "DELETE FROM `Inventory` WHERE `VariantID` = ?",
             [variant.variant_id.into()],
@@ -405,7 +407,7 @@ async fn integration_place_order_uses_expected_shipping_address() {
         );
     }
     if let Err(e) = db
-        .execute(Statement::from_sql_and_values(
+        .execute_raw(Statement::from_sql_and_values(
             DbBackend::MySql,
             "DELETE FROM `ProductVariants` WHERE `VariantID` = ?",
             [variant.variant_id.into()],
@@ -418,7 +420,7 @@ async fn integration_place_order_uses_expected_shipping_address() {
         );
     }
     if let Err(e) = db
-        .execute(Statement::from_sql_and_values(
+        .execute_raw(Statement::from_sql_and_values(
             DbBackend::MySql,
             "DELETE FROM `Products` WHERE `CategoryID` = ?",
             [category.category_id.into()],
@@ -431,7 +433,7 @@ async fn integration_place_order_uses_expected_shipping_address() {
         );
     }
     if let Err(e) = db
-        .execute(Statement::from_sql_and_values(
+        .execute_raw(Statement::from_sql_and_values(
             DbBackend::MySql,
             "DELETE FROM `ProductCategories` WHERE `CategoryID` = ?",
             [category.category_id.into()],
@@ -444,7 +446,7 @@ async fn integration_place_order_uses_expected_shipping_address() {
         );
     }
     if let Err(e) = db
-        .execute(Statement::from_sql_and_values(
+        .execute_raw(Statement::from_sql_and_values(
             DbBackend::MySql,
             "DELETE FROM `ShippingAddresses` WHERE `ShippingAddressID` = ?",
             [shipping_id.into()],
@@ -454,7 +456,7 @@ async fn integration_place_order_uses_expected_shipping_address() {
         eprintln!("warning: cleanup ShippingAddresses id={shipping_id} failed (non-fatal): {e}");
     }
     if let Err(e) = db
-        .execute(Statement::from_sql_and_values(
+        .execute_raw(Statement::from_sql_and_values(
             DbBackend::MySql,
             "DELETE FROM `Users` WHERE `UserID` = ?",
             [user_id.into()],
@@ -464,7 +466,7 @@ async fn integration_place_order_uses_expected_shipping_address() {
         eprintln!("warning: cleanup Users for user_id={user_id} failed (non-fatal): {e}");
     }
     if let Err(e) = db
-        .execute(Statement::from_sql_and_values(
+        .execute_raw(Statement::from_sql_and_values(
             DbBackend::MySql,
             "DELETE FROM `UserRoles` WHERE `RoleID` = ?",
             [role.role_id.into()],

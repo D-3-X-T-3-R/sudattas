@@ -50,7 +50,7 @@ pub async fn search_order(
             for model in models {
                 let mut row = order_response::from_model(&model);
                 if let Some(extra) = txn
-                    .query_one(Statement::from_sql_and_values(
+                    .query_one_raw(Statement::from_sql_and_values(
                         DbBackend::MySql,
                         r#"SELECT cancel_window_ends_at,
                                   earliest_booking_at,

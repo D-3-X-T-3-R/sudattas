@@ -1,4 +1,5 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+vi.mock("@/lib/storefront-settings-server", () => ({ getStorefrontSettings: vi.fn(async () => ({ cancelWindowHours: 18, returnWindowDays: 7, pickupDelayHours: 48, freeShippingThresholdMinor: 1500000, storeDisplayName: "Test store" })) }));
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
   requireAuthenticatedCustomerUserId: vi.fn<() => Promise<string | null>>(),
@@ -64,17 +65,12 @@ vi.mock("@/lib/server-session-auth", () => ({
 import { GET } from "@/app/api/account/orders/route";
 
 describe("GET /api/account/orders", () => {
-  const originalCancelWindow = process.env.CANCEL_WINDOW_HOURS;
 
   beforeEach(() => {
     mocks.requireAuthenticatedCustomerUserId.mockReset();
     mocks.callGraphqlAsCustomer.mockReset();
-    process.env.CANCEL_WINDOW_HOURS = "18";
   });
 
-  afterEach(() => {
-    process.env.CANCEL_WINDOW_HOURS = originalCancelWindow;
-  });
 
   it("returns unauthorized when canonical user id is missing", async () => {
     mocks.requireAuthenticatedCustomerUserId.mockResolvedValue(null);

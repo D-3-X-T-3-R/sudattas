@@ -5,14 +5,8 @@
 
 use reqwest::Client;
 
-fn graphql_url() -> String {
-    std::env::var("GRAPHQL_URL").unwrap_or_else(|_| "http://127.0.0.1:8080".to_string())
-}
-
-fn base_url() -> String {
-    let u = graphql_url();
-    u.trim_end_matches('/').to_string()
-}
+mod e2e_server;
+use e2e_server::base_url;
 
 /// When GRAPHQL_SESSION_ID is set (e.g. in CI), add X-Session-Id header for auth.
 fn add_session_header(req: reqwest::RequestBuilder) -> reqwest::RequestBuilder {
@@ -54,6 +48,17 @@ fn configured_allowed_origin() -> Option<String> {
             .find(|s| !s.is_empty())
             .map(str::to_string)
     })
+}
+
+/// H28: these tests change and delete orders, so a server must be named as a test server.
+#[test]
+fn a_server_is_refused_unless_it_is_marked_as_a_test_server() {
+    for name in ["CI", "GITHUB_ACTIONS", "E2E_TEST_SERVER"] {
+        std::env::remove_var(name);
+    }
+    assert!(std::panic::catch_unwind(base_url).is_err());
+    std::env::set_var("E2E_TEST_SERVER", "1");
+    base_url();
 }
 
 // =============================================================================

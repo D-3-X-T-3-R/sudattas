@@ -3,8 +3,32 @@ use core_db_entities::entity::shipping_addresses;
 use proto::proto::core::{
     GetShippingAddressRequest, ShippingAddressResponse, ShippingAddressesResponse,
 };
-use sea_orm::{ColumnTrait, DatabaseTransaction, EntityTrait, QueryFilter};
+use sea_orm::{ColumnTrait, ConnectionTrait, DatabaseTransaction, EntityTrait, QueryFilter};
 use tonic::{Request, Response, Status};
+
+/// The address a customer is checking out to. It must be theirs and still be in their list.
+pub async fn checkout_address(
+    conn: &impl ConnectionTrait,
+    address_id: i64,
+    user_id: i64,
+) -> Result<shipping_addresses::Model, Status> {
+    let address = shipping_addresses::Entity::find_by_id(address_id)
+        .filter(shipping_addresses::Column::IsDeleted.eq(0))
+        .one(conn)
+        .await
+        .map_err(map_db_error_to_status)?
+        .ok_or_else(|| {
+            Status::invalid_argument(
+                "This address was changed or removed. Reload the page and choose your address again.",
+            )
+        })?;
+    if address.user_id != Some(user_id) {
+        return Err(Status::permission_denied(
+            "Shipping address does not belong to the requesting user",
+        ));
+    }
+    Ok(address)
+}
 
 pub async fn get_shipping_address(
     txn: &DatabaseTransaction,

@@ -3,14 +3,17 @@
  * POST /api/admin/graphql
  */
 import { fetchApiEnvelope } from "@/lib/api-envelope";
+import { validateAdminFormVariables } from "@/lib/admin-form-validation";
 
 export async function gqlAdmin<T = unknown>(
   query: string,
-  variables: Record<string, unknown> = {}
+  variables: Record<string, unknown> = {},
+  headers: Record<string, string> = {}
 ): Promise<T> {
+  validateAdminFormVariables(query, variables);
   return fetchApiEnvelope<T>(resolveAdminRoute(query), {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: { "Content-Type": "application/json", ...headers },
     body: JSON.stringify({ query, variables }),
   });
 }
@@ -115,6 +118,8 @@ const ADMIN_ROUTES = [
     roots: [
       "abandonedCartSettings",
       "updateAbandonedCartSettings",
+      "businessSettings",
+      "updateBusinessSettings",
     ],
   },
   {
@@ -179,6 +184,7 @@ const ADMIN_ROUTES = [
       "updateCategory",
       "deleteCategory",
       "searchProduct",
+      "adminProductCosts",
       "createProduct",
       "updateProduct",
       "deleteProduct",

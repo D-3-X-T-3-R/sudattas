@@ -7,9 +7,13 @@ use core_db_entities::entity::payment_intents;
 use core_db_entities::entity::sea_orm_active_enums::Status;
 use hmac::{Hmac, Mac};
 use proto::proto::core::{
-    PaymentIntentResponse, VerifyRazorpayPaymentRequest, VerifyRazorpayPaymentResponse,
+    CreateOrderEventRequest, PaymentIntentResponse, VerifyRazorpayPaymentRequest,
+    VerifyRazorpayPaymentResponse,
 };
-use sea_orm::{ColumnTrait, DatabaseTransaction, EntityTrait, QueryFilter};
+use sea_orm::{
+    ColumnTrait, ConnectionTrait, DatabaseTransaction, DbBackend, EntityTrait, QueryFilter,
+    Statement,
+};
 use sha2::Sha256;
 use subtle::ConstantTimeEq;
 use tonic::{Request, Response, Status as TonicStatus};
@@ -114,6 +118,41 @@ pub async fn verify_razorpay_payment(
         return Err(TonicStatus::failed_precondition(
             "Payment association conflict",
         ));
+    }
+    // The hold ran out (or the order was cancelled) while the customer was paying. The stock is
+    // already released, so keep the payment ID instead of telling the customer that nothing was
+    // paid. Razorpay's own confirmation then refunds it (see `apply_captured_evidence`).
+    if intent.status == Status::Failed && intent.razorpay_payment_id.is_none() {
+        let mut active = intent.into_active_model();
+        active.razorpay_payment_id = ActiveValue::Set(Some(req.razorpay_payment_id));
+        active.status = ActiveValue::Set(Status::NeedsReview);
+        let updated = active.update(txn).await.map_err(map_db_error_to_status)?;
+        txn.execute_raw(Statement::from_sql_and_values(
+            DbBackend::MySql,
+            "UPDATE Orders SET payment_status='needs_review' WHERE OrderID=?",
+            [req.order_id.into()],
+        ))
+        .await
+        .map_err(map_db_error_to_status)?;
+        crate::handlers::order_events::create_order_event(
+            txn,
+            Request::new(CreateOrderEventRequest {
+                order_id: req.order_id,
+                event_type: "late_payment_needs_review".to_string(),
+                from_status: None,
+                to_status: Some("needs_review".to_string()),
+                actor_type: "system".to_string(),
+                message: Some(
+                    "Customer paid after the unpaid order was released; it is refunded once Razorpay confirms the payment"
+                        .to_string(),
+                ),
+            }),
+        )
+        .await?;
+        return Ok(Response::new(VerifyRazorpayPaymentResponse {
+            verified: true,
+            payment_intent: Some(intent_to_response(&updated)),
+        }));
     }
     if matches!(
         intent.status,

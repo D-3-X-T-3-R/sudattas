@@ -54,7 +54,7 @@ pub async fn update_pickup_target(
         .filter(|s| !s.is_empty())
         .map(std::string::ToString::to_string);
 
-    txn.execute(Statement::from_sql_and_values(
+    txn.execute_raw(Statement::from_sql_and_values(
         DbBackend::MySql,
         r#"UPDATE Orders
            SET pickup_target_at = ?,
@@ -74,7 +74,7 @@ pub async fn update_pickup_target(
     .map_err(map_db_error_to_status)?;
 
     let row = txn
-        .query_one(Statement::from_sql_and_values(
+        .query_one_raw(Statement::from_sql_and_values(
             DbBackend::MySql,
             r#"SELECT pickup_target_at,
                       pickup_target_reason,

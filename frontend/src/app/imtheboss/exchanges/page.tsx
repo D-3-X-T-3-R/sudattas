@@ -1,11 +1,11 @@
 "use client";
 
+import { RowsSkeleton } from "@/components/ui/skeleton";
+
+import { AdminNumber } from "@/components/admin/admin-number";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Repeat } from "lucide-react";
 import { AdminPageShell } from "@/components/admin/admin-page-shell";
-import { AdminGroupTabs } from "@/components/admin/admin-group-tabs";
-import { ORDERS_GROUP_TABS } from "@/lib/admin-nav-groups";
 import { AdminTableCard } from "@/components/admin/admin-cards";
 import { Button } from "@/components/ui/button";
 import { StatusBadge } from "@/components/admin/status-badge";
@@ -21,7 +21,7 @@ import {
 const OPEN_STATUSES = ["requested", "approved", "in_transit"];
 
 function formatDate(raw: string): string {
-  if (!raw) return "—";
+  if (!raw) return "N/A";
   const d = new Date(raw);
   if (Number.isNaN(d.getTime())) return raw;
   return d.toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" });
@@ -105,10 +105,10 @@ function ExchangeEmptyState({
   return (
     <>
       {isLoading ? (
-        <p className="py-8 text-center text-sm text-[var(--color-muted)]">Loading exchanges…</p>
+        <RowsSkeleton label="Loading exchanges" />
       ) : null}
       {isError ? (
-        <p className="py-8 text-center text-sm text-rose-700">Could not load exchange requests.</p>
+        <p data-error="true" className="py-8 text-center text-sm text-[var(--color-error)]">Could not load exchange requests.</p>
       ) : null}
       {!isLoading && !isError && count === 0 ? (
         <p className="py-8 text-center text-sm text-[var(--color-muted)]">No exchange requests yet.</p>
@@ -120,7 +120,7 @@ function ExchangeEmptyState({
 function ExchangeItemDetails({ ex }: { ex: ExchangeRequestRow }) {
   return (
     <div className="mt-2.5 overflow-x-auto">
-      <table className="w-full min-w-[420px] border-collapse text-sm">
+      <table className="admin-table w-full border-collapse text-sm md:min-w-[420px]">
         <thead>
           <tr className="border-b border-[var(--color-line)] text-left text-[var(--color-muted)]">
             <th className="pb-1.5 pr-4 font-medium">Order item</th>
@@ -131,11 +131,11 @@ function ExchangeItemDetails({ ex }: { ex: ExchangeRequestRow }) {
         </thead>
         <tbody>
           <tr>
-            <td className="py-1.5 pr-4 text-[var(--color-ink)]">#{ex.orderDetailId}</td>
-            <td className="py-1.5 pr-4 text-[var(--color-muted)]">{ex.quantity}</td>
-            <td className="py-1.5 pr-4 text-[var(--color-ink)]">#{ex.desiredVariantId}</td>
-            <td className="py-1.5 text-[var(--color-muted)]">
-              {ex.replacementOrderId ? `#${ex.replacementOrderId}` : "—"}
+            <td data-label="Order item" className="py-1.5 pr-4 text-[var(--color-ink)]">#{ex.orderDetailId}</td>
+            <td data-label="Qty" className="py-1.5 pr-4 text-[var(--color-muted)]"><AdminNumber value={ex.quantity} /></td>
+            <td data-label="Wants" className="py-1.5 pr-4 text-[var(--color-ink)]">#{ex.desiredVariantId}</td>
+            <td data-label="Replaced by" className="py-1.5 text-[var(--color-muted)]">
+              {ex.replacementOrderId ? `#${ex.replacementOrderId}` : "N/A"}
             </td>
           </tr>
         </tbody>
@@ -157,13 +157,8 @@ export default function AdminExchangesPage() {
   const exchanges = exchangesQuery.data ?? [];
 
   return (
-    <AdminPageShell
-      label="Exchanges"
-      title="Exchange requests"
-      description="Category-scoped exchanges — same product, different size, same price. Schedule a reverse pickup so Shiprocket collects the original item from the customer; syncing its tracking auto-completes the exchange (stock restored, $0 replacement order created) once it's delivered back to the warehouse."
-    >
-      <AdminGroupTabs tabs={ORDERS_GROUP_TABS} />
-      <AdminTableCard title="Exchange requests" icon={<Repeat className="h-4 w-4 text-[var(--color-green)]" />}>
+    <AdminPageShell>
+      <AdminTableCard title="Exchange requests" titleHidden>
         <ExchangeEmptyState
           isLoading={exchangesQuery.isLoading}
           isError={exchangesQuery.isError}
@@ -190,7 +185,7 @@ export default function AdminExchangesPage() {
                 <div key={ex.exchangeId} className="rounded-lg border border-[var(--color-line)] p-3.5">
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div>
-                      <p className="text-[15px] font-medium text-[var(--color-ink)]">
+                      <p className="text-sm font-medium text-[var(--color-ink)]">
                         Exchange #{ex.exchangeId} · Order #{ex.orderId}
                       </p>
                       <p className="mt-0.5 text-sm text-[var(--color-muted)]">
@@ -278,7 +273,7 @@ export default function AdminExchangesPage() {
                         type="button"
                         size="sm"
                         variant="outline"
-                        className="border-red-200 text-red-600 hover:bg-red-50"
+                        className="border-[var(--color-error)] text-[var(--color-error)] hover:bg-[var(--color-error)]/10"
                         disabled={pending}
                         onClick={() =>
                           statusMutation.mutate({ exchangeId: ex.exchangeId, status: "rejected" })
@@ -290,7 +285,7 @@ export default function AdminExchangesPage() {
                         type="button"
                         size="sm"
                         variant="outline"
-                        className="border-red-200 text-red-600 hover:bg-red-50"
+                        className="border-[var(--color-error)] text-[var(--color-error)] hover:bg-[var(--color-error)]/10"
                         disabled={pending}
                         onClick={() =>
                           statusMutation.mutate({ exchangeId: ex.exchangeId, status: "cancelled" })
@@ -301,14 +296,14 @@ export default function AdminExchangesPage() {
                     </div>
                     ) : null}
                   {needsReceivedRetry ? (
-                    <p className="mt-2 text-sm text-amber-700">
+                    <p className="mt-2 text-sm text-[var(--color-gold-text)]">
                       Item received but the replacement order hasn&apos;t been created yet (likely the
-                      desired size is out of stock) — click &ldquo;Mark received&rdquo; again to retry
+                      desired size is out of stock). Click &ldquo;Mark received&rdquo; again to retry
                       once stock is available.
                     </p>
                     ) : null}
                   {rowError[ex.exchangeId] && (
-                    <p className="mt-2 text-sm text-red-600" role="alert">
+                    <p className="mt-2 text-sm text-[var(--color-error)]" role="alert">
                       {rowError[ex.exchangeId]}
                     </p>
                   )}

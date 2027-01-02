@@ -4,14 +4,76 @@
 # See docs/WEBHOOK_SETUP.md.
 {
 	servers {
-		# cloudflared / docker reach Caddy from private addresses; trust their X-Forwarded-For so
-		# {client_ip} is the real visitor. Public clients' forwarded headers are ignored.
-		trusted_proxies static private_ranges
+		# Visitors arrive through Cloudflare (live site) or through cloudflared / docker, which use
+		# private addresses (dev tunnel). Trust their X-Forwarded-For so {client_ip} is the real
+		# visitor. Forwarded headers from anyone else are ignored.
+		# Cloudflare's list: https://www.cloudflare.com/ips/
+		trusted_proxies static private_ranges \
+ 173.245.48.0/20 103.21.244.0/22 103.22.200.0/22 103.31.4.0/22 141.101.64.0/18 \
+ 108.162.192.0/18 190.93.240.0/20 188.114.96.0/20 197.234.240.0/22 198.41.128.0/17 \
+ 162.158.0.0/15 104.16.0.0/13 104.24.0.0/14 172.64.0.0/13 131.0.72.0/22 \
+ 2400:cb00::/32 2606:4700::/32 2803:f800::/32 2405:b500::/32 2405:8100::/32 \
+ 2a06:98c0::/29 2c0f:f248::/32
+		# Read X-Forwarded-For from the right. Cloudflare adds the visitor's address at the end, and
+		# the visitor can write anything they like in front of it.
+		trusted_proxies_strict
+	}
+}
+
+# The alert server for the phone app (ntfy), on the production server only. Without
+# NTFY_SITE_ADDRESS, as on a development PC, this is a name nobody can reach.
+{$NTFY_SITE_ADDRESS:http://ntfy.invalid} {
+	reverse_proxy ntfy:80 {
+		# ntfy limits each visitor by this address.
+		header_up X-Forwarded-For {client_ip}
 	}
 }
 
 {$SITE_ADDRESS::80} {
 	encode zstd gzip
+
+	# "?" keeps the value when the storefront already sent one. Four separate lines, because in one
+	# block a single header that is already there would leave out the others too. Browsers ignore the
+	# first one on a plain http:// address.
+	header ?Strict-Transport-Security "max-age=31536000"
+	header ?X-Content-Type-Options nosniff
+	header ?X-Frame-Options SAMEORIGIN
+	header ?Referrer-Policy strict-origin-when-cross-origin
+
+	# Product photos do not pass through here: the browser sends them straight to the photo storage.
+	request_body {
+		max_size 10MB
+	}
+
+	# Brief browser-only caching for anonymous public HTML. Never share HTML at a CDN,
+	# cache session-bearing requests, RSC payloads, errors or responses setting cookies.
+	@anonymous_public {
+		method GET HEAD
+		path / /about /collections /collections/* /product/* /shipping-policy /returns-exchanges /privacy-policy /terms-conditions /contact /contact-support /cancellation-policy /payment-guide /size-fit-guide
+		not header Cookie *
+		not header Authorization *
+		not header RSC *
+		not header Next-Router-Prefetch *
+	}
+	handle @anonymous_public {
+		reverse_proxy {$FRONTEND_UPSTREAM:host.docker.internal:3000} {
+			header_up X-Real-IP {client_ip}
+			@cacheable {
+				status 200
+				header Content-Type text/html*
+				header !Set-Cookie
+				# Nonce-bearing documents must keep their fresh CSP/body pairing.
+				header !Content-Security-Policy
+			}
+			handle_response @cacheable {
+				header {
+					>Cache-Control "private, max-age=30, must-revalidate"
+					+Vary "Cookie, Authorization"
+				}
+				copy_response
+			}
+		}
+	}
 
 	# Only the backend paths the public needs. /metrics and /ready stay internal.
 	@backend path /v2 /v2/* /session/* /auth/phone-otp/* /invoices/* /wheresthemoney/* /blastoff/*
@@ -19,10 +81,17 @@
 		reverse_proxy {$GRAPHQL_UPSTREAM:graphql:8080} {
 			# GraphQL's rate limiter reads X-Real-IP first (RATE_LIMIT_TRUST_PROXY_HEADERS=true).
 			header_up X-Real-IP {client_ip}
+			# Logins for the storefront server only, which calls GraphQL directly. Never
+			# accept them from the public, even with the right secret.
+			header_up -X-Internal-Auth
+			header_up -X-Customer-User-Id
 		}
 	}
 
 	handle {
-		reverse_proxy {$FRONTEND_UPSTREAM:host.docker.internal:3000}
+		reverse_proxy {$FRONTEND_UPSTREAM:host.docker.internal:3000} {
+			# Next.js passes this on to GraphQL's rate limiter.
+			header_up X-Real-IP {client_ip}
+		}
 	}
 }

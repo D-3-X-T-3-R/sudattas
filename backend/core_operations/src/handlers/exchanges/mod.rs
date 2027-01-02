@@ -12,7 +12,9 @@ use crate::handlers::order_events::create_order_event;
 use crate::handlers::outbox::enqueue_admin_alert;
 use crate::handlers::returns::load_delivered_at;
 use crate::integrations::shiprocket::{self, ShiprocketError};
-use crate::integrations::shiprocket_status::shiprocket_status_label_for_id;
+use crate::integrations::shiprocket_status::{
+    courier_status, shiprocket_status_label_for_id, CourierEffect,
+};
 use crate::notifications::admin_alert::AdminAlert;
 use crate::order_policy;
 use crate::procedures::orders::place_order_admin;
@@ -42,15 +44,26 @@ const STATUS_COMPLETED: &str = "completed";
 const STATUS_REJECTED: &str = "rejected";
 const STATUS_CANCELLED: &str = "cancelled";
 
+/// Saved as the pickup status while the courier is being asked. `pickup_scheduled_at` then holds
+/// when that started, so a booking that was cut off can be tried again.
+const PICKUP_BOOKING: &str = "Booking pickup";
+const PICKUP_BOOKING_MINUTES: i64 = 10;
+
 fn normalize_status(raw: &str) -> String {
     raw.trim().to_ascii_lowercase()
 }
 
-fn status_allows_admin_reject_or_cancel(current_status: &str) -> bool {
-    matches!(
-        current_status,
-        STATUS_REQUESTED | STATUS_APPROVED | STATUS_IN_TRANSIT
-    )
+/// Forward only, and only while the item has not been received: from then on its stock is counted.
+fn admin_may_move(current_status: &str, target_status: &str) -> bool {
+    match target_status {
+        STATUS_APPROVED => current_status == STATUS_REQUESTED,
+        STATUS_IN_TRANSIT => matches!(current_status, STATUS_REQUESTED | STATUS_APPROVED),
+        STATUS_REJECTED | STATUS_CANCELLED => matches!(
+            current_status,
+            STATUS_REQUESTED | STATUS_APPROVED | STATUS_IN_TRANSIT
+        ),
+        _ => false,
+    }
 }
 
 fn status_allows_mark_received(current_status: &str) -> bool {
@@ -211,7 +224,7 @@ pub async fn request_exchange(
     }
 
     let open_return_count = txn
-        .query_one(Statement::from_sql_and_values(
+        .query_one_raw(Statement::from_sql_and_values(
             DbBackend::MySql,
             r#"SELECT COUNT(*) AS cnt
                FROM ReturnRequestItems rri
@@ -370,15 +383,13 @@ pub async fn admin_update_exchange_status(
         }));
     }
 
-    if matches!(target_status.as_str(), STATUS_REJECTED | STATUS_CANCELLED)
-        && !status_allows_admin_reject_or_cancel(&current_status)
-    {
-        return Err(Status::failed_precondition(
-            "Exchange cannot be rejected or cancelled in its current state",
-        ));
+    if row.received_at.is_some() || !admin_may_move(&current_status, &target_status) {
+        return Err(Status::failed_precondition(format!(
+            "An exchange cannot go from {current_status} to {target_status}"
+        )));
     }
 
-    txn.execute(Statement::from_sql_and_values(
+    txn.execute_raw(Statement::from_sql_and_values(
         DbBackend::MySql,
         "UPDATE ExchangeRequests SET status = ? WHERE exchange_id = ?",
         [target_status.clone().into(), row.exchange_id.into()],
@@ -459,7 +470,7 @@ pub async fn admin_mark_exchange_received(
         }));
     }
 
-    let already_received = current_status == STATUS_RECEIVED;
+    let already_received = current_status == STATUS_RECEIVED || row.received_at.is_some();
     if !status_allows_mark_received(&current_status) && !already_received {
         return Err(Status::failed_precondition(
             "Exchange request cannot be marked received in its current state",
@@ -481,7 +492,7 @@ pub async fn admin_mark_exchange_received(
     if !already_received {
         // Restore the original variant's stock — the physical item is back in the store.
         let restore = prep_txn
-            .execute(Statement::from_sql_and_values(
+            .execute_raw(Statement::from_sql_and_values(
                 DbBackend::MySql,
                 r#"UPDATE Inventory SET QuantityAvailable = QuantityAvailable + ? WHERE VariantID = ?"#,
                 [row.quantity.into(), detail.variant_id.into()],
@@ -496,7 +507,7 @@ pub async fn admin_mark_exchange_received(
         }
 
         prep_txn
-            .execute(Statement::from_sql_and_values(
+            .execute_raw(Statement::from_sql_and_values(
                 DbBackend::MySql,
                 r#"UPDATE OrderDetails SET item_status = 'exchanged' WHERE OrderDetailID = ?"#,
                 [detail.order_detail_id.into()],
@@ -505,7 +516,7 @@ pub async fn admin_mark_exchange_received(
             .map_err(map_db_error_to_status)?;
 
         prep_txn
-            .execute(Statement::from_sql_and_values(
+            .execute_raw(Statement::from_sql_and_values(
                 DbBackend::MySql,
                 r#"UPDATE ExchangeRequests
                    SET status = 'received',
@@ -535,16 +546,35 @@ pub async fn admin_mark_exchange_received(
 
     prep_txn.commit().await.map_err(map_db_error_to_status)?;
 
-    // Separate transaction: place_order_admin manages its own, and can't run nested inside one
-    // of ours. Line item is recorded at the real per-unit price (for accurate order/shipment
+    // The replacement order and its link to the exchange are saved together, with the exchange
+    // locked: a second click or a retry waits here, then finds the order that was already made.
+    let finish_txn = db
+        .begin()
+        .await
+        .map_err(|e| Status::internal(format!("failed to begin exchange-completion txn: {e}")))?;
+    let current = exchange_requests::Entity::find_by_id(row.exchange_id)
+        .lock(LockType::Update)
+        .one(&finish_txn)
+        .await
+        .map_err(map_db_error_to_status)?
+        .ok_or_else(|| Status::not_found("Exchange request not found"))?;
+    if current.replacement_order_id.is_some() {
+        finish_txn.commit().await.map_err(map_db_error_to_status)?;
+        return Ok(Response::new(ExchangeRequestsResponse {
+            items: vec![exchange_response(&current)],
+        }));
+    }
+
+    // Line item is recorded at the real per-unit price (for accurate order/shipment
     // records) but the order total is $0 — this replacement was already paid for as part of the
     // original order, so it must never look like a second real sale in revenue reporting.
-    let replacement = place_order_admin::place_order_admin(
-        db,
-        Request::new(PlaceOrderAdminRequest {
+    let replacement = place_order_admin::place_order_admin_in(
+        &finish_txn,
+        PlaceOrderAdminRequest {
             user_id: row.user_id,
             shipping_address_id: order.shipping_address_id,
-            payment_method: "cod".to_string(),
+            // Nothing is left to pay. As a cash order it would gain a delivery charge at booking.
+            payment_method: "prepaid".to_string(),
             line_items: vec![PlaceOrderAdminLineItem {
                 variant_id: row.desired_variant_id,
                 quantity: row.quantity,
@@ -554,7 +584,8 @@ pub async fn admin_mark_exchange_received(
             applied_coupon_id: None,
             applied_coupon_code: None,
             applied_discount_paise: None,
-        }),
+            allow_over_limit: true,
+        },
     )
     .await?
     .into_inner()
@@ -563,12 +594,8 @@ pub async fn admin_mark_exchange_received(
     .next()
     .ok_or_else(|| Status::internal("place_order_admin returned no order"))?;
 
-    let finish_txn = db
-        .begin()
-        .await
-        .map_err(|e| Status::internal(format!("failed to begin exchange-completion txn: {e}")))?;
     finish_txn
-        .execute(Statement::from_sql_and_values(
+        .execute_raw(Statement::from_sql_and_values(
             DbBackend::MySql,
             r#"UPDATE ExchangeRequests SET status = 'completed', replacement_order_id = ? WHERE exchange_id = ?"#,
             [replacement.order_id.into(), row.exchange_id.into()],
@@ -639,6 +666,22 @@ pub async fn schedule_exchange_pickup(
             "Pickup can only be scheduled once the exchange has been approved",
         ));
     }
+    let being_booked = row.pickup_status.as_deref() == Some(PICKUP_BOOKING)
+        && row.pickup_scheduled_at.is_some_and(|started| {
+            started > Utc::now() - chrono::Duration::minutes(PICKUP_BOOKING_MINUTES)
+        });
+    if being_booked {
+        return Err(Status::failed_precondition(
+            "A pickup is already being booked for this exchange. Refresh the page in a minute",
+        ));
+    }
+    let mut claim = row.into_active_model();
+    claim.pickup_status = ActiveValue::Set(Some(PICKUP_BOOKING.to_string()));
+    claim.pickup_scheduled_at = ActiveValue::Set(Some(Utc::now()));
+    claim
+        .update(&precheck_txn)
+        .await
+        .map_err(map_db_error_to_status)?;
     precheck_txn
         .commit()
         .await
@@ -646,9 +689,21 @@ pub async fn schedule_exchange_pickup(
 
     // Real network call, deliberately outside any open transaction — mirrors how place_order.rs
     // never holds a DB transaction across an outbound Razorpay/Shiprocket call.
-    let booking = shiprocket::create_reverse_pickup_for_exchange(db, req.exchange_id)
-        .await
-        .map_err(map_shiprocket_error)?;
+    let booking = match shiprocket::create_reverse_pickup_for_exchange(db, req.exchange_id).await {
+        Ok(booking) => booking,
+        Err(error) => {
+            // Give the claim back, so the admin can try again straight away.
+            db.execute_raw(Statement::from_sql_and_values(
+                DbBackend::MySql,
+                "UPDATE ExchangeRequests SET pickup_status = NULL, pickup_scheduled_at = NULL \
+                 WHERE exchange_id = ? AND pickup_awb_code IS NULL AND pickup_status = ?",
+                [req.exchange_id.into(), PICKUP_BOOKING.into()],
+            ))
+            .await
+            .map_err(map_db_error_to_status)?;
+            return Err(map_shiprocket_error(error));
+        }
+    };
 
     let finish_txn = db.begin().await.map_err(|e| {
         Status::internal(format!("failed to begin exchange-pickup-booked txn: {e}"))
@@ -694,8 +749,8 @@ pub async fn schedule_exchange_pickup(
 }
 
 /// Refreshes the reverse-pickup shipment's tracking from Shiprocket. Once the courier reports it
-/// delivered to the warehouse (status id 7/23, same "delivered" signal `apply_shiprocket_scan_to_shipment`
-/// uses for forward shipments), automatically proceeds exactly as if admin had clicked
+/// delivered to the warehouse (the same "delivered" statuses as for forward shipments;
+/// a partial delivery is left to the admin), automatically proceeds exactly as if admin had clicked
 /// "Mark received" — restoring stock and creating the replacement order — per the decision that
 /// courier confirmation is trusted without a separate manual click.
 pub async fn sync_exchange_pickup(
@@ -737,7 +792,9 @@ pub async fn sync_exchange_pickup(
         .clone()
         .or_else(|| snapshot.status_id.map(shiprocket_status_label_for_id));
     let mut active = row.clone().into_active_model();
-    active.pickup_status = ActiveValue::Set(label);
+    if label.is_some() {
+        active.pickup_status = ActiveValue::Set(label);
+    }
     if let Some(events) = snapshot.scan_events.clone() {
         if events.is_array() {
             active.pickup_tracking_events = ActiveValue::Set(Some(events));
@@ -746,7 +803,10 @@ pub async fn sync_exchange_pickup(
     active.update(&txn).await.map_err(map_db_error_to_status)?;
     txn.commit().await.map_err(map_db_error_to_status)?;
 
-    let delivered_to_warehouse = matches!(snapshot.status_id, Some(7) | Some(23));
+    let delivered_to_warehouse = snapshot
+        .status_id
+        .and_then(courier_status)
+        .is_some_and(|status| status.effect == CourierEffect::Delivered);
     if delivered_to_warehouse && status_allows_mark_received(&current_status) {
         return admin_mark_exchange_received(
             db,

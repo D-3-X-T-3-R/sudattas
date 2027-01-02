@@ -27,11 +27,6 @@ const publicEnvSchema = z.object({
     .regex(/^\d+$/)
     .optional(),
   NEXT_PUBLIC_PHONE_OTP_CHANNEL: z.enum(["sms", "whatsapp"]).optional(),
-  NEXT_PUBLIC_FREE_SHIPPING_THRESHOLD_MINOR: z.coerce
-    .number()
-    .int()
-    .nonnegative()
-    .default(100000),
 });
 
 const parsed = publicEnvSchema.safeParse({
@@ -42,8 +37,6 @@ const parsed = publicEnvSchema.safeParse({
   NEXT_PUBLIC_DEFAULT_SHIPPING_ADDRESS_ID:
     process.env.NEXT_PUBLIC_DEFAULT_SHIPPING_ADDRESS_ID,
   NEXT_PUBLIC_PHONE_OTP_CHANNEL: process.env.NEXT_PUBLIC_PHONE_OTP_CHANNEL,
-  NEXT_PUBLIC_FREE_SHIPPING_THRESHOLD_MINOR:
-    process.env.NEXT_PUBLIC_FREE_SHIPPING_THRESHOLD_MINOR,
 });
 
 if (!parsed.success) {
@@ -71,10 +64,6 @@ export function publicGraphqlUrl(): string {
     );
   }
   return `http://localhost:8080${url}`;
-}
-
-export function freeShippingThresholdMinor(): number {
-  return publicEnv.NEXT_PUBLIC_FREE_SHIPPING_THRESHOLD_MINOR;
 }
 
 export function storefrontSiteOrigin(): string | null {

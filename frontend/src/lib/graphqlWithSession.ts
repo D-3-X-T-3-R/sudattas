@@ -75,7 +75,7 @@ export async function gqlWithSession<T = unknown>(
       },
       body: JSON.stringify({ query, variables }),
     },
-    { max429Retries: 1, maxNetworkRetries: 1, baseBackoffMs: 400 }
+    { max429Retries: 1, maxNetworkRetries: 1, baseBackoffMs: 400, retryUnsafeMethod: /^\s*query\b/.test(query) }
   );
   const text = await res.text();
 

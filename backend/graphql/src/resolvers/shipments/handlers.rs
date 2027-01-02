@@ -27,7 +27,7 @@ fn shipment_response_to_gql(s: ShipmentResponse) -> Shipment {
     }
 }
 
-#[instrument]
+#[instrument(skip_all)]
 pub(crate) async fn create_shipment(input: NewShipment) -> Result<Vec<Shipment>, GqlError> {
     let mut client = connect_grpc_client().await?;
     let response = client
@@ -48,7 +48,7 @@ pub(crate) async fn create_shipment(input: NewShipment) -> Result<Vec<Shipment>,
         .collect())
 }
 
-#[instrument]
+#[instrument(skip_all)]
 pub(crate) async fn update_shipment(input: UpdateShipment) -> Result<Vec<Shipment>, GqlError> {
     let mut client = connect_grpc_client().await?;
     let response = client
@@ -74,7 +74,7 @@ pub(crate) async fn update_shipment(input: UpdateShipment) -> Result<Vec<Shipmen
         .collect())
 }
 
-#[instrument]
+#[instrument(skip_all)]
 pub(crate) async fn get_shipment(input: GetShipment) -> Result<Vec<Shipment>, GqlError> {
     let mut client = connect_grpc_client().await?;
     let response = client
@@ -91,7 +91,7 @@ pub(crate) async fn get_shipment(input: GetShipment) -> Result<Vec<Shipment>, Gq
         .collect())
 }
 
-#[instrument]
+#[instrument(skip_all)]
 pub(crate) async fn sync_order_shipments_from_shiprocket(
     order_id: i64,
 ) -> Result<Vec<Shipment>, GqlError> {

@@ -1,3 +1,4 @@
+use super::photo_rules::{photo_key, public_url};
 use core_db_entities::entity::product_images;
 use proto::proto::core::{ConfirmImageUploadRequest, ProductImageResponse, ProductImagesResponse};
 use sea_orm::{ActiveModelTrait, ActiveValue, DatabaseTransaction};
@@ -9,18 +10,11 @@ pub async fn confirm_image_upload(
 ) -> Result<Response<ProductImagesResponse>, Status> {
     let req = request.into_inner();
 
-    let public_url =
-        std::env::var("R2_PUBLIC_URL").unwrap_or_else(|_| "https://images.example.com".to_string());
-    let base = public_url.trim_end_matches('/');
-
-    let cdn_url = req
-        .url
-        .clone()
-        .unwrap_or_else(|| format!("{}/{}", base, req.key));
+    let cdn_url = public_url(&photo_key(Some(&req.key), req.url.as_deref())?);
     let thumbnail_url = if req.url.is_some() {
         None
     } else {
-        Some(format!("{}/thumbnails/{}", base, req.key))
+        Some(public_url(&format!("thumbnails/{}", req.key)))
     };
     let display_order = req.display_order.unwrap_or(0);
 

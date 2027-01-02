@@ -25,6 +25,7 @@ service GRPCServices {
     // Product
     rpc CreateProduct(CreateProductRequest) returns (ProductsResponse);
     rpc SearchProduct(SearchProductRequest) returns (ProductsResponse);
+    rpc GetAdminProductCosts(GetAdminProductCostsRequest) returns (AdminProductCostsResponse);
     rpc UpdateProduct(UpdateProductRequest) returns (ProductsResponse);
     rpc DeleteProduct(DeleteProductRequest) returns (ProductsResponse);
     rpc ArchiveProduct(ArchiveProductRequest) returns (ProductsResponse);
@@ -247,5 +248,7 @@ service GRPCServices {
     // Health / readiness (DB ping; for orchestrators)
     rpc Readiness(ReadinessRequest) returns (ReadinessResponse);
     rpc GetAbandonedCartSettings(GetAbandonedCartSettingsRequest) returns (AbandonedCartSettingsResponse);
+    rpc GetBusinessSettings(GetBusinessSettingsRequest) returns (BusinessSettingsResponse);
+    rpc UpdateBusinessSettings(UpdateBusinessSettingsRequest) returns (BusinessSettingsResponse);
     rpc UpdateAbandonedCartSettings(UpdateAbandonedCartSettingsRequest) returns (AbandonedCartSettingsResponse);
 }

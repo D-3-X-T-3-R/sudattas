@@ -1,13 +1,15 @@
 "use client";
 
+import { validatedRupeesToPaise } from "@/lib/admin-form-validation";
+
+import { RowsSkeleton } from "@/components/ui/skeleton";
+
+import { AdminAmount, AdminNumber } from "@/components/admin/admin-number";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useSession } from "next-auth/react";
-import { Banknote, AlertTriangle } from "lucide-react";
 import { AdminPageShell } from "@/components/admin/admin-page-shell";
-import { AdminGroupTabs } from "@/components/admin/admin-group-tabs";
-import { FINANCE_GROUP_TABS } from "@/lib/admin-nav-groups";
-import { AdminTableCard } from "@/components/admin/admin-cards";
+import { AdminTableCard, AdminField } from "@/components/admin/admin-cards";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { StatusBadge } from "@/components/admin/status-badge";
@@ -17,10 +19,9 @@ import {
   fetchRefundsAdmin,
   resolveRefundAttemptNeedsReview,
 } from "@/lib/admin-refunds";
-import { formatInrFromPaise, rupeesInputToPaise } from "@/lib/money";
 
 function formatDate(raw: string): string {
-  if (!raw) return "—";
+  if (!raw) return "N/A";
   const d = new Date(raw);
   if (Number.isNaN(d.getTime())) return raw;
   return d.toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" });
@@ -69,7 +70,7 @@ function useRefundData() {
       createRefundAdmin({
         orderId: newOrderId.trim(),
         gatewayRefundId: newGatewayRefundId.trim(),
-        amountPaise: String(rupeesInputToPaise(newAmountRupees.trim())),
+        amountPaise: String(validatedRupeesToPaise(newAmountRupees)),
       }),
     onSuccess: () => {
       invalidateRefunds();
@@ -110,26 +111,29 @@ function RefundForm({ data }: { data: ReturnType<typeof useRefundData> }) {
   } = data;
   return (
     <div className="mt-4 border-t border-[var(--color-line)] pt-4">
-      <p className="mb-2 text-sm font-medium text-[var(--color-muted)]">Record a refund</p>
-      <div className="flex flex-wrap items-end gap-2.5">
-        <Input
-          value={newOrderId}
-          onChange={(e) => setNewOrderId(e.target.value)}
-          placeholder="Order ID"
-          className="h-10 max-w-[8rem] rounded-lg text-[15px]"
-        />
-        <Input
-          value={newGatewayRefundId}
-          onChange={(e) => setNewGatewayRefundId(e.target.value)}
-          placeholder="Gateway refund ID"
-          className="h-10 max-w-[14rem] rounded-lg text-[15px]"
-        />
-        <Input
-          value={newAmountRupees}
-          onChange={(e) => setNewAmountRupees(e.target.value)}
-          placeholder="Amount (₹)"
-          className="h-10 max-w-[10rem] rounded-lg text-[15px]"
-        />
+      <p className="mb-3 text-sm font-semibold text-[var(--color-ink)]">Record a refund</p>
+      <div className="grid gap-3 sm:flex sm:flex-wrap sm:items-end">
+        <AdminField label="Order ID" className="sm:w-32">
+          <Input
+            value={newOrderId}
+            onChange={(e) => setNewOrderId(e.target.value)}
+            placeholder="e.g. 120"
+          />
+        </AdminField>
+        <AdminField label="Gateway refund ID" className="sm:w-56">
+          <Input
+            value={newGatewayRefundId}
+            onChange={(e) => setNewGatewayRefundId(e.target.value)}
+            placeholder="rfnd_..."
+          />
+        </AdminField>
+        <AdminField label="Amount (₹)" className="sm:w-36">
+          <Input
+            value={newAmountRupees}
+            onChange={(e) => setNewAmountRupees(e.target.value)}
+            placeholder="e.g. 499"
+          />
+        </AdminField>
         <Button
           type="button"
           variant="outline"
@@ -146,7 +150,7 @@ function RefundForm({ data }: { data: ReturnType<typeof useRefundData> }) {
         </Button>
       </div>
       {createError && (
-        <p className="mt-2 text-sm text-red-600" role="alert">
+        <p data-error="true" className="mt-2 text-sm text-[var(--color-error)]" role="alert">
           {createError}
         </p>
       )}
@@ -163,26 +167,20 @@ export default function AdminRefundsPage() {
   const needsReviewCount = attempts.filter((a) => a.status === "needs_review").length;
 
   return (
-    <AdminPageShell
-      label="Refunds"
-      title="Refunds"
-      description="Refund attempts against real gateway payments (automatic), and a manually maintained ledger of refunds settled outside the system."
-    >
-      <AdminGroupTabs tabs={FINANCE_GROUP_TABS} />
+    <AdminPageShell>
       <AdminTableCard
         title="Refund attempts"
-        icon={<AlertTriangle className="h-4 w-4 text-[var(--color-green)]" />}
       >
         <p className="mb-3 text-sm text-[var(--color-muted)]">
           {needsReviewCount > 0
-            ? `${needsReviewCount} attempt${needsReviewCount === 1 ? "" : "s"} need${needsReviewCount === 1 ? "s" : ""} review.`
-            : "Automatic refund attempts against Razorpay payments — most resolve on their own; only ones stuck in needs_review require action."}
+            ? <><AdminNumber value={needsReviewCount} /> attempt{needsReviewCount === 1 ? " needs" : "s need"} review.</>
+            : "Automatic refund attempts against Razorpay payments. Most resolve on their own; only ones stuck in needs_review require action."}
         </p>
         {attemptsQuery.isLoading ? (
-          <p className="py-8 text-center text-sm text-[var(--color-muted)]">Loading refund attempts…</p>
+          <RowsSkeleton label="Loading refund attempts" />
         ) : null}
         {attemptsQuery.isError ? (
-          <p className="py-8 text-center text-sm text-rose-700">Could not load refund attempts.</p>
+          <p data-error="true" className="py-8 text-center text-sm text-[var(--color-error)]">Could not load refund attempts.</p>
         ) : null}
         {!attemptsQuery.isLoading && !attemptsQuery.isError && attempts.length === 0 ? (
           <p className="py-8 text-center text-sm text-[var(--color-muted)]">No refund attempts recorded yet.</p>
@@ -190,7 +188,7 @@ export default function AdminRefundsPage() {
 
         {!attemptsQuery.isLoading && !attemptsQuery.isError && attempts.length > 0 ? (
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[820px] border-collapse text-[15px]">
+            <table className="admin-table w-full border-collapse text-sm md:min-w-[820px]">
               <caption className="sr-only">Refund attempts against gateway payments</caption>
               <thead>
                 <tr className="border-b border-[var(--color-line)] text-left text-sm text-[var(--color-muted)]">
@@ -206,19 +204,19 @@ export default function AdminRefundsPage() {
               <tbody>
                 {attempts.map((a) => (
                   <tr key={a.attemptId} className="border-b border-[var(--color-line)] last:border-0 align-top">
-                    <td className="py-3 pr-4 text-[var(--color-ink)]">#{a.attemptId}</td>
-                    <td className="py-3 pr-4 text-[var(--color-muted)]">#{a.orderId}</td>
-                    <td className="py-3 pr-4 text-[var(--color-ink)]">
-                      {formatInrFromPaise(a.amountSentToGatewayPaise)}
+                    <td data-label="Attempt" className="py-3 pr-4 text-[var(--color-ink)]">#{a.attemptId}</td>
+                    <td data-label="Order" className="py-3 pr-4 text-[var(--color-muted)]">#{a.orderId}</td>
+                    <td data-label="Amount sent" className="py-3 pr-4 text-[var(--color-ink)]">
+                      <AdminAmount paise={a.amountSentToGatewayPaise} />
                     </td>
-                    <td className="py-3 pr-4">
+                    <td data-label="Status" className="py-3 pr-4">
                       <StatusBadge label={a.status} />
                     </td>
-                    <td className="max-w-[14rem] py-3 pr-4 text-xs text-rose-700">
-                      {a.providerError ?? "—"}
+                    <td data-label="Error" className="max-w-[14rem] py-3 pr-4 text-sm">
+                      {a.providerError ? <span className="text-[var(--color-error)]">{a.providerError}</span> : <span className="text-[var(--color-muted)]">None</span>}
                     </td>
-                    <td className="py-3 pr-4 text-[var(--color-muted)]">{formatDate(a.updatedAt)}</td>
-                    <td className="py-3">
+                    <td data-label="Updated" className="py-3 pr-4 text-[var(--color-muted)]">{formatDate(a.updatedAt)}</td>
+                    <td data-actions className="py-3">
                       {a.status === "needs_review" ? (
                         <div className="flex flex-col gap-1.5">
                           <div className="flex flex-wrap gap-1.5">
@@ -246,14 +244,12 @@ export default function AdminRefundsPage() {
                             </Button>
                           </div>
                           {attemptRowError[a.attemptId] && (
-                            <p className="text-xs text-red-600" role="alert">
+                            <p className="text-xs text-[var(--color-error)]" role="alert">
                               {attemptRowError[a.attemptId]}
                             </p>
                           )}
                         </div>
-                      ) : (
-                        <span className="text-sm text-[var(--color-muted)]">—</span>
-                      )}
+                      ) : null}
                     </td>
                   </tr>
                 ))}
@@ -263,16 +259,16 @@ export default function AdminRefundsPage() {
         ) : null}
       </AdminTableCard>
 
-      <AdminTableCard title="Refunds" icon={<Banknote className="h-4 w-4 text-[var(--color-green)]" />}>
+      <AdminTableCard title="Refunds">
         <p className="mb-3 text-sm text-[var(--color-muted)]">
-          A manually maintained record of settled refunds — nothing writes here automatically for
+          A manually maintained record of settled refunds. Nothing writes here automatically for
           refunds processed outside this system; use it to log those for accounting.
         </p>
         {refundsQuery.isLoading ? (
-          <p className="py-8 text-center text-sm text-[var(--color-muted)]">Loading refunds…</p>
+          <RowsSkeleton label="Loading refunds" />
         ) : null}
         {refundsQuery.isError ? (
-          <p className="py-8 text-center text-sm text-rose-700">Could not load refunds.</p>
+          <p data-error="true" className="py-8 text-center text-sm text-[var(--color-error)]">Could not load refunds.</p>
         ) : null}
         {!refundsQuery.isLoading && !refundsQuery.isError && refunds.length === 0 ? (
           <p className="py-8 text-center text-sm text-[var(--color-muted)]">No refunds recorded yet.</p>
@@ -280,7 +276,7 @@ export default function AdminRefundsPage() {
 
         {!refundsQuery.isLoading && !refundsQuery.isError && refunds.length > 0 ? (
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[640px] border-collapse text-[15px]">
+            <table className="admin-table w-full border-collapse text-sm md:min-w-[640px]">
               <caption className="sr-only">Recorded refunds</caption>
               <thead>
                 <tr className="border-b border-[var(--color-line)] text-left text-sm text-[var(--color-muted)]">
@@ -294,13 +290,13 @@ export default function AdminRefundsPage() {
               <tbody>
                 {refunds.map((r) => (
                   <tr key={r.refundId} className="border-b border-[var(--color-line)] last:border-0">
-                    <td className="py-3 pr-4 text-[var(--color-ink)]">#{r.orderId}</td>
-                    <td className="py-3 pr-4 text-[var(--color-muted)]">{r.gatewayRefundId}</td>
-                    <td className="py-3 pr-4 text-[var(--color-ink)]">{formatInrFromPaise(r.amountPaise)}</td>
-                    <td className="py-3 pr-4">
+                    <td data-label="Order" className="py-3 pr-4 text-[var(--color-ink)]">#{r.orderId}</td>
+                    <td data-label="Refund ID" className="py-3 pr-4 text-[var(--color-muted)]">{r.gatewayRefundId}</td>
+                    <td data-label="Amount" className="py-3 pr-4 text-[var(--color-ink)]"><AdminAmount paise={r.amountPaise} /></td>
+                    <td data-label="Status" className="py-3 pr-4">
                       <StatusBadge label={r.status} />
                     </td>
-                    <td className="py-3 text-[var(--color-muted)]">{formatDate(r.createdAt)}</td>
+                    <td data-label="Date" className="py-3 text-[var(--color-muted)]">{formatDate(r.createdAt)}</td>
                   </tr>
                 ))}
               </tbody>

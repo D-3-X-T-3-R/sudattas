@@ -1,4 +1,3 @@
-use std::path::Path;
 use std::time::Duration;
 
 use aws_sdk_s3::presigning::PresigningConfig;
@@ -8,18 +7,30 @@ use sea_orm::{ColumnTrait, DatabaseConnection, EntityTrait, QueryFilter};
 use tonic::{Request, Response, Status};
 use uuid::Uuid;
 
-use super::r2_client::build_r2_client;
+use super::{photo_rules, r2_client::build_r2_client};
 use crate::handlers::db_errors::map_db_error_to_status;
+
+pub(crate) const NEW_PRODUCT_IMAGE_PREFIX: &str = "product/new/";
 
 /// Generate a presigned upload URL for a product image.
 /// The R2 object key follows:
-/// `product/<category_name>/<product_id>_<sku>_<index>_<unique>.<extension>`
+/// `product/<category_name>/<product_id>_<public_ref>_<index>_<unique>.<extension>`
 /// The `<unique>` suffix (8 hex chars) avoids collisions when two uploads get the same index (e.g. concurrent requests).
 pub async fn get_presigned_upload_url(
     db: &DatabaseConnection,
     request: Request<GetPresignedUploadUrlRequest>,
 ) -> Result<Response<PresignedUploadUrlResponse>, Status> {
     let req = request.into_inner();
+    let ending = photo_rules::check_announced(&req.content_type, req.content_length)?;
+
+    // New products have no ID yet. Use a random object key so the browser can upload first.
+    if req.product_id == 0 {
+        let key = format!(
+            "{NEW_PRODUCT_IMAGE_PREFIX}{}.{ending}",
+            Uuid::new_v4().simple()
+        );
+        return presign_upload(key, &req.content_type, req.content_length).await;
+    }
 
     // Look up product metadata (category_id and sku) for folder/filename structure.
     let product = products::Entity::find_by_id(req.product_id)
@@ -47,11 +58,11 @@ pub async fn get_presigned_upload_url(
         .map(|c| if c.is_ascii_alphanumeric() { c } else { '_' })
         .collect();
 
-    // Derive a safe SKU segment for the filename.
-    let raw_sku = product
-        .sku
-        .clone()
-        .unwrap_or_else(|| format!("p{}", product.product_id));
+    // New SKUs contain manufacturing cost and must never appear in public image URLs.
+    let raw_sku = crate::product_sku::public_reference(
+        product.sku.as_deref(),
+        &format!("p{}", product.product_id),
+    );
     let safe_sku: String = raw_sku
         .chars()
         .map(|c| if c.is_ascii_alphanumeric() { c } else { '_' })
@@ -70,12 +81,6 @@ pub async fn get_presigned_upload_url(
         rows.into_iter().map(|m| m.display_order).max().unwrap_or(0) + 1
     };
 
-    // Preserve the original file extension, if present.
-    let ext = Path::new(&req.filename)
-        .extension()
-        .and_then(|os| os.to_str())
-        .unwrap_or("");
-
     // Unique suffix so two uploads never get the same key (avoids overwrite when index collides).
     let unique: String = Uuid::new_v4()
         .simple()
@@ -84,18 +89,19 @@ pub async fn get_presigned_upload_url(
         .take(8)
         .collect();
 
-    let key = if ext.is_empty() {
-        format!(
-            "product/{}/{}_{}_{}_{}",
-            safe_category, product.product_id, safe_sku, next_index, unique
-        )
-    } else {
-        format!(
-            "product/{}/{}_{}_{}_{}.{}",
-            safe_category, product.product_id, safe_sku, next_index, unique, ext
-        )
-    };
+    let key = format!(
+        "product/{}/{}_{}_{}_{}.{}",
+        safe_category, product.product_id, safe_sku, next_index, unique, ending
+    );
 
+    presign_upload(key, &req.content_type, req.content_length).await
+}
+
+async fn presign_upload(
+    key: String,
+    content_type: &str,
+    content_length: i64,
+) -> Result<Response<PresignedUploadUrlResponse>, Status> {
     let (client, bucket, public_url) = build_r2_client()
         .ok_or_else(|| Status::failed_precondition("R2 not configured; check R2_* env vars"))?;
 
@@ -108,7 +114,8 @@ pub async fn get_presigned_upload_url(
         .put_object()
         .bucket(&bucket)
         .key(&key)
-        .content_type(&req.content_type)
+        .content_type(content_type)
+        .content_length(content_length)
         .presigned(presigning_config)
         .await
         .map_err(|e| Status::internal(e.to_string()))?;

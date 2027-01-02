@@ -174,7 +174,7 @@ export async function gql<T = unknown>(
         headers: getAuthHeaders(requestId, operationName),
         body: JSON.stringify(payload),
       },
-      { max429Retries: 1, maxNetworkRetries: 1, baseBackoffMs: 400 }
+      { max429Retries: 1, maxNetworkRetries: 1, baseBackoffMs: 400, retryUnsafeMethod: /^\s*query\b/.test(query) }
     );
   } catch (error) {
     throw new Error(normalizeNetworkError(error));

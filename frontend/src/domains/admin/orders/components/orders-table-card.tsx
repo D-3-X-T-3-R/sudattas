@@ -1,9 +1,11 @@
 "use client";
 
+import { RowsSkeleton } from "@/components/ui/skeleton";
+
+import { AdminAmount, AdminNumber } from "@/components/admin/admin-number";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import type { OrderListRow } from "@/lib/admin-queries";
-import { ListOrdered } from "lucide-react";
 import { formatOrderDate, getStatusLabel } from "@/domains/admin/orders/utils";
 import { AdminTableCard } from "@/components/admin/admin-cards";
 import { StatusBadge } from "@/components/admin/status-badge";
@@ -34,13 +36,13 @@ export function OrdersTableCard({
   const router = useRouter();
 
   return (
-    <AdminTableCard title="Orders" icon={<ListOrdered className="h-4 w-4 text-[var(--color-green)]" />} className="mt-6">
+    <AdminTableCard title="Orders" titleHidden>
       {isLoading ? (
-        <p className="py-8 text-center text-sm text-[var(--color-muted)]">Loading orders...</p>
+        <RowsSkeleton label="Loading orders" />
       ) : null}
 
       {isError ? (
-        <div className="rounded-md border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
+        <div className="rounded-md border border-[var(--color-gold)] bg-[var(--color-gold)]/15 px-4 py-3 text-sm text-[var(--color-gold-text)]">
           <p className="font-medium">{errorTitle ?? "Could not load orders."}</p>
           <p className="mt-1 text-xs">{errorMessage ?? "Please try again."}</p>
         </div>
@@ -53,7 +55,7 @@ export function OrdersTableCard({
       {!isLoading && !isError && orders.length > 0 ? (
         <div className="space-y-4">
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[680px] border-collapse text-[15px]">
+            <table className="admin-table w-full border-collapse text-sm md:min-w-[680px]">
               <caption className="sr-only">Orders list with pagination controls</caption>
               <thead>
                 <tr className="border-b border-[var(--color-line)] text-left text-sm text-[var(--color-muted)]">
@@ -79,11 +81,11 @@ export function OrdersTableCard({
                       }
                     }}
                   >
-                    <td className="py-4 pr-4 font-medium">{order.orderId}</td>
-                    <td className="py-4 pr-4">{formatOrderDate(order.orderDate)}</td>
-                    <td className="py-4 pr-4 text-[var(--color-muted)]">{order.userId}</td>
-                    <td className="py-4 pr-4 font-medium">{order.totalAmountFormatted}</td>
-                    <td className="py-4">
+                    <td data-label="Order ID" className="py-4 pr-4 font-medium">#{order.orderId}</td>
+                    <td data-label="Date" className="py-4 pr-4">{formatOrderDate(order.orderDate)}</td>
+                    <td data-label="Customer ID" className="py-4 pr-4 text-[var(--color-muted)]">{order.userId}</td>
+                    <td data-label="Amount" className="py-4 pr-4 font-medium"><AdminAmount paise={order.totalAmountPaise} formatted={order.totalAmountFormatted} /></td>
+                    <td data-label="Status" className="py-4">
                       <StatusBadge label={getStatusLabel(order.statusId, statuses)} />
                     </td>
                   </tr>
@@ -94,7 +96,7 @@ export function OrdersTableCard({
 
           <div className="flex items-center justify-between gap-3">
             <p className="text-sm text-[var(--color-muted)]">
-              Page {page} - showing up to {pageSize} rows
+              Page <AdminNumber value={page} />
             </p>
             <div className="flex gap-2">
               <Button

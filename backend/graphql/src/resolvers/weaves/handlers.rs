@@ -21,7 +21,7 @@ fn weaves_response_to_vec(resp: WeavesResponse) -> Vec<Weave> {
     resp.items.into_iter().map(weave_response_to_gql).collect()
 }
 
-#[instrument]
+#[instrument(skip_all)]
 pub(crate) async fn create_weave(input: NewWeave) -> Result<Vec<Weave>, GqlError> {
     let mut client = connect_grpc_client().await?;
     let resp = client
@@ -32,7 +32,7 @@ pub(crate) async fn create_weave(input: NewWeave) -> Result<Vec<Weave>, GqlError
     Ok(weaves_response_to_vec(resp.into_inner()))
 }
 
-#[instrument]
+#[instrument(skip_all)]
 pub(crate) async fn search_weave(input: SearchWeaveInput) -> Result<Vec<Weave>, GqlError> {
     let mut client = connect_grpc_client().await?;
     let resp = client
@@ -43,7 +43,7 @@ pub(crate) async fn search_weave(input: SearchWeaveInput) -> Result<Vec<Weave>, 
     Ok(weaves_response_to_vec(resp.into_inner()))
 }
 
-#[instrument]
+#[instrument(skip_all)]
 pub(crate) async fn update_weave(input: WeaveMutation) -> Result<Vec<Weave>, GqlError> {
     let mut client = connect_grpc_client().await?;
     let resp = client
@@ -55,7 +55,7 @@ pub(crate) async fn update_weave(input: WeaveMutation) -> Result<Vec<Weave>, Gql
     Ok(weaves_response_to_vec(resp.into_inner()))
 }
 
-#[instrument]
+#[instrument(skip_all)]
 pub(crate) async fn delete_weave(input: DeleteWeaveInput) -> Result<Vec<Weave>, GqlError> {
     let mut client = connect_grpc_client().await?;
     let resp = client

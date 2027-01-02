@@ -9,7 +9,7 @@
 //! - `cargo test --test integration_coupon_redemption_consistency -- --ignored`
 
 mod integration_common;
-mod provider_test_gate;
+mod local_providers;
 
 use chrono::{Duration, Utc};
 use core_db_entities::entity::sea_orm_active_enums::Status as PaymentIntentStatus;
@@ -149,6 +149,8 @@ async fn seed_coupon_checkout_order(db: &DatabaseConnection, now_tag: i64) -> Co
     .expect("insert ProductCategories");
 
     let product = products::ActiveModel {
+        cost_price_paise: sea_orm::ActiveValue::Set(0),
+        max_per_order: sea_orm::ActiveValue::Set(None),
         product_id: ActiveValue::NotSet,
         sku: ActiveValue::Set(None),
         name: ActiveValue::Set("Coupon Consistency Saree".to_string()),
@@ -221,8 +223,11 @@ async fn seed_coupon_checkout_order(db: &DatabaseConnection, now_tag: i64) -> Co
             discount_type: "fixed_amount".to_string(),
             discount_value: 500,
             min_order_value_paise: Some(1_000),
+            max_discount_paise: None,
             usage_limit: Some(10),
             max_uses_per_customer: None,
+            first_order_only: false,
+            min_delivered_orders: None,
             starts_at: (Utc::now() - Duration::hours(1)).to_rfc3339(),
             ends_at: Some((Utc::now() + Duration::days(1)).to_rfc3339()),
         }),
@@ -243,7 +248,8 @@ async fn seed_coupon_checkout_order(db: &DatabaseConnection, now_tag: i64) -> Co
         Request::new(PlaceOrderRequest {
             shipping_address_id: shipping.shipping_address_id,
             user_id,
-            coupon_code: Some(coupon_code.clone()),
+            // Cash orders cannot use coupons; the coupon is put on the order below.
+            coupon_code: None,
             selected_cart_ids: vec![cart_id],
             // Keep this fixture independent from live Razorpay order creation.
             payment_mode: Some("cod".to_string()),
@@ -264,6 +270,17 @@ async fn seed_coupon_checkout_order(db: &DatabaseConnection, now_tag: i64) -> Co
     // real state the calling test's own transaction (opened after this function returns) needs
     // to see.
     let txn2 = db.begin().await.expect("begin post-order transaction");
+    txn2.execute_raw(Statement::from_sql_and_values(
+        sea_orm::DbBackend::MySql,
+        "UPDATE Orders SET payment_method = 'prepaid', applied_coupon_id = ?, applied_coupon_code = ? WHERE OrderID = ?",
+        [
+            coupon.coupon_id.into(),
+            coupon_code.clone().into(),
+            placed.order_id.into(),
+        ],
+    ))
+    .await
+    .expect("put the coupon on the order");
     let order = orders::Entity::find_by_id(placed.order_id)
         .one(&txn2)
         .await
@@ -324,7 +341,7 @@ async fn cleanup_coupon_scenario_rows(db: &DatabaseConnection, setup: &CouponOrd
         ("Orders", "OrderID"),
     ] {
         if let Err(e) = db
-            .execute(Statement::from_sql_and_values(
+            .execute_raw(Statement::from_sql_and_values(
                 DatabaseBackend::MySql,
                 format!("DELETE FROM `{table}` WHERE `{column}` = ?"),
                 [setup.order_id.into()],
@@ -338,7 +355,7 @@ async fn cleanup_coupon_scenario_rows(db: &DatabaseConnection, setup: &CouponOrd
         }
     }
     if let Err(e) = db
-        .execute(Statement::from_sql_and_values(
+        .execute_raw(Statement::from_sql_and_values(
             DatabaseBackend::MySql,
             "DELETE FROM `Cart` WHERE `UserID` = ?",
             [setup.user_id.into()],
@@ -351,7 +368,7 @@ async fn cleanup_coupon_scenario_rows(db: &DatabaseConnection, setup: &CouponOrd
         );
     }
     if let Err(e) = db
-        .execute(Statement::from_sql_and_values(
+        .execute_raw(Statement::from_sql_and_values(
             DatabaseBackend::MySql,
             "DELETE FROM `Inventory` WHERE `VariantID` = ?",
             [setup.variant_id.into()],
@@ -364,7 +381,7 @@ async fn cleanup_coupon_scenario_rows(db: &DatabaseConnection, setup: &CouponOrd
         );
     }
     if let Err(e) = db
-        .execute(Statement::from_sql_and_values(
+        .execute_raw(Statement::from_sql_and_values(
             DatabaseBackend::MySql,
             "DELETE FROM `ProductVariants` WHERE `VariantID` = ?",
             [setup.variant_id.into()],
@@ -377,7 +394,7 @@ async fn cleanup_coupon_scenario_rows(db: &DatabaseConnection, setup: &CouponOrd
         );
     }
     if let Err(e) = db
-        .execute(Statement::from_sql_and_values(
+        .execute_raw(Statement::from_sql_and_values(
             DatabaseBackend::MySql,
             "DELETE FROM `Products` WHERE `CategoryID` = ?",
             [setup.category_id.into()],
@@ -390,7 +407,7 @@ async fn cleanup_coupon_scenario_rows(db: &DatabaseConnection, setup: &CouponOrd
         );
     }
     if let Err(e) = db
-        .execute(Statement::from_sql_and_values(
+        .execute_raw(Statement::from_sql_and_values(
             DatabaseBackend::MySql,
             "DELETE FROM `Coupons` WHERE `coupon_id` = ?",
             [setup.coupon_id.into()],
@@ -403,7 +420,7 @@ async fn cleanup_coupon_scenario_rows(db: &DatabaseConnection, setup: &CouponOrd
         );
     }
     if let Err(e) = db
-        .execute(Statement::from_sql_and_values(
+        .execute_raw(Statement::from_sql_and_values(
             DatabaseBackend::MySql,
             "DELETE FROM `ProductCategories` WHERE `CategoryID` = ?",
             [setup.category_id.into()],
@@ -416,7 +433,7 @@ async fn cleanup_coupon_scenario_rows(db: &DatabaseConnection, setup: &CouponOrd
         );
     }
     if let Err(e) = db
-        .execute(Statement::from_sql_and_values(
+        .execute_raw(Statement::from_sql_and_values(
             DatabaseBackend::MySql,
             "DELETE FROM `ShippingAddresses` WHERE `ShippingAddressID` = ?",
             [setup.shipping_address_id.into()],
@@ -429,7 +446,7 @@ async fn cleanup_coupon_scenario_rows(db: &DatabaseConnection, setup: &CouponOrd
         );
     }
     if let Err(e) = db
-        .execute(Statement::from_sql_and_values(
+        .execute_raw(Statement::from_sql_and_values(
             DatabaseBackend::MySql,
             "DELETE FROM `Users` WHERE `UserID` = ?",
             [setup.user_id.into()],
@@ -442,7 +459,7 @@ async fn cleanup_coupon_scenario_rows(db: &DatabaseConnection, setup: &CouponOrd
         );
     }
     if let Err(e) = db
-        .execute(Statement::from_sql_and_values(
+        .execute_raw(Statement::from_sql_and_values(
             DatabaseBackend::MySql,
             "DELETE FROM `UserRoles` WHERE `RoleID` = ?",
             [setup.role_id.into()],
@@ -496,11 +513,7 @@ async fn assert_coupon_side_effects(
 #[tokio::test]
 #[ignore = "requires TEST_DATABASE_URL and migrated schema"]
 async fn integration_coupon_redemption_recorded_once_on_client_verify() {
-    if !provider_test_gate::should_run_provider_dependent_test(
-        "integration_coupon_redemption_recorded_once_on_client_verify",
-    ) {
-        return;
-    }
+    local_providers::start();
 
     const TEST_SECRET: &str = "itest_coupon_verify_secret";
 
@@ -535,6 +548,39 @@ async fn integration_coupon_redemption_recorded_once_on_client_verify() {
     .into_inner();
 
     assert!(verify.verified);
+    // The callback does not prove that money was captured, so the coupon is not used up yet.
+    assert_coupon_side_effects(&txn, &setup, 0, 0).await;
+
+    let payload = serde_json::json!({
+        "event": "payment.captured",
+        "payload": {
+            "payment": {
+                "entity": {
+                    "id": payment_id,
+                    "order_id": setup.razorpay_order_id,
+                    "amount": setup.amount_paise,
+                    "currency": "INR",
+                    "status": "captured",
+                    "captured": true
+                }
+            }
+        }
+    })
+    .to_string();
+    ingest_webhook(
+        &txn,
+        Request::new(IngestWebhookRequest {
+            provider: "razorpay".to_string(),
+            event_type: "payment.captured".to_string(),
+            webhook_id: format!("razorpay:verified:{}", setup.order_id),
+            raw_signature: Some(local_providers::razorpay_webhook_signature(&payload)),
+            payload_json: payload,
+            signature_verified: true,
+            provider_event_id: None,
+        }),
+    )
+    .await
+    .expect("capture webhook");
     assert_coupon_side_effects(&txn, &setup, 1, 1).await;
 
     let intent = payment_intents::Entity::find_by_id(setup.payment_intent_id)
@@ -553,11 +599,7 @@ async fn integration_coupon_redemption_recorded_once_on_client_verify() {
 #[tokio::test]
 #[ignore = "requires TEST_DATABASE_URL and migrated schema"]
 async fn integration_coupon_redemption_recorded_once_on_webhook_capture_and_replay() {
-    if !provider_test_gate::should_run_provider_dependent_test(
-        "integration_coupon_redemption_recorded_once_on_webhook_capture_and_replay",
-    ) {
-        return;
-    }
+    local_providers::start();
 
     let db = Database::connect(&test_db_url())
         .await
@@ -579,7 +621,9 @@ async fn integration_coupon_redemption_recorded_once_on_webhook_capture_and_repl
                     "id": payment_id,
                     "order_id": setup.razorpay_order_id,
                     "amount": setup.amount_paise,
-                    "currency": "INR"
+                    "currency": "INR",
+                    "status": "captured",
+                    "captured": true
                 }
             }
         }
@@ -596,7 +640,9 @@ async fn integration_coupon_redemption_recorded_once_on_webhook_capture_and_repl
             payload_json: payload.to_string(),
             signature_verified: true,
             provider_event_id: Some(format!("evt:first:{}", payment_id)),
-            raw_signature: None,
+            raw_signature: Some(local_providers::razorpay_webhook_signature(
+                &payload.to_string(),
+            )),
         }),
     )
     .await;
@@ -616,7 +662,9 @@ async fn integration_coupon_redemption_recorded_once_on_webhook_capture_and_repl
             payload_json: payload.to_string(),
             signature_verified: true,
             provider_event_id: Some(format!("evt:second:{}", payment_id)),
-            raw_signature: None,
+            raw_signature: Some(local_providers::razorpay_webhook_signature(
+                &payload.to_string(),
+            )),
         }),
     )
     .await;
@@ -636,11 +684,7 @@ async fn integration_coupon_redemption_recorded_once_on_webhook_capture_and_repl
 #[ignore = "requires TEST_DATABASE_URL and migrated schema"]
 async fn integration_coupon_redemption_stays_exactly_once_across_verify_retry_and_webhook_reconciliation(
 ) {
-    if !provider_test_gate::should_run_provider_dependent_test(
-        "integration_coupon_redemption_stays_exactly_once_across_verify_retry_and_webhook_reconciliation",
-    ) {
-        return;
-    }
+    local_providers::start();
 
     const TEST_SECRET: &str = "itest_coupon_reconcile_secret";
 
@@ -674,7 +718,7 @@ async fn integration_coupon_redemption_stays_exactly_once_across_verify_retry_an
         "first verify should succeed: {:?}",
         first_verify.err()
     );
-    assert_coupon_side_effects(&txn, &setup, 1, 1).await;
+    assert_coupon_side_effects(&txn, &setup, 0, 0).await;
 
     let second_verify = verify_razorpay_payment(
         &txn,
@@ -691,7 +735,7 @@ async fn integration_coupon_redemption_stays_exactly_once_across_verify_retry_an
         "client retry should be idempotent: {:?}",
         second_verify.err()
     );
-    assert_coupon_side_effects(&txn, &setup, 1, 1).await;
+    assert_coupon_side_effects(&txn, &setup, 0, 0).await;
 
     let payload = serde_json::json!({
         "event": "payment.captured",
@@ -701,7 +745,9 @@ async fn integration_coupon_redemption_stays_exactly_once_across_verify_retry_an
                     "id": payment_id,
                     "order_id": setup.razorpay_order_id,
                     "amount": setup.amount_paise,
-                    "currency": "INR"
+                    "currency": "INR",
+                    "status": "captured",
+                    "captured": true
                 }
             }
         }
@@ -715,7 +761,9 @@ async fn integration_coupon_redemption_stays_exactly_once_across_verify_retry_an
             payload_json: payload.to_string(),
             signature_verified: true,
             provider_event_id: Some(format!("evt:reconcile:{}", setup.order_id)),
-            raw_signature: None,
+            raw_signature: Some(local_providers::razorpay_webhook_signature(
+                &payload.to_string(),
+            )),
         }),
     )
     .await;

@@ -1,10 +1,13 @@
 use crate::handlers::coupons::{
-    eligibility::{check_coupon_scope, check_per_customer_limit, CartProduct},
-    validate_coupon::check_coupon,
+    eligibility::{
+        check_coupon_scope, coupon_rejection_for_customer, total_limit_reached, CartProduct,
+    },
+    validate_coupon::{check_coupon, LIMIT_REACHED},
 };
 use crate::handlers::db_errors::is_deadlock_status;
 
 use crate::handlers::order_events::create_order_event;
+use crate::handlers::shipping_address::checkout_address;
 use crate::integrations::shiprocket::ShiprocketCourierQuote;
 use crate::money::{paise_checked_add, paise_checked_mul};
 
@@ -16,7 +19,7 @@ use crate::handlers::{
 use crate::order_state_machine;
 
 use core_db_entities::entity::{
-    cart, orders, product_variants, sea_orm_active_enums::PaymentStatus, shipping_addresses,
+    cart, coupons, orders, product_variants, sea_orm_active_enums::PaymentStatus,
 };
 use proto::proto::core::{
     CreateOrderDetailRequest, CreateOrderDetailsRequest, CreateOrderEventRequest,
@@ -97,7 +100,7 @@ struct FrozenLinePricing {
     title: String,
 }
 
-fn allocate_discount_across_lines(
+pub(super) fn allocate_discount_across_lines(
     gross_line_totals_minor: &[i64],
     requested_discount_minor: i64,
 ) -> Vec<i64> {
@@ -184,7 +187,7 @@ pub(crate) async fn lock_inventory_row_and_get_available_quantity(
     variant_id: i64,
 ) -> Result<i64, Status> {
     let row = txn
-        .query_one(Statement::from_sql_and_values(
+        .query_one_raw(Statement::from_sql_and_values(
             DbBackend::MySql,
             r#"SELECT COUNT(*) AS row_count,
                       COALESCE(MAX(QuantityAvailable), 0) AS quantity_available
@@ -290,6 +293,12 @@ pub async fn place_order(
     };
     let grand_total = paise_checked_add(prep.items_total_minor_after_discount, shipping_minor)
         .map_err(|e| Status::internal(e.to_string()))?;
+    if !prep.is_cod_checkout && grand_total < crate::razorpay::MIN_ORDER_PAISE {
+        lease.state(db, "preparing", "retryable", None).await?;
+        return Err(Status::failed_precondition(
+            "Online payment needs a total of at least ₹1. Add another item or remove the coupon",
+        ));
+    }
     lease.total(db, grand_total).await?;
     let gateway = if prep.is_cod_checkout {
         lease.state(db, "preparing", "ready", None).await?;
@@ -303,7 +312,15 @@ pub async fn place_order(
                 lease.state(db, "submitting", "ready", Some(&id)).await?;
                 Some(id)
             }
-            Err(_) => {
+            Err(crate::razorpay::CreateOrderError::NotCreated(e)) => {
+                log::error!("Razorpay did not create the payment order: {e}");
+                lease.state(db, "submitting", "retryable", None).await?;
+                return Err(Status::unavailable(
+                    "Online payment could not be started. No order was placed and nothing was charged. Please try again",
+                ));
+            }
+            Err(crate::razorpay::CreateOrderError::Unknown(e)) => {
+                log::error!("Razorpay payment order outcome unknown: {e}");
                 lease.state(db, "submitting", "needs_review", None).await?;
                 return Err(Status::unavailable("Payment order outcome unresolved; reconciliation required. Do not place another order."));
             }
@@ -346,12 +363,27 @@ pub async fn place_order(
                     attempt += 1;
                     continue;
                 }
-                lease.state(db, "ready", "needs_review", None).await?;
+                // Nothing was saved, and the customer never saw the Razorpay order, so nobody can
+                // pay it. The same checkout may be tried again.
+                lease.state(db, "ready", "retryable", None).await?;
                 return Err(e);
             }
         }
     }
 }
+
+/// Shown to the customer.
+pub const COUPONS_ONLINE_ONLY: &str =
+    "Coupons work with online payment only. Pay online or remove the coupon";
+
+/// The customer chooses between another coupon and the full price; it is never dropped quietly.
+fn coupon_refused(code: &str, reason: &str) -> Status {
+    log::warn!("Coupon '{code}' refused at checkout: {reason}");
+    Status::failed_precondition(format!(
+        "{reason}. Remove the coupon to continue without it"
+    ))
+}
+
 async fn prepare_order(
     txn: &DatabaseTransaction,
     req: &PlaceOrderRequest,
@@ -369,6 +401,9 @@ async fn prepare_order(
         ));
     }
     let is_cod_checkout = normalized_payment_mode == "cod";
+    if is_cod_checkout && req.coupon_code.is_some() {
+        return Err(Status::failed_precondition(COUPONS_ONLINE_ONLY));
+    }
     crate::observability::log_operational_event(
         "order_place_requested",
         &[
@@ -432,6 +467,12 @@ async fn prepare_order(
                 variant.product_id, item.variant_id
             ))
         })?;
+        if item.unavailable {
+            return Err(Status::failed_precondition(format!(
+                "{} is no longer available. Remove it from your bag to continue",
+                product.name
+            )));
+        }
         let unit_paise = product.price_paise + i64::from(variant.additional_price.unwrap_or(0));
         let line_paise = paise_checked_mul(unit_paise, item.quantity).map_err(|e| {
             Status::internal(format!(
@@ -452,60 +493,43 @@ async fn prepare_order(
             title: product.name.clone(),
         });
     }
+    let quantities: Vec<_> = cart_items
+        .iter()
+        .map(|item| (item.variant_id, item.quantity))
+        .collect();
+    crate::order_limits::check_order(txn, &quantities).await?;
 
     // Apply coupon if provided, deriving the discounted total in paise and coupon snapshot.
     // Do not increment coupon usage_count here; only on verified payment (Phase 4).
     // P1: enforce per-customer limit and allowlist/denylist scope before applying.
     let (total_paise, coupon_snapshot) = if let Some(ref code) = req.coupon_code {
-        match check_coupon(txn, code, gross_paise, false).await {
-            Ok(result) if result.is_valid => {
-                let cart_for_scope: Vec<CartProduct> = cart_items
-                    .iter()
-                    .filter_map(|item| {
-                        let v = variants_by_id.get(&item.variant_id)?;
-                        let p = products_by_id.get(&v.product_id)?;
-                        Some(CartProduct {
-                            product_id: p.product_id,
-                            category_id: Some(p.category_id),
-                        })
-                    })
-                    .collect();
-                let ok_per_customer = check_per_customer_limit(txn, result.coupon_id, req.user_id)
-                    .await
-                    .unwrap_or(false);
-                let ok_scope = check_coupon_scope(txn, result.coupon_id, &cart_for_scope)
-                    .await
-                    .unwrap_or(false);
-                if ok_per_customer && ok_scope {
-                    (
-                        result.final_amount_paise,
-                        Some((result.coupon_id, code.clone(), result.discount_amount_paise)),
-                    )
-                } else {
-                    if !ok_per_customer {
-                        log::warn!(
-                            "Coupon '{}' not applied: per-customer usage limit reached",
-                            code
-                        );
-                    }
-                    if !ok_scope {
-                        log::warn!(
-                            "Coupon '{}' not applied: cart does not meet product/category scope",
-                            code
-                        );
-                    }
-                    (gross_paise, None)
-                }
-            }
-            Ok(result) => {
-                log::warn!("Coupon '{}' invalid at checkout: {}", code, result.reason);
-                (gross_paise, None)
-            }
-            Err(e) => {
-                log::warn!("Coupon check failed: {}", e);
-                (gross_paise, None)
-            }
+        let result = check_coupon(txn, code, gross_paise, false).await?;
+        if !result.is_valid {
+            return Err(coupon_refused(code, &result.reason));
         }
+        if let Some(reason) =
+            coupon_rejection_for_customer(txn, result.coupon_id, req.user_id, false).await?
+        {
+            return Err(coupon_refused(code, &reason));
+        }
+        let cart_for_scope: Vec<CartProduct> = cart_items
+            .iter()
+            .filter_map(|item| {
+                let v = variants_by_id.get(&item.variant_id)?;
+                let p = products_by_id.get(&v.product_id)?;
+                Some(CartProduct {
+                    product_id: p.product_id,
+                    category_id: Some(p.category_id),
+                })
+            })
+            .collect();
+        if !check_coupon_scope(txn, result.coupon_id, &cart_for_scope).await? {
+            return Err(coupon_refused(code, "Coupon not applicable to this cart"));
+        }
+        (
+            result.final_amount_paise,
+            Some((result.coupon_id, code.clone(), result.discount_amount_paise)),
+        )
     } else {
         (gross_paise, None)
     };
@@ -516,21 +540,7 @@ async fn prepare_order(
     let items_total_minor_after_discount = gross_paise.saturating_sub(applied_discount_total_minor);
     let total_units: i64 = cart_items.iter().map(|item| item.quantity.max(1)).sum();
 
-    let shipping_address = shipping_addresses::Entity::find_by_id(req.shipping_address_id)
-        .one(txn)
-        .await
-        .map_err(|e| Status::internal(e.to_string()))?
-        .ok_or_else(|| {
-            Status::invalid_argument(format!(
-                "Shipping address {} not found",
-                req.shipping_address_id
-            ))
-        })?;
-    if shipping_address.user_id != Some(req.user_id) {
-        return Err(Status::permission_denied(
-            "Shipping address does not belong to the requesting user",
-        ));
-    }
+    let shipping_address = checkout_address(txn, req.shipping_address_id, req.user_id).await?;
     let delivery_postcode = shipping_address.postal_code.trim().to_string();
 
     let free_shipping_threshold_minor = crate::order_policy::free_shipping_threshold_minor();
@@ -564,6 +574,33 @@ async fn place_order_write(
     shipping_minor: i64,
     prepaid_razorpay_order_id: Option<String>,
 ) -> Result<Response<OrdersResponse>, Status> {
+    // The coupon was checked before the courier and payment calls. Check it again under a lock, so
+    // two checkouts at once cannot both be this account's first order, or both take the last use.
+    if let Some((coupon_id, code, _)) = &prep.coupon_snapshot {
+        // Take the coupon's lock first, before any plain read: checkouts with the same coupon then
+        // take turns, and each sees the orders saved by the one before it.
+        txn.query_one_raw(Statement::from_sql_and_values(
+            DbBackend::MySql,
+            "SELECT coupon_id FROM Coupons WHERE coupon_id = ? FOR UPDATE",
+            [(*coupon_id).into()],
+        ))
+        .await
+        .map_err(|e| Status::internal(e.to_string()))?;
+        if let Some(reason) =
+            coupon_rejection_for_customer(txn, *coupon_id, req.user_id, true).await?
+        {
+            return Err(coupon_refused(code, &reason));
+        }
+        let coupon = coupons::Entity::find_by_id(*coupon_id)
+            .one(txn)
+            .await
+            .map_err(|e| Status::internal(e.to_string()))?
+            .ok_or_else(|| Status::not_found("Coupon not found"))?;
+        if total_limit_reached(txn, &coupon).await? {
+            return Err(coupon_refused(code, LIMIT_REACHED));
+        }
+    }
+
     let pending_status_id = order_state_machine::get_status_id(txn, "active_sale")
         .await
         .map_err(|e| Status::internal(e.to_string()))?
@@ -615,7 +652,7 @@ async fn place_order_write(
     let earliest_booking_at = crate::order_policy::earliest_booking_deadline(order_created_at);
     let pickup_target_at = crate::order_policy::default_pickup_target(order_created_at);
 
-    txn.execute(Statement::from_sql_and_values(
+    txn.execute_raw(Statement::from_sql_and_values(
         DbBackend::MySql,
         r#"UPDATE Orders
            SET payment_method = ?,
@@ -640,7 +677,7 @@ async fn place_order_write(
     .map_err(|e| Status::internal(e.to_string()))?;
 
     // Freeze phase-1 pricing snapshots with explicit columns used by refund and audit logic.
-    txn.execute(Statement::from_sql_and_values(
+    txn.execute_raw(Statement::from_sql_and_values(
         DbBackend::MySql,
         r#"UPDATE Orders
            SET items_total_minor_before_discount = ?,
@@ -725,7 +762,7 @@ async fn place_order_write(
             )));
         }
         let result = txn
-            .execute(Statement::from_sql_and_values(
+            .execute_raw(Statement::from_sql_and_values(
                 DbBackend::MySql,
                 r#"UPDATE Inventory
                    SET QuantityAvailable = QuantityAvailable - ?
@@ -812,7 +849,7 @@ async fn place_order_write(
         )
         .await?;
 
-        let _ = crate::handlers::invoices::ensure_invoice_for_order(
+        crate::handlers::invoices::request_invoice(
             txn,
             create_order_result.order_id,
             "cod_confirmed",
@@ -850,9 +887,9 @@ async fn place_order_write(
                 shipping_quote
                     .as_ref()
                     .map(|q| format!(
-                        " (courier quote: {} / ₹{:.2})",
+                        " (courier quote: {} / {})",
                         q.courier_name,
-                        (q.shipping_amount_minor as f64) / 100.0
+                        crate::money::format_inr_paise(q.shipping_amount_minor)
                     ))
                     .unwrap_or_default()
             )),

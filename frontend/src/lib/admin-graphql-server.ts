@@ -208,7 +208,7 @@ export async function forwardAdminGraphql(
         body: payload,
         cache: "no-store",
       },
-      { max429Retries: 1, maxNetworkRetries: 1, baseBackoffMs: 400 }
+      { max429Retries: 1, maxNetworkRetries: 0, baseBackoffMs: 400 }
     );
   } catch (error) {
     return NextResponse.json(

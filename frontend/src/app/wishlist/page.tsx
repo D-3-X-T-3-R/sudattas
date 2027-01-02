@@ -1,9 +1,12 @@
 "use client";
 
+import { CardsSkeleton } from "@/components/ui/skeleton";
+
 import { useEffect, useMemo, useState } from "react";
 import type { CatalogSize } from "@/components/wishlist-grid";
 import { WishlistGrid } from "@/components/wishlist-grid";
 import { PageShell, SectionHeader } from "@/components/ui/page-shell";
+import { flyToIcon, productPhoto } from "@/lib/fly-to-icon";
 import { useStorefront } from "@/context/storefront-context";
 import { ensureGuestSession, getGuestSessionId } from "@/lib/session";
 import type { Product } from "@/lib/schemas";
@@ -101,37 +104,23 @@ export default function WishlistPage() {
   );
 
   return (
-    <div className="min-h-screen w-full min-w-0 bg-[var(--background)] text-[var(--foreground)]">
-      <PageShell containerClassName="pt-3 pb-20 md:pt-4 md:pb-14">
-        <SectionHeader title="Saved Favourites" className="pb-3 md:pb-4" />
+    <PageShell>
+      <SectionHeader headingAs="h1" title="Saved Favourites" className="pb-3 lg:pb-4" />
 
-        <div className="mt-5">
-          {loading ? (
-            <div className="grid grid-cols-2 gap-4 md:gap-5 lg:grid-cols-4">
-              {Array.from({ length: 4 }).map((_, i) => (
-                <div
-                  key={i}
-                  className="animate-pulse overflow-hidden rounded-lg border border-[var(--color-line)] bg-[var(--color-surface)] shadow-[var(--shadow-subtle)]"
-                >
-                  <div className="aspect-[2/3] bg-[var(--color-line)]/60" />
-                  <div className="space-y-2 p-4">
-                    <div className="h-5 w-3/4 rounded bg-[var(--color-line)]/80" />
-                    <div className="h-4 w-1/2 rounded bg-[var(--color-line)]/60" />
-                    <div className="h-10 rounded bg-[var(--color-line)]/40" />
-                  </div>
-                </div>
-              ))}
-            </div>
-          ) : (
-            <WishlistGrid
-              products={wishedProducts}
-              catalogSizes={catalogSizes}
-              onRemove={toggleWish}
-              onAddToBag={(p, sizeName) => void addToCart(p, 1, sizeName)}
-            />
-          )}
-        </div>
-      </PageShell>
-    </div>
+      <div className="mt-5">
+        {loading ? (
+          <CardsSkeleton count={4} className="lg:grid-cols-4" label="Loading saved favourites" />
+        ) : (
+          <WishlistGrid
+            products={wishedProducts}
+            catalogSizes={catalogSizes}
+            onRemove={toggleWish}
+            onAddToBag={async (p, sizeName) => {
+              if (await addToCart(p, 1, sizeName)) flyToIcon("bag", productPhoto(p.id));
+            }}
+          />
+        )}
+      </div>
+    </PageShell>
   );
 }

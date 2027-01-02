@@ -37,10 +37,7 @@ pub fn record_inventory_update_failure_total() {
     ::metrics::counter!("inventory_update_failure_total").increment(1);
 }
 
-/// A supervised background worker task (or the metrics/health server) died — panicked or was
-/// cancelled — and is not automatically restarted. Paired with a log::error! at each call site;
-/// this counter exists so the death is visible on a dashboard even if log-based alerting isn't
-/// wired up.
+/// A background worker (or the metrics/health server) stopped and is being restarted, see `workers`.
 pub fn record_worker_died_total(worker: &'static str) {
     ::metrics::counter!("worker_died_total", "worker" => worker).increment(1);
 }

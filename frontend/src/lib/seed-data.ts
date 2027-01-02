@@ -67,7 +67,7 @@ export const PRODUCTS_SEED: Product[] = [
     fabric: "Silk",
     occasion: "Cocktail",
     description:
-      "A modern floral story—editorial colors, fluid drape, and crisp finishing.",
+      "A modern floral story with editorial colors, fluid drape, and crisp finishing.",
     image: SEED_IMAGE,
     hoverImage: SEED_IMAGE,
     imageAlt: "Saree product image",
@@ -89,7 +89,7 @@ export const PRODUCTS_SEED: Product[] = [
   },
   {
     id: "p4",
-    name: "Wedding Silk — Zari Whisper",
+    name: "Wedding Silk: Zari Whisper",
     collection: "Occasion",
     price: 12999,
     rating: 4.8,

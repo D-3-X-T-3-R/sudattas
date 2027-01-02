@@ -68,7 +68,7 @@ pub async fn enqueue_abandoned_cart_events(
             "UPDATE Cart SET abandoned_email_sent_at = ? WHERE UserID = ? AND abandoned_email_sent_at IS NULL",
             [now.into(), user_id.into()],
         );
-        txn.execute(stmt)
+        txn.execute_raw(stmt)
             .await
             .map_err(|e: sea_orm::DbErr| Status::internal(e.to_string()))?;
     }

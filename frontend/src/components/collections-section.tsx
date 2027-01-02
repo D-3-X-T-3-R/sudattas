@@ -1,8 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { ResponsiveCardRow } from "@/components/ui/responsive-card-row";
 import Image from "next/image";
-import { ChevronRight } from "lucide-react";
 import { AnimatePresence, motion } from "framer-motion";
 import { COLLECTIONS } from "@/lib/constants";
 import { COLLECTION_IMAGES } from "@/lib/seed-data";
@@ -31,19 +30,19 @@ type MoodCardVariant = "sm" | "md" | "feature";
 
 const moodCard = {
   sm: {
-    media: "aspect-[4/5]",
-    panel: "min-h-[118px] p-3.5 md:min-h-[142px] md:p-4 lg:min-h-[154px] flex flex-1 flex-col",
-    title: "text-[1.08rem] md:text-[1.3rem]",
+    media: "aspect-[2/3]",
+    panel: "p-3.5 lg:p-4",
+    title: "text-[clamp(0.875rem,calc(0.25rem_+_7cqi),1.3rem)]",
   },
   md: {
-    media: "aspect-[4/5]",
-    panel: "min-h-[118px] p-3.5 md:min-h-[142px] md:p-4 lg:min-h-[154px] flex flex-1 flex-col",
-    title: "text-[1.1rem] md:text-[1.45rem]",
+    media: "aspect-[2/3]",
+    panel: "p-3.5 lg:p-4",
+    title: "text-[clamp(0.875rem,calc(0.25rem_+_7cqi),1.45rem)]",
   },
   feature: {
-    media: "aspect-[4/5] md:aspect-[5/6] lg:aspect-[4/5]",
-    panel: "min-h-[118px] p-3.5 md:min-h-[142px] lg:min-h-[154px] md:p-5 flex flex-1 flex-col",
-    title: "text-[1.1rem] md:text-[1.55rem]",
+    media: "aspect-[2/3]",
+    panel: "p-3.5 lg:p-5",
+    title: "text-[clamp(0.875rem,calc(0.25rem_+_7cqi),1.55rem)]",
   },
 } as const;
 
@@ -78,7 +77,7 @@ export function CollectionCard({
         goTo("shop", reduceMotion);
       }}
       className={cn(
-        "group h-full w-full overflow-hidden rounded-lg border border-[var(--color-line)] bg-[var(--color-surface)] text-left shadow-[var(--shadow-subtle)]",
+        "group h-full w-full [container-type:inline-size] overflow-hidden rounded-lg border border-[var(--color-line)] bg-[var(--color-surface)] text-left shadow-[var(--shadow-subtle)]",
         variant === "feature" && "border-[var(--color-line-strong)] shadow-[var(--shadow-soft)]"
       )}
     >
@@ -86,29 +85,23 @@ export function CollectionCard({
         <Image
           src={imgSrc}
           alt={c.key}
-          fill
-          className="object-cover transition duration-500 ease-out group-hover:scale-[1.03]"
-          sizes="(max-width: 768px) 50vw, 25vw"
+          width={800}
+          height={1200}
+          className="absolute inset-0 h-full w-full object-cover transition duration-500 ease-out group-hover:scale-[1.03]"
+          sizes="(width < 64rem) 50vw, 33vw"
           loading="lazy"
         />
       </div>
       <div className={cn("border-t border-[var(--color-line)]", tone.panel)}>
-        <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-[var(--color-muted)]">
-          {c.isMood ? "Mood" : "Collection"}
-        </p>
         <p
           className={cn(
-            "mt-1 h-[2.8rem] overflow-hidden font-display leading-[1.15] text-[var(--color-ink)] md:h-[3.1rem] lg:h-[3.45rem]",
+            "min-h-[2.3em] overflow-hidden break-words font-display leading-[1.15] text-[var(--color-ink)]",
             tone.title
           )}
           style={{ display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical" }}
         >
           {c.blurb}
         </p>
-        <span className="mt-auto pt-3 inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.16em] text-[var(--color-green)]">
-          Explore
-          <ChevronRight className="h-3.5 w-3.5" />
-        </span>
       </div>
     </button>
   );
@@ -120,8 +113,6 @@ export function CollectionsSection({
   onPickMood,
   reduceMotion = false,
 }: CollectionsSectionProps) {
-  const [showAll, setShowAll] = useState(false);
-
   const allMoodItems: DisplayCollection[] = moods.map((m) => ({
     key: m.moodName,
     blurb: m.moodName,
@@ -136,36 +127,21 @@ export function CollectionsSection({
   }));
 
   const displayCollections: DisplayCollection[] =
-    moods.length > 0
-      ? showAll
-        ? allMoodItems
-        : allMoodItems.slice(0, 6)
-      : defaultCollections.slice(0, 6);
+    moods.length > 0 ? allMoodItems : defaultCollections;
 
   if (displayCollections.length === 0) return null;
 
   return (
-    <Section id="collections" compact className="relative z-0 bg-[var(--background)] pt-4 md:pt-6">
+    <Section id="collections" compact className="relative z-0 bg-[var(--background)] pt-4 lg:pt-6">
       <ScrollReveal>
         <SectionHeader
           title="Signature Moods & Collections"
           centered
-          className="pb-4 md:pb-5"
-          action={
-            moods.length > 6 ? (
-              <button
-                type="button"
-                onClick={() => setShowAll((v) => !v)}
-                className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[var(--color-green)] hover:text-[var(--color-gold)]"
-              >
-                {showAll ? "Show Less" : "View All"}
-              </button>
-            ) : null
-          }
+          className="pb-4 lg:pb-5"
         />
       </ScrollReveal>
 
-      <div className="mx-auto mt-4 grid max-w-[1300px] grid-cols-2 gap-3 sm:gap-5 lg:grid-cols-3">
+      <ResponsiveCardRow itemCount={displayCollections.length} label="Moods" reduceMotion={reduceMotion} className="max-w-[1300px]">
         <AnimatePresence initial={false}>
           {displayCollections.map((item, idx) => (
             <motion.div
@@ -187,7 +163,7 @@ export function CollectionsSection({
             </motion.div>
           ))}
         </AnimatePresence>
-      </div>
+      </ResponsiveCardRow>
     </Section>
   );
 }

@@ -6,7 +6,9 @@ import { fileURLToPath } from "node:url";
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const repoRoot = path.resolve(__dirname, "..");
-const frontendDir = path.join(repoRoot, "frontend");
+const frontendDir = process.env.FRONTEND_BUILD_ROOT
+  ? path.resolve(process.env.FRONTEND_BUILD_ROOT)
+  : path.join(repoRoot, "frontend");
 const nextDir = path.join(frontendDir, ".next");
 
 function toKB(bytes) {
@@ -79,9 +81,8 @@ try {
     "build-manifest rootMainFiles + polyfillFiles"
   );
 
-  // These caps gate Next.js client-reference-manifest metadata size per route.
-  // Keep a small margin above the measured Next.js 16.4.3 build output.
-  // They are NOT direct browser JS payload budgets (those are enforced above).
+  // Count unique emitted client assets, including shared root assets, as an upper bound.
+  // A browser trace measures actual transferred bytes separately.
   const routeBudgets = [
     { rel: "server/app/page_client-reference-manifest.js", maxKB: 43 },
     { rel: "server/app/product/[id]/page_client-reference-manifest.js", maxKB: 45 },
@@ -98,11 +99,15 @@ try {
   for (const budget of routeBudgets) {
     const full = path.join(nextDir, budget.rel);
     checkExists(full);
-    const size = fileSizeBytes(full);
+    const manifest = fs.readFileSync(full, "utf8");
+    const routeAssets = [...manifest.matchAll(/"(?:\/_next\/)?(static\/chunks\/[^"]+\.(?:js|css))"/g)].map((match) => match[1]);
+    if (!routeAssets.length) throw new Error(`No client assets found in ${budget.rel}`);
+    const size = [...new Set([...uniqueRootAssets, ...routeAssets])]
+      .reduce((bytes, asset) => bytes + fileSizeBytes(path.join(nextDir, asset)), 0);
     assertBudget(
-      `route manifest ${budget.rel}`,
+      `route client assets ${budget.rel}`,
       size,
-      budget.maxKB * 1024,
+      1800 * 1024,
       path.relative(repoRoot, full)
     );
   }
@@ -121,9 +126,13 @@ try {
     assertBudget(
       "largest static chunk",
       largestChunk.bytes,
-      9000 * 1024,
+      650 * 1024,
       path.relative(repoRoot, largestChunk.filePath)
     );
+  }
+  const videoDir = path.join(frontendDir, "public", "videos", "web");
+  for (const name of fs.readdirSync(videoDir).filter((file) => file.endsWith(".mp4"))) {
+    assertBudget(`video derivative ${name}`, fileSizeBytes(path.join(videoDir, name)), 4 * 1024 * 1024, videoDir);
   }
 
   for (const check of checks) {

@@ -30,7 +30,7 @@ fn activities_response_to_vec(resp: UserActivitiesResponse) -> Vec<UserActivity>
         .collect()
 }
 
-#[instrument]
+#[instrument(skip_all)]
 pub(crate) async fn create_user_activity(
     input: NewUserActivity,
 ) -> Result<Vec<UserActivity>, GqlError> {
@@ -45,7 +45,7 @@ pub(crate) async fn create_user_activity(
     Ok(activities_response_to_vec(resp.into_inner()))
 }
 
-#[instrument]
+#[instrument(skip_all)]
 pub(crate) async fn search_user_activity(
     input: SearchUserActivityInput,
 ) -> Result<Vec<UserActivity>, GqlError> {
@@ -58,7 +58,7 @@ pub(crate) async fn search_user_activity(
     Ok(activities_response_to_vec(resp.into_inner()))
 }
 
-#[instrument]
+#[instrument(skip_all)]
 pub(crate) async fn update_user_activity(
     input: UserActivityMutation,
 ) -> Result<Vec<UserActivity>, GqlError> {
@@ -78,7 +78,7 @@ pub(crate) async fn update_user_activity(
     Ok(activities_response_to_vec(resp.into_inner()))
 }
 
-#[instrument]
+#[instrument(skip_all)]
 pub(crate) async fn delete_user_activity(
     input: DeleteUserActivityInput,
 ) -> Result<Vec<UserActivity>, GqlError> {

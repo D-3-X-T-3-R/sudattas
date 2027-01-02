@@ -2,7 +2,9 @@ import { AnimatePresence } from "framer-motion";
 import type { CartLine } from "@/lib/schemas";
 import { BagSelectionHeader } from "@/domains/bag/components/bag-selection-header";
 import { BagLineCard } from "@/domains/bag/components/bag-line-card";
-import { TrustStrip } from "@/components/trust-strip";
+import { Card } from "@/components/ui/card";
+import { flyToIcon, productPhoto } from "@/lib/fly-to-icon";
+import { quantityInBag } from "@/lib/order-limit";
 
 type CatalogSize = { sizeId: string; sizeName: string };
 
@@ -25,7 +27,7 @@ type BagContentProps = {
     product: CartLine["product"],
     qty?: number,
     sizeName?: string | null
-  ) => Promise<void> | void;
+  ) => Promise<unknown> | void;
 };
 
 export function BagContent({
@@ -46,20 +48,23 @@ export function BagContent({
   onAddToCart,
 }: BagContentProps) {
   return (
-    <div className="space-y-4">
-      <BagSelectionHeader
-        allSelected={allSelected}
-        selectedCount={selectedLineIds.size}
-        totalCount={cartLines.length}
-        onToggleAll={onToggleAll}
-      />
+    <Card className="min-w-0 p-0">
+      {cartLines.length > 1 ? (
+        <BagSelectionHeader
+          allSelected={allSelected}
+          selectedCount={selectedLineIds.size}
+          totalCount={cartLines.length}
+          onToggleAll={onToggleAll}
+        />
+      ) : null}
 
-      <div className="space-y-3 md:space-y-4">
+      <div className="divide-y divide-[var(--color-line)]">
         <AnimatePresence initial={false} mode="popLayout">
           {cartLines.map((line) => (
             <BagLineCard
               key={line.id}
               line={line}
+              inBag={quantityInBag(cartLines, line.product.id)}
               catalogSizes={catalogSizes}
               isSelected={selectedLineIds.has(line.id)}
               isSizeMenuOpen={openSizeForId === line.id}
@@ -71,6 +76,7 @@ export function BagContent({
               onRemove={onRemoveCart}
               onMoveToWishlist={async (currentLine) => {
                 if (!wishlist[currentLine.product.id]) {
+                  flyToIcon("wishlist", productPhoto(currentLine.product.id));
                   onToggleWish(currentLine.product);
                 }
                 await onRemoveCart(currentLine.id);
@@ -84,8 +90,6 @@ export function BagContent({
           ))}
         </AnimatePresence>
       </div>
-
-      <TrustStrip className="hidden lg:block" />
-    </div>
+    </Card>
   );
 }

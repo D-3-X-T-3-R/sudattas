@@ -12,6 +12,7 @@ import {
 
 const getTokenMock = vi.hoisted(() => vi.fn());
 
+vi.mock("server-only", () => ({}));
 vi.mock("next-auth/jwt", () => ({
   getToken: getTokenMock,
 }));
@@ -168,7 +169,7 @@ describe("middleware storefront gate", () => {
     process.env.IS_STOREFRONT_READY = "1";
     const fetchMock = mockBackendHealth(503);
 
-    const response = await middleware(requestFor("/logo.png"));
+    const response = await middleware(requestFor("/Sudattas-Horizontal-Allura.png"));
 
     expect(response.headers.get("x-middleware-rewrite")).toBeNull();
     expect(response.headers.get("location")).toBeNull();
@@ -230,6 +231,23 @@ describe("middleware account-deactivation gate", () => {
     expect(response.headers.get("location")).toBe(
       `https://launch.sudattas.com${ACCOUNT_DEACTIVATED_PATH}`
     );
+  });
+
+  it("counts the account check against the visitor's own rate limit", async () => {
+    const fetchMock = mockAccountStatusBackend(false);
+    getTokenMock.mockResolvedValue({ customerUserId: "visitor-1" });
+
+    await middleware(
+      new NextRequest("https://launch.sudattas.com/profile", {
+        headers: { "x-real-ip": "203.0.113.7" },
+      })
+    );
+
+    const check = fetchMock.mock.calls.find(([url]) => url === "https://backend.sudattas.test/v2") as
+      | unknown[]
+      | undefined;
+    const init = check?.[1] as RequestInit | undefined;
+    expect(new Headers(init?.headers).get("x-real-ip")).toBe("203.0.113.7");
   });
 
   it("does not redirect an active customer's session", async () => {

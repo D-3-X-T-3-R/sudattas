@@ -12,8 +12,8 @@ pub async fn create_product_variant(
     request: Request<CreateProductVariantRequest>,
 ) -> Result<Response<ProductVariantsResponse>, Status> {
     let req = request.into_inner();
+    let additional_price = super::checked_extra_price(req.additional_price_paise)?;
     ensure_no_duplicate_variant(txn, req.product_id, req.size_id, req.color_id, None).await?;
-    let additional_price = req.additional_price_paise.map(|p| p as i32);
     let model = product_variants::ActiveModel {
         variant_id: ActiveValue::NotSet,
         product_id: ActiveValue::Set(req.product_id),

@@ -73,7 +73,7 @@ pub async fn claim(
     // Legacy hashes include mutable cart data. Never interpret them as v2 or make
     // a new purchase on their behalf, even if the original cart has disappeared.
     if txn
-        .query_one(Statement::from_sql_and_values(
+        .query_one_raw(Statement::from_sql_and_values(
             DbBackend::MySql,
             "SELECT id FROM IdempotencyKeys WHERE scope = 'place_order' AND `key` = ? LIMIT 1",
             [key.clone().into()],
@@ -88,10 +88,10 @@ pub async fn claim(
     }
     let token = uuid::Uuid::new_v4().to_string();
     let receipt = format!("chk_{}", uuid::Uuid::new_v4().simple());
-    txn.execute(Statement::from_sql_and_values(DbBackend::MySql,
+    txn.execute_raw(Statement::from_sql_and_values(DbBackend::MySql,
         "INSERT INTO CheckoutAttemptsV2(customer_id,operation,request_key,fingerprint,request_json,token,state,receipt,expires_at) VALUES (?,'place_order',?,?,?,?,'preparing',?,DATE_ADD(UTC_TIMESTAMP(6),INTERVAL 15 MINUTE)) ON DUPLICATE KEY UPDATE customer_id=customer_id",
         [req.user_id.into(), key.clone().into(), hash.into(), payload(req).into(), token.clone().into(), receipt.into()])).await.map_err(err)?;
-    let row = txn.query_one(Statement::from_sql_and_values(DbBackend::MySql,
+    let row = txn.query_one_raw(Statement::from_sql_and_values(DbBackend::MySql,
         "SELECT *, expires_at < UTC_TIMESTAMP(6) AS expired FROM CheckoutAttemptsV2 WHERE customer_id=? AND operation='place_order' AND request_key=? FOR UPDATE",
         [req.user_id.into(),key.clone().into()])).await.map_err(err)?.ok_or_else(|| Status::internal("checkout claim missing"))?;
     let fingerprint: String = row
@@ -146,7 +146,7 @@ pub async fn claim(
     let receipt: String = row
         .try_get("", "receipt")
         .map_err(|e| Status::internal(e.to_string()))?;
-    txn.execute(Statement::from_sql_and_values(DbBackend::MySql,
+    txn.execute_raw(Statement::from_sql_and_values(DbBackend::MySql,
         "UPDATE CheckoutAttemptsV2 SET token=?,state='preparing',last_error=NULL,expires_at=DATE_ADD(UTC_TIMESTAMP(6),INTERVAL 15 MINUTE),updated_at=UTC_TIMESTAMP(6) WHERE customer_id=? AND operation='place_order' AND request_key=?",
         [token.clone().into(),req.user_id.into(),key.clone().into()])).await.map_err(err)?;
     txn.commit().await.map_err(err)?;
@@ -160,7 +160,7 @@ pub async fn claim(
 
 impl Lease {
     pub async fn total(&self, db: &DatabaseConnection, amount: i64) -> Result<(), Status> {
-        let result=db.execute(Statement::from_sql_and_values(DbBackend::MySql,
+        let result=db.execute_raw(Statement::from_sql_and_values(DbBackend::MySql,
             "UPDATE CheckoutAttemptsV2 SET amount_paise=?,updated_at=UTC_TIMESTAMP(6) WHERE customer_id=? AND operation='place_order' AND request_key=? AND token=? AND state='preparing' AND expires_at>=UTC_TIMESTAMP(6)",
             [amount.into(),self.user.into(),self.key.clone().into(),self.token.clone().into()])).await.map_err(err)?;
         if result.rows_affected() != 1 {
@@ -175,7 +175,7 @@ impl Lease {
         to: &str,
         gateway: Option<&str>,
     ) -> Result<(), Status> {
-        let result = db.execute(Statement::from_sql_and_values(DbBackend::MySql,
+        let result = db.execute_raw(Statement::from_sql_and_values(DbBackend::MySql,
             "UPDATE CheckoutAttemptsV2 SET state=?,gateway_order_id=COALESCE(?,gateway_order_id),updated_at=UTC_TIMESTAMP(6) WHERE customer_id=? AND operation='place_order' AND request_key=? AND token=? AND state=? AND (? <> 'preparing' OR expires_at >= UTC_TIMESTAMP(6))",
             [to.into(),gateway.map(str::to_owned).into(),self.user.into(),self.key.clone().into(),self.token.clone().into(),from.into(),from.into()])).await.map_err(err)?;
         if result.rows_affected() != 1 {
@@ -184,7 +184,7 @@ impl Lease {
         Ok(())
     }
     pub async fn complete(&self, txn: &DatabaseTransaction, order: i64) -> Result<(), Status> {
-        let result = txn.execute(Statement::from_sql_and_values(DbBackend::MySql,
+        let result = txn.execute_raw(Statement::from_sql_and_values(DbBackend::MySql,
             "UPDATE CheckoutAttemptsV2 SET state='completed',order_id=?,updated_at=UTC_TIMESTAMP(6) WHERE customer_id=? AND operation='place_order' AND request_key=? AND token=? AND state='ready' AND expires_at>=UTC_TIMESTAMP(6)",
             [order.into(),self.user.into(),self.key.clone().into(),self.token.clone().into()])).await.map_err(err)?;
         if result.rows_affected() != 1 {

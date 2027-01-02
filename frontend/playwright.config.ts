@@ -5,7 +5,10 @@ const baseURL = process.env.PLAYWRIGHT_BASE_URL ?? `http://127.0.0.1:${port}`;
 const desktopMode = process.env.PW_DESKTOP === "1";
 const ci = Boolean(process.env.CI);
 const disableArtifacts = process.env.PW_DISABLE_ARTIFACTS === "1";
-const reuseExistingServer = process.env.PLAYWRIGHT_REUSE_EXISTING_SERVER === "1" || !ci;
+const reuseExistingServer = process.env.PLAYWRIGHT_REUSE_EXISTING_SERVER === "1";
+const mockedBackend = process.env.PLAYWRIGHT_MOCK_BACKEND === "1";
+const readinessPort = Number(process.env.PLAYWRIGHT_READINESS_PORT ?? 3101);
+const readinessOrigin = `http://127.0.0.1:${readinessPort}`;
 const e2eAuthSecret =
   process.env.NEXTAUTH_SECRET ??
   process.env.AUTH_SECRET ??
@@ -17,7 +20,7 @@ export default defineConfig({
   retries: ci ? 1 : 0,
   workers: ci ? 4 : undefined,
   reporter: ci ? [["blob"], ["line"]] : [["html"], ["line"]],
-  outputDir: "test-results",
+  outputDir: process.env.PLAYWRIGHT_OUTPUT_DIR ?? "test-results",
   use: {
     baseURL,
     headless: true,
@@ -38,18 +41,30 @@ export default defineConfig({
             ...devices["iPhone 13"],
           },
     },
+    ...(mockedBackend ? (["webkit", "firefox"] as const).map((browserName) => ({
+      name: `${browserName}-desktop`,
+      use: { browserName, viewport: { width: 1280, height: 720 } },
+    })) : []),
   ],
-  webServer: {
-    command: `npm run start -- --hostname 127.0.0.1 --port ${port}`,
-    url: `http://127.0.0.1:${port}`,
-    cwd: process.cwd(),
-    reuseExistingServer,
-    timeout: 120_000,
-    env: {
-      ...process.env,
-      NEXTAUTH_SECRET: e2eAuthSecret,
-      AUTH_SECRET: e2eAuthSecret,
-      NEXTAUTH_URL: process.env.NEXTAUTH_URL ?? `http://127.0.0.1:${port}`,
+  webServer: [
+    ...(mockedBackend ? [{
+      command: "node tests/e2e/fixtures/readiness-server.mjs",
+      url: `${readinessOrigin}/ready`,
+      reuseExistingServer: false,
+    }] : []),
+    {
+      command: `npm run start -- --hostname 127.0.0.1 --port ${port}`,
+      url: `http://127.0.0.1:${port}`,
+      cwd: process.cwd(),
+      reuseExistingServer,
+      timeout: 120_000,
+      env: {
+        ...process.env,
+        ...(mockedBackend ? { GRAPHQL_URL: `${readinessOrigin}/v2`, IS_STOREFRONT_READY: "1" } : {}),
+        NEXTAUTH_SECRET: e2eAuthSecret,
+        AUTH_SECRET: e2eAuthSecret,
+        NEXTAUTH_URL: process.env.NEXTAUTH_URL ?? `http://127.0.0.1:${port}`,
+      },
     },
-  },
+  ],
 });

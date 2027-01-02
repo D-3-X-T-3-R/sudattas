@@ -3,14 +3,9 @@
 //! `cargo test -p graphql --test e2e_business_flows -- --ignored`
 
 use reqwest::Client;
+mod e2e_server;
 mod provider_test_gate;
-
-fn base_url() -> String {
-    std::env::var("GRAPHQL_URL")
-        .unwrap_or_else(|_| "http://127.0.0.1:8080".to_string())
-        .trim_end_matches('/')
-        .to_string()
-}
+use e2e_server::base_url;
 
 fn customer_user_id() -> String {
     std::env::var("GRAPHQL_E2E_CUSTOMER_USER_ID").unwrap_or_else(|_| "2".to_string())

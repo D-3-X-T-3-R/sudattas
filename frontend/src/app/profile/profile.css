@@ -1,0 +1,25 @@
+/* Shared storefront utilities are generated once in globals.css. */
+
+/* Phones: the page scrolls as usual; only the tabs stay, just below the site header. */
+@media (width < 64rem) {
+  /* No box of its own, so the tabs stick for the whole page and not just this header. */
+  .profile-account-header { display: contents; }
+  .profile-tabs {
+    position: sticky;
+    top: calc(var(--site-header-h) + 0.5rem);
+    z-index: 20;
+  }
+  .profile-content { padding-top: 1rem; scroll-margin-top: 4rem; }
+  /* Room for the pinned "Add address" button. */
+  .profile-content[data-addresses="true"] { padding-bottom: 4.5rem; }
+  .profile-add-address {
+    position: fixed;
+    bottom: calc(var(--mobile-dock-offset) + 0.5rem);
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 30;
+    width: calc(100% - 2 * var(--gutter-mobile));
+    max-width: 28rem;
+    box-shadow: var(--shadow-soft);
+  }
+}

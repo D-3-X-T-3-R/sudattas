@@ -1,3 +1,4 @@
+import { getStorefrontSettings } from "@/lib/storefront-settings-server";
 import {
   apiError,
   callGraphqlAsCustomer,
@@ -43,22 +44,10 @@ export async function GET() {
     return apiError("Unable to resolve customer identity", 401, "UNAUTHORIZED");
   }
 
-  const cancelWindowHours = Number.parseInt(
-    (process.env.CANCEL_WINDOW_HOURS ?? "12").trim(),
-    10
-  );
-  const normalizedCancelWindowHours =
-    Number.isFinite(cancelWindowHours) && cancelWindowHours > 0
-      ? cancelWindowHours
-      : 12;
-  const returnWindowDays = Number.parseInt(
-    (process.env.RETURN_WINDOW_DAYS ?? "7").trim(),
-    10
-  );
-  const normalizedReturnWindowDays =
-    Number.isFinite(returnWindowDays) && returnWindowDays > 0
-      ? returnWindowDays
-      : 7;
+  let settings;
+  try { settings = await getStorefrontSettings(); } catch { return apiError("Store settings are temporarily unavailable", 503, "SERVICE_UNAVAILABLE"); }
+  const normalizedCancelWindowHours = settings.cancelWindowHours;
+  const normalizedReturnWindowDays = settings.returnWindowDays;
 
   const [ordersResult, statusesResult] = await Promise.all([
     callGraphqlAsCustomer<{ searchOrder?: OrderRow[] }>(userId, ORDERS_QUERY, {

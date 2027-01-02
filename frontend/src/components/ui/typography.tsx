@@ -1,15 +1,19 @@
-"use client";
-
 import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "@/lib/utils";
 
+export const alluraHeadingClass = "font-allura font-normal [-webkit-text-stroke:0.3px_currentColor]";
+
 const heroHeadingVariants = cva(
-  "font-display font-semibold tracking-[-0.02em] leading-[1.08]",
+  "tracking-[-0.02em]",
   {
     variants: {
+      typeface: {
+        allura: alluraHeadingClass,
+        playfair: "font-display font-semibold",
+      },
       size: {
-        default: "text-[2.5rem] sm:text-[3.4rem] md:text-[4.5rem] lg:text-[5.25rem]",
-        sm: "text-[2rem] sm:text-[2.6rem] md:text-[3.4rem] lg:text-[3.9rem]",
+        default: "text-[length:var(--fluid-hero,2.5rem)] lg:text-[length:var(--fluid-hero,5.25rem)]",
+        sm: "text-[length:var(--fluid-hero-sm,2rem)] lg:text-[length:var(--fluid-hero-sm,3.9rem)]",
       },
       inverse: {
         true: "text-[var(--color-on-deep)]",
@@ -17,6 +21,7 @@ const heroHeadingVariants = cva(
       },
     },
     defaultVariants: {
+      typeface: "allura",
       size: "default",
       inverse: false,
     },
@@ -25,29 +30,33 @@ const heroHeadingVariants = cva(
 
 export interface HeroHeadingProps
   extends React.HTMLAttributes<HTMLHeadingElement>,
-    VariantProps<typeof heroHeadingVariants> {}
+    VariantProps<typeof heroHeadingVariants> {
+  as?: "h1" | "h2";
+}
 
 export function HeroHeading({
+  as: Tag = "h1",
   className,
   size,
   inverse,
+  typeface,
   ...props
 }: HeroHeadingProps) {
   return (
-    <h1
-      className={cn(heroHeadingVariants({ size, inverse }), className)}
+    <Tag
+      className={cn(heroHeadingVariants({ size, inverse, typeface }), "leading-[1.08]", className)}
       {...props}
     />
   );
 }
 
 const sectionHeadingVariants = cva(
-  "font-display font-medium tracking-[-0.01em] leading-[1.12] text-[var(--color-ink)]",
+  `${alluraHeadingClass} tracking-[-0.01em] text-[var(--color-green)]`,
   {
     variants: {
       size: {
-        default: "text-[1.9rem] md:text-[2.4rem] lg:text-[2.65rem]",
-        lg: "text-[2.2rem] md:text-[2.75rem] lg:text-[3.25rem]",
+        default: "text-[length:var(--fluid-section,1.9rem)] lg:text-[length:var(--fluid-section,2.65rem)]",
+        lg: "text-[length:var(--fluid-section-lg,2.2rem)] lg:text-[length:var(--fluid-section-lg,3.25rem)]",
       },
       inverse: {
         true: "text-[var(--color-on-deep)]",
@@ -63,27 +72,31 @@ const sectionHeadingVariants = cva(
 
 export interface SectionHeadingProps
   extends React.HTMLAttributes<HTMLHeadingElement>,
-    VariantProps<typeof sectionHeadingVariants> {}
+    VariantProps<typeof sectionHeadingVariants> {
+  as?: "h1" | "h2";
+}
 
 export function SectionHeading({
+  as: Tag = "h2",
   className,
   size,
   inverse,
   ...props
 }: SectionHeadingProps) {
   return (
-    <h2
-      className={cn(sectionHeadingVariants({ size, inverse }), className)}
+    <Tag
+      className={cn(sectionHeadingVariants({ size, inverse }), "leading-[1.12]", className)}
       {...props}
     />
   );
 }
 
-const kickerVariants = cva("inline-flex items-center gap-2 text-[11px] uppercase tracking-[0.24em] font-semibold", {
+const kickerVariants = cva("inline-flex items-center gap-2 text-xs uppercase tracking-[0.24em] font-semibold", {
   variants: {
     tone: {
       default: "text-[var(--color-muted)]",
       accent: "text-[var(--color-accent-gold)]",
+      "accent-inverse": "text-[var(--color-gold-on-green)]",
       inverse: "text-[var(--color-on-deep-muted)]",
     },
   },

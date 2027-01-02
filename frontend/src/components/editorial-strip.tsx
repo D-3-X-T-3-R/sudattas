@@ -9,7 +9,7 @@ const QUOTE =
 export function EditorialStrip() {
   return (
     <ScrollReveal>
-      <section className="relative w-full overflow-hidden bg-[var(--color-ink)] py-20 sm:py-28">
+      <section className="relative w-full overflow-hidden bg-[var(--color-ink)] py-20 lg:py-28">
         <div
           className="absolute inset-0 opacity-20"
           style={{
@@ -17,10 +17,10 @@ export function EditorialStrip() {
           }}
         />
         <div className="relative mx-auto max-w-4xl px-6 text-center">
-          <HeroHeading
+          <HeroHeading as="h2"
             inverse
             size="sm"
-            className="text-2xl sm:text-4xl md:text-5xl md:leading-[1.2] text-white/95"
+            className="text-2xl lg:text-5xl lg:leading-[1.2] text-white/95"
           >
             {QUOTE}
           </HeroHeading>

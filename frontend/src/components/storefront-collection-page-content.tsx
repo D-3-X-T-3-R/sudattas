@@ -1,10 +1,16 @@
 "use client";
+import { productPath } from "@/lib/product-url";
+import { productOccasions } from "@/lib/product-occasions";
 
-import { useMemo, useState } from "react";
+import { useId, useMemo, useState } from "react";
 import Image from "next/image";
+import { bypassProductImageOptimization } from "@/lib/product-image-policy";
 import Link from "next/link";
 import { X } from "lucide-react";
+import { Dialog } from "@/components/ui/dialog";
+import { StorefrontFilterDialog as FilterDialog, FilterDialogTrigger } from "@/components/ui/filter-dialog";
 import { Footer } from "@/components/footer";
+import { ProductStatusRibbon } from "@/components/product-status-ribbon";
 import type {
   CollectionCardProduct,
   StorefrontCollectionPageData,
@@ -15,11 +21,14 @@ import {
   paiseToRupeesInput,
 } from "@/lib/money";
 import { cn } from "@/lib/utils";
+import { productKnownStock } from "@/lib/product-stock";
 import {
   CheckboxGroup,
   PriceRangeSlider,
   SelectFilter,
 } from "@/components/storefront-filter-controls";
+import { Button } from "@/components/ui/button";
+import { NativeSelect } from "@/components/ui/native-select";
 
 const PLACEHOLDER_IMAGE =
   "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='400' height='500' viewBox='0 0 400 500'%3E%3Crect fill='%23f0ede8' width='400' height='500'/%3E%3Ctext fill='%23999' font-family='sans-serif' font-size='14' x='50%25' y='50%25' dominant-baseline='middle' text-anchor='middle'%3ENo image%3C/text%3E%3C/svg%3E";
@@ -66,24 +75,18 @@ function normalizeSizeName(name: string): string {
   return normalized === "XXXL" ? "3XL" : normalized;
 }
 
-function isExternalProductImage(src: string | undefined): boolean {
-  if (!src || src.startsWith("/") || src.startsWith("data:")) return false;
-  try {
-    return new URL(src).hostname !== "images.unsplash.com";
-  } catch {
-    return false;
-  }
-}
-
 function buildOptions(
   products: CollectionCardProduct[],
-  getValue: (product: CollectionCardProduct) => string | null | undefined
+  getValue: (product: CollectionCardProduct) => string | string[] | null | undefined
 ): FilterOption[] {
   const counts = new Map<string, number>();
   for (const product of products) {
-    const value = (getValue(product) ?? "").trim();
-    if (!value) continue;
-    counts.set(value, (counts.get(value) ?? 0) + 1);
+    const raw = getValue(product);
+    const values = [...new Set((Array.isArray(raw) ? raw : [raw ?? ""]).map(value => value.trim()))];
+    for (const value of values) {
+      if (!value) continue;
+      counts.set(value, (counts.get(value) ?? 0) + 1);
+    }
   }
   return Array.from(counts.entries())
     .map(([value, count]) => ({ value, label: value, count }))
@@ -106,16 +109,6 @@ function buildBlouseOptions(products: CollectionCardProduct[]): FilterOption[] {
       ? [{ value: "not-included", label: "No blouse piece", count: notIncluded }]
       : []),
   ];
-}
-
-function productKnownStock(product: CollectionCardProduct): number | null {
-  if (product.variantStock.length > 0) {
-    return product.variantStock.reduce((sum, row) => sum + Math.max(0, row.quantity), 0);
-  }
-  const stock = product.stockQuantity?.trim();
-  if (!stock) return null;
-  const parsed = Number.parseInt(stock, 10);
-  return Number.isFinite(parsed) ? Math.max(0, parsed) : null;
 }
 
 function buildAvailabilityOptions(products: CollectionCardProduct[]): FilterOption[] {
@@ -177,7 +170,7 @@ function filterMatches(product: CollectionCardProduct, selection: FilterSelectio
   }
   if (
     selection.selectedOccasions.length > 0 &&
-    !selection.selectedOccasions.includes(product.occasion)
+    !productOccasions(product).some(value => selection.selectedOccasions.includes(value))
   ) {
     return false;
   }
@@ -239,7 +232,7 @@ function useCollectionFilters(data: StorefrontCollectionPageData) {
     [data.products]
   );
   const occasionOptions = useMemo(
-    () => buildOptions(data.products, (product) => product.occasion),
+    () => buildOptions(data.products, (product) => productOccasions(product)),
     [data.products]
   );
   const craftOptions = useMemo(
@@ -380,6 +373,21 @@ function useCollectionFilters(data: StorefrontCollectionPageData) {
   };
 }
 
+function copyCollectionFilters(
+  from: ReturnType<typeof useCollectionFilters>,
+  to: ReturnType<typeof useCollectionFilters>,
+) {
+  to.setSelectedCategories(from.selectedCategories);
+  to.setSelectedFabrics(from.selectedFabrics);
+  to.setSelectedOccasions(from.selectedOccasions);
+  to.setSelectedCrafts(from.selectedCrafts);
+  to.setSelectedSizes(from.selectedSizes);
+  to.setSelectedBlouse(from.selectedBlouse);
+  to.setSelectedAvailability(from.selectedAvailability);
+  to.setMinPrice(from.minPrice);
+  to.setMaxPrice(from.maxPrice);
+}
+
 function PriceRange({
   controls,
   idPrefix,
@@ -408,22 +416,25 @@ function SortSelect({
   onChange: (value: SortOption) => void;
   className?: string;
 }) {
+  const id = useId();
   return (
     <label className={cn("block", className)}>
-      <span className="mb-1 block text-[10px] font-semibold uppercase tracking-[0.16em] text-[var(--color-muted)]">
+      <span className="mb-1 block text-xs font-semibold uppercase tracking-[0.16em] text-[var(--color-muted)]">
         Sort
       </span>
-      <select
+      <NativeSelect
+        id={id}
+        name="collectionSort"
         value={value}
         onChange={(event) => onChange(event.target.value as SortOption)}
-        className="h-10 w-full rounded-md border border-[var(--color-line)] bg-[var(--color-surface)] px-3 text-sm text-[var(--color-ink)] outline-none focus:border-[var(--color-green)] focus:ring-2 focus:ring-[var(--color-focus)]"
+       
       >
         {SORT_OPTIONS.map((option) => (
           <option key={option.value} value={option.value}>
             {option.label}
           </option>
         ))}
-      </select>
+      </NativeSelect>
     </label>
   );
 }
@@ -446,25 +457,22 @@ function CollectionFiltersPanel({
         flat && "rounded-none border-0 bg-transparent p-0 shadow-none"
       )}
     >
-      <div className="flex min-h-9 items-center justify-between gap-3">
-        <p className="text-[10px] font-semibold uppercase tracking-[0.22em] text-[var(--color-muted)]">
+      {!flat && <div className="flex min-h-11 items-center justify-between gap-3">
+        <p className="text-xs font-semibold uppercase tracking-[0.22em] text-[var(--color-muted)]">
           Filter By
         </p>
-        <button
+        <Button
           type="button"
           onClick={controls.hasActiveFilters ? controls.resetFilters : undefined}
           disabled={!controls.hasActiveFilters}
           aria-hidden={!controls.hasActiveFilters}
           tabIndex={controls.hasActiveFilters ? undefined : -1}
-          className={cn(
-            "inline-flex min-h-9 shrink-0 items-center gap-1 rounded-md border border-[var(--color-line)] px-2.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-[var(--color-green)] hover:border-[var(--color-gold)]",
-            !controls.hasActiveFilters && "invisible pointer-events-none"
-          )}
+          variant="outline" size="sm" className={cn("shrink-0", !controls.hasActiveFilters && "invisible pointer-events-none")}
         >
           <X size={13} />
           Reset
-        </button>
-      </div>
+        </Button>
+      </div>}
       {hasVisibleFilters ? (
         <FilterGroups controls={controls} idPrefix={idPrefix} />
       ) : (
@@ -558,41 +566,46 @@ function FilterGroups({
   );
 }
 
+function CollectionProductCard({ product }: { product: CollectionCardProduct }) {
+  const soldOut = productKnownStock(product) === 0;
+  return (
+    <Link
+      href={productPath(product)}
+      className="group flex flex-col [container-type:inline-size]"
+    >
+      <div className="relative aspect-[2/3] overflow-hidden rounded-[var(--radius-md)] border border-[var(--color-line)] bg-[var(--color-surface-soft)]">
+        <ProductStatusRibbon soldOut={soldOut} />
+        <Image
+          src={product.imageUrl || PLACEHOLDER_IMAGE}
+          alt={product.name}
+          width={800}
+          height={1200}
+          className="absolute inset-0 h-full w-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.04]"
+          sizes="(width < 64rem) 50vw, 33vw"
+          unoptimized={bypassProductImageOptimization(product.imageUrl)}
+        />
+        {/* Extension point: once CollectionCardProduct carries hoverImage/description, swap this for the full ProductCard Quick Add overlay. */}
+        <span className="pointer-events-none absolute inset-x-0 bottom-0 translate-y-full bg-[var(--color-green)] py-2.5 text-center text-xs font-semibold uppercase tracking-[0.18em] text-white transition-transform duration-300 ease-out group-hover:translate-y-0">
+          View Details
+        </span>
+      </div>
+      <div className="mt-3 flex flex-col items-start gap-1.5 lg:mt-4 lg:flex-row lg:justify-between lg:gap-3">
+        <h2 className="min-w-0 break-words font-sans font-normal text-[clamp(1rem,calc(0.375rem_+_6cqi),1.25rem)] leading-snug text-[var(--color-green)] lg:flex-1">
+          {product.name}
+        </h2>
+        <p className="shrink-0 whitespace-nowrap pt-0.5 font-sans text-[clamp(0.875rem,calc(0.375rem_+_4cqi),1rem)] font-semibold text-[var(--color-green)]">
+          {product.priceLabel}
+        </p>
+      </div>
+    </Link>
+  );
+}
+
 function ProductGrid({ products }: { products: CollectionCardProduct[] }) {
   return (
-    <div className="grid grid-cols-2 gap-4 md:gap-5 lg:grid-cols-3">
+    <div className="grid grid-cols-2 gap-4 lg:gap-5 lg:grid-cols-3">
       {products.map((product) => (
-        <Link
-          key={product.id}
-          href={`/product/${encodeURIComponent(product.id)}`}
-          className="group flex flex-col"
-        >
-          <div className="relative aspect-[2/3] overflow-hidden rounded-[var(--radius-md)] border border-[var(--color-line)] bg-[var(--color-surface-soft)]">
-            <Image
-              src={product.imageUrl || PLACEHOLDER_IMAGE}
-              alt={product.name}
-              fill
-              className="object-cover transition-transform duration-500 ease-out group-hover:scale-[1.04]"
-              sizes="(max-width: 768px) 50vw, 25vw"
-              unoptimized={isExternalProductImage(product.imageUrl)}
-            />
-            <span className="pointer-events-none absolute left-3 top-3 rounded-full border border-[var(--color-line)] bg-[var(--color-surface)]/90 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.2em] text-[var(--color-green)] backdrop-blur-sm">
-              New
-            </span>
-            {/* Extension point: once CollectionCardProduct carries hoverImage/description, swap this for the full ProductCard Quick Add overlay. */}
-            <span className="pointer-events-none absolute inset-x-0 bottom-0 translate-y-full bg-[var(--color-green)] py-2.5 text-center text-[11px] font-semibold uppercase tracking-[0.18em] text-white transition-transform duration-300 ease-out group-hover:translate-y-0">
-              View Details
-            </span>
-          </div>
-          <div className="mt-3 flex items-start justify-between gap-3 sm:mt-4">
-            <h2 className="line-clamp-2 break-words font-display text-[1.05rem] leading-snug text-[var(--color-ink)] sm:text-xl">
-              {product.name}
-            </h2>
-            <p className="whitespace-nowrap pt-0.5 font-sans text-sm font-semibold text-[var(--color-ink)] sm:text-base">
-              {product.priceLabel}
-            </p>
-          </div>
-        </Link>
+        <CollectionProductCard key={product.id} product={product} />
       ))}
     </div>
   );
@@ -612,13 +625,12 @@ function ProductResults({
       title="No products match these filters"
       description="Clear the filters or adjust your range to see more pieces."
       action={
-        <button
+        <Button
           type="button"
           onClick={onReset}
-          className="inline-flex h-10 items-center justify-center rounded-md border border-[var(--color-green)] bg-[var(--color-green)] px-4 text-[11px] font-semibold uppercase tracking-[0.14em] text-white hover:border-[var(--color-green-2)] hover:bg-[var(--color-green-2)]"
         >
           Reset filters
-        </button>
+        </Button>
       }
     />
   );
@@ -630,17 +642,30 @@ export function StorefrontCollectionPageContent({
   data: StorefrontCollectionPageData;
 }) {
   const controls = useCollectionFilters(data);
+  const draft = useCollectionFilters(data);
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const changeFiltersOpen = (open: boolean) => {
+    if (open) copyCollectionFilters(controls, draft);
+    setFiltersOpen(open);
+  };
+  const applyFilters = () => {
+    copyCollectionFilters(draft, controls);
+    setFiltersOpen(false);
+  };
 
   return (
-    <div className="min-h-screen bg-[var(--background)] text-[var(--foreground)]">
-      <PageShell wide containerClassName="py-8 md:py-10">
+    <Dialog open={filtersOpen} onOpenChange={changeFiltersOpen}>
+    <div className="storefront-page bg-[var(--background)] text-[var(--foreground)]">
+      <PageShell wide>
         <SectionHeader
+          headingAs="h1"
           label="Collection"
           title={data.categoryName}
           description="Thoughtfully designed pieces with premium fabrics and timeless silhouettes."
           action={
             <div className="flex flex-wrap items-end gap-3">
-              <span className="pb-2 text-[11px] font-semibold uppercase tracking-[0.16em] text-[var(--color-muted)]">
+              {data.products.length > 0 && <FilterDialogTrigger active={filtersOpen || controls.hasActiveFilters} />}
+              <span className="pb-2 text-xs font-semibold uppercase tracking-[0.16em] text-[var(--color-muted)]">
                 {controls.filteredProducts.length} items
               </span>
               <SortSelect
@@ -652,6 +677,10 @@ export function StorefrontCollectionPageContent({
           }
         />
 
+        <FilterDialog onReset={draft.resetFilters} onApply={applyFilters} hasActiveFilters={draft.hasActiveFilters}>
+          <CollectionFiltersPanel controls={draft} idPrefix="collection-mobile" flat />
+        </FilterDialog>
+
         {data.products.length === 0 ? (
           <div className="mt-8">
             <EmptyState
@@ -661,26 +690,8 @@ export function StorefrontCollectionPageContent({
           </div>
         ) : (
           <>
-            <div className="mt-6 md:hidden">
-              <details className="overflow-hidden rounded-lg border border-[var(--color-line)] bg-[var(--color-surface)] shadow-[var(--shadow-subtle)]">
-                <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between px-4 text-[11px] font-semibold uppercase tracking-[0.16em] text-[var(--color-green)] marker:hidden">
-                  <span>Filters</span>
-                  <span className="text-[10px] tracking-[0.14em] text-[var(--color-muted)]">
-                    Refine
-                  </span>
-                </summary>
-                <div className="border-t border-[var(--color-line)] p-4">
-                  <CollectionFiltersPanel
-                    controls={controls}
-                    idPrefix="collection-mobile"
-                    flat
-                  />
-                </div>
-              </details>
-            </div>
-
-            <section className="mt-8 grid items-start gap-6 md:grid-cols-[260px_minmax(0,1fr)]">
-              <aside className="hidden md:block">
+            <section className="mt-8 grid items-start gap-6 lg:grid-cols-[260px_minmax(0,1fr)]">
+              <aside className="hidden lg:block">
                 <CollectionFiltersPanel
                   controls={controls}
                   idPrefix="collection-desktop"
@@ -698,5 +709,6 @@ export function StorefrontCollectionPageContent({
       </PageShell>
       <Footer />
     </div>
+    </Dialog>
   );
 }

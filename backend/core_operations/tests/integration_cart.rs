@@ -8,7 +8,7 @@
 //! - `cargo test --test integration_cart -- --ignored`
 
 mod integration_common;
-mod provider_test_gate;
+mod local_providers;
 
 use chrono::Utc;
 use integration_common::test_db_url;
@@ -89,6 +89,8 @@ async fn integration_cart_delete_one_item_returns_remaining() {
     .expect("insert ProductCategories");
 
     let product = products::ActiveModel {
+        cost_price_paise: sea_orm::ActiveValue::Set(0),
+        max_per_order: sea_orm::ActiveValue::Set(None),
         product_id: ActiveValue::NotSet,
         sku: ActiveValue::Set(None),
         name: ActiveValue::Set("C1 Product".to_string()),
@@ -237,6 +239,8 @@ async fn integration_create_cart_item_duplicate_variant_increments_quantity() {
     .expect("insert ProductCategories");
 
     let product = products::ActiveModel {
+        cost_price_paise: sea_orm::ActiveValue::Set(0),
+        max_per_order: sea_orm::ActiveValue::Set(None),
         product_id: ActiveValue::NotSet,
         sku: ActiveValue::Set(None),
         name: ActiveValue::Set("C1b Product".to_string()),
@@ -378,6 +382,8 @@ async fn integration_merge_cart_moves_guest_items_and_sums_overlap() {
     .expect("insert ProductCategories");
 
     let product = products::ActiveModel {
+        cost_price_paise: sea_orm::ActiveValue::Set(0),
+        max_per_order: sea_orm::ActiveValue::Set(None),
         product_id: ActiveValue::NotSet,
         sku: ActiveValue::Set(None),
         name: ActiveValue::Set("C1c Product".to_string()),
@@ -557,6 +563,8 @@ async fn integration_guest_cart_not_used_for_place_order() {
     .expect("insert ProductCategories");
 
     let product = products::ActiveModel {
+        cost_price_paise: sea_orm::ActiveValue::Set(0),
+        max_per_order: sea_orm::ActiveValue::Set(None),
         product_id: ActiveValue::NotSet,
         sku: ActiveValue::Set(None),
         name: ActiveValue::Set("C2 Product".to_string()),
@@ -664,7 +672,7 @@ async fn integration_guest_cart_not_used_for_place_order() {
     // creating anything of its own here, so only the setup rows above need removing). Errors are
     // logged, not fatal — the assertions above have already run by this point.
     if let Err(e) = db
-        .execute(Statement::from_sql_and_values(
+        .execute_raw(Statement::from_sql_and_values(
             DbBackend::MySql,
             "DELETE FROM `Cart` WHERE `CartID` = ?",
             [guest_cart_id.into()],
@@ -674,7 +682,7 @@ async fn integration_guest_cart_not_used_for_place_order() {
         eprintln!("warning: cleanup Cart cart_id={guest_cart_id} failed (non-fatal): {e}");
     }
     if let Err(e) = db
-        .execute(Statement::from_sql_and_values(
+        .execute_raw(Statement::from_sql_and_values(
             DbBackend::MySql,
             "DELETE FROM `ProductVariants` WHERE `VariantID` = ?",
             [variant.variant_id.into()],
@@ -687,7 +695,7 @@ async fn integration_guest_cart_not_used_for_place_order() {
         );
     }
     if let Err(e) = db
-        .execute(Statement::from_sql_and_values(
+        .execute_raw(Statement::from_sql_and_values(
             DbBackend::MySql,
             "DELETE FROM `Products` WHERE `CategoryID` = ?",
             [category.category_id.into()],
@@ -700,7 +708,7 @@ async fn integration_guest_cart_not_used_for_place_order() {
         );
     }
     if let Err(e) = db
-        .execute(Statement::from_sql_and_values(
+        .execute_raw(Statement::from_sql_and_values(
             DbBackend::MySql,
             "DELETE FROM `ProductCategories` WHERE `CategoryID` = ?",
             [category.category_id.into()],
@@ -713,7 +721,7 @@ async fn integration_guest_cart_not_used_for_place_order() {
         );
     }
     if let Err(e) = db
-        .execute(Statement::from_sql_and_values(
+        .execute_raw(Statement::from_sql_and_values(
             DbBackend::MySql,
             "DELETE FROM `ShippingAddresses` WHERE `ShippingAddressID` = ?",
             [shipping.shipping_address_id.into()],
@@ -726,7 +734,7 @@ async fn integration_guest_cart_not_used_for_place_order() {
         );
     }
     if let Err(e) = db
-        .execute(Statement::from_sql_and_values(
+        .execute_raw(Statement::from_sql_and_values(
             DbBackend::MySql,
             "DELETE FROM `Users` WHERE `UserID` = ?",
             [user_id.into()],
@@ -736,7 +744,7 @@ async fn integration_guest_cart_not_used_for_place_order() {
         eprintln!("warning: cleanup Users user_id={user_id} failed (non-fatal): {e}");
     }
     if let Err(e) = db
-        .execute(Statement::from_sql_and_values(
+        .execute_raw(Statement::from_sql_and_values(
             DbBackend::MySql,
             "DELETE FROM `UserRoles` WHERE `RoleID` = ?",
             [role.role_id.into()],
@@ -754,11 +762,7 @@ async fn integration_guest_cart_not_used_for_place_order() {
 #[tokio::test]
 #[ignore = "requires TEST_DATABASE_URL and migrated schema"]
 async fn integration_place_order_removes_only_selected_user_cart_items() {
-    if !provider_test_gate::should_run_provider_dependent_test(
-        "integration_place_order_removes_only_selected_user_cart_items",
-    ) {
-        return;
-    }
+    local_providers::start();
 
     let db = Database::connect(&test_db_url())
         .await
@@ -836,6 +840,8 @@ async fn integration_place_order_removes_only_selected_user_cart_items() {
     .expect("insert ProductCategories");
 
     let product = products::ActiveModel {
+        cost_price_paise: sea_orm::ActiveValue::Set(0),
+        max_per_order: sea_orm::ActiveValue::Set(None),
         product_id: ActiveValue::NotSet,
         sku: ActiveValue::Set(None),
         name: ActiveValue::Set("C3 Product".to_string()),
@@ -1027,7 +1033,7 @@ async fn integration_place_order_removes_only_selected_user_cart_items() {
         ("Orders", "OrderID"),
     ] {
         if let Err(e) = db
-            .execute(Statement::from_sql_and_values(
+            .execute_raw(Statement::from_sql_and_values(
                 DbBackend::MySql,
                 format!("DELETE FROM `{table}` WHERE `{column}` = ?"),
                 [order_id.into()],
@@ -1038,7 +1044,7 @@ async fn integration_place_order_removes_only_selected_user_cart_items() {
         }
     }
     if let Err(e) = db
-        .execute(Statement::from_sql_and_values(
+        .execute_raw(Statement::from_sql_and_values(
             DbBackend::MySql,
             "DELETE FROM `Cart` WHERE `UserID` = ?",
             [user_id.into()],
@@ -1049,7 +1055,7 @@ async fn integration_place_order_removes_only_selected_user_cart_items() {
     }
     for vid in [v1.variant_id, v2.variant_id, v3.variant_id] {
         if let Err(e) = db
-            .execute(Statement::from_sql_and_values(
+            .execute_raw(Statement::from_sql_and_values(
                 DbBackend::MySql,
                 "DELETE FROM `Inventory` WHERE `VariantID` = ?",
                 [vid.into()],
@@ -1059,7 +1065,7 @@ async fn integration_place_order_removes_only_selected_user_cart_items() {
             eprintln!("warning: cleanup Inventory variant_id={vid} failed (non-fatal): {e}");
         }
         if let Err(e) = db
-            .execute(Statement::from_sql_and_values(
+            .execute_raw(Statement::from_sql_and_values(
                 DbBackend::MySql,
                 "DELETE FROM `ProductVariants` WHERE `VariantID` = ?",
                 [vid.into()],
@@ -1070,7 +1076,7 @@ async fn integration_place_order_removes_only_selected_user_cart_items() {
         }
     }
     if let Err(e) = db
-        .execute(Statement::from_sql_and_values(
+        .execute_raw(Statement::from_sql_and_values(
             DbBackend::MySql,
             "DELETE FROM `Products` WHERE `CategoryID` = ?",
             [category.category_id.into()],
@@ -1083,7 +1089,7 @@ async fn integration_place_order_removes_only_selected_user_cart_items() {
         );
     }
     if let Err(e) = db
-        .execute(Statement::from_sql_and_values(
+        .execute_raw(Statement::from_sql_and_values(
             DbBackend::MySql,
             "DELETE FROM `ProductCategories` WHERE `CategoryID` = ?",
             [category.category_id.into()],
@@ -1096,7 +1102,7 @@ async fn integration_place_order_removes_only_selected_user_cart_items() {
         );
     }
     if let Err(e) = db
-        .execute(Statement::from_sql_and_values(
+        .execute_raw(Statement::from_sql_and_values(
             DbBackend::MySql,
             "DELETE FROM `ShippingAddresses` WHERE `ShippingAddressID` = ?",
             [shipping.shipping_address_id.into()],
@@ -1109,7 +1115,7 @@ async fn integration_place_order_removes_only_selected_user_cart_items() {
         );
     }
     if let Err(e) = db
-        .execute(Statement::from_sql_and_values(
+        .execute_raw(Statement::from_sql_and_values(
             DbBackend::MySql,
             "DELETE FROM `Users` WHERE `UserID` = ?",
             [user_id.into()],
@@ -1119,7 +1125,7 @@ async fn integration_place_order_removes_only_selected_user_cart_items() {
         eprintln!("warning: cleanup Users user_id={user_id} failed (non-fatal): {e}");
     }
     if let Err(e) = db
-        .execute(Statement::from_sql_and_values(
+        .execute_raw(Statement::from_sql_and_values(
             DbBackend::MySql,
             "DELETE FROM `UserRoles` WHERE `RoleID` = ?",
             [role.role_id.into()],

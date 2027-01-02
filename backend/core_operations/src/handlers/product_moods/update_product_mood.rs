@@ -20,7 +20,9 @@ pub async fn update_product_mood(
 
     let model = product_moods::ActiveModel {
         mood_id: ActiveValue::Set(existing.mood_id),
-        mood_name: ActiveValue::Set(req.mood_name.unwrap_or_else(|| existing.mood_name.clone())),
+        mood_name: ActiveValue::Set(crate::catalog_labels::normalize_label(
+            &req.mood_name.unwrap_or_else(|| existing.mood_name.clone()),
+        )),
     };
 
     match model.update(txn).await {

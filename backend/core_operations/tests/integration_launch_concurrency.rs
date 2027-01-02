@@ -10,7 +10,7 @@
 //! - `cargo test --test integration_launch_concurrency -- --ignored --test-threads=1`
 
 mod integration_common;
-mod provider_test_gate;
+mod local_providers;
 
 #[path = "regressions/commerce.rs"]
 mod commerce_regressions;
@@ -116,6 +116,8 @@ async fn seed_variant(
     .expect("insert category");
 
     let product = products::ActiveModel {
+        cost_price_paise: sea_orm::ActiveValue::Set(0),
+        max_per_order: sea_orm::ActiveValue::Set(None),
         product_id: ActiveValue::NotSet,
         sku: ActiveValue::Set(None),
         name: ActiveValue::Set(format!("Launch Concurrency Product {tag}")),
@@ -277,6 +279,8 @@ fn compute_signature(order_id: &str, payment_id: &str, secret: &str) -> String {
 #[tokio::test]
 #[ignore = "requires TEST_DATABASE_URL and migrated schema"]
 async fn integration_stale_expiry_two_workers_claim_rows_once() {
+    // The worker asks Razorpay about each order before releasing its stock.
+    local_providers::start();
     let db = Database::connect(&test_db_url()).await.expect("connect");
     let setup = db.begin().await.expect("begin");
     let unique = Utc::now().timestamp_micros();
@@ -324,7 +328,7 @@ async fn integration_stale_expiry_two_workers_claim_rows_once() {
     // Keep this concurrency proof deterministic in a shared integration DB:
     // prevent unrelated historical pending intents from being claimed by worker B.
     let _ = setup
-        .execute(Statement::from_sql_and_values(
+        .execute_raw(Statement::from_sql_and_values(
             sea_orm::DatabaseBackend::MySql,
             r#"UPDATE PaymentIntents
                SET expires_at = DATE_ADD(UTC_TIMESTAMP(), INTERVAL 1 DAY)
@@ -380,12 +384,6 @@ async fn integration_stale_expiry_two_workers_claim_rows_once() {
 #[tokio::test]
 #[ignore = "requires TEST_DATABASE_URL and migrated schema"]
 async fn integration_duplicate_payment_intent_race_returns_single_active_intent() {
-    if !provider_test_gate::should_run_provider_dependent_test(
-        "integration_duplicate_payment_intent_race_returns_single_active_intent",
-    ) {
-        return;
-    }
-
     let db = Database::connect(&test_db_url()).await.expect("connect");
     let setup = db.begin().await.expect("begin");
     let unique = Utc::now().timestamp_micros();
@@ -510,7 +508,7 @@ async fn integration_same_low_stock_sku_race_allows_only_one_reservation() {
         async {
             let txn = db_a.begin().await.expect("txn a");
             let result = txn
-                .execute(Statement::from_sql_and_values(
+                .execute_raw(Statement::from_sql_and_values(
                     sea_orm::DbBackend::MySql,
                     r#"UPDATE Inventory
                        SET QuantityAvailable = QuantityAvailable - 1
@@ -525,7 +523,7 @@ async fn integration_same_low_stock_sku_race_allows_only_one_reservation() {
         async {
             let txn = db_b.begin().await.expect("txn b");
             let result = txn
-                .execute(Statement::from_sql_and_values(
+                .execute_raw(Statement::from_sql_and_values(
                     sea_orm::DbBackend::MySql,
                     r#"UPDATE Inventory
                        SET QuantityAvailable = QuantityAvailable - 1
@@ -556,20 +554,13 @@ async fn integration_same_low_stock_sku_race_allows_only_one_reservation() {
 
 #[tokio::test]
 #[ignore = "requires TEST_DATABASE_URL and migrated schema"]
-async fn integration_coupon_final_slot_race_sets_second_order_needs_review() {
-    if !provider_test_gate::should_run_provider_dependent_test(
-        "integration_coupon_final_slot_race_sets_second_order_needs_review",
-    ) {
-        return;
-    }
-
+async fn integration_coupon_final_slot_race_keeps_both_paid_orders() {
     let db = Database::connect(&test_db_url()).await.expect("connect");
     let setup = db.begin().await.expect("begin");
     let unique = Utc::now().timestamp_micros();
     let user_a = seed_user(&setup, "coupon_a").await;
     let user_b = seed_user(&setup, "coupon_b").await;
     let confirmed = ensure_order_status_row(&setup, "confirmed").await;
-    let needs_review = ensure_order_status_row(&setup, "needs_review").await;
     let coupon = core_operations::handlers::coupons::create_coupon(
         &setup,
         Request::new(CreateCouponRequest {
@@ -577,8 +568,11 @@ async fn integration_coupon_final_slot_race_sets_second_order_needs_review() {
             discount_type: "fixed_amount".to_string(),
             discount_value: 100,
             min_order_value_paise: Some(100),
+            max_discount_paise: None,
             usage_limit: Some(1),
             max_uses_per_customer: None,
+            first_order_only: false,
+            min_delivered_orders: None,
             starts_at: (Utc::now() - Duration::hours(1)).to_rfc3339(),
             ends_at: Some((Utc::now() + Duration::hours(1)).to_rfc3339()),
         }),
@@ -662,15 +656,12 @@ async fn integration_coupon_final_slot_race_sets_second_order_needs_review() {
         .expect("query b")
         .expect("order b");
 
-    assert_eq!(refreshed_coupon.usage_count, Some(1));
-    assert_eq!(
-        redemptions.len(),
-        1,
-        "exactly one redemption should survive the contention"
-    );
-    let statuses = [order_a_row.status_id, order_b_row.status_id];
-    assert!(statuses.contains(&confirmed.status_id));
-    assert!(statuses.contains(&needs_review.status_id));
+    // Checkout holds the last use for one order, so this needs a limit lowered after both were
+    // placed. Both customers have paid the discounted price: neither order may be left stuck.
+    assert_eq!(refreshed_coupon.usage_count, Some(2));
+    assert_eq!(redemptions.len(), 2, "one redemption per paid order");
+    assert_eq!(order_a_row.status_id, confirmed.status_id);
+    assert_eq!(order_b_row.status_id, confirmed.status_id);
     verify.rollback().await.ok();
 }
 
@@ -711,7 +702,7 @@ async fn integration_merge_checkout_snapshot_guard_rejects_stale_delete() {
         async {
             let txn = db_a.begin().await.expect("txn a");
             let result = txn
-                .execute(Statement::from_sql_and_values(
+                .execute_raw(Statement::from_sql_and_values(
                     sea_orm::DbBackend::MySql,
                     "UPDATE Cart SET Quantity = 2 WHERE CartID = ?",
                     [row.cart_id.into()],
@@ -726,7 +717,7 @@ async fn integration_merge_checkout_snapshot_guard_rejects_stale_delete() {
             sleep(TokioDuration::from_millis(50)).await;
             let txn = db_b.begin().await.expect("txn b");
             let result = txn
-                .execute(Statement::from_sql_and_values(
+                .execute_raw(Statement::from_sql_and_values(
                     sea_orm::DbBackend::MySql,
                     r#"DELETE FROM Cart
                        WHERE CartID = ?

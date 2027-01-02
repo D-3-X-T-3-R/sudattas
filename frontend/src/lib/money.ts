@@ -3,6 +3,7 @@ const INR_FORMATTER = new Intl.NumberFormat("en-IN", {
   currency: "INR",
   minimumFractionDigits: 2,
   maximumFractionDigits: 2,
+  useGrouping: true,
 });
 
 export const MAX_MONEY_PAISE = 2_147_483_647;
@@ -23,6 +24,17 @@ export function paiseToRupeesNumber(value: string | number | null | undefined): 
 
 export function formatInrFromPaise(value: string | number | null | undefined): string {
   return INR_FORMATTER.format(paiseToRupeesNumber(value));
+}
+
+export function formatProductPrice(product: { price: number; pricePaise?: number }): string {
+  return formatInrFromPaise(product.pricePaise ?? Math.round(product.price * 100));
+}
+
+/** Normalize legacy API display strings that do not yet include grouping. */
+export function formatInrDisplay(value: string): string {
+  const rupees = value.replace(/INR|Rs\.?|[₹,\s]/gi, "");
+  if (!/^-?\d+(\.\d+)?$/.test(rupees)) return value;
+  return formatInrFromPaise(Math.round(Number(rupees) * 100));
 }
 
 /** Convert rupees input like `499.00` to integer paise without float rounding. */

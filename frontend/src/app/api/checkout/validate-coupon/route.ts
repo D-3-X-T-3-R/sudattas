@@ -29,10 +29,10 @@ const VALIDATE_COUPON_QUERY = `query ValidateCoupon($input: ValidateCoupon!) {
   }
 }`;
 
-/** Immediate, dedicated coupon check for the bag page's "Apply" button — checks only the
+/** Immediate, dedicated coupon check for the bag page's "Apply" button — checks the
  * coupon's own properties (exists, active, date window, usage limit, min order value) against
- * the current item subtotal. Does NOT check per-cart scope or per-customer usage limits; those
- * are still enforced for real at shipping-estimate/place-order once the code is applied. */
+ * the current item subtotal, and whether this account may use it (uses per customer, first order,
+ * loyalty). Does NOT check per-cart scope; that and the rest are still enforced for real at shipping-estimate/place-order once the code is applied. */
 export async function POST(request: Request) {
   const userId = await requireAuthenticatedCustomerUserId();
   if (!userId) return apiError("Unauthorized", 401, "UNAUTHORIZED");

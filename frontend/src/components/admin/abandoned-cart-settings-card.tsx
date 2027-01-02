@@ -1,9 +1,11 @@
 "use client";
 
+import { FormSkeleton } from "@/components/ui/skeleton";
+
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { MailWarning } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { SwitchRow } from "@/components/ui/switch";
 import { Input } from "@/components/ui/input";
 import { AdminTableCard } from "@/components/admin/admin-cards";
 import { useToast } from "@/components/ui/toast";
@@ -48,11 +50,11 @@ function AbandonedCartSettingsForm({ initial }: { initial: AbandonedCartSettings
     mutationFn: (d: DraftFields) => {
       const delayHours = Number(d.delayHours);
       const pollMinutes = Number(d.pollIntervalMinutes);
-      if (!Number.isFinite(delayHours) || delayHours <= 0) {
-        throw new Error("Delay hours must be a positive number.");
+      if (!Number.isInteger(delayHours) || delayHours < 1 || delayHours > 8760) {
+        throw new Error("Delay hours must be a whole number between 1 and 8760.");
       }
-      if (!Number.isFinite(pollMinutes) || pollMinutes <= 0) {
-        throw new Error("Check interval must be a positive number of minutes.");
+      if (!Number.isInteger(pollMinutes) || pollMinutes < 1 || pollMinutes > 525600) {
+        throw new Error("Check interval must be a whole number between 1 and 525600 minutes.");
       }
       return updateAbandonedCartSettings({
         enabled: d.enabled,
@@ -72,17 +74,13 @@ function AbandonedCartSettingsForm({ initial }: { initial: AbandonedCartSettings
     <div className="space-y-4">
       <p className="text-sm text-[var(--color-muted)]">
         A background worker periodically emails customers who left items in their cart. Changes
-        here take effect on its next check — no restart needed.
+        here take effect on its next check. No restart is needed.
       </p>
-      <label className="flex items-center gap-2 text-sm text-[var(--color-ink)]">
-        <input
-          type="checkbox"
-          checked={draft.enabled}
-          onChange={(e) => setDraft({ ...draft, enabled: e.target.checked })}
-          className="h-4 w-4 rounded border-[var(--color-line)]"
-        />
-        Enabled
-      </label>
+      <SwitchRow
+        label="Send cart emails"
+        checked={draft.enabled}
+        onChange={(e) => setDraft({ ...draft, enabled: e.target.checked })}
+      />
       <div className="grid gap-3 sm:grid-cols-2">
         <div>
           <label
@@ -92,11 +90,11 @@ function AbandonedCartSettingsForm({ initial }: { initial: AbandonedCartSettings
             Cart considered abandoned after (hours)
           </label>
           <Input
-            id="abandoned-cart-delay-hours"
+            id="abandoned-cart-delay-hours" type="number" min={1} max={8760} step={1} required
             value={draft.delayHours}
             onChange={(e) => setDraft({ ...draft, delayHours: e.target.value })}
             inputMode="numeric"
-            className="h-10 rounded-lg text-[15px]"
+           
           />
         </div>
         <div>
@@ -107,16 +105,16 @@ function AbandonedCartSettingsForm({ initial }: { initial: AbandonedCartSettings
             Check for new abandoned carts every (minutes)
           </label>
           <Input
-            id="abandoned-cart-poll-minutes"
+            id="abandoned-cart-poll-minutes" type="number" min={1} max={525600} step={1} required
             value={draft.pollIntervalMinutes}
             onChange={(e) => setDraft({ ...draft, pollIntervalMinutes: e.target.value })}
             inputMode="numeric"
-            className="h-10 rounded-lg text-[15px]"
+           
           />
         </div>
       </div>
       {error ? (
-        <p className="text-sm text-red-600" role="alert">
+        <p data-error="true" className="text-sm text-[var(--color-error)]" role="alert">
           {error}
         </p>
       ) : null}
@@ -141,13 +139,12 @@ export function AbandonedCartSettingsCard() {
   return (
     <AdminTableCard
       title="Abandoned cart recovery"
-      icon={<MailWarning className="h-4 w-4 text-[var(--color-green)]" />}
     >
       {settingsQuery.isLoading ? (
-        <p className="py-4 text-center text-sm text-[var(--color-muted)]">Loading…</p>
+        <FormSkeleton label="Loading" />
       ) : null}
       {settingsQuery.isError ? (
-        <p className="py-4 text-center text-sm text-rose-700">Could not load settings.</p>
+        <p data-error="true" className="py-4 text-center text-sm text-[var(--color-error)]">Could not load settings.</p>
       ) : null}
       {settingsQuery.data ? (
         <AbandonedCartSettingsForm

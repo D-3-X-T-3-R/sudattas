@@ -1,11 +1,21 @@
 "use client";
+import { encodeOccasions, occasionValues, productOccasions } from "@/lib/product-occasions";
+import { generateProductCode, previewProductSku, productCodeFromSku, MAX_PRODUCT_CODE_LENGTH, MAX_SKU_COST_PAISE } from "@/lib/product-sku";
 /* eslint-disable max-lines */
 /* eslint-disable max-lines-per-function */
 
-import { useState, useEffect, useRef } from "react";
+import { AdminNumber } from "@/components/admin/admin-number";
+import { useState, useEffect, useMemo, useRef } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { gqlAdmin } from "@/lib/graphqlAdmin";
+import { useDebouncedValue } from "@/hooks/use-debounced-value";
+import { uploadNewProductImages, uploadProductImage } from "@/domains/admin/products/upload-product-image";
 import { adminProductFormSchema } from "@/lib/schemas";
+import { isSareeCategory, normalizeCatalogLabel } from "@/lib/catalog-labels";
+import {
+  PRODUCT_FORM_SECTIONS, productSectionCompletion, variantProblem, productFieldTarget, productErrorTarget,
+  type ProductFormSection,
+} from "@/domains/admin/products/product-form-progress";
 import {
   BACKEND_MAX_META_TITLE_LEN,
   BACKEND_MAX_META_DESCRIPTION_LEN,
@@ -16,7 +26,11 @@ import {
   fetchProductById,
   fetchSizes,
   fetchColors,
+  createColor,
   fetchFabrics,
+  createFabric,
+  createWeave,
+  createOccasion,
   fetchWeaves,
   fetchOccasions,
   searchProductMoods,
@@ -56,7 +70,6 @@ import { ProductsGridCard } from "@/domains/admin/products/components/products-g
 import { ProductPreviewDialog } from "@/domains/admin/products/components/product-preview-dialog";
 import { ArchiveProductDialog } from "@/domains/admin/products/components/archive-product-dialog";
 import { PermanentlyDeleteProductDialog } from "@/domains/admin/products/components/permanently-delete-product-dialog";
-import { DeleteCategoryDialog } from "@/domains/admin/products/components/delete-category-dialog";
 import { MoveImageDialog } from "@/domains/admin/products/components/move-image-dialog";
 import { DeleteEntityDialog } from "@/components/admin/delete-entity-dialog";
 import {
@@ -65,33 +78,39 @@ import {
 } from "@/domains/admin/products/components/product-images-dialogs";
 import {
   ProductVariantsSection,
-  findDuplicateVariantIndexes,
 } from "@/domains/admin/products/components/product-variants-section";
 import { ProductMoodsSection } from "@/domains/admin/products/components/product-moods-section";
 import { ProductImagesSection } from "@/domains/admin/products/components/product-images-section";
+import { ProductTaxonomySelect } from "@/domains/admin/products/components/product-taxonomy-select";
 import { ProductFormPreview } from "@/domains/admin/products/components/product-form-preview";
+import { adminCardTitleClass } from "@/components/admin/admin-cards";
 import { AdminPageShell } from "@/components/admin/admin-page-shell";
-import { AdminGroupTabs } from "@/components/admin/admin-group-tabs";
-import { CATALOG_GROUP_TABS } from "@/lib/admin-nav-groups";
 import { cn } from "@/lib/utils";
 import { useToast } from "@/components/ui/toast";
 import { Spinner } from "@/components/ui/loading";
-import { Pencil, Package, Plus, Trash2 } from "lucide-react";
+import { ProductFormTabs } from "@/domains/admin/products/components/product-form-tabs";
+import { Plus, RefreshCw, ArrowLeft } from "lucide-react";
 import {
   MAX_MONEY_PAISE,
+  formatInrDisplay,
   optionalRupeesInputToPaise,
   paiseToRupeesInput,
   rupeesInputToPaise,
 } from "@/lib/money";
 import { toRouteFailureUi } from "@/lib/route-state";
+import { NativeSelect } from "@/components/ui/native-select";
+import { Textarea } from "@/components/ui/textarea";
+import { SwitchRow } from "@/components/ui/switch";
 
 type ProductFormState = {
   name: string;
   description: string;
   priceRupees: string;
+  costPriceRupees: string;
   stockQuantity: string;
   categoryId: string;
   sku: string;
+  productCode: string;
   slug: string;
   fabric: string;
   weave: string;
@@ -99,29 +118,14 @@ type ProductFormState = {
   hasBlousePiece: boolean;
   careInstructions: string;
   productStatusId: string;
+  maxPerOrder: string;
   metaTitle: string;
   metaDescription: string;
 };
 
 const DRAFT_KEY = "sudattas_admin_product_draft";
 
-type FormSection = "basics" | "details" | "stock" | "moods" | "photos";
-
-const SECTION_FOR_FIELD: Partial<Record<keyof ProductFormState, FormSection>> = {
-  name: "basics",
-  description: "basics",
-  priceRupees: "basics",
-  categoryId: "basics",
-  sku: "details",
-  slug: "details",
-  fabric: "details",
-  weave: "details",
-  occasion: "details",
-  careInstructions: "details",
-  productStatusId: "details",
-  metaTitle: "details",
-  metaDescription: "details",
-};
+type FormSection = ProductFormSection;
 
 /** Derive a URL-safe slug from a product name (lowercase, hyphenated, no repeats). */
 function slugify(name: string): string {
@@ -131,6 +135,16 @@ function slugify(name: string): string {
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-+|-+$/g, "")
     .slice(0, 100);
+}
+
+function defaultSeoTitle(name: string): string {
+  const cleanName = name.trim();
+  return cleanName ? `${cleanName} | Sudatta's Designer Boutique`.slice(0, BACKEND_MAX_META_TITLE_LEN) : "";
+}
+
+function defaultSeoDescription(name: string, description: string): string {
+  return (description.trim() || (name.trim() ? `Buy ${name.trim()} online from Sudatta's.` : ""))
+    .slice(0, BACKEND_MAX_META_DESCRIPTION_LEN);
 }
 
 /** Get first non-empty URL from an image (supports camelCase and snake_case from API). */
@@ -181,7 +195,7 @@ function getProductThumbnailWithCacheBuster(p: ProductListRow): string | null {
 }
 
 function getProductStatusLabel(statusId?: string | null): string {
-  if (!statusId) return "—";
+  if (!statusId) return "N/A";
   if (statusId === "1") return "Draft";
   if (statusId === "2") return "Active";
   if (statusId === "3") return "Archived";
@@ -213,18 +227,41 @@ export default function AdminProductsPage() {
   const [searchPriceMaxRupees, setSearchPriceMaxRupees] = useState("");
   const [searchLimit, setSearchLimit] = useState("20");
   const [activeTab, setActiveTab] = useState<"view" | "add">("view");
-  const [appliedSearch, setAppliedSearch] = useState<{
-    name?: string;
-    categoryId?: string;
-    moodId?: string;
-    fabric?: string;
-    weave?: string;
-    occasion?: string;
-    limit?: string;
-    productStatusId?: string;
-    startingPricePaise?: string;
-    endingPricePaise?: string;
-  }>({ limit: "20" });
+  const pendingSearch = useMemo(() => {
+    const next: {
+      nameOrSku?: string;
+      categoryId?: string;
+      moodId?: string;
+      fabric?: string;
+      weave?: string;
+      occasion?: string;
+      limit?: string;
+      productStatusId?: string;
+      startingPricePaise?: string;
+      endingPricePaise?: string;
+    } = {};
+    const trimmedName = searchName.trim();
+    const trimmedLimit = searchLimit.trim();
+    if (trimmedName) next.nameOrSku = trimmedName;
+    if (searchCategoryId) next.categoryId = searchCategoryId;
+    if (searchMoodId) next.moodId = searchMoodId;
+    if (searchFabric) next.fabric = searchFabric;
+    if (searchWeave) next.weave = searchWeave;
+    if (searchOccasion) next.occasion = searchOccasion;
+    if (searchProductStatusId) next.productStatusId = searchProductStatusId;
+    const minPaise = optionalRupeesInputToPaise(searchPriceMinRupees);
+    const maxPaise = optionalRupeesInputToPaise(searchPriceMaxRupees);
+    if (typeof minPaise === "number" && minPaise >= 0) {
+      next.startingPricePaise = String(Math.min(minPaise, MAX_MONEY_PAISE));
+    }
+    if (typeof maxPaise === "number" && maxPaise >= 0) {
+      next.endingPricePaise = String(Math.min(maxPaise, MAX_MONEY_PAISE));
+    }
+    if (trimmedLimit) next.limit = trimmedLimit;
+    return next;
+  }, [searchName, searchLimit, searchCategoryId, searchMoodId, searchFabric, searchWeave,
+    searchOccasion, searchProductStatusId, searchPriceMinRupees, searchPriceMaxRupees]);
+  const appliedSearch = useDebouncedValue(pendingSearch);
 
   const {
     data: products = [],
@@ -310,9 +347,11 @@ export default function AdminProductsPage() {
     name: "",
     description: "",
     priceRupees: "",
+    costPriceRupees: "",
     stockQuantity: "0",
     categoryId: categories[0]?.categoryId ?? "",
     sku: "",
+    productCode: "",
     slug: "",
     fabric: "",
     weave: "",
@@ -320,10 +359,48 @@ export default function AdminProductsPage() {
     hasBlousePiece: true,
     careInstructions: "",
     productStatusId: "2",
+    maxPerOrder: "",
     metaTitle: "",
     metaDescription: "",
   });
   const [variants, setVariants] = useState<AdminProductVariantRow[]>([]);
+  const [codeGenerationError, setCodeGenerationError] = useState("");
+  const [isRegeneratingCode, setIsRegeneratingCode] = useState(false);
+  const [hasRefreshedSku, setHasRefreshedSku] = useState(false);
+  const hasRegeneratedCode = Boolean(form.sku && form.productCode && form.productCode !== productCodeFromSku(form.sku));
+  const shouldRegenerateSku = hasRegeneratedCode || Boolean(editingProductId && hasRefreshedSku);
+
+  const regenerateIdentifiers = async () => {
+    setIsRegeneratingCode(true);
+    setCodeGenerationError("");
+    try {
+      const code = await generateProductCode(form.name, form.description);
+      setForm(previous => previous.sku === form.sku && previous.name === form.name && previous.description === form.description
+        ? { ...previous, productCode: code } : previous);
+    } catch (error) {
+      setCodeGenerationError(error instanceof Error ? error.message : "Could not regenerate the product code. Please try again.");
+    } finally {
+      setIsRegeneratingCode(false);
+    }
+  };
+
+  useEffect(() => {
+    // Saved identifiers only change through explicit regeneration.
+    if (form.sku) { setCodeGenerationError(""); return; }
+    let current = true;
+    setCodeGenerationError("");
+    setForm(previous => previous.productCode ? { ...previous, productCode: "" } : previous);
+    if (!form.name.trim()) return;
+    const timeout = window.setTimeout(async () => {
+      try {
+        const code = await generateProductCode(form.name, form.description);
+        if (current) setForm(previous => ({ ...previous, productCode: code }));
+      } catch (error) {
+        if (current) setCodeGenerationError(error instanceof Error ? error.message : "Could not generate the product code. Please try editing the name again.");
+      }
+    }, 250);
+    return () => { current = false; window.clearTimeout(timeout); };
+  }, [form.name, form.description, form.sku]);
   const [selectedMoodIds, setSelectedMoodIds] = useState<string[]>([]);
   const [newMoodName, setNewMoodName] = useState("");
   const [moodCreateError, setMoodCreateError] = useState("");
@@ -334,16 +411,10 @@ export default function AdminProductsPage() {
   const [deleteMoodError, setDeleteMoodError] = useState("");
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
-  const [showNewCategory, setShowNewCategory] = useState(false);
-  const [newCategoryName, setNewCategoryName] = useState("");
-  const [categoryError, setCategoryError] = useState("");
-  const [showManageCategories, setShowManageCategories] = useState(false);
-  const [editingCategoryId, setEditingCategoryId] = useState<string | null>(null);
-  const [editingCategoryName, setEditingCategoryName] = useState("");
-  const [categoryManageError, setCategoryManageError] = useState("");
-  const [deleteCategoryConfirm, setDeleteCategoryConfirm] = useState<CategoryRow | null>(null);
-  const [deleteCategoryError, setDeleteCategoryError] = useState("");
-  const [activeSection, setActiveSection] = useState<FormSection>("basics");
+  const [activeSection, setActiveSection] = useState<FormSection>("photos");
+  const lastStepOpenedAt = useRef(-Infinity);
+  const productFormRef = useRef<HTMLFormElement>(null);
+  const [focusRequest, setFocusRequest] = useState<{ selector: string } | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Partial<Record<keyof ProductFormState, string>>>({});
   const [slugTouched, setSlugTouched] = useState(false);
   const [metaTitleTouched, setMetaTitleTouched] = useState(false);
@@ -355,6 +426,27 @@ export default function AdminProductsPage() {
   const [existingProductImages, setExistingProductImages] = useState<ProductImageListItem[]>([]);
   const [imageError, setImageError] = useState("");
   const [imageMessage, setImageMessage] = useState("");
+  useEffect(() => {
+    if (!focusRequest) return;
+    const frame = window.requestAnimationFrame(() => {
+      const element = productFormRef.current?.querySelector<HTMLElement>(focusRequest.selector);
+      element?.scrollIntoView?.({ behavior: "smooth", block: "center" });
+      element?.focus({ preventScroll: true });
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [focusRequest]);
+  function revealField(section: FormSection, selector: string) {
+    setActiveSection(section);
+    setFocusRequest({ selector: `[data-product-section="${section}"] :is(${selector})` });
+  }
+  function handleProductError(err: Error & { fieldErrors?: Record<string, string> | null }) {
+    setError(err.message || "Failed to save product.");
+    const target = productErrorTarget(err);
+    if (!target) return;
+    if (target.section === "photos") setImageError(target.message);
+    if ("field" in target) setFieldErrors((prev) => ({ ...prev, [target.field]: target.message }));
+    revealField(target.section, target.selector);
+  }
   const [imageDialogOpen, setImageDialogOpen] = useState(false);
   const [moveImageTarget, setMoveImageTarget] = useState<ProductImageListItem | null>(null);
   const [moveImageError, setMoveImageError] = useState("");
@@ -378,16 +470,13 @@ export default function AdminProductsPage() {
   /** When editing, image IDs that were present when we opened edit (so we can delete removed ones on Update). */
   const [initialExistingImageIdsWhenEdit, setInitialExistingImageIdsWhenEdit] = useState<string[]>([]);
   const [initialVariantIdsWhenEdit, setInitialVariantIdsWhenEdit] = useState<string[]>([]);
-  const [dragIndex, setDragIndex] = useState<number | null>(null);
   /** True while uploads/refetch run after Update product (loading overlay shown). */
   const [isUpdateReflecting, setIsUpdateReflecting] = useState(false);
   /** Reorder images dialog: combined list (existing + new) for drag reorder while editing. */
   const [reorderImagesOpen, setReorderImagesOpen] = useState(false);
   const [reorderableImages, setReorderableImages] = useState<AdminReorderableImage[]>([]);
-  const [reorderDragIndex, setReorderDragIndex] = useState<number | null>(null);
   /** When editing, Review images dialog shows all images (existing + new); this is the combined list for that dialog. */
   const [reviewImagesList, setReviewImagesList] = useState<AdminReorderableImage[]>([]);
-  const [reviewDragIndex, setReviewDragIndex] = useState<number | null>(null);
   /** When set, this is the confirmed order (existing + new interleaved). Used for display and sync so order matches Review. */
   const [orderedProductImages, setOrderedProductImages] = useState<AdminReorderableImage[] | null>(
     null
@@ -395,6 +484,8 @@ export default function AdminProductsPage() {
   /** Key set when loading product for edit so image URLs get a fresh cache-buster and browser refetches. */
   const [productImagesLoadKey, setProductImagesLoadKey] = useState<string>("");
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  /** Photos kept so far, restored if the review of newly picked ones is cancelled. */
+  const filesBeforePick = useRef<File[]>([]);
 
   // Load draft from sessionStorage on first mount (product fields only; variants/moods not persisted)
   useEffect(() => {
@@ -406,6 +497,8 @@ export default function AdminProductsPage() {
       setForm((prev) => ({
         ...prev,
         ...parsed,
+        sku: "",
+        productCode: parsed.productCode ?? "",
         hasBlousePiece: parsed.hasBlousePiece ?? prev.hasBlousePiece,
       }));
     } catch {
@@ -419,127 +512,17 @@ export default function AdminProductsPage() {
     }
   }, [categories, form.categoryId]);
 
-  const createCategoryMutation = useMutation({
-    mutationFn: async (name: string) => {
-      const data = await gqlAdmin<{ createCategory?: Array<{ categoryId: string; name: string }> }>(
-        `mutation CreateCategory($category: NewCategory!) {
-          createCategory(category: $category) { categoryId name }
-        }`,
-        { category: { name: name.trim() } }
-      );
-      return data?.createCategory?.[0];
-    },
-    onSuccess: (created) => {
-      if (created) {
-        queryClient.invalidateQueries({ queryKey: ["admin", "categories"] });
-        setForm((prev) => ({ ...prev, categoryId: created.categoryId }));
-        setNewCategoryName("");
-        setShowNewCategory(false);
-        setCategoryError("");
-      }
-    },
-    onError: (err: Error) => setCategoryError(err.message || "Failed to create category."),
-  });
-
-  const updateCategoryMutation = useMutation({
-    mutationFn: async ({ categoryId, name }: { categoryId: string; name: string }) => {
-      const data = await gqlAdmin<{ updateCategory?: Array<{ categoryId: string; name: string }> }>(
-        `mutation UpdateCategory($category: CategoryMutation!) {
-          updateCategory(category: $category) { categoryId name }
-        }`,
-        { category: { categoryId, name: name.trim() } }
-      );
-      return data?.updateCategory?.[0];
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["admin", "categories"] });
-      setEditingCategoryId(null);
-      setEditingCategoryName("");
-      setCategoryManageError("");
-      showToast({ title: "Category", description: "Category renamed." });
-    },
-    onError: (err: Error) => setCategoryManageError(err.message || "Failed to rename category."),
-  });
-
-  const toggleExchangeEligibleMutation = useMutation({
-    mutationFn: async ({
-      categoryId,
-      exchangeEligible,
-    }: {
-      categoryId: string;
-      exchangeEligible: boolean;
-    }) => {
-      const currentName = categories.find((c) => c.categoryId === categoryId)?.name ?? "";
-      const data = await gqlAdmin<{
-        updateCategory?: Array<{ categoryId: string; name: string; exchangeEligible: boolean }>;
-      }>(
-        `mutation UpdateCategoryExchangeEligible($category: CategoryMutation!) {
-          updateCategory(category: $category) { categoryId name exchangeEligible }
-        }`,
-        { category: { categoryId, name: currentName, exchangeEligible } }
-      );
-      return data?.updateCategory?.[0];
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["admin", "categories"] });
-    },
-    onError: (err: Error) =>
-      setCategoryManageError(err.message || "Failed to update exchange eligibility."),
-  });
-
-  const deleteCategoryMutation = useMutation({
-    mutationFn: async (categoryId: string) => {
-      const data = await gqlAdmin<{ deleteCategory?: Array<{ categoryId: string; name: string }> }>(
-        `mutation DeleteCategory($categoryId: String!) {
-          deleteCategory(categoryId: $categoryId) { categoryId name }
-        }`,
-        { categoryId }
-      );
-      return data?.deleteCategory?.[0];
-    },
-    onSuccess: (deleted) => {
-      queryClient.invalidateQueries({ queryKey: ["admin", "categories"] });
-      setDeleteCategoryConfirm(null);
-      setDeleteCategoryError("");
-      showToast({
-        title: "Category",
-        description: deleted?.name ? `"${deleted.name}" deleted.` : "Category deleted.",
-      });
-    },
-    onError: (err: Error) =>
-      setDeleteCategoryError(err.message || "Failed to delete category."),
-  });
-
-  const beginEditCategory = (c: CategoryRow) => {
-    setEditingCategoryId(c.categoryId);
-    setEditingCategoryName(c.name);
-    setCategoryManageError("");
-  };
-
-  const cancelEditCategory = () => {
-    setEditingCategoryId(null);
-    setEditingCategoryName("");
-    setCategoryManageError("");
-  };
-
-  const handleSaveCategoryRename = () => {
-    if (!editingCategoryId) return;
-    const name = editingCategoryName.trim();
-    if (!name) {
-      setCategoryManageError("Category name is required.");
-      return;
-    }
-    updateCategoryMutation.mutate({ categoryId: editingCategoryId, name });
-  };
+  const uploadedNewPhotos = useRef(new WeakMap<File, string>());
 
   const createProductMutation = useMutation({
     mutationFn: async (payload: {
       name: string;
       description: string;
       pricePaise: number;
+      costPricePaise: number;
       stockQuantity: string;
       categoryId: string;
-      sku?: string;
+      productCode?: string;
       slug?: string;
       fabric?: string;
       weave?: string;
@@ -547,6 +530,7 @@ export default function AdminProductsPage() {
       hasBlousePiece?: boolean;
       careInstructions?: string;
       productStatusId?: string;
+      maxPerOrder: number;
       metaTitle?: string;
       metaDescription?: string;
     }) => {
@@ -554,116 +538,62 @@ export default function AdminProductsPage() {
         name: payload.name,
         description: payload.description,
         pricePaise: String(payload.pricePaise),
+        costPricePaise: String(payload.costPricePaise),
         stockQuantity: payload.stockQuantity,
         categoryId: payload.categoryId,
       };
-      if (payload.sku?.trim()) product.sku = payload.sku.trim();
+      if (payload.productCode?.trim()) product.productCode = payload.productCode.trim().toUpperCase();
       if (payload.slug?.trim()) product.slug = payload.slug.trim();
       if (payload.fabric?.trim()) product.fabric = payload.fabric.trim();
       if (payload.weave?.trim()) product.weave = payload.weave.trim();
-      if (payload.occasion?.trim()) product.occasion = payload.occasion.trim();
+      if (payload.occasion !== undefined) product.occasion = payload.occasion;
       if (payload.hasBlousePiece !== undefined) product.hasBlousePiece = payload.hasBlousePiece;
       if (payload.careInstructions?.trim()) product.careInstructions = payload.careInstructions.trim();
       if (payload.productStatusId?.trim()) product.productStatusId = payload.productStatusId.trim();
+      if (payload.maxPerOrder) product.maxPerOrder = payload.maxPerOrder;
       if (payload.metaTitle?.trim()) product.metaTitle = payload.metaTitle.trim();
       if (payload.metaDescription?.trim()) product.metaDescription = payload.metaDescription.trim();
+      product.details = {
+        variants: variants.map((variant) => ({
+          sizeId: variant.sizeId.trim(),
+          colorId: variant.colorId?.trim() || undefined,
+          additionalPricePaise: variant.additionalPricePaise?.trim()
+            ? String(rupeesInputToPaise(variant.additionalPricePaise.trim()))
+            : undefined,
+          quantityAvailable: variant.quantityAvailable.trim(),
+          reorderLevel: variant.reorderLevel?.trim() || undefined,
+        })),
+        moodIds: selectedMoodIds.map((id) => id.trim()).filter(Boolean),
+        imageKeys: await uploadNewProductImages(imageFiles, uploadedNewPhotos.current),
+      };
       const data = await gqlAdmin<{ createProduct?: Array<{ productId: string; name: string; formatted?: string }> }>(
         `mutation CreateProduct($product: NewProduct!) {
           createProduct(product: $product) { productId name formatted }
         }`,
         { product }
       );
-      return data?.createProduct?.[0];
+      const created = data?.createProduct?.[0];
+      if (!created?.productId) throw new Error("The server did not return a product ID.");
+      return created;
     },
     onSuccess: async (created) => {
-      const text =
-        created && created.name
-          ? `Created: ${created.name}${created.formatted ? ` (${created.formatted})` : ""}`
-          : "Product created.";
-      setMessage(text);
-      showToast({
-        title: "Product",
-        description: "Product created.",
-      });
-      if (created?.productId) {
-        const failures: string[] = [];
-
-        // Upload images — awaited (via mutateAsync, not fire-and-forget mutate) so the grid
-        // refetch below actually happens after they land, and so a failure here is caught
-        // instead of vanishing silently.
-        for (let index = 0; index < imageFiles.length; index += 1) {
-          try {
-            await uploadImageMutation.mutateAsync({
-              file: imageFiles[index],
-              productId: created.productId,
-              order: index,
-            });
-          } catch (err) {
-            console.error("Failed to upload image:", err);
-            failures.push(`image "${imageFiles[index].name}"`);
-          }
-        }
-        // Create variants and inventory
-        for (const v of variants) {
-          try {
-            const sizeId = v.sizeId?.trim() || undefined;
-            const colorId = v.colorId?.trim() || undefined;
-            // The field holds what the admin typed in rupees; convert to paise only here, at the
-            // GraphQL boundary — never ask the admin to type or read raw paise.
-            const additionalPricePaise = v.additionalPricePaise?.trim()
-              ? String(rupeesInputToPaise(v.additionalPricePaise.trim()))
-              : undefined;
-            const variant = await createProductVariant({
-              productId: created.productId,
-              sizeId: sizeId || undefined,
-              colorId: colorId || undefined,
-              additionalPricePaise,
-            });
-            if (variant?.variantId) {
-              await createInventoryItem({
-                variantId: variant.variantId,
-                quantityAvailable: (v.quantityAvailable?.trim() || "0").replace(/^$/, "0"),
-                reorderLevel: v.reorderLevel?.trim() || undefined,
-              });
-            }
-          } catch (err) {
-            console.error("Failed to create variant/inventory:", err);
-            failures.push("a size/stock variant");
-          }
-        }
-        // Link moods
-        for (const moodId of selectedMoodIds) {
-          if (!moodId?.trim()) continue;
-          try {
-            await createProductMoodMapping(created.productId, moodId.trim());
-          } catch (err) {
-            console.error("Failed to link mood:", err);
-            failures.push("a mood tag");
-          }
-        }
-        setVariants([]);
-        setSelectedMoodIds([]);
-
-        if (failures.length > 0) {
-          showToast({
-            title: "Product created, but incomplete",
-            description: `"${created.name}" was created, but failed to save: ${failures.join(", ")}. Edit the product to retry.`,
-          });
-        }
-
-        // The product row above was created before its images/variants existed, so refetch now
-        // that they're in — otherwise the grid keeps showing the bare row (no image, "Stock: -")
-        // until something else happens to trigger a refetch.
-        await queryClient.refetchQueries({ queryKey: ["admin", "products"] });
-      }
+      setActiveSection("photos");
+      setMessage(`Created: ${created.name}${created.formatted ? ` (${formatInrDisplay(created.formatted)})` : ""}`);
+      setVariants([]);
+      setSelectedMoodIds([]);
+      setImageFiles([]);
+      setOrderedProductImages(null);
+      uploadedNewPhotos.current = new WeakMap();
       setForm((prev) => ({
         ...prev,
         name: "",
         description: "",
         priceRupees: "",
+        costPriceRupees: "",
         stockQuantity: "0",
         categoryId: prev.categoryId,
         sku: "",
+        productCode: "",
         slug: "",
         fabric: "",
         weave: "",
@@ -671,21 +601,16 @@ export default function AdminProductsPage() {
         hasBlousePiece: true,
         careInstructions: "",
         productStatusId: "2",
+        maxPerOrder: "",
         metaTitle: "",
         metaDescription: "",
       }));
-      setError("");
       if (typeof window !== "undefined") {
         window.sessionStorage.removeItem(DRAFT_KEY);
       }
+      await queryClient.invalidateQueries({ queryKey: ["admin", "products"] });
     },
-    onError: (err: Error) => {
-      setError(err.message || "Failed to create product.");
-      showToast({
-        title: "Product",
-        description: "Failed to create product.",
-      });
-    },
+    onError: handleProductError,
   });
 
   const updateProductMutation = useMutation({
@@ -694,8 +619,9 @@ export default function AdminProductsPage() {
       name: string;
       description: string;
       pricePaise: number;
+      costPricePaise: number;
       categoryId: string;
-      sku?: string;
+      productCode?: string;
       slug?: string;
       fabric?: string;
       weave?: string;
@@ -703,6 +629,7 @@ export default function AdminProductsPage() {
       hasBlousePiece?: boolean;
       careInstructions?: string;
       productStatusId?: string;
+      maxPerOrder: number;
       metaTitle?: string;
       metaDescription?: string;
       selectedMoodIds?: string[];
@@ -718,13 +645,15 @@ export default function AdminProductsPage() {
         name: payload.name,
         description: payload.description,
         pricePaise: String(payload.pricePaise),
+        costPricePaise: String(payload.costPricePaise),
         categoryId: payload.categoryId,
+        maxPerOrder: payload.maxPerOrder,
       };
-      if (payload.sku?.trim()) product.sku = payload.sku.trim();
+      if (payload.productCode?.trim()) product.productCode = payload.productCode.trim().toUpperCase();
       if (payload.slug?.trim()) product.slug = payload.slug.trim();
       if (payload.fabric?.trim()) product.fabric = payload.fabric.trim();
       if (payload.weave?.trim()) product.weave = payload.weave.trim();
-      if (payload.occasion?.trim()) product.occasion = payload.occasion.trim();
+      if (payload.occasion !== undefined) product.occasion = payload.occasion;
       if (payload.hasBlousePiece !== undefined) product.hasBlousePiece = payload.hasBlousePiece;
       if (payload.careInstructions?.trim()) product.careInstructions = payload.careInstructions.trim();
       if (payload.productStatusId?.trim()) product.productStatusId = payload.productStatusId.trim();
@@ -807,6 +736,8 @@ export default function AdminProductsPage() {
                 productId: updated.productId,
                 sizeId,
                 colorId,
+                // A colour that is left out stays as it is, so choosing none has to be said.
+                clearColor: colorId ? undefined : true,
                 additionalPricePaise,
               });
             } catch (err) {
@@ -823,11 +754,18 @@ export default function AdminProductsPage() {
 
           const inventoryRows = await searchInventoryByVariantId(variantId);
           if (inventoryRows.length > 0) {
-            await updateInventoryItem({
-              inventoryId: inventoryRows[0].inventoryId,
-              quantityAvailable,
-              reorderLevel,
-            });
+            // Pieces may have sold since the form was opened, so an untouched number is not sent,
+            // and a new one goes with the number the admin saw.
+            const stockChanged =
+              v.loadedQuantity === undefined || Number(quantityAvailable) !== Number(v.loadedQuantity);
+            if (stockChanged || reorderLevel !== undefined) {
+              await updateInventoryItem({
+                inventoryId: inventoryRows[0].inventoryId,
+                quantityAvailable: stockChanged ? quantityAvailable : undefined,
+                expectedQuantityAvailable: stockChanged ? v.loadedQuantity : undefined,
+                reorderLevel,
+              });
+            }
           } else {
             await createInventoryItem({
               variantId,
@@ -837,7 +775,8 @@ export default function AdminProductsPage() {
           }
         } catch (err) {
           console.error("Failed to sync variant/inventory:", err);
-          failures.push(`saving stock for ${rowLabel}`);
+          const reason = err instanceof Error && err.message ? ` (${err.message})` : "";
+          failures.push(`saving stock for ${rowLabel}${reason}`);
         }
       }
       // Delete variants removed from the edit form
@@ -857,14 +796,14 @@ export default function AdminProductsPage() {
     onSuccess: async (updated) => {
       try {
         const successText = updated
-          ? `Updated: ${updated.name}${updated.formatted ? ` (${updated.formatted})` : ""}`
+          ? `Updated: ${updated.name}${updated.formatted ? ` (${formatInrDisplay(updated.formatted)})` : ""}`
           : "Product updated.";
         setMessage(successText);
-        showToast({ title: "Product updated", description: successText });
         const syncFailures = updated?.failures ?? [];
         if (syncFailures.length > 0) {
           showToast({
             title: "Product updated, but incomplete",
+            variant: "error",
             description: `Some changes did not save: ${syncFailures.join("; ")}. Reopen the product to check its current sizes/stock and try again.`,
           });
         }
@@ -885,34 +824,12 @@ export default function AdminProductsPage() {
                 if (item.type !== "new") continue;
                 const file = item.file;
                 try {
-                  const presigned = await gqlAdmin<{
-                    getPresignedUploadUrl?: Array<{ uploadUrl: string; key: string }>;
-                  }>(
-                    `query GetPresignedUploadUrl($input: GetPresignedUploadUrl!) {
-                      getPresignedUploadUrl(input: $input) { uploadUrl key }
-                    }`,
-                    {
-                      input: {
-                        productId,
-                        filename: file.name,
-                        contentType: file.type || "application/octet-stream",
-                        displayOrder: i,
-                      },
-                    }
-                  );
-                  const info = presigned.getPresignedUploadUrl?.[0];
-                  if (!info) throw new Error("Did not receive upload URL.");
-                  await fetch(info.uploadUrl, {
-                    method: "PUT",
-                    headers: { "Content-Type": file.type || "application/octet-stream" },
-                    body: file,
-                  });
-                  newKeys.push(info.key);
+                  newKeys.push(await uploadProductImage(file, productId, i));
                 } catch (uploadErr) {
                   const reason =
                     uploadErr instanceof Error ? uploadErr.message : "upload failed";
                   throw new Error(
-                    `Image "${file.name}" (${newKeys.length + 1} of the new images) failed to upload: ${reason}. Product images were not changed — remove or replace this file and try again.`
+                    `Image "${file.name}" (${newKeys.length + 1} of the new images) failed to upload: ${reason}. Product images were not changed. Remove or replace this file and try again.`
                   );
                 }
               }
@@ -928,34 +845,12 @@ export default function AdminProductsPage() {
               for (let i = 0; i < imageFiles.length; i++) {
                 const file = imageFiles[i];
                 try {
-                  const presigned = await gqlAdmin<{
-                    getPresignedUploadUrl?: Array<{ uploadUrl: string; key: string }>;
-                  }>(
-                    `query GetPresignedUploadUrl($input: GetPresignedUploadUrl!) {
-                      getPresignedUploadUrl(input: $input) { uploadUrl key }
-                    }`,
-                    {
-                      input: {
-                        productId,
-                        filename: file.name,
-                        contentType: file.type || "application/octet-stream",
-                        displayOrder: i,
-                      },
-                    }
-                  );
-                  const info = presigned.getPresignedUploadUrl?.[0];
-                  if (!info) throw new Error("Did not receive upload URL.");
-                  await fetch(info.uploadUrl, {
-                    method: "PUT",
-                    headers: { "Content-Type": file.type || "application/octet-stream" },
-                    body: file,
-                  });
-                  newKeys.push(info.key);
+                  newKeys.push(await uploadProductImage(file, productId, i));
                 } catch (uploadErr) {
                   const reason =
                     uploadErr instanceof Error ? uploadErr.message : "upload failed";
                   throw new Error(
-                    `Image "${file.name}" (${newKeys.length + 1} of ${imageFiles.length} new images) failed to upload: ${reason}. Product images were not changed — remove or replace this file and try again.`
+                    `Image "${file.name}" (${newKeys.length + 1} of ${imageFiles.length} new images) failed to upload: ${reason}. Product images were not changed. Remove or replace this file and try again.`
                   );
                 }
               }
@@ -1007,7 +902,8 @@ export default function AdminProductsPage() {
               );
             }
           } catch (err) {
-            setImageError(err instanceof Error ? err.message : "Image update failed.");
+            const reason = err instanceof Error ? err.message : "Image update failed.";
+            setError(`The product details were saved, but the photos could not be updated. ${reason}`);
           }
         }
         await queryClient.refetchQueries({ queryKey: ["admin", "products"] });
@@ -1030,7 +926,7 @@ export default function AdminProductsPage() {
         setIsUpdateReflecting(false);
       }
     },
-    onError: (err: Error) => setError(err.message || "Failed to update product."),
+    onError: handleProductError,
   });
 
   const handleChange = (
@@ -1040,11 +936,18 @@ export default function AdminProductsPage() {
   ) => {
     const { name, value, type } = e.target;
     const checked = (e.target as HTMLInputElement).checked;
-    if (name === "slug") setSlugTouched(true);
-    if (name === "metaTitle") setMetaTitleTouched(true);
-    if (name === "metaDescription") setMetaDescriptionTouched(true);
+    setFormField(name, value, type === "checkbox" ? checked : value);
+  };
+
+  const setFormField = (name: string, value: string, fieldValue: string | boolean = value) => {
+    if (name === "slug") setSlugTouched(value.trim() !== "");
+    if (name === "metaTitle") setMetaTitleTouched(value.trim() !== "");
+    if (name === "metaDescription") setMetaDescriptionTouched(value.trim() !== "");
     setForm((prev) => {
-      const next = { ...prev, [name]: type === "checkbox" ? checked : value };
+      const next = { ...prev, [name]: fieldValue };
+      if (name === "categoryId") {
+        next.hasBlousePiece = isSareeCategory(categories.find((category) => category.categoryId === value)?.name);
+      }
       if (name === "name" && !slugTouched) {
         next.slug = slugify(value);
       }
@@ -1052,17 +955,10 @@ export default function AdminProductsPage() {
       // when they're left blank — gives the admin real, editable text instead of a blank field
       // plus a placeholder. Stops following once the admin edits the SEO field itself.
       if (name === "name" && !metaTitleTouched) {
-        next.metaTitle = value
-          ? `${value} | Sudatta's Designer Boutique`.slice(0, BACKEND_MAX_META_TITLE_LEN)
-          : "";
+        next.metaTitle = defaultSeoTitle(value);
       }
       if ((name === "name" || name === "description") && !metaDescriptionTouched) {
-        const baseDescription = next.description.trim();
-        next.metaDescription = baseDescription
-          ? baseDescription.slice(0, BACKEND_MAX_META_DESCRIPTION_LEN)
-          : next.name
-            ? `Buy ${next.name} online from Sudatta's.`.slice(0, BACKEND_MAX_META_DESCRIPTION_LEN)
-            : "";
+        next.metaDescription = defaultSeoDescription(next.name, next.description);
       }
       // Draft persistence is only for an in-progress new product — while editing an existing
       // one, `next` is that product's own real data, and there's no successful-edit hook that
@@ -1083,52 +979,103 @@ export default function AdminProductsPage() {
     setMessage("");
   };
 
-  const handleAddCategory = (e: React.FormEvent) => {
-    e.preventDefault();
-    const name = newCategoryName.trim();
-    if (!name) {
-      setCategoryError("Category name is required.");
-      return;
-    }
-    setCategoryError("");
-    createCategoryMutation.mutate(name);
-  };
-
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
+  /** Checks the given steps in order and opens the first one with a problem. */
+  const validateSections = (ids: FormSection[]): boolean => {
     setError("");
     setMessage("");
     setImageError("");
     setImageMessage("");
-    setFieldErrors({});
-
-    if (!editingProductId && imageFiles.length === 0) {
-      setActiveSection("photos");
-      setImageError("At least one product image is required.");
-      return;
-    }
+    const sections = PRODUCT_FORM_SECTIONS.filter((section) => ids.includes(section.id));
+    const fields = sections.flatMap((section) => section.fields);
+    const problems: Partial<Record<keyof ProductFormState, string>> = {};
     const parsed = adminProductFormSchema.safeParse(form);
     if (!parsed.success) {
-      const flat = parsed.error.flatten().fieldErrors;
-      const nextFieldErrors: Partial<Record<keyof ProductFormState, string>> = {};
-      let firstSection: FormSection | null = null;
-      for (const [key, messages] of Object.entries(flat)) {
-        const msg = messages?.[0];
-        if (!msg) continue;
-        const field = key as keyof ProductFormState;
-        nextFieldErrors[field] = msg;
-        if (!firstSection) firstSection = SECTION_FOR_FIELD[field] ?? "basics";
+      const flat = parsed.error.flatten().fieldErrors as Partial<Record<keyof ProductFormState, string[]>>;
+      for (const field of fields) {
+        const message = flat[field]?.[0];
+        if (message) problems[field] = message;
       }
-      setFieldErrors(nextFieldErrors);
-      setActiveSection(firstSection ?? "basics");
+    }
+    if (ids.includes("basics")) {
+      const pricePaise = rupeesInputToPaise(form.priceRupees || "0");
+      if (pricePaise <= 0) problems.priceRupees ??= "Price must be greater than 0.";
+      if (pricePaise > MAX_MONEY_PAISE) problems.priceRupees ??= "Price exceeds supported maximum.";
+      // The schema only reaches this rule once every other step is valid.
+      if (!form.sku && rupeesInputToPaise(form.costPriceRupees || "0") > MAX_SKU_COST_PAISE) {
+        problems.costPriceRupees ??= "A four-digit SKU cost code supports a cost price up to ₹99,990";
+      }
+      if (!categories.some((category) => category.categoryId === form.categoryId)) {
+        problems.categoryId ??= "Please select an available category.";
+      }
+    }
+    setFieldErrors((prev) => ({
+      ...Object.fromEntries(Object.entries(prev).filter(([field]) => !(fields as string[]).includes(field))),
+      ...problems,
+    }));
+
+    for (const section of sections) {
+      if (section.id === "photos" && totalPhotos === 0 && (!editingProductId || initialExistingImageIdsWhenEdit.length > 0)) {
+        revealField("photos", "[data-product-photo-picker]");
+        setImageError("At least one product image is required.");
+        return false;
+      }
+      const field = section.fields.find((key) => problems[key]);
+      if (field) {
+        const target = productFieldTarget(field)!;
+        revealField(target.section, target.selector);
+        return false;
+      }
+      const stockError = section.id === "stock" ? variantProblem(variants) ?? unavailableVariantProblem() : null;
+      if (stockError) {
+        setError(stockError.message);
+        revealField("stock", stockError.selector);
+        return false;
+      }
+    }
+    return true;
+  };
+
+  const unavailableVariantProblem = () => {
+    const size = variants.findIndex((variant) => !sizes.some((option) => option.sizeId === variant.sizeId)
+      && !(editingProductId && variant.variantId && variant.sizeId === "0"));
+    if (size >= 0) return { message: "Select an available size for this variant.", selector: `[aria-label="Variant ${size + 1} size"]` };
+    const color = variants.findIndex((variant) => variant.colorId && !colors.some((option) => option.colorId === variant.colorId));
+    if (color >= 0) return { message: "Select an available color for this variant.", selector: `[aria-label="Variant ${color + 1} color"]` };
+    return null;
+  };
+
+  const stepIndex = PRODUCT_FORM_SECTIONS.findIndex((section) => section.id === activeSection);
+  const hasNextStep = !editingProductId && stepIndex < PRODUCT_FORM_SECTIONS.length - 1;
+
+  const goToStep = (index: number) => {
+    const { id } = PRODUCT_FORM_SECTIONS[index];
+    if (index === PRODUCT_FORM_SECTIONS.length - 1) lastStepOpenedAt.current = performance.now();
+    setActiveSection(id);
+    requestAnimationFrame(() => {
+      const formElement = productFormRef.current;
+      formElement?.scrollIntoView?.({ block: "start" });
+      formElement?.querySelector<HTMLElement>(`[role="tab"][data-tab-id="${id}"]`)?.focus({ preventScroll: true });
+    });
+  };
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (isRegeneratingCode) return;
+    // While adding, the button (and Enter) moves through the steps until the last one.
+    if (hasNextStep) {
+      if (validateSections([activeSection])) goToStep(stepIndex + 1);
       return;
     }
+    // "Next" becomes "Add product" in the same spot, so ignore the second tap of a double tap.
+    if (!editingProductId && performance.now() - lastStepOpenedAt.current < 500) return;
+    if (!validateSections(PRODUCT_FORM_SECTIONS.map((section) => section.id))) return;
     const {
       name,
       description,
       priceRupees,
+      costPriceRupees,
       categoryId,
-      sku,
+      productCode,
       slug,
       fabric,
       weave,
@@ -1136,57 +1083,29 @@ export default function AdminProductsPage() {
       hasBlousePiece,
       careInstructions,
       productStatusId,
+      maxPerOrder,
       metaTitle,
       metaDescription,
-    } = parsed.data;
+    } = adminProductFormSchema.parse(form);
     const pricePaise = rupeesInputToPaise(priceRupees || "0");
-    if (pricePaise <= 0) {
-      setActiveSection("basics");
-      setError("Price must be greater than 0.");
-      return;
-    }
-    if (pricePaise > MAX_MONEY_PAISE) {
-      setActiveSection("basics");
-      setError("Price exceeds supported maximum.");
-      return;
-    }
-    if (variants.length === 0) {
-      setActiveSection("stock");
-      setError("Add at least one variant (size) with stock.");
-      return;
-    }
-    const invalidVariant = variants.find(
-      (v) =>
-        !v.sizeId ||
-        v.quantityAvailable.trim() === "" ||
-        Number.isNaN(Number(v.quantityAvailable)) ||
-        Number(v.quantityAvailable) < 0
-    );
-    if (invalidVariant && variants.length > 0) {
-      setActiveSection("stock");
-      setError("Each variant must have a size and non-negative stock quantity.");
-      return;
-    }
-    if (findDuplicateVariantIndexes(variants).size > 0) {
-      setActiveSection("stock");
-      setError("Remove or change duplicate size/color combinations before saving.");
-      return;
-    }
+    const costPricePaise = rupeesInputToPaise(costPriceRupees);
     if (editingProductId) {
       updateProductMutation.mutate({
         productId: editingProductId,
         name,
         description: description || "",
         pricePaise,
+        costPricePaise,
         categoryId,
-        sku: sku || undefined,
+        productCode: !form.sku || shouldRegenerateSku ? productCode || undefined : undefined,
         slug: slug || undefined,
-        fabric: fabric || undefined,
-        weave: weave || undefined,
-        occasion: occasion || undefined,
-        hasBlousePiece,
+        fabric: normalizeCatalogLabel(fabric) || undefined,
+        weave: normalizeCatalogLabel(weave) || undefined,
+        occasion: encodeOccasions(occasionValues(occasion)),
+        hasBlousePiece: isSareeCategory(categories.find((category) => category.categoryId === categoryId)?.name) ? hasBlousePiece : false,
         careInstructions: careInstructions || undefined,
         productStatusId: productStatusId || undefined,
+        maxPerOrder: Number(maxPerOrder || 0), // 0 means no limit.
         metaTitle: metaTitle || undefined,
         metaDescription: metaDescription || undefined,
         selectedMoodIds,
@@ -1200,28 +1119,35 @@ export default function AdminProductsPage() {
         name,
         description: description || "",
         pricePaise,
+        costPricePaise,
         stockQuantity: form.stockQuantity ?? "0",
         categoryId,
-        sku: sku || undefined,
+        productCode: form.sku ? undefined : productCode || undefined,
         slug: slug || undefined,
-        fabric: fabric || undefined,
-        weave: weave || undefined,
-        occasion: occasion || undefined,
-        hasBlousePiece,
+        fabric: normalizeCatalogLabel(fabric) || undefined,
+        weave: normalizeCatalogLabel(weave) || undefined,
+        occasion: encodeOccasions(occasionValues(occasion)),
+        hasBlousePiece: isSareeCategory(categories.find((category) => category.categoryId === categoryId)?.name) ? hasBlousePiece : false,
         careInstructions: careInstructions || undefined,
         productStatusId: productStatusId || undefined,
+        maxPerOrder: Number(maxPerOrder || 0), // 0 means no limit.
         metaTitle: metaTitle || undefined,
         metaDescription: metaDescription || undefined,
       });
     }
   };
 
-  // Auto-clear success message after a short delay
+  useEffect(() => {
+    if (error) showToast({ group: "admin-product", title: "Product needs attention", description: error, variant: "error" });
+  }, [error, showToast]);
+
+  // Keep feedback visible when the form is scrolled to its action bar.
   useEffect(() => {
     if (!message) return;
-    const t = setTimeout(() => setMessage(""), 4000);
+    showToast({ group: "admin-product", title: "Products", description: message, variant: "success" });
+    const t = setTimeout(() => setMessage(""), 8000);
     return () => clearTimeout(t);
-  }, [message]);
+  }, [message, showToast]);
 
   useEffect(() => {
     if (!imageMessage) return;
@@ -1229,34 +1155,45 @@ export default function AdminProductsPage() {
     return () => clearTimeout(t);
   }, [imageMessage]);
 
-  // Build and clean up object URLs for image previews
+  // Preserve each file's preview URL when its position changes.
+  const photoPreviewUrls = useRef(new Map<File, string>());
   useEffect(() => {
-    if (imageFiles.length === 0) {
-      setImagePreviews([]);
-      return;
+    const current = photoPreviewUrls.current;
+    const selected = new Set(imageFiles);
+    for (const [file, url] of current) {
+      if (!selected.has(file)) {
+        URL.revokeObjectURL(url);
+        current.delete(file);
+      }
     }
-    const urls = imageFiles.map((file) => URL.createObjectURL(file));
-    setImagePreviews(urls);
-    return () => {
-      urls.forEach((url) => URL.revokeObjectURL(url));
-    };
+    setImagePreviews(imageFiles.map((file) => {
+      const existing = current.get(file);
+      if (existing) return existing;
+      const url = URL.createObjectURL(file);
+      current.set(file, url);
+      return url;
+    }));
   }, [imageFiles]);
 
-  // When Review images dialog is open and editing, show all images (preserve confirmed order when set)
   useEffect(() => {
-    if (!imageDialogOpen || !editingProductId) return;
-    if (orderedProductImages != null && orderedProductImages.length > 0) {
-      setReviewImagesList(orderedProductImages);
-    } else {
-      const existing = existingProductImages.map((image) => ({ type: "existing" as const, image }));
-      const newItems = imagePreviews.map((url, i) => ({
-        type: "new" as const,
-        file: imageFiles[i],
-        previewUrl: url,
-      }));
-      setReviewImagesList([...existing, ...newItems]);
-    }
-  }, [imageDialogOpen, editingProductId, existingProductImages, imagePreviews, imageFiles, orderedProductImages]);
+    const urls = photoPreviewUrls.current;
+    return () => {
+      urls.forEach((url) => URL.revokeObjectURL(url));
+      urls.clear();
+    };
+  }, []);
+
+  // When Review images is open, show every photo: the confirmed ones in order, then the new picks
+  useEffect(() => {
+    if (!imageDialogOpen) return;
+    const kept: AdminReorderableImage[] = orderedProductImages
+      ?? existingProductImages.map((image) => ({ type: "existing" as const, image }));
+    const placed = new Set(kept.map((item) => item.type === "new" ? item.file : null));
+    const added = imagePreviews
+      .map((previewUrl, i) => ({ type: "new" as const, file: imageFiles[i], previewUrl }))
+      .filter(({ file }) => file && !placed.has(file));
+    setReviewImagesList([...kept, ...added]);
+  }, [imageDialogOpen, existingProductImages, imagePreviews, imageFiles, orderedProductImages]);
 
   const categoriesErrorUi =
     categoriesError && categoriesErrorObj
@@ -1267,41 +1204,6 @@ export default function AdminProductsPage() {
       ? toRouteFailureUi("admin", productsErrorObj)
       : null;
   const categoryNameById = Object.fromEntries(categories.map((c) => [c.categoryId, c.name]));
-
-  const handleSearchSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    const next: {
-      name?: string;
-      categoryId?: string;
-      moodId?: string;
-      fabric?: string;
-      weave?: string;
-      occasion?: string;
-      limit?: string;
-      productStatusId?: string;
-      startingPricePaise?: string;
-      endingPricePaise?: string;
-    } = {};
-    const trimmedName = searchName.trim();
-    const trimmedLimit = searchLimit.trim();
-    if (trimmedName) next.name = trimmedName;
-    if (searchCategoryId) next.categoryId = searchCategoryId;
-    if (searchMoodId) next.moodId = searchMoodId;
-    if (searchFabric) next.fabric = searchFabric;
-    if (searchWeave) next.weave = searchWeave;
-    if (searchOccasion) next.occasion = searchOccasion;
-    if (searchProductStatusId) next.productStatusId = searchProductStatusId;
-    const minPaise = optionalRupeesInputToPaise(searchPriceMinRupees);
-    const maxPaise = optionalRupeesInputToPaise(searchPriceMaxRupees);
-    if (typeof minPaise === "number" && minPaise >= 0) {
-      next.startingPricePaise = String(Math.min(minPaise, MAX_MONEY_PAISE));
-    }
-    if (typeof maxPaise === "number" && maxPaise >= 0) {
-      next.endingPricePaise = String(Math.min(maxPaise, MAX_MONEY_PAISE));
-    }
-    if (trimmedLimit) next.limit = trimmedLimit;
-    setAppliedSearch(next);
-  };
 
   const handleSearchClear = () => {
     setSearchName("");
@@ -1314,7 +1216,6 @@ export default function AdminProductsPage() {
     setSearchPriceMinRupees("");
     setSearchPriceMaxRupees("");
     setSearchLimit("20");
-    setAppliedSearch({ limit: "20" });
   };
 
   const archiveProductMutation = useMutation({
@@ -1323,7 +1224,6 @@ export default function AdminProductsPage() {
       await queryClient.refetchQueries({ queryKey: ["admin", "products"] });
       const name = archiveConfirm?.name ?? "Product";
       setMessage(`${name} archived.`);
-      showToast({ title: "Product archived", description: name });
       setArchiveConfirm(null);
     },
     onError: (err: Error) => setError(err.message || "Failed to archive product."),
@@ -1341,7 +1241,6 @@ export default function AdminProductsPage() {
     onSuccess: async (_data, product) => {
       await queryClient.refetchQueries({ queryKey: ["admin", "products"] });
       setMessage(`${product.name} activated.`);
-      showToast({ title: "Product activated", description: product.name });
     },
     onError: (err: Error) => setError(err.message || "Failed to activate product."),
   });
@@ -1354,12 +1253,11 @@ export default function AdminProductsPage() {
       setPermanentDeleteError("");
       const imageNote =
         result.imagesPurgeFailed !== "0"
-          ? ` (${result.imagesPurgeFailed} image(s) could not be purged from storage — safe to ignore, just leftover storage cost)`
+          ? ` (${result.imagesPurgeFailed} image(s) could not be purged from storage. This only affects storage costs)`
           : "";
       setMessage(
-        `${result.name} permanently deleted — ${result.variantsDeleted} variant(s) and ${result.imagesDeleted} image(s) removed${imageNote}.`
+        `${result.name} permanently deleted. ${result.variantsDeleted} variant(s) and ${result.imagesDeleted} image(s) removed${imageNote}.`
       );
-      showToast({ title: "Product permanently deleted", description: result.name });
     },
     onError: (err: Error) =>
       setPermanentDeleteError(err.message || "Failed to permanently delete product."),
@@ -1376,14 +1274,17 @@ export default function AdminProductsPage() {
   };
 
   const beginEditProduct = async (p: ProductListRow) => {
+    setHasRefreshedSku(false);
     setActiveTab("add");
     setEditingProductId(p.productId);
     setError("");
     setFieldErrors({});
     setActiveSection("basics");
-    setSlugTouched(true);
-    setMetaTitleTouched(true);
-    setMetaDescriptionTouched(true);
+    // Opening an existing product should behave like creation: follow name edits
+    // until the admin explicitly changes the slug in this editing session.
+    setSlugTouched(false);
+    setMetaTitleTouched(false);
+    setMetaDescriptionTouched(false);
     setMessage(`Loading product…`);
     let product: ProductListRow = p;
     let moodIds: string[] = [];
@@ -1403,27 +1304,31 @@ export default function AdminProductsPage() {
       name: product.name ?? "",
       description: product.description ?? "",
       priceRupees: paiseToRupeesInput(product.amountPaise),
+      costPriceRupees: paiseToRupeesInput(product.costPricePaise),
       stockQuantity: product.stockQuantity ?? "",
       categoryId: product.categoryId ?? prev.categoryId ?? "",
       sku: product.sku ?? "",
-      slug: product.slug ?? "",
+      productCode: productCodeFromSku(product.sku),
+      slug: slugify(product.name ?? ""),
       fabric: product.fabric ?? "",
       weave: product.weave ?? "",
-      occasion: product.occasion ?? "",
+      occasion: encodeOccasions(productOccasions(product)),
       hasBlousePiece: product.hasBlousePiece ?? true,
       careInstructions: product.careInstructions ?? "",
       productStatusId: product.productStatusId ?? "",
-      metaTitle: product.metaTitle ?? "",
-      metaDescription: product.metaDescription ?? "",
+      maxPerOrder: product.maxPerOrder ? String(product.maxPerOrder) : "",
+      metaTitle: defaultSeoTitle(product.name ?? ""),
+      metaDescription: defaultSeoDescription(product.name ?? "", product.description ?? ""),
     }));
     const variantRows = (product as ProductListRowWithVariantStock).variantStock ?? [];
     setVariants(
       variantRows.map((v) => ({
         variantId: v.variantId,
         sizeId: v.sizeId ?? "",
-        colorId: undefined,
-        additionalPricePaise: "0",
+        colorId: v.colorId ?? "",
+        additionalPricePaise: paiseToRupeesInput(v.additionalPricePaise ?? "0"),
         quantityAvailable: String(v.quantity ?? 0),
+        loadedQuantity: String(v.quantity ?? 0),
         reorderLevel: undefined,
       }))
     );
@@ -1452,185 +1357,62 @@ export default function AdminProductsPage() {
     setMessage(`Editing product: ${product.name}`);
   };
 
-  const uploadImageMutation = useMutation({
-    mutationFn: async ({
-      file,
-      productId,
-      order,
-    }: {
-      file: File;
-      productId: string;
-      order: number;
-    }) => {
-      const presigned = await gqlAdmin<{
-        getPresignedUploadUrl?: Array<{
-          uploadUrl: string;
-          key: string;
-          cdnUrl: string;
-        }>;
-      }>(
-        `query GetPresignedUploadUrl($input: GetPresignedUploadUrl!) {
-          getPresignedUploadUrl(input: $input) {
-            uploadUrl
-            key
-            cdnUrl
-          }
-        }`,
-        {
-          input: {
-            productId,
-            filename: file.name,
-            contentType: file.type || "application/octet-stream",
-            displayOrder: order,
-          },
-        }
-      );
-
-      const info = presigned.getPresignedUploadUrl?.[0];
-      if (!info) {
-        throw new Error("Did not receive upload URL from backend.");
-      }
-
-      await fetch(info.uploadUrl, {
-        method: "PUT",
-        headers: {
-          "Content-Type": file.type || "application/octet-stream",
-        },
-        body: file,
-      });
-
-      const confirmed = await gqlAdmin<{
-        confirmImageUpload?: Array<{
-          imageId: string;
-          url?: string | null;
-          thumbnailUrl?: string | null;
-        }>;
-      }>(
-        `mutation ConfirmImageUpload($input: ConfirmImageUpload!) {
-          confirmImageUpload(input: $input) {
-            imageId
-            url
-            thumbnailUrl
-          }
-        }`,
-        {
-          input: {
-            productId,
-            key: info.key,
-            altText: null,
-            displayOrder: order,
-          },
-        }
-      );
-
-      return confirmed.confirmImageUpload?.[0];
-    },
-    onSuccess: (img) => {
-      setImageFiles([]);
-      setImageError("");
-      setImageMessage(
-        img?.imageId
-          ? "Image uploaded and linked to product."
-          : "Image upload confirmed."
-      );
-    },
-    onError: (err: Error) => {
-      setImageError(err.message || "Failed to upload image.");
-      setImageMessage("");
-    },
-  });
-
   const totalPhotos = existingProductImages.length + imageFiles.length;
-  const FORM_SECTIONS: { id: FormSection; label: string; fields: (keyof ProductFormState)[]; completion?: string }[] = [
-    { id: "basics", label: "Basics", fields: ["name", "description", "priceRupees", "categoryId"] },
-    { id: "details", label: "Details", fields: ["sku", "slug", "fabric", "weave", "occasion", "careInstructions", "productStatusId", "metaTitle", "metaDescription"] },
-    { id: "stock", label: "Sizes & stock", fields: [], completion: variants.length > 0 ? `(${variants.length})` : undefined },
-    { id: "moods", label: "Moods", fields: [], completion: selectedMoodIds.length > 0 ? `(${selectedMoodIds.length})` : undefined },
-    { id: "photos", label: "Photos", fields: [], completion: totalPhotos > 0 ? `(${totalPhotos})` : undefined },
-  ];
+  const completion = productSectionCompletion(form, variants, totalPhotos, selectedMoodIds.length);
+
+  const startNewProduct = () => {
+    setActiveTab("add");
+    setEditingProductId(null);
+    // Full reset — this button is reachable mid-edit too (not just from the products
+    // list), and previously only cleared a few auxiliary flags, leaving whatever
+    // product's fields/images/variants/moods were currently loaded still on screen.
+    setForm((prev) => ({
+      ...prev,
+      name: "",
+      description: "",
+      priceRupees: "",
+      costPriceRupees: "",
+      stockQuantity: "0",
+      sku: "",
+      productCode: "",
+      slug: "",
+      fabric: "",
+      weave: "",
+      occasion: "",
+      hasBlousePiece: true,
+      careInstructions: "",
+      productStatusId: "2",
+      maxPerOrder: "",
+      metaTitle: "",
+      metaDescription: "",
+    }));
+    setVariants([]);
+    setSelectedMoodIds([]);
+    setImageFiles([]);
+    setExistingProductImages([]);
+    setOrderedProductImages(null);
+    setInitialExistingImageIdsWhenEdit([]);
+    setInitialVariantIdsWhenEdit([]);
+    setImageError("");
+    setImageMessage("");
+    setFieldErrors({});
+    setActiveSection("photos");
+    setSlugTouched(false);
+    setMetaTitleTouched(false);
+    setMetaDescriptionTouched(false);
+    if (typeof window !== "undefined") {
+      window.sessionStorage.removeItem(DRAFT_KEY);
+    }
+  };
 
   return (
     <AdminPageShell
-      label="Products"
-      title="Product catalog"
-      description="View, search, and add products. Filter by category, status, and price."
-      action={
-        activeTab === "view" ? (
-          <span className="inline-flex items-center gap-2 rounded-full border border-[var(--color-line)] bg-[var(--color-surface-soft)] px-4 py-2 text-sm font-semibold text-[var(--color-ink)]">
-            <Package className="h-4 w-4" />
-            {products.length} products
-          </span>
-        ) : null
-      }
+      action={activeTab === "view" ? (
+        <Button type="button" onClick={startNewProduct}><Plus />Add product</Button>
+      ) : (
+        <Button type="button" variant="outline" onClick={() => setActiveTab("view")}><ArrowLeft />View products</Button>
+      )}
     >
-      <AdminGroupTabs tabs={CATALOG_GROUP_TABS} />
-      <div className="inline-flex rounded-xl border border-[var(--color-line)] bg-[var(--color-surface)] p-1.5 shadow-[var(--shadow-subtle)]">
-        <button
-          type="button"
-          onClick={() => setActiveTab("view")}
-          className={cn(
-            "rounded-lg px-5 py-2.5 text-[15px] font-semibold transition-colors",
-            activeTab === "view"
-              ? "bg-[var(--color-green)] text-white"
-              : "text-[var(--color-muted)] hover:bg-[var(--color-surface-soft)]"
-          )}
-        >
-          View products
-        </button>
-        <button
-          type="button"
-          onClick={() => {
-            setActiveTab("add");
-            setEditingProductId(null);
-            // Full reset — this button is reachable mid-edit too (not just from the products
-            // list), and previously only cleared a few auxiliary flags, leaving whatever
-            // product's fields/images/variants/moods were currently loaded still on screen.
-            setForm((prev) => ({
-              ...prev,
-              name: "",
-              description: "",
-              priceRupees: "",
-              stockQuantity: "0",
-              sku: "",
-              slug: "",
-              fabric: "",
-              weave: "",
-              occasion: "",
-              hasBlousePiece: true,
-              careInstructions: "",
-              productStatusId: "2",
-              metaTitle: "",
-              metaDescription: "",
-            }));
-            setVariants([]);
-            setSelectedMoodIds([]);
-            setImageFiles([]);
-            setExistingProductImages([]);
-            setOrderedProductImages(null);
-            setInitialExistingImageIdsWhenEdit([]);
-            setInitialVariantIdsWhenEdit([]);
-            setImageError("");
-            setImageMessage("");
-            setFieldErrors({});
-            setActiveSection("basics");
-            setSlugTouched(false);
-            setMetaTitleTouched(false);
-            setMetaDescriptionTouched(false);
-            if (typeof window !== "undefined") {
-              window.sessionStorage.removeItem(DRAFT_KEY);
-            }
-          }}
-          className={cn(
-            "rounded-lg px-5 py-2.5 text-[15px] font-semibold transition-colors",
-            activeTab === "add"
-              ? "bg-[var(--color-green)] text-white"
-              : "text-[var(--color-muted)] hover:bg-[var(--color-surface-soft)]"
-          )}
-        >
-          Add product
-        </button>
-      </div>
-
       {activeTab === "view" && (
         <>
           <ProductsFiltersCard
@@ -1663,7 +1445,6 @@ export default function AdminProductsPage() {
               setSearchWeave(next.searchWeave);
               setSearchOccasion(next.searchOccasion);
             }}
-            onApply={handleSearchSubmit}
             onClear={handleSearchClear}
             onRefresh={() => {
               void refetchProducts();
@@ -1712,21 +1493,6 @@ export default function AdminProductsPage() {
             }}
           />
 
-          <DeleteCategoryDialog
-            category={deleteCategoryConfirm}
-            isPending={deleteCategoryMutation.isPending}
-            error={deleteCategoryError}
-            onClose={() => {
-              setDeleteCategoryConfirm(null);
-              setDeleteCategoryError("");
-            }}
-            onConfirm={() => {
-              if (deleteCategoryConfirm) {
-                deleteCategoryMutation.mutate(deleteCategoryConfirm.categoryId);
-              }
-            }}
-          />
-
           <DeleteEntityDialog
             entity={deleteMoodConfirm ? { name: deleteMoodConfirm.moodName } : null}
             label="mood"
@@ -1766,19 +1532,14 @@ export default function AdminProductsPage() {
       )}
 
       {activeTab === "add" && (
-        <Card className="mt-6 rounded-2xl border-[var(--color-line)] bg-[var(--admin-surface-muted)] shadow-[var(--admin-card-shadow)]">
-          <CardTitle className="flex items-center gap-2.5 text-sm font-semibold normal-case tracking-normal text-[var(--color-ink)] md:text-[15px]">
-            {editingProductId ? (
-              <Pencil className="h-4 w-4 text-emerald-600" />
-            ) : (
-              <Plus className="h-4 w-4 text-emerald-600" />
-            )}
+        <Card className="p-4 md:p-6">
+          <CardTitle className={adminCardTitleClass}>
             {editingProductId ? "Edit product" : "Add new product"}
           </CardTitle>
-          <CardContent className="mt-6 relative">
+          <CardContent className="relative mt-4">
             {isUpdateReflecting && (
               <div
-                className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-3 rounded-xl bg-[var(--color-ivory)]/95"
+                className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-3 rounded-[var(--radius-panel)] bg-[var(--color-ivory)]/95"
                 aria-live="polite"
                 aria-busy="true"
               >
@@ -1789,24 +1550,24 @@ export default function AdminProductsPage() {
               </div>
             )}
             {categoriesError && (
-              <div className="mb-4 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800">
+              <div className="mb-4 rounded-lg border border-[var(--color-error)] bg-[var(--color-error)]/10 px-3 py-2 text-sm text-[var(--color-error)]">
                 <p className="font-medium">Can&apos;t load categories.</p>
-                <p className="mt-1 text-xs text-red-800/80">
+                <p className="mt-1 text-xs text-[var(--color-error)]/80">
                   {categoriesErrorUi?.message ?? "Please try again."}
                 </p>
-                <button
+                <Button
                   type="button"
                   onClick={() => refetchCategories()}
-                  className="mt-2 inline-flex items-center rounded-md border border-red-300 bg-white px-3 py-1 text-xs font-medium text-red-800 hover:bg-red-50"
+                  variant="outline" size="sm" className="mt-2" data-destructive={true}
                 >
                   Try again
-                </button>
+                </Button>
               </div>
             )}
             {error && (
-              <div
+              <div data-error="true"
                 id="admin-product-form-error"
-                className="mb-4 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800"
+                className="mb-4 rounded-lg border border-[var(--color-error)] bg-[var(--color-error)]/10 px-3 py-2 text-sm text-[var(--color-error)]"
                 role="alert"
               >
                 {error}
@@ -1814,49 +1575,29 @@ export default function AdminProductsPage() {
             )}
             {message && (
               <div
-                className="mb-4 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-600"
+                className="mb-4 rounded-lg border border-[var(--color-green)]/30 bg-[var(--color-green)]/10 px-3 py-2 text-sm text-[var(--color-green)]"
                 role="status"
               >
                 {message}
               </div>
             )}
-            <form onSubmit={handleSubmit}>
+            <form ref={productFormRef} noValidate onSubmit={handleSubmit}>
               <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_320px] lg:items-start lg:gap-8">
                 <div className="min-w-0 space-y-4">
-                  <div
-                    role="tablist"
-                    aria-label="Product form sections"
-                    className="flex flex-wrap gap-2 rounded-xl border border-[var(--color-line)] bg-[var(--color-surface)] p-1.5 shadow-[var(--shadow-subtle)]"
-                  >
-                    {FORM_SECTIONS.map((s) => {
-                      const isActive = activeSection === s.id;
-                      const hasError = s.fields.some((f) => Boolean(fieldErrors[f]));
-                      return (
-                        <button
-                          key={s.id}
-                          type="button"
-                          role="tab"
-                          aria-selected={isActive}
-                          onClick={() => setActiveSection(s.id)}
-                          className={cn(
-                            "flex items-center gap-1.5 rounded-lg px-4 py-2 text-sm font-semibold transition-colors",
-                            isActive
-                              ? "bg-[var(--color-green)] text-white"
-                              : "text-[var(--color-muted)] hover:bg-[var(--color-surface-soft)]",
-                            hasError && !isActive && "text-rose-600"
-                          )}
-                        >
-                          {s.label}
-                          {s.completion ? <span className="text-xs opacity-80">{s.completion}</span> : null}
-                          {hasError ? <span className="h-1.5 w-1.5 rounded-full bg-rose-500" aria-hidden="true" /> : null}
-                        </button>
-                      );
-                    })}
-                  </div>
+                  <ProductFormTabs
+                    active={activeSection}
+                    onSelect={setActiveSection}
+                    isComplete={(id) => completion[id]}
+                    hasError={(id) =>
+                      PRODUCT_FORM_SECTIONS.some((s) => s.id === id && s.fields.some((f) => Boolean(fieldErrors[f])))
+                      || (id === "photos" && !!imageError)
+                      || (id === "stock" && !!error && !!variantProblem(variants))
+                    }
+                  />
 
-              <div className={cn(activeSection === "basics" ? "block space-y-4" : "hidden")}>
+              <div data-product-section="basics" className={cn(activeSection === "basics" ? "block space-y-4" : "hidden")}>
               <div>
-                <label htmlFor="admin-product-name" className="mb-1.5 block text-[15px] font-medium text-[var(--color-ink)]">
+                <label htmlFor="admin-product-name" className="mb-1.5 block text-sm font-medium text-[var(--color-ink)]">
                   Name *
                 </label>
                 <Input
@@ -1866,38 +1607,36 @@ export default function AdminProductsPage() {
                   value={form.name}
                   onChange={handleChange}
                   placeholder="e.g. Ivory Silk Saree"
-                  className={cn("rounded-lg text-[15px]", fieldErrors.name && "border-rose-400 focus:ring-rose-200")}
+                  className={cn(fieldErrors.name && "border-[var(--color-error)] focus:ring-[var(--color-error)]")}
                   autoFocus
                   aria-invalid={Boolean(fieldErrors.name)}
                   aria-describedby={fieldErrors.name ? "admin-product-name-error" : undefined}
                 />
                 {fieldErrors.name ? (
-                  <p id="admin-product-name-error" className="mt-1.5 text-sm text-rose-600" role="alert">
+                  <p data-error="true" id="admin-product-name-error" className="mt-1.5 text-sm text-[var(--color-error)]" role="alert">
                     {fieldErrors.name}
                   </p>
                 ) : null}
               </div>
               <div>
-                <label htmlFor="admin-product-description" className="mb-1.5 block text-[15px] font-medium text-[var(--color-ink)]">
+                <label htmlFor="admin-product-description" className="mb-1.5 block text-sm font-medium text-[var(--color-ink)]">
                   Description
                 </label>
-                <textarea
+                <Textarea
                   id="admin-product-description"
                   name="description"
                   value={form.description}
                   onChange={handleChange}
                   placeholder="Short description"
                   rows={3}
-                  className={cn(
-                    "w-full resize-y rounded-lg border border-[var(--color-line)] bg-white/60 px-4 py-3 text-[15px] outline-none focus:bg-white focus:ring-2 focus:ring-[var(--color-ink)]/20"
-                  )}
+                  className="resize-y"
                   aria-invalid={Boolean(error)}
                   aria-describedby={error ? "admin-product-form-error" : undefined}
                 />
               </div>
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <label htmlFor="admin-product-price" className="mb-1.5 block text-[15px] font-medium text-[var(--color-ink)]">
+                  <label htmlFor="admin-product-price" className="mb-1.5 block text-sm font-medium text-[var(--color-ink)]">
                     Price (₹) *
                   </label>
                   <Input
@@ -1907,29 +1646,39 @@ export default function AdminProductsPage() {
                     value={form.priceRupees}
                     onChange={handleChange}
                     placeholder="e.g. 499.00"
-                    className={cn("rounded-lg text-[15px]", fieldErrors.priceRupees && "border-rose-400 focus:ring-rose-200")}
+                    className={cn(fieldErrors.priceRupees && "border-[var(--color-error)] focus:ring-[var(--color-error)]")}
                     aria-invalid={Boolean(fieldErrors.priceRupees)}
                     aria-describedby={fieldErrors.priceRupees ? "admin-product-price-error" : undefined}
                   />
                   {fieldErrors.priceRupees ? (
-                    <p id="admin-product-price-error" className="mt-1.5 text-sm text-rose-600" role="alert">
+                    <p data-error="true" id="admin-product-price-error" className="mt-1.5 text-sm text-[var(--color-error)]" role="alert">
                       {fieldErrors.priceRupees}
                     </p>
                   ) : null}
                 </div>
+                <div>
+                  <label htmlFor="admin-product-cost-price" className="mb-1.5 block text-sm font-medium text-[var(--color-ink)]">
+                    Cost price (₹) *
+                  </label>
+                  <Input id="admin-product-cost-price" type="text" inputMode="decimal" name="costPriceRupees"
+                    value={form.costPriceRupees} onChange={handleChange} placeholder="e.g. 550.00" required
+                    className={cn(fieldErrors.costPriceRupees && "border-[var(--color-error)] focus:ring-[var(--color-error)]")}
+                    aria-invalid={Boolean(fieldErrors.costPriceRupees)}
+                    aria-describedby={fieldErrors.costPriceRupees ? "admin-product-cost-price-error" : "admin-product-cost-price-help"} />
+                  {fieldErrors.costPriceRupees ? <p data-error="true" id="admin-product-cost-price-error" className="mt-1.5 text-sm text-[var(--color-error)]" role="alert">{fieldErrors.costPriceRupees}</p> : null}
+                  <p id="admin-product-cost-price-help" className="mt-1.5 text-xs text-[var(--color-muted)]">Internal manufacturing cost. Visible only to admins.</p>
+                </div>
               </div>
               <div>
-                <label htmlFor="admin-product-category" className="mb-1.5 block text-[15px] font-medium text-[var(--color-ink)]">
+                <label htmlFor="admin-product-category" className="mb-1.5 block text-sm font-medium text-[var(--color-ink)]">
                   Category *
                 </label>
-                <select
+                <NativeSelect
                   id="admin-product-category"
                   name="categoryId"
                   value={form.categoryId}
                   onChange={handleChange}
-                  className={cn(
-                    "w-full rounded-lg border border-[var(--color-line)] bg-white/60 px-4 py-3 text-[15px] outline-none focus:bg-white focus:ring-2 focus:ring-[var(--color-ink)]/20",
-                    fieldErrors.categoryId && "border-rose-400 focus:ring-rose-200"
+                  className={cn(fieldErrors.categoryId && "border-[var(--color-error)]"
                   )}
                   disabled={categoriesLoading || categoriesError}
                   aria-invalid={Boolean(fieldErrors.categoryId)}
@@ -1943,177 +1692,48 @@ export default function AdminProductsPage() {
                       {c.name || `Category ${c.categoryId}`}
                     </option>
                   ))}
-                </select>
+                </NativeSelect>
                 {fieldErrors.categoryId ? (
-                  <p id="admin-product-category-error" className="mt-1.5 text-sm text-rose-600" role="alert">
+                  <p data-error="true" id="admin-product-category-error" className="mt-1.5 text-sm text-[var(--color-error)]" role="alert">
                     {fieldErrors.categoryId}
                   </p>
                 ) : null}
-                <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setShowNewCategory((s) => !s);
-                      setCategoryError("");
-                      setNewCategoryName("");
-                    }}
-                    className="text-sm font-medium text-[var(--color-accent-brown)] underline focus:outline-none"
-                  >
-                    {showNewCategory ? "Cancel" : "+ Add new category"}
-                  </button>
-                  {categories.length > 0 && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setShowManageCategories((s) => !s);
-                        cancelEditCategory();
-                      }}
-                      className="text-sm font-medium text-[var(--color-accent-brown)] underline focus:outline-none"
-                    >
-                      {showManageCategories ? "Hide categories" : "Manage categories"}
-                    </button>
-                  )}
-                </div>
-                {showNewCategory && (
-                  <div className="mt-3 flex flex-wrap items-end gap-2 rounded-lg border border-[var(--color-line)] p-3">
-                    <div className="min-w-0 flex-1">
-                      <label htmlFor="admin-product-new-category" className="sr-only">New category name</label>
-                      <Input
-                        id="admin-product-new-category"
-                        type="text"
-                        value={newCategoryName}
-                        onChange={(e) => {
-                          setNewCategoryName(e.target.value);
-                          setCategoryError("");
-                        }}
-                        placeholder="e.g. Silk Sarees"
-                        className="rounded-lg text-[15px]"
-                        autoFocus
-                      />
-                    </div>
-                    <Button
-                      type="button"
-                      onClick={handleAddCategory}
-                      disabled={createCategoryMutation.isPending}
-                      className="rounded-lg bg-[var(--color-accent-brown)] hover:bg-[var(--color-accent-brown)]/90"
-                    >
-                      {createCategoryMutation.isPending ? "Adding…" : "Add category"}
-                    </Button>
-                    {categoryError && (
-                      <p className="w-full text-sm text-red-600" role="alert">
-                        {categoryError}
-                      </p>
-                    )}
-                  </div>
-                )}
-                {categories.length === 0 && !showNewCategory && (
-                  <p className="mt-1 text-xs text-[var(--color-muted)]">
-                    No categories yet. Use &quot;Add new category&quot; above to
-                    create one.
-                  </p>
-                )}
-                {showManageCategories && (
-                  <div className="mt-3 divide-y divide-[var(--color-line)] rounded-lg border border-[var(--color-line)]">
-                    {categories.map((c) => (
-                      <div key={c.categoryId} className="flex items-center gap-2 p-2.5">
-                        {editingCategoryId === c.categoryId ? (
-                          <>
-                            <Input
-                              value={editingCategoryName}
-                              onChange={(e) => {
-                                setEditingCategoryName(e.target.value);
-                                setCategoryManageError("");
-                              }}
-                              className="min-w-0 flex-1 rounded-lg text-[15px]"
-                              autoFocus
-                            />
-                            <Button
-                              type="button"
-                              size="sm"
-                              onClick={handleSaveCategoryRename}
-                              disabled={updateCategoryMutation.isPending}
-                              className="rounded-lg bg-[var(--color-accent-brown)] hover:bg-[var(--color-accent-brown)]/90"
-                            >
-                              {updateCategoryMutation.isPending ? "Saving…" : "Save"}
-                            </Button>
-                            <Button type="button" size="sm" variant="outline" onClick={cancelEditCategory}>
-                              Cancel
-                            </Button>
-                          </>
-                        ) : (
-                          <>
-                            <span className="min-w-0 flex-1 truncate text-[15px] text-[var(--color-ink)]">
-                              {c.name || `Category ${c.categoryId}`}
-                            </span>
-                            <label
-                              className="flex shrink-0 items-center gap-1.5 text-xs text-[var(--color-muted)]"
-                              title="Products in this category can be exchanged (same product, different size/colour, same price) instead of only refunded"
-                            >
-                              <input
-                                type="checkbox"
-                                checked={!!c.exchangeEligible}
-                                onChange={(e) =>
-                                  toggleExchangeEligibleMutation.mutate({
-                                    categoryId: c.categoryId,
-                                    exchangeEligible: e.target.checked,
-                                  })
-                                }
-                                disabled={toggleExchangeEligibleMutation.isPending}
-                                className="h-3.5 w-3.5 rounded border-[var(--color-line)]"
-                              />
-                              Exchange
-                            </label>
-                            <button
-                              type="button"
-                              onClick={() => beginEditCategory(c)}
-                              aria-label={`Edit ${c.name}`}
-                              className="rounded-md p-1.5 text-[var(--color-muted)] hover:bg-[var(--color-surface-soft)] hover:text-[var(--color-ink)]"
-                            >
-                              <Pencil className="h-4 w-4" />
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setDeleteCategoryError("");
-                                setDeleteCategoryConfirm(c);
-                              }}
-                              aria-label={`Delete ${c.name}`}
-                              className="rounded-md p-1.5 text-[var(--color-muted)] hover:bg-red-50 hover:text-red-600"
-                            >
-                              <Trash2 className="h-4 w-4" />
-                            </button>
-                          </>
-                        )}
-                      </div>
-                    ))}
-                    {categoryManageError && (
-                      <p className="p-2.5 text-sm text-red-600" role="alert">
-                        {categoryManageError}
-                      </p>
-                    )}
-                  </div>
-                )}
               </div>
               </div>
 
-              <div className={cn(activeSection === "details" ? "block space-y-4" : "hidden")}>
+              <div data-product-section="details" className={cn(activeSection === "details" ? "block space-y-4" : "hidden")}>
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div>
-                  <label htmlFor="admin-product-sku" className="mb-1.5 block text-[15px] font-medium text-[var(--color-ink)]">SKU</label>
-                  <Input
-                    id="admin-product-sku"
-                    type="text"
-                    name="sku"
-                    value={form.sku}
-                    onChange={handleChange}
-                    placeholder="Optional unique code"
-                    className={cn("rounded-lg text-[15px]", fieldErrors.sku && "border-rose-400 focus:ring-rose-200")}
-                    aria-invalid={Boolean(fieldErrors.sku)}
-                  />
-                  {fieldErrors.sku ? <p className="mt-1.5 text-sm text-rose-600" role="alert">{fieldErrors.sku}</p> : null}
+                  <>
+                    <div className="mb-1.5 flex items-center justify-between gap-2">
+                    <label htmlFor="admin-product-code" className="block text-sm font-medium text-[var(--color-ink)]">Product code {!editingProductId && <span aria-hidden="true">*</span>}</label>
+                    {editingProductId && <Button type="button" variant="ghost" size="icon" aria-label="Regenerate product code" title="Regenerate product code" disabled={isRegeneratingCode || !form.name.trim() || updateProductMutation.isPending} onClick={regenerateIdentifiers}>
+                      <RefreshCw aria-hidden="true" className={cn("h-4 w-4", isRegeneratingCode && "animate-spin")} />
+                    </Button>}
+                    </div>
+                    <Input id="admin-product-code" type="text" name="productCode" value={form.productCode} onChange={handleChange}
+                      disabled
+                      maxLength={MAX_PRODUCT_CODE_LENGTH} placeholder={form.sku ? "Not available" : "Generated from name and description"} autoCapitalize="characters" spellCheck={false}
+                      className={cn(fieldErrors.productCode && "border-[var(--color-error)] focus:ring-[var(--color-error)]")}
+                      aria-invalid={Boolean(fieldErrors.productCode)} aria-required={!editingProductId && !form.sku}
+                      aria-describedby={fieldErrors.productCode ? "admin-product-code-error" : "admin-product-code-help"} />
+                    {fieldErrors.productCode && <p data-error="true" id="admin-product-code-error" className="mt-1.5 text-sm text-[var(--color-error)]" role="alert">{fieldErrors.productCode}</p>}
+                    <p id="admin-product-code-help" className="mt-1.5 text-xs text-[var(--color-muted)]">{hasRegeneratedCode ? "New code will also be included in the SKU when you click Update." : form.sku ? "Refresh to generate a new code from the name, description and current IST timestamp." : "Generated from the name initials and a six-character hash of the description and current IST timestamp."}</p>
+                    {codeGenerationError && <p data-error="true" className="mt-1.5 text-sm text-[var(--color-error)]" role="alert">{codeGenerationError}</p>}
+                  </>
+                  <div className="mb-1.5 mt-3 flex items-center justify-between gap-2">
+                  <label htmlFor="admin-product-sku" className="block text-sm font-medium text-[var(--color-ink)]">{form.sku ? "SKU" : "Generated SKU"}</label>
+                  {editingProductId && <Button type="button" variant="ghost" size="icon" aria-label="Regenerate SKU" title="Regenerate SKU using the current product code, category and cost" disabled={isRegeneratingCode || updateProductMutation.isPending || !previewProductSku(form.categoryId, form.costPriceRupees, form.productCode)} onClick={() => setHasRefreshedSku(true)}>
+                    <RefreshCw aria-hidden="true" className="h-4 w-4" />
+                  </Button>}
+                  </div>
+                  <Input id="admin-product-sku" type="text" readOnly disabled
+                    value={(shouldRegenerateSku ? previewProductSku(form.categoryId, form.costPriceRupees, form.productCode) : form.sku || previewProductSku(form.categoryId, form.costPriceRupees, form.productCode)) || ""}
+                    placeholder="Generated when category, cost and product code are available" />
+                  <p className="mt-1.5 text-xs text-[var(--color-muted)]">{form.sku && !shouldRegenerateSku ? "Refresh to rebuild using the current product code, category and cost. Product code stays unchanged." : "Cost code rounds up to the next ten rupees. The exact cost is kept separately."}</p>
                 </div>
                 <div>
-                  <label htmlFor="admin-product-slug" className="mb-1.5 block text-[15px] font-medium text-[var(--color-ink)]">Slug</label>
+                  <label htmlFor="admin-product-slug" className="mb-1.5 block text-sm font-medium text-[var(--color-ink)]">Slug</label>
                   <Input
                     id="admin-product-slug"
                     type="text"
@@ -2121,168 +1741,168 @@ export default function AdminProductsPage() {
                     value={form.slug}
                     onChange={handleChange}
                     placeholder="Auto-filled from the name"
-                    className={cn("rounded-lg text-[15px]", fieldErrors.slug && "border-rose-400 focus:ring-rose-200")}
+                    className={cn(fieldErrors.slug && "border-[var(--color-error)] focus:ring-[var(--color-error)]")}
                     aria-invalid={Boolean(fieldErrors.slug)}
                   />
                   {fieldErrors.slug ? (
-                    <p className="mt-1.5 text-sm text-rose-600" role="alert">{fieldErrors.slug}</p>
+                    <p data-error="true" className="mt-1.5 text-sm text-[var(--color-error)]" role="alert">{fieldErrors.slug}</p>
                   ) : (
                     <p className="mt-1.5 text-sm text-[var(--color-muted)]">Used in the product&apos;s web address.</p>
                   )}
                 </div>
               </div>
               <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-3">
-                <div>
-                  <label htmlFor="admin-product-fabric" className="mb-1.5 block text-[15px] font-medium text-[var(--color-ink)]">Fabric</label>
-                  <select
-                    id="admin-product-fabric"
-                    name="fabric"
-                    value={form.fabric}
-                    onChange={handleChange}
-                    className={cn(
-                      "w-full rounded-lg border border-[var(--color-line)] bg-white/60 px-4 py-3 text-[15px] outline-none focus:bg-white focus:ring-2 focus:ring-[var(--color-ink)]/20"
-                    )}
-                  >
-                    <option value="">Select fabric</option>
-                    {fabrics.map((f) => (
-                      <option key={f.fabricId} value={f.fabricName}>
-                        {f.fabricName}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-                <div>
-                  <label htmlFor="admin-product-weave" className="mb-1.5 block text-[15px] font-medium text-[var(--color-ink)]">Weave</label>
-                  <select
-                    id="admin-product-weave"
-                    name="weave"
-                    value={form.weave}
-                    onChange={handleChange}
-                    className={cn(
-                      "w-full rounded-lg border border-[var(--color-line)] bg-white/60 px-4 py-3 text-[15px] outline-none focus:bg-white focus:ring-2 focus:ring-[var(--color-ink)]/20"
-                    )}
-                  >
-                    <option value="">Select weave</option>
-                    {weaves.map((w) => (
-                      <option key={w.weaveId} value={w.weaveName}>
-                        {w.weaveName}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-                <div>
-                  <label htmlFor="admin-product-occasion" className="mb-1.5 block text-[15px] font-medium text-[var(--color-ink)]">Occasion</label>
-                  <select
-                    id="admin-product-occasion"
-                    name="occasion"
-                    value={form.occasion}
-                    onChange={handleChange}
-                    className={cn(
-                      "w-full rounded-lg border border-[var(--color-line)] bg-white/60 px-4 py-3 text-[15px] outline-none focus:bg-white focus:ring-2 focus:ring-[var(--color-ink)]/20"
-                    )}
-                  >
-                    <option value="">Select occasion</option>
-                    {occasions.map((o) => (
-                      <option key={o.occasionId} value={o.occasionName}>
-                        {o.occasionName}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              </div>
-              <div className="mt-4 flex items-center gap-2">
-                <input
-                  type="checkbox"
-                  id="hasBlousePiece"
-                  name="hasBlousePiece"
-                  checked={form.hasBlousePiece}
-                  onChange={handleChange}
-                  className="h-4 w-4 rounded border-[var(--color-line)]"
+                <ProductTaxonomySelect
+                  field="fabric" value={form.fabric} options={fabrics.map((item) => item.fabricName)}
+                  onChange={(value) => setFormField("fabric", value)}
+                  onAdd={async (name) => {
+                    const item = await createFabric(name);
+                    if (!item) throw new Error("Could not add fabric.");
+                    await queryClient.invalidateQueries({ queryKey: ["admin", "fabrics"] });
+                    return item.fabricName;
+                  }}
                 />
-                <label htmlFor="hasBlousePiece" className="text-sm font-medium text-[var(--color-ink)]">
-                  Has blouse piece
-                </label>
+                <ProductTaxonomySelect
+                  field="weave" value={form.weave} options={weaves.map((item) => item.weaveName)}
+                  onChange={(value) => setFormField("weave", value)}
+                  onAdd={async (name) => {
+                    const item = await createWeave(name);
+                    if (!item) throw new Error("Could not add weave.");
+                    await queryClient.invalidateQueries({ queryKey: ["admin", "weaves"] });
+                    return item.weaveName;
+                  }}
+                />
+                <ProductTaxonomySelect
+                  field="occasion" multiple value={form.occasion} options={occasions.map((item) => item.occasionName)}
+                  onChange={(value) => setFormField("occasion", value)}
+                  onAdd={async (name) => {
+                    const item = await createOccasion(name);
+                    if (!item) throw new Error("Could not add occasion.");
+                    await queryClient.invalidateQueries({ queryKey: ["admin", "occasions"] });
+                    return item.occasionName;
+                  }}
+                />
               </div>
+              {isSareeCategory(categories.find((category) => category.categoryId === form.categoryId)?.name) && <SwitchRow
+                className="mt-4"
+                label="Comes with a blouse piece"
+                name="hasBlousePiece"
+                checked={form.hasBlousePiece}
+                onChange={handleChange}
+              />}
               <div className="mt-4">
-                <label htmlFor="admin-product-care-instructions" className="mb-1.5 block text-[15px] font-medium text-[var(--color-ink)]">Care instructions</label>
-                <textarea
+                <label htmlFor="admin-product-care-instructions" className="mb-1.5 block text-sm font-medium text-[var(--color-ink)]">Care instructions <span aria-hidden="true">*</span></label>
+                <NativeSelect
                   id="admin-product-care-instructions"
                   name="careInstructions"
                   value={form.careInstructions}
                   onChange={handleChange}
-                  placeholder="Optional care instructions"
-                  rows={2}
-                  className={cn(
-                    "w-full resize-y rounded-lg border border-[var(--color-line)] bg-white/60 px-4 py-3 text-[15px] outline-none focus:bg-white focus:ring-2 focus:ring-[var(--color-ink)]/20"
+                  aria-required="true"
+                  aria-invalid={Boolean(fieldErrors.careInstructions)}
+                  aria-describedby={fieldErrors.careInstructions ? "admin-product-care-instructions-error" : undefined}
+                  className={cn(fieldErrors.careInstructions && "border-[var(--color-error)]"
                   )}
-                />
+                >
+                  <option value="">Select care instructions</option>
+                  <option value="Dry Wash Only">Dry Wash Only</option>
+                  <option value="Hand Wash">Hand Wash</option>
+                </NativeSelect>
+                {fieldErrors.careInstructions && (
+                  <p data-error="true" id="admin-product-care-instructions-error" role="alert" className="mt-1.5 text-sm text-[var(--color-error)]">{fieldErrors.careInstructions}</p>
+                )}
               </div>
               <div className="mt-4">
-                <label htmlFor="admin-product-status" className="mb-1.5 block text-[15px] font-medium text-[var(--color-ink)]">Product status</label>
-                <select
+                <label htmlFor="admin-product-status" className="mb-1.5 block text-sm font-medium text-[var(--color-ink)]">Product status</label>
+                <NativeSelect
                   id="admin-product-status"
                   name="productStatusId"
                   value={form.productStatusId}
                   onChange={handleChange}
-                  className={cn(
-                    "w-full max-w-xs rounded-lg border border-[var(--color-line)] bg-white/60 px-4 py-3 text-[15px] outline-none focus:bg-white focus:ring-2 focus:ring-[var(--color-ink)]/20"
-                  )}
+                  className="max-w-xs"
                 >
-                  <option value="">— Not set —</option>
+                  <option value="">Not set</option>
                   <option value="1">Draft</option>
                   <option value="2">Active</option>
                   <option value="3">Archived</option>
-                </select>
+                </NativeSelect>
               </div>
               <div className="mt-4">
-                <label htmlFor="admin-product-meta-title" className="mb-1.5 block text-[15px] font-medium text-[var(--color-ink)]">SEO title</label>
+                <label htmlFor="admin-product-max-per-order" className="mb-1.5 block text-sm font-medium text-[var(--color-ink)]">Maximum per order</label>
+                <Input
+                  id="admin-product-max-per-order"
+                  type="text"
+                  inputMode="numeric"
+                  name="maxPerOrder"
+                  value={form.maxPerOrder}
+                  onChange={handleChange}
+                  placeholder="No limit"
+                  maxLength={4}
+                  className={cn("max-w-xs", fieldErrors.maxPerOrder && "border-[var(--color-error)] focus:ring-[var(--color-error)]")}
+                  aria-invalid={Boolean(fieldErrors.maxPerOrder)}
+                  aria-describedby="admin-product-max-per-order-help"
+                />
+                {fieldErrors.maxPerOrder ? (
+                  <p data-error="true" id="admin-product-max-per-order-help" className="mt-1.5 text-sm text-[var(--color-error)]" role="alert">{fieldErrors.maxPerOrder}</p>
+                ) : (
+                  <p id="admin-product-max-per-order-help" className="mt-1.5 text-sm text-[var(--color-muted)]">The most one customer can buy in an order, counting every size and colour. Leave empty for no limit.</p>
+                )}
+              </div>
+              <div className="mt-4">
+                <label htmlFor="admin-product-meta-title" className="mb-1.5 block text-sm font-medium text-[var(--color-ink)]">SEO title</label>
                 <Input
                   id="admin-product-meta-title"
                   type="text"
                   name="metaTitle"
                   value={form.metaTitle}
                   onChange={handleChange}
-                  placeholder="Optional — overrides the default page title"
+                  placeholder="Optional: overrides the default page title"
                   maxLength={BACKEND_MAX_META_TITLE_LEN}
-                  className={cn("rounded-lg text-[15px]", fieldErrors.metaTitle && "border-rose-400 focus:ring-rose-200")}
+                  className={cn(fieldErrors.metaTitle && "border-[var(--color-error)] focus:ring-[var(--color-error)]")}
                   aria-invalid={Boolean(fieldErrors.metaTitle)}
                 />
                 {fieldErrors.metaTitle ? (
-                  <p className="mt-1.5 text-sm text-rose-600" role="alert">{fieldErrors.metaTitle}</p>
+                  <p data-error="true" className="mt-1.5 text-sm text-[var(--color-error)]" role="alert">{fieldErrors.metaTitle}</p>
                 ) : (
                   <p className="mt-1.5 text-sm text-[var(--color-muted)]">
-                    {form.metaTitle.length}/{BACKEND_MAX_META_TITLE_LEN} — shown as the page title in search results. Auto-filled from the product name; edit freely, or clear to use the default.
+                    <AdminNumber value={form.metaTitle.length} />/{BACKEND_MAX_META_TITLE_LEN}. Shown as the page title in search results. Auto-filled from the product name; edit freely, or clear to use the default.
                   </p>
                 )}
               </div>
               <div className="mt-4">
-                <label htmlFor="admin-product-meta-description" className="mb-1.5 block text-[15px] font-medium text-[var(--color-ink)]">SEO description</label>
-                <textarea
+                <label htmlFor="admin-product-meta-description" className="mb-1.5 block text-sm font-medium text-[var(--color-ink)]">SEO description</label>
+                <Textarea
                   id="admin-product-meta-description"
                   name="metaDescription"
                   value={form.metaDescription}
                   onChange={handleChange}
-                  placeholder="Optional — overrides the default meta description shown in search results"
+                  placeholder="Optional: overrides the default meta description shown in search results"
                   maxLength={BACKEND_MAX_META_DESCRIPTION_LEN}
                   rows={2}
                   className={cn(
-                    "w-full resize-y rounded-lg border border-[var(--color-line)] bg-white/60 px-4 py-3 text-[15px] outline-none focus:bg-white focus:ring-2 focus:ring-[var(--color-ink)]/20",
-                    fieldErrors.metaDescription && "border-rose-400 focus:ring-rose-200"
+                    "resize-y",
+                    fieldErrors.metaDescription && "border-[var(--color-error)]"
                   )}
                   aria-invalid={Boolean(fieldErrors.metaDescription)}
                 />
                 {fieldErrors.metaDescription ? (
-                  <p className="mt-1.5 text-sm text-rose-600" role="alert">{fieldErrors.metaDescription}</p>
+                  <p data-error="true" className="mt-1.5 text-sm text-[var(--color-error)]" role="alert">{fieldErrors.metaDescription}</p>
                 ) : (
                   <p className="mt-1.5 text-sm text-[var(--color-muted)]">
-                    {form.metaDescription.length}/{BACKEND_MAX_META_DESCRIPTION_LEN} — auto-filled from the description; edit freely, or clear to use the default.
+                    <AdminNumber value={form.metaDescription.length} />/{BACKEND_MAX_META_DESCRIPTION_LEN}. Auto-filled from the description; edit freely, or clear to use the default.
                   </p>
                 )}
               </div>
               </div>
 
-              <div className={cn(activeSection === "stock" ? "block" : "hidden")}>
+              <div data-product-section="stock" className={cn(activeSection === "stock" ? "block" : "hidden")}>
               <ProductVariantsSection
+                categoryId={form.categoryId}
+                onAddColor={async (name) => {
+                  const created = await createColor(name);
+                  if (!created) throw new Error("Could not add color.");
+                  queryClient.setQueryData<ColorRow[]>(["admin", "colors"], (prev = []) => [...prev, created]);
+                  return created;
+                }}
                 variants={variants}
                 setVariants={setVariants}
                 sizes={sizes}
@@ -2290,7 +1910,7 @@ export default function AdminProductsPage() {
               />
               </div>
 
-              <div className={cn(activeSection === "moods" ? "block" : "hidden")}>
+              <div data-product-section="moods" className={cn(activeSection === "moods" ? "block" : "hidden")}>
               <ProductMoodsSection
                 existingMoods={existingMoods}
                 selectedMoodIds={selectedMoodIds}
@@ -2331,7 +1951,7 @@ export default function AdminProductsPage() {
               />
               </div>
 
-              <div className={cn(activeSection === "photos" ? "block" : "hidden")}>
+              <div data-product-section="photos" className={cn(activeSection === "photos" ? "block" : "hidden")}>
               <ProductImagesSection
                 imageError={imageError}
                 imageMessage={imageMessage}
@@ -2340,7 +1960,10 @@ export default function AdminProductsPage() {
                 setImageFiles={setImageFiles}
                 setImageError={setImageError}
                 setImageMessage={setImageMessage}
-                setImageDialogOpen={setImageDialogOpen}
+                setImageDialogOpen={(open) => {
+                  filesBeforePick.current = imageFiles;
+                  setImageDialogOpen(open);
+                }}
                 editingProductId={editingProductId}
                 orderedProductImages={orderedProductImages}
                 existingProductImages={existingProductImages}
@@ -2359,8 +1982,10 @@ export default function AdminProductsPage() {
               </div>
                 </div>
 
-                <div className="mt-6 lg:mt-0 lg:sticky lg:top-24">
+                {/* On phones, adding a product shows the preview only as a final look on the last step. */}
+                <div data-product-preview className={cn("mt-6 lg:mt-0 lg:sticky lg:top-8", hasNextStep && "max-lg:hidden")}>
                   <ProductFormPreview
+                    mobileMode={editingProductId ? "collapsed" : "open"}
                     name={form.name}
                     priceRupees={form.priceRupees}
                     categoryName={categoryNameById[form.categoryId] ?? ""}
@@ -2374,19 +1999,23 @@ export default function AdminProductsPage() {
                 </div>
               </div>
 
-              <div className="sticky bottom-4 z-10 mt-6 flex items-center gap-2 rounded-xl border border-[var(--color-line)] bg-white/95 p-3 shadow-[0_8px_24px_rgba(45,42,38,0.12)] backdrop-blur">
+              <div className="sticky bottom-[calc(var(--admin-dock)_+_0.75rem)] z-10 mt-6 flex min-w-0 flex-wrap items-center gap-2 rounded-[var(--radius-panel)] border border-[var(--color-line)] bg-white/95 p-3 shadow-[var(--shadow-soft)] backdrop-blur [&>button]:h-auto [&>button]:min-h-11 [&>button]:min-w-0 [&>button]:flex-1 [&>button]:whitespace-normal sm:[&>button]:flex-none">
+                {!editingProductId && stepIndex > 0 && (
+                  <Button type="button" variant="outline" disabled={createProductMutation.isPending} onClick={() => goToStep(stepIndex - 1)}>
+                    Back
+                  </Button>
+                )}
                 <Button
                   type="submit"
-                  disabled={createProductMutation.isPending || updateProductMutation.isPending || isUpdateReflecting}
-                  className="rounded-lg bg-[var(--color-accent-brown)] hover:bg-[var(--color-accent-brown)]/90"
+                  disabled={createProductMutation.isPending || updateProductMutation.isPending || isUpdateReflecting || isRegeneratingCode}
                 >
                   {editingProductId
                     ? updateProductMutation.isPending || isUpdateReflecting
                       ? "Updating…"
-                      : "Update product"
+                      : "Update"
                     : createProductMutation.isPending
                       ? "Creating…"
-                      : "Add product"}
+                      : hasNextStep ? "Next" : "Add product"}
                 </Button>
                 {editingProductId && (
                   <Button
@@ -2399,7 +2028,9 @@ export default function AdminProductsPage() {
                         name: "",
                         description: "",
                         priceRupees: "",
+                        costPriceRupees: "",
                         sku: "",
+                        productCode: "",
                         slug: "",
                         fabric: "",
                         weave: "",
@@ -2407,6 +2038,7 @@ export default function AdminProductsPage() {
                         hasBlousePiece: true,
                         careInstructions: "",
                         productStatusId: "2",
+                        maxPerOrder: "",
                         metaTitle: "",
                         metaDescription: "",
                       }));
@@ -2424,9 +2056,10 @@ export default function AdminProductsPage() {
                       setMetaDescriptionTouched(false);
                       setFieldErrors({});
                       setActiveSection("basics");
+                      setActiveTab("view");
                     }}
                   >
-                    Cancel edit
+                    Cancel
                   </Button>
                 )}
               </div>
@@ -2437,25 +2070,22 @@ export default function AdminProductsPage() {
       <ProductImagesDialogs
         imageDialogOpen={imageDialogOpen}
         setImageDialogOpen={setImageDialogOpen}
+        onCancelReview={() => {
+          setImageDialogOpen(false);
+          setImageFiles(filesBeforePick.current);
+        }}
         reorderImagesOpen={reorderImagesOpen}
         setReorderImagesOpen={setReorderImagesOpen}
-        editingProductId={editingProductId}
         existingProductImages={existingProductImages}
         imagePreviews={imagePreviews}
         imageFiles={imageFiles}
         reviewImagesList={reviewImagesList}
         setReviewImagesList={setReviewImagesList}
-        reviewDragIndex={reviewDragIndex}
-        setReviewDragIndex={setReviewDragIndex}
-        dragIndex={dragIndex}
-        setDragIndex={setDragIndex}
         setImageFiles={setImageFiles}
         setOrderedProductImages={setOrderedProductImages}
         setExistingProductImages={setExistingProductImages}
         reorderableImages={reorderableImages}
         setReorderableImages={setReorderableImages}
-        reorderDragIndex={reorderDragIndex}
-        setReorderDragIndex={setReorderDragIndex}
         productImagesLoadKey={productImagesLoadKey}
         getImageUrlWithCacheBuster={getImageUrlWithCacheBuster}
       />

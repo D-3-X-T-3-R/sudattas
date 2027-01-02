@@ -1,5 +1,8 @@
 "use client";
 
+import { FormSkeleton } from "@/components/ui/skeleton";
+import { PageShell } from "@/components/ui/page-shell";
+
 import { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
@@ -18,7 +21,7 @@ function UnsubscribeContent() {
   useEffect(() => {
     if (!subscriberId || !token) {
       setStatus("error");
-      setError("This unsubscribe link is missing information — please use the link from the email.");
+      setError("This unsubscribe link is missing information. Please use the link from the email.");
       return;
     }
     let cancelled = false;
@@ -42,7 +45,7 @@ function UnsubscribeContent() {
   }, []);
 
   return (
-    <div className="mx-auto max-w-md px-6 py-24 text-center">
+    <>
       {status === "working" ? (
         <p className="text-[15px] text-[var(--color-muted)]">Unsubscribing…</p>
       ) : null}
@@ -62,26 +65,22 @@ function UnsubscribeContent() {
           <h1 className="font-[family-name:var(--font-display)] text-2xl text-[var(--color-ink)]">
             Couldn&rsquo;t unsubscribe
           </h1>
-          <p className="mt-3 text-[15px] leading-relaxed text-[var(--color-muted)]">{error}</p>
+          <p data-error="true" className="mt-3 text-[15px] leading-relaxed text-[var(--color-muted)]">{error}</p>
         </>
       ) : null}
       <Link href="/" className="mt-8 inline-block text-sm font-medium text-[var(--color-green)] underline">
         Back to Sudatta&rsquo;s
       </Link>
-    </div>
+    </>
   );
 }
 
 export default function NewsletterUnsubscribePage() {
   return (
-    <Suspense
-      fallback={
-        <div className="mx-auto max-w-md px-6 py-24 text-center text-sm text-[var(--color-muted)]">
-          Loading…
-        </div>
-      }
-    >
-      <UnsubscribeContent />
-    </Suspense>
+    <PageShell containerClassName="max-w-md px-6 text-center">
+      <Suspense fallback={<FormSkeleton label="Loading unsubscribe page" />}>
+        <UnsubscribeContent />
+      </Suspense>
+    </PageShell>
   );
 }

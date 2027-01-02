@@ -16,7 +16,7 @@ use crate::resolvers::{
     utils::{connect_grpc_client, parse_i64, to_i64, to_option_i64},
 };
 
-#[instrument]
+#[instrument(skip_all)]
 pub(crate) async fn search_product_image(
     search: SearchProductImage,
 ) -> Result<Vec<ProductImage>, GqlError> {
@@ -38,7 +38,7 @@ pub(crate) async fn search_product_image(
         .collect())
 }
 
-#[instrument]
+#[instrument(skip_all)]
 pub(crate) async fn delete_product_image(image_id: String) -> Result<Vec<ProductImage>, GqlError> {
     let mut client = connect_grpc_client().await?;
 
@@ -56,7 +56,7 @@ pub(crate) async fn delete_product_image(image_id: String) -> Result<Vec<Product
         .collect())
 }
 
-#[instrument]
+#[instrument(skip_all)]
 pub(crate) async fn update_product_image(
     product_image: ProductImageMutation,
 ) -> Result<Vec<ProductImage>, GqlError> {
@@ -79,7 +79,7 @@ pub(crate) async fn update_product_image(
         .collect())
 }
 
-#[instrument]
+#[instrument(skip_all)]
 pub(crate) async fn get_presigned_upload_url(
     input: GetPresignedUploadUrl,
 ) -> Result<Vec<PresignedUploadUrl>, GqlError> {
@@ -90,6 +90,7 @@ pub(crate) async fn get_presigned_upload_url(
             filename: input.filename,
             content_type: input.content_type,
             display_order: input.display_order,
+            content_length: i64::from(input.content_length),
         })
         .await?;
     let r = response.into_inner();
@@ -100,7 +101,7 @@ pub(crate) async fn get_presigned_upload_url(
     }])
 }
 
-#[instrument]
+#[instrument(skip_all)]
 pub(crate) async fn confirm_image_upload(
     input: ConfirmImageUpload,
 ) -> Result<Vec<ProductImage>, GqlError> {
@@ -122,7 +123,7 @@ pub(crate) async fn confirm_image_upload(
         .collect())
 }
 
-#[instrument]
+#[instrument(skip_all)]
 pub(crate) async fn sync_product_images(
     input: SyncProductImagesInput,
 ) -> Result<Vec<ProductImage>, GqlError> {

@@ -18,9 +18,16 @@ pub fn map_auth_error_to_status(auth_error: AuthError) -> Status {
     }
 }
 
+/// How MySQL words error 1213.
+const DEADLOCK: &str = "Deadlock found";
+
 pub fn map_db_error_to_status(db_error: DbErr) -> Status {
     error!("Database error occurred: {:?}", db_error);
 
+    if db_error.to_string().contains(DEADLOCK) {
+        // The same message for every kind of statement, so that `is_deadlock_status` sees it.
+        return Status::internal(format!("{DEADLOCK}; the request can be repeated"));
+    }
     match db_error {
         DbErr::ConnectionAcquire(_) => Status::unavailable("Database connection acquire error"),
         DbErr::TryIntoErr { from, into, source } => Status::internal(format!(
@@ -58,7 +65,27 @@ pub fn map_db_error_to_status(db_error: DbErr) -> Status {
         DbErr::Migration(err) => Status::internal(format!("Migration error: {}", err)),
         DbErr::RecordNotInserted => Status::failed_precondition("None of the records are inserted"),
         DbErr::RecordNotUpdated => Status::failed_precondition("None of the records are updated"),
+        other => Status::internal(format!("Database error: {}", other)),
     }
+}
+
+/// Preserve which product identifier needs correction when a unique key rejects it.
+pub fn map_product_db_error_to_status(db_error: DbErr) -> Status {
+    if let DbErr::Exec(ref error) = db_error {
+        let message = error.to_string().to_lowercase();
+        if message.contains("duplicate entry") || message.contains("1062") {
+            let key = message.split("for key").last().unwrap_or(&message);
+            if key.contains("sku") {
+                return Status::already_exists(
+                    "SKU already exists. Enter a different product code.",
+                );
+            }
+            if key.contains("slug") {
+                return Status::already_exists("Slug already exists. Enter a unique slug.");
+            }
+        }
+    }
+    map_db_error_to_status(db_error)
 }
 
 /// True if `status` was produced from a MySQL/InnoDB deadlock (error 1213: "Deadlock found when
@@ -69,6 +96,23 @@ pub fn map_db_error_to_status(db_error: DbErr) -> Status {
 /// back the losing transaction before returning this error, so retrying from scratch is safe and
 /// equivalent to the retried attempt never having raced in the first place.
 pub fn is_deadlock_status(status: &Status) -> bool {
-    status.code() == tonic::Code::Internal
-        && (status.message().contains("Deadlock found") || status.message().contains("1213"))
+    status.code() == tonic::Code::Internal && status.message().contains(DEADLOCK)
+}
+
+#[cfg(test)]
+mod product_errors_tests {
+    use super::*;
+    use sea_orm::RuntimeErr;
+
+    #[test]
+    fn catalog_duplicate_identifiers_name_the_invalid_field() {
+        for (key, field) in [("Products.sku", "SKU"), ("Products.slug", "Slug")] {
+            let error = DbErr::Exec(RuntimeErr::Internal(format!(
+                "1062 Duplicate entry 'test' for key '{key}'"
+            )));
+            let status = map_product_db_error_to_status(error);
+            assert_eq!(status.code(), tonic::Code::AlreadyExists);
+            assert!(status.message().contains(field));
+        }
+    }
 }

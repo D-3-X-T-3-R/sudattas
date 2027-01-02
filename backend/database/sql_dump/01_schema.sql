@@ -1,7 +1,7 @@
 SET character_set_client = utf8mb4;
 
-DROP DATABASE IF EXISTS `SUDATTAS`;
-CREATE DATABASE `SUDATTAS`;
+-- Never drop anything here: a database that already has these tables must stop the load.
+CREATE DATABASE IF NOT EXISTS `SUDATTAS`;
 USE `SUDATTAS`;
 
 SET FOREIGN_KEY_CHECKS = 0;
@@ -398,7 +398,7 @@ CREATE TABLE `OrderDetails` (
 
 -- Table structure for table `Reviews` (Enhanced with moderation)
 -- Column review_status (not status) so SeaORM codegen generates a distinct enum (pending/approved/rejected).
--- After changing this file: run backend/start-db.ps1 to reload schema and regenerate entities.
+-- After changing this file: add the same change as a migration, then run backend/start-dev.ps1 -Orm.
 CREATE TABLE `Reviews` (
     `ReviewID` bigint NOT NULL AUTO_INCREMENT,
     `ProductID` bigint DEFAULT NULL,
@@ -640,9 +640,12 @@ CREATE TABLE `Coupons` (
     `discount_type` ENUM('percentage', 'fixed_amount') NOT NULL,
     `discount_value` INT NOT NULL,
     `min_order_value_paise` INT DEFAULT 0,
+    `max_discount_paise` INT NULL COMMENT 'Percentage coupons only: the most one order can save',
     `usage_limit` INT NULL,
     `usage_count` INT DEFAULT 0,
     `max_uses_per_customer` INT NULL COMMENT 'If set, each user may use this coupon at most this many times',
+    `first_order_only` TINYINT(1) NOT NULL DEFAULT 0 COMMENT '1 = only accounts with no earlier order',
+    `min_delivered_orders` INT NULL COMMENT 'If set, only accounts with at least this many delivered orders',
     `coupon_status` ENUM('active', 'inactive') DEFAULT 'active',
     `starts_at` TIMESTAMP NOT NULL,
     `ends_at` TIMESTAMP NULL,

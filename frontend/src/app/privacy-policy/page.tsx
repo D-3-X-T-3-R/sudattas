@@ -1,4 +1,7 @@
 import { PolicyPageShell } from "@/components/policy-page-shell";
+import { pageMetadata } from "@/lib/page-metadata";
+
+export const metadata = pageMetadata("Privacy Policy | Sudatta's Designer Boutique", "Learn how Sudatta's Designer Boutique handles account information, orders, payments and cookies, and how customer data supports delivery and order assistance.", "/privacy-policy");
 
 export default function PrivacyPolicyPage() {
   return (
@@ -30,7 +33,7 @@ export default function PrivacyPolicyPage() {
         {
           heading: "Cookies",
           body: [
-            "We currently use only strictly necessary cookies and local storage — to keep your bag, sign you in, and carry you through checkout. We do not set analytics or advertising cookies today.",
+            "We currently use only strictly necessary cookies and local storage to keep your bag, sign you in, and carry you through checkout. We do not set analytics or advertising cookies today.",
             "If that ever changes, the cookie notice you see on your first visit lets you choose before anything beyond these necessary cookies is set.",
           ],
         },

@@ -1,13 +1,20 @@
 "use client";
 
+import { useState } from "react";
+import { Dialog } from "@/components/ui/dialog";
+import { StorefrontFilterDialog as FilterDialog, FilterDialogTrigger } from "@/components/ui/filter-dialog";
 import { X } from "lucide-react";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { ProductCard } from "@/components/product-card";
+import type { ProductTransitionOrigin } from "@/components/product-card";
 import type { Product } from "@/lib/schemas";
 import { Section } from "@/components/ui/section";
 import { ScrollReveal } from "@/components/scroll-reveal";
 import { EmptyState } from "@/components/ui/page-shell";
+import { alluraHeadingClass } from "@/components/ui/typography";
 import {
   EXPLORE_SORT_OPTIONS,
+  useExploreFilters,
   type AvailabilityValue,
   type BlouseValue,
   type ExploreSortOption,
@@ -19,19 +26,20 @@ import {
   SelectFilter,
 } from "@/components/storefront-filter-controls";
 import { cn } from "@/lib/utils";
+import { Button } from "@/components/ui/button";
 
 export interface ExploreSectionProps {
   catalog: StorefrontCatalogController;
   wishlist: Record<string, boolean>;
   onToggleWish: (p: Product) => void;
-  onQuickView: (p: Product) => void;
+  onQuickView: (p: Product, origin: ProductTransitionOrigin) => void;
 }
 
 function PriceRange({
   catalog,
   idPrefix,
 }: {
-  catalog: StorefrontCatalogController;
+  catalog: ReturnType<typeof useExploreFilters>;
   idPrefix: string;
 }) {
   return (
@@ -56,22 +64,18 @@ function SortSelect({
   className?: string;
 }) {
   return (
-    <label className={cn("block", className)}>
-      <span className="mb-1 block text-[10px] font-semibold uppercase tracking-[0.16em] text-[var(--color-muted)]">
-        Sort
-      </span>
-      <select
-        value={value}
-        onChange={(event) => onChange(event.target.value as ExploreSortOption)}
-        className="h-10 w-full rounded-md border border-[var(--color-line)] bg-[var(--color-surface)] px-3 text-sm text-[var(--color-ink)] outline-none focus:border-[var(--color-green)] focus:ring-2 focus:ring-[var(--color-focus)]"
-      >
-        {EXPLORE_SORT_OPTIONS.map((option) => (
-          <option key={option} value={option}>
-            {option}
-          </option>
-        ))}
-      </select>
-    </label>
+    <div className={className}>
+      <Select name="exploreSort" value={value} onValueChange={(nextValue) => onChange(nextValue as ExploreSortOption)}>
+        <SelectTrigger aria-label="Sort products" className="h-11 gap-3 [&>svg]:shrink-0 [&>svg]:transition-transform [&>svg]:duration-200 data-[state=open]:[&>svg]:rotate-180 motion-reduce:[&>svg]:transition-none">
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent className="explore-sort-menu min-w-[var(--radix-select-trigger-width)]" align="end">
+          {EXPLORE_SORT_OPTIONS.map((option) => (
+            <SelectItem key={option} value={option}>{option}</SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+    </div>
   );
 }
 
@@ -79,7 +83,7 @@ function FilterGroups({
   catalog,
   idPrefix,
 }: {
-  catalog: StorefrontCatalogController;
+  catalog: ReturnType<typeof useExploreFilters>;
   idPrefix: string;
 }) {
   return (
@@ -117,6 +121,8 @@ function FilterGroups({
       {catalog.filterVisibility.size ? (
         <CheckboxGroup
           title="Size"
+          singleRow
+          showCounts={false}
           options={catalog.sizeOptions}
           selected={catalog.selectedSizes}
           onToggle={(value) =>
@@ -127,6 +133,7 @@ function FilterGroups({
       {catalog.filterVisibility.craft ? (
         <SelectFilter
           title="Craft"
+          openUpward
           id={`${idPrefix}-craft-filter`}
           options={catalog.craftOptions}
           value={catalog.selectedCrafts[0] ?? ""}
@@ -166,7 +173,7 @@ function FiltersPanel({
   idPrefix,
   flat = false,
 }: {
-  catalog: StorefrontCatalogController;
+  catalog: ReturnType<typeof useExploreFilters>;
   idPrefix: string;
   flat?: boolean;
 }) {
@@ -179,25 +186,21 @@ function FiltersPanel({
         flat && "rounded-none border-0 bg-transparent p-0 shadow-none"
       )}
     >
-      <div className="flex min-h-9 items-center justify-between gap-3">
-        <p className="text-[10px] font-semibold uppercase tracking-[0.22em] text-[var(--color-muted)]">
+      {!flat && <div className="flex min-h-9 items-center justify-between gap-3">
+        <p className="text-xs font-semibold uppercase tracking-[0.22em] text-[var(--color-muted)]">
           Filter By
         </p>
-        <button
+        <Button
           type="button"
           onClick={catalog.hasActiveFilters ? catalog.resetFilters : undefined}
           disabled={!catalog.hasActiveFilters}
-          aria-hidden={!catalog.hasActiveFilters}
           tabIndex={catalog.hasActiveFilters ? undefined : -1}
-          className={cn(
-            "inline-flex min-h-9 shrink-0 items-center gap-1 rounded-md border border-[var(--color-line)] px-2.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-[var(--color-green)] hover:border-[var(--color-gold)]",
-            !catalog.hasActiveFilters && "invisible pointer-events-none"
-          )}
+          variant="outline" size="sm" className={cn("shrink-0", !catalog.hasActiveFilters && "invisible")}
         >
           <X size={13} />
           Reset
-        </button>
-      </div>
+        </Button>
+      </div>}
       {hasVisibleFilters ? (
         <FilterGroups catalog={catalog} idPrefix={idPrefix} />
       ) : (
@@ -219,7 +222,7 @@ function ProductResults({
   products: Product[];
   wishlist: Record<string, boolean>;
   onToggleWish: (p: Product) => void;
-  onQuickView: (p: Product) => void;
+  onQuickView: (p: Product, origin: ProductTransitionOrigin) => void;
   onReset: () => void;
 }) {
   if (products.length === 0) {
@@ -228,20 +231,19 @@ function ProductResults({
         title="No products match these filters"
         description="Clear the filters or adjust your range to see more pieces."
         action={
-          <button
+          <Button
             type="button"
             onClick={onReset}
-            className="inline-flex h-10 items-center justify-center rounded-md border border-[var(--color-green)] bg-[var(--color-green)] px-4 text-[11px] font-semibold uppercase tracking-[0.14em] text-white hover:border-[var(--color-green-2)] hover:bg-[var(--color-green-2)]"
           >
             Reset filters
-          </button>
+          </Button>
         }
       />
     );
   }
 
   return (
-    <div className="grid grid-cols-2 gap-4 md:gap-5 lg:grid-cols-3">
+    <div className="grid grid-cols-2 gap-4 lg:gap-5 lg:grid-cols-3">
       {products.map((product, index) => (
         <ScrollReveal key={product.id} delay={index * 0.03}>
           <ProductCard
@@ -249,6 +251,7 @@ function ProductResults({
             wished={!!wishlist[product.id]}
             onToggleWish={onToggleWish}
             onQuickView={onQuickView}
+            transitionScope="explore"
           />
         </ScrollReveal>
       ))}
@@ -256,51 +259,75 @@ function ProductResults({
   );
 }
 
+const ignoreMoodChange = async () => {};
+
 export function ExploreSection({
   catalog,
   wishlist,
   onToggleWish,
   onQuickView,
 }: ExploreSectionProps) {
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const draft = useExploreFilters(catalog.products, null, ignoreMoodChange);
+  const changeFiltersOpen = (open: boolean) => {
+    if (open) {
+    draft.setSelectedCategories(catalog.selectedCategories);
+    draft.setSelectedFabrics(catalog.selectedFabrics);
+    draft.setSelectedOccasions(catalog.selectedOccasions);
+    draft.setSelectedSizes(catalog.selectedSizes);
+    draft.setSelectedCrafts(catalog.selectedCrafts);
+    draft.setSelectedBlouse(catalog.selectedBlouse);
+    draft.setSelectedAvailability(catalog.selectedAvailability);
+    draft.setMinPrice(catalog.minPrice);
+    draft.setMaxPrice(catalog.maxPrice);
+    draft.setQuery(catalog.query);
+    }
+    setFiltersOpen(open);
+  };
+  const applyFilters = () => {
+    catalog.setSelectedCategories(draft.selectedCategories);
+    catalog.setSelectedFabrics(draft.selectedFabrics);
+    catalog.setSelectedOccasions(draft.selectedOccasions);
+    catalog.setSelectedSizes(draft.selectedSizes);
+    catalog.setSelectedCrafts(draft.selectedCrafts);
+    catalog.setSelectedBlouse(draft.selectedBlouse);
+    catalog.setSelectedAvailability(draft.selectedAvailability);
+    catalog.setMinPrice(draft.minPrice);
+    catalog.setMaxPrice(draft.maxPrice);
+    catalog.setQuery(draft.query);
+    setFiltersOpen(false);
+  };
   return (
-    <Section id="explore">
+    <Dialog open={filtersOpen} onOpenChange={changeFiltersOpen}>
+    <Section id="explore" className="pb-10 lg:pb-16">
       <ScrollReveal>
-        <header className="border-b border-[var(--color-line)] pb-6 md:pb-8">
-          <div className="flex flex-col gap-4 md:flex-row md:items-center">
-            <div className="hidden flex-1 md:block" />
-            <h2 className="font-display text-[2rem] leading-tight text-[var(--color-ink)] md:text-center md:text-[2.5rem]">
+        <header className="border-b border-[var(--color-line)] pb-6 lg:pb-8">
+          <div className="flex flex-col gap-4 lg:flex-row lg:items-center">
+            <div className="hidden flex-1 lg:block" />
+            <h2 className={cn(alluraHeadingClass, "text-[length:var(--fluid-section,2rem)] leading-tight text-[var(--color-green)] lg:text-center")}>
               Explore
             </h2>
-            <div className="flex items-center justify-between gap-3 md:flex-1 md:items-end md:justify-end">
-              <span className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[var(--color-muted)] md:pb-2">
-                {catalog.filtered.length} items
-              </span>
-              <SortSelect
+            <div className="flex items-center justify-between gap-3 lg:flex-1 lg:items-end lg:justify-end">
+              <div className="flex w-full items-center justify-between gap-2 lg:w-auto">
+
+                <FilterDialogTrigger active={filtersOpen || catalog.hasActiveFilters} />
+                <SortSelect
                 value={catalog.sort}
                 onChange={catalog.setSort}
-                className="min-w-[9.5rem] md:min-w-[12rem]"
-              />
+                className="min-w-[9.5rem] lg:min-w-[12rem]"
+                />
+              </div>
             </div>
           </div>
         </header>
       </ScrollReveal>
 
-      <div className="mt-6 md:hidden">
-        <details className="overflow-hidden rounded-lg border border-[var(--color-line)] bg-[var(--color-surface)] shadow-[var(--shadow-subtle)]">
-          <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between px-4 text-[11px] font-semibold uppercase tracking-[0.16em] text-[var(--color-green)] marker:hidden">
-            <span>Filters</span>
-            <span className="text-[10px] tracking-[0.14em] text-[var(--color-muted)]">
-              Refine
-            </span>
-          </summary>
-          <div className="border-t border-[var(--color-line)] p-4">
-            <FiltersPanel catalog={catalog} idPrefix="explore-mobile" flat />
-          </div>
-        </details>
-      </div>
+      <FilterDialog onReset={draft.resetFilters} onApply={applyFilters} hasActiveFilters={draft.hasActiveFilters}>
+        <FiltersPanel catalog={draft} idPrefix="explore-mobile" flat />
+      </FilterDialog>
 
-      <div className="mt-8 grid items-start gap-6 md:grid-cols-[260px_minmax(0,1fr)]">
-        <aside className="hidden md:block">
+      <div className="mt-8 grid items-start gap-6 lg:grid-cols-[260px_minmax(0,1fr)]">
+        <aside className="hidden lg:block">
           <FiltersPanel catalog={catalog} idPrefix="explore-desktop" />
         </aside>
         <div>
@@ -314,5 +341,6 @@ export function ExploreSection({
         </div>
       </div>
     </Section>
+    </Dialog>
   );
 }

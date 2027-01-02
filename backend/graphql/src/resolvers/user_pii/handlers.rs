@@ -4,7 +4,7 @@ use crate::query_handler::Context;
 use crate::resolvers::error::{Code, GqlError};
 use crate::resolvers::user_pii::schema::UserPiiExport;
 use crate::resolvers::utils::connect_grpc_client_from_context;
-use proto::proto::core::GetUserPiiExportRequest;
+use proto::proto::core::{GetUserPiiExportRequest, GetUserPiiExportResponse};
 
 pub async fn export_my_pii(context: &Context) -> Result<UserPiiExport, GqlError> {
     let user_id_str = context
@@ -43,8 +43,12 @@ async fn fetch_pii_export(context: &Context, user_id: i64) -> Result<UserPiiExpo
         .map_err(crate::resolvers::error::map_err)?
         .into_inner();
 
-    Ok(UserPiiExport {
-        user_id: response.user_id as i32,
+    Ok(pii_to_gql(response))
+}
+
+fn pii_to_gql(response: GetUserPiiExportResponse) -> UserPiiExport {
+    UserPiiExport {
+        user_id: response.user_id.to_string(),
         email: response.email,
         full_name: response.full_name,
         address: response.address,
@@ -54,5 +58,19 @@ async fn fetch_pii_export(context: &Context, user_id: i64) -> Result<UserPiiExpo
         last_name: response.last_name,
         gender: response.gender,
         date_of_birth: response.date_of_birth,
-    })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn l9_a_large_user_id_is_exported_in_full() {
+        let export = pii_to_gql(GetUserPiiExportResponse {
+            user_id: 5_000_000_000,
+            ..Default::default()
+        });
+        assert_eq!(format!("{}", export.user_id), "5000000000");
+    }
 }

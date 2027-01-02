@@ -18,6 +18,7 @@ pub async fn delete_size(
                 items: vec![SizeResponse {
                     size_id: model.size_id,
                     size_name: model.size_name,
+                    category_id: model.category_id,
                 }],
             })),
             Err(e) => Err(map_db_error_to_status(e)),

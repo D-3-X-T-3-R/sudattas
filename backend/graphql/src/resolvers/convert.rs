@@ -32,6 +32,7 @@ pub fn product_response_to_gql(p: ProductResponse) -> Product {
         product_status_id: p.product_status_id.map(|v| v.to_string()),
         meta_title: p.meta_title,
         meta_description: p.meta_description,
+        max_per_order: p.max_per_order.and_then(|max| i32::try_from(max).ok()),
     }
 }
 
@@ -65,6 +66,7 @@ pub fn cart_item_response_to_gql(c: CartItemResponse) -> Cart {
         user_id: c.user_id.to_string(),
         variant_id: c.variant_id.to_string(),
         quantity: c.quantity.to_string(),
+        unavailable: c.unavailable,
     }
 }
 

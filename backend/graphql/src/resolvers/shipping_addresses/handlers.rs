@@ -37,7 +37,7 @@ fn address_response_to_gql(a: ShippingAddressResponse) -> ShippingAddress {
     }
 }
 
-#[instrument]
+#[instrument(skip_all)]
 pub(crate) async fn get_shipping_addresses() -> Result<Vec<ShippingAddress>, GqlError> {
     let mut client = connect_grpc_client().await?;
     let response = client
@@ -51,7 +51,7 @@ pub(crate) async fn get_shipping_addresses() -> Result<Vec<ShippingAddress>, Gql
         .collect())
 }
 
-#[instrument]
+#[instrument(skip_all)]
 pub(crate) async fn create_shipping_address(
     input: NewShippingAddress,
 ) -> Result<Vec<ShippingAddress>, GqlError> {
@@ -87,7 +87,7 @@ pub(crate) async fn create_shipping_address(
         .collect())
 }
 
-#[instrument]
+#[instrument(skip_all)]
 pub(crate) async fn update_shipping_address(
     input: ShippingAddressMutation,
 ) -> Result<Vec<ShippingAddress>, GqlError> {
@@ -124,7 +124,7 @@ pub(crate) async fn update_shipping_address(
         .collect())
 }
 
-#[instrument]
+#[instrument(skip_all)]
 pub(crate) async fn delete_shipping_address(
     shipping_address_id: String,
 ) -> Result<Vec<ShippingAddress>, GqlError> {

@@ -1,10 +1,12 @@
 "use client";
 
+import { AdminAmount, AdminNumber } from "@/components/admin/admin-number";
 import { useState } from "react";
 import Link from "next/link";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
+import { PhoneNumberInput } from "@/components/phone-number-input";
 import { Input } from "@/components/ui/input";
 import {
   fetchCustomerPiiExport,
@@ -13,14 +15,14 @@ import {
   type CustomerListRow,
 } from "@/lib/admin-queries";
 import { Download, ExternalLink, Pencil, ShieldOff, ShieldCheck, User } from "lucide-react";
-import { formatCreateDate, formatCurrency } from "@/domains/admin/customers/utils";
+import { formatCreateDate } from "@/domains/admin/customers/utils";
 
 /** "active" | never-set both render as nothing extra — only a non-active status is called out. */
 function CustomerStatusBadge({ status }: { status: string | null }) {
   const key = (status ?? "").trim().toLowerCase();
   if (key !== "inactive" && key !== "suspended") return null;
   return (
-    <span className="mt-1 inline-flex w-fit items-center rounded-full border border-red-200 bg-red-50 px-2.5 py-0.5 text-xs font-medium capitalize text-red-700">
+    <span className="mt-1 inline-flex w-fit items-center rounded-full border border-[var(--color-error)] bg-[var(--color-error)]/10 px-2.5 py-0.5 text-xs font-medium capitalize text-[var(--color-error)]">
       {key}
     </span>
   );
@@ -138,7 +140,7 @@ function CustomerStatusConfirmation({
       onOpenChange={(open) => !open && !statusMutation.isPending && setStatusConfirmOpen(false)}
     >
       <DialogContent className="sm:max-w-md">
-        <p className="text-[15px] leading-relaxed text-[var(--color-ink)]">
+        <p className="text-sm leading-relaxed text-[var(--color-ink)]">
           {isDeactivated ? (
             <>
               Reactivate <strong>{customer.fullName ?? customer.username ?? customer.email}</strong>?
@@ -148,13 +150,13 @@ function CustomerStatusConfirmation({
             <>
               Deactivate <strong>{customer.fullName ?? customer.username ?? customer.email}</strong>?
               They won&rsquo;t be able to log in, check out, or take any account action until
-              reactivated — existing orders are unaffected. Changes may take up to a few
+              reactivated. Existing orders are unaffected. Changes may take up to a few
               minutes to take effect everywhere.
             </>
           )}
         </p>
         {statusError && (
-          <p className="mt-2 text-sm text-red-600" role="alert">
+          <p data-error="true" className="mt-2 text-sm text-[var(--color-error)]" role="alert">
             {statusError}
           </p>
         )}
@@ -166,12 +168,12 @@ function CustomerStatusConfirmation({
           >
             Cancel
           </Button>
-          <Button
+          <Button data-destructive={!isDeactivated}
             variant="outline"
             className={
               isDeactivated
-                ? "border-emerald-200 text-emerald-700 hover:bg-emerald-50"
-                : "border-red-200 text-red-600 hover:bg-red-50"
+                ? "border-[var(--color-green)]/30 text-[var(--color-green)] hover:bg-[var(--color-green)]/10"
+                : "border-[var(--color-error)] text-[var(--color-error)] hover:bg-[var(--color-error)]/10"
             }
             onClick={() => statusMutation.mutate()}
             disabled={statusMutation.isPending}
@@ -207,7 +209,7 @@ function CustomerProfileDialogBody({
   } = profile;
 
   return (
-    <div className="space-y-4 text-[15px]">
+    <div className="space-y-4 text-sm">
       <div className="flex items-center gap-3 border-b border-[var(--color-line)] pb-4">
         <div className="flex h-14 w-14 items-center justify-center rounded-full bg-[var(--color-line)]/40">
           <User className="h-7 w-7 text-[var(--color-muted)]" />
@@ -220,18 +222,18 @@ function CustomerProfileDialogBody({
           <CustomerStatusBadge status={customer.userStatus} />
         </div>
       </div>
-      <div className="flex gap-4 rounded-xl bg-[var(--color-surface)] p-4">
+      <div className="flex gap-4 rounded-[var(--radius-panel)] bg-[var(--color-surface)] p-4">
         <div>
           <p className="text-sm text-[var(--color-muted)]">Orders</p>
           <p className="text-xl font-semibold text-[var(--color-ink)]">
-            {orderStats.get(customer.userId)?.count ?? 0}
+            <AdminNumber value={orderStats.get(customer.userId)?.count ?? 0} />
           </p>
         </div>
         <div>
           <p className="text-sm text-[var(--color-muted)]">Total spent</p>
           <p className="text-xl font-semibold text-[var(--color-ink)]">
             {orderStats.get(customer.userId)
-              ? formatCurrency(orderStats.get(customer.userId)!.totalPaise)
+              ? <AdminAmount paise={orderStats.get(customer.userId)?.totalPaise} />
               : "-"}
           </p>
         </div>
@@ -244,7 +246,7 @@ function CustomerProfileDialogBody({
             <Input
               value={fullName}
               onChange={(e) => setFullName(e.target.value)}
-              className="mt-1 rounded-lg text-[15px]"
+              className="mt-1"
             />
           </label>
           <label className="block text-sm text-[var(--color-muted)]">
@@ -252,19 +254,20 @@ function CustomerProfileDialogBody({
             <Input
               value={address}
               onChange={(e) => setAddress(e.target.value)}
-              className="mt-1 rounded-lg text-[15px]"
+              className="mt-1"
             />
           </label>
           <label className="block text-sm text-[var(--color-muted)]">
             Phone
-            <Input
+            <PhoneNumberInput
+              id="admin-customer-phone" required={false}
               value={phone}
-              onChange={(e) => setPhone(e.target.value)}
-              className="mt-1 rounded-lg text-[15px]"
+              onChange={(e) => setPhone(e.target.value.replace(/[^0-9+()\s-]/g, "").slice(0, 20))}
+              className="mt-1"
             />
           </label>
           {error && (
-            <p className="text-sm text-red-600" role="alert">
+            <p data-error="true" className="text-sm text-[var(--color-error)]" role="alert">
               {error}
             </p>
           )}
@@ -312,7 +315,7 @@ function CustomerProfileDialogBody({
       )}
 
       {!editing && piiError && (
-        <p className="text-sm text-red-600" role="alert">
+        <p data-error="true" className="text-sm text-[var(--color-error)]" role="alert">
           {piiError}
         </p>
       )}
@@ -338,13 +341,13 @@ function CustomerProfileDialogBody({
             <Download className="mr-1.5 h-4 w-4" />
             {exportPiiMutation.isPending ? "Exporting…" : "Export PII"}
           </Button>
-          <Button
+          <Button data-destructive={!isDeactivated}
             type="button"
             variant="outline"
             className={
               isDeactivated
-                ? "border-emerald-200 text-emerald-700 hover:bg-emerald-50"
-                : "border-red-200 text-red-600 hover:bg-red-50"
+                ? "border-[var(--color-green)]/30 text-[var(--color-green)] hover:bg-[var(--color-green)]/10"
+                : "border-[var(--color-error)] text-[var(--color-error)] hover:bg-[var(--color-error)]/10"
             }
             onClick={() => {
               setStatusError("");

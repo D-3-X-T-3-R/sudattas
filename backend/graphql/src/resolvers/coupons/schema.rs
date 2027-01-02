@@ -65,8 +65,14 @@ pub struct CreateCouponInput {
     pub discount_type: String,
     pub discount_value: i32,
     pub min_order_value_paise: Option<i32>,
+    /// Percentage coupons only: the most one order can save. Omit for no cap.
+    pub max_discount_paise: Option<i32>,
     pub usage_limit: Option<i32>,
     pub max_uses_per_customer: Option<i32>,
+    /// Only accounts with no earlier order. Not together with min_delivered_orders.
+    pub first_order_only: Option<bool>,
+    /// Only accounts with at least this many delivered orders.
+    pub min_delivered_orders: Option<i32>,
     /// RFC3339 timestamp
     pub starts_at: String,
     /// RFC3339 timestamp
@@ -79,8 +85,11 @@ pub struct UpdateCouponInput {
     pub coupon_id: String,
     /// \"active\" | \"inactive\"
     pub status: Option<String>,
+    /// 0 removes the limit; omit to leave it unchanged.
     pub usage_limit: Option<i32>,
-    /// RFC3339 timestamp
+    /// 0 removes the limit; omit to leave it unchanged.
+    pub max_uses_per_customer: Option<i32>,
+    /// RFC3339 timestamp. Empty removes the end date; omit to leave it unchanged.
     pub ends_at: Option<String>,
 }
 
@@ -91,9 +100,12 @@ pub struct CouponAdmin {
     pub discount_type: String,
     pub discount_value: i32,
     pub min_order_value_paise: Option<i32>,
+    pub max_discount_paise: Option<i32>,
     pub usage_limit: Option<i32>,
     pub usage_count: Option<i32>,
     pub max_uses_per_customer: Option<i32>,
+    pub first_order_only: bool,
+    pub min_delivered_orders: Option<i32>,
     /// "active" | "inactive"
     pub status: String,
     /// RFC3339
@@ -119,6 +131,15 @@ impl CouponAdmin {
     }
     async fn min_order_value_paise(&self) -> Option<i32> {
         self.min_order_value_paise
+    }
+    async fn max_discount_paise(&self) -> Option<i32> {
+        self.max_discount_paise
+    }
+    async fn first_order_only(&self) -> bool {
+        self.first_order_only
+    }
+    async fn min_delivered_orders(&self) -> Option<i32> {
+        self.min_delivered_orders
     }
     async fn usage_limit(&self) -> Option<i32> {
         self.usage_limit
@@ -154,8 +175,8 @@ pub struct DeleteCouponAdminInput {
 }
 
 /// Customer-safe view of a currently-usable coupon — no usage-count/limit internals, just what a
-/// customer needs to decide whether to apply it. Does not account for per-cart scope/per-customer
-/// eligibility; that's still checked for real when a code is actually applied at checkout.
+/// customer needs to decide whether to apply it. Coupons the account may not use are already left
+/// out; per-cart scope is not accounted for, that's still checked for real when a code is actually applied at checkout.
 #[derive(Default, Debug, Clone)]
 pub struct PublicCoupon {
     pub coupon_id: String,
@@ -164,6 +185,12 @@ pub struct PublicCoupon {
     pub discount_type: String,
     pub discount_value: i32,
     pub min_order_value_paise: Option<i32>,
+    /// Percentage coupons only: the most one order can save. Null means no cap.
+    pub max_discount_paise: Option<i32>,
+    /// Only for accounts with no earlier order.
+    pub first_order_only: bool,
+    /// Only for accounts with at least this many delivered orders. Null means no minimum.
+    pub min_delivered_orders: Option<i32>,
     /// RFC3339; absent if the coupon never expires.
     pub ends_at: Option<String>,
 }
@@ -185,6 +212,15 @@ impl PublicCoupon {
     }
     async fn min_order_value_paise(&self) -> Option<i32> {
         self.min_order_value_paise
+    }
+    async fn max_discount_paise(&self) -> Option<i32> {
+        self.max_discount_paise
+    }
+    async fn first_order_only(&self) -> bool {
+        self.first_order_only
+    }
+    async fn min_delivered_orders(&self) -> Option<i32> {
+        self.min_delivered_orders
     }
     async fn ends_at(&self) -> &Option<String> {
         &self.ends_at

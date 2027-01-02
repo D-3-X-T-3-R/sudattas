@@ -11,7 +11,7 @@ pub async fn create_weave(
     let req = request.into_inner();
     let model = weaves::ActiveModel {
         weave_id: ActiveValue::NotSet,
-        name: ActiveValue::Set(req.weave_name),
+        name: ActiveValue::Set(crate::catalog_labels::normalize_label(&req.weave_name)),
     };
 
     match model.insert(txn).await {

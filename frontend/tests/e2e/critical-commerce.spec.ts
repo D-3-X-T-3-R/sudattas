@@ -558,7 +558,7 @@ test("critical commerce browser journey", async ({ page }) => {
 
   await page.goto("/", { waitUntil: "domcontentloaded" });
   await expect(page.getByRole("button", { name: /sign in/i })).toBeVisible();
-  await expect(page.locator('button[aria-label^="View "]').first()).toBeVisible();
+  await expect(page.getByRole("link", { name: /View Amber Saree/ }).first()).toBeVisible();
 
   await expect.poll(async () =>
     page.evaluate(() => window.localStorage.getItem("sudattas_guest_session"))
@@ -573,7 +573,7 @@ test("critical commerce browser journey", async ({ page }) => {
 
   await page.goto("/", { waitUntil: "domcontentloaded" });
   await page.getByRole("button", { name: /sign in/i }).click();
-  await expect(page.locator("body")).toContainText("Continue with Google or sign in with phone OTP.");
+  await expect(page.getByRole("dialog").getByRole("button", { name: "Continue with Google" })).toBeVisible();
 
   mocks.setAuthenticated(true);
   await page.goto("/bag", { waitUntil: "domcontentloaded" });
@@ -641,7 +641,8 @@ test("critical commerce browser journey", async ({ page }) => {
   await page.getByRole("button", { name: "Orders" }).click();
   await expect(page.locator("body")).toContainText("Order #9001");
   await expect.poll(() => mocks.orderListLoads).toBeGreaterThan(0);
-  await page.getByRole("button", { name: /Refresh tracking/i }).click();
+  await page.getByText("Track order").first().click();
+  await page.getByRole("button", { name: /Refresh tracking/i }).first().click();
   await expect(page.locator("body")).toContainText("AWB AWB-123");
   await expect.poll(() => mocks.orderDetailLoads).toBeGreaterThan(0);
 });
@@ -681,7 +682,7 @@ test("pending payment state routes to pending copy without verified language", a
   await page.getByRole("button", { name: /^Proceed To Checkout$/i }).first().click();
 
   await expect(page).toHaveURL(/payment=pending/);
-  await expect(page.locator("body")).toContainText("We're confirming your payment. Please don't place another order yet.");
+  await expect(page.locator("body")).toContainText("Please don't place another order yet.");
   await expect(page.locator("body")).not.toContainText("payment is verified");
   await expect(page.getByRole("link", { name: /Download Invoice/i })).toHaveCount(0);
 });
@@ -707,17 +708,17 @@ test("bag address modal keeps focus and exposes explicit form labels", async ({ 
   const mocks = await installCommerceMocks(page);
   await prepareAuthenticatedBag(page, mocks);
 
-  const addAddressButton = page.getByRole("button", { name: "Add New" }).first();
-  await addAddressButton.focus();
-  await addAddressButton.click();
+  const changeAddressButton = page.getByRole("button", { name: "Change", exact: true });
+  await changeAddressButton.click();
+  await page.getByRole("button", { name: "Add new address" }).click();
 
-  await expect(page.getByLabel("Full name")).toBeVisible();
+  await expect(page.getByLabel("Recipient name")).toBeVisible();
   await expect(page.getByLabel("Phone")).toBeVisible();
-  await expect(page.getByLabel("Address line")).toBeVisible();
+  await expect(page.getByLabel("Road / street")).toBeVisible();
   await expect(page.getByLabel("City")).toBeVisible();
   await expect(page.getByLabel("State")).toBeVisible();
   await expect(page.getByLabel("Country")).toBeVisible();
-  await expect(page.getByLabel("Postal code")).toBeVisible();
+  await expect(page.getByLabel("Pincode")).toBeVisible();
 
   await expect(page.locator("#bag-address-recipient-name")).toBeFocused();
 
@@ -731,8 +732,8 @@ test("bag address modal keeps focus and exposes explicit form labels", async ({ 
   }
 
   await page.getByRole("button", { name: "Save address" }).click();
-  await expect(page.locator("body")).toContainText("Please enter all required address details correctly.");
+  await expect(page.locator("body")).toContainText("This field is required.");
 
   await page.keyboard.press("Escape");
-  await expect(addAddressButton).toBeFocused();
+  await expect(changeAddressButton).toBeFocused();
 });

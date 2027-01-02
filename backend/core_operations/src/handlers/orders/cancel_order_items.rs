@@ -1,9 +1,11 @@
 use crate::cancellation_saga;
+use crate::handlers::coupons::release_coupon_use;
 use crate::handlers::db_errors::map_db_error_to_status;
 use crate::handlers::orders::order_response;
 use crate::handlers::outbox::enqueue_admin_alert;
 use crate::handlers::shipments::logistics_workflow;
 use crate::notifications::admin_alert::AdminAlert;
+use crate::procedures::unpaid_order_cart_return;
 use chrono::Utc;
 use core_db_entities::entity::sea_orm_active_enums::FulfillmentStatus;
 use core_db_entities::entity::{
@@ -61,6 +63,15 @@ pub async fn cancel_order_items(
         ));
     }
 
+    // The order stays "not created" until its booking is saved.
+    if order.fulfillment_status == FulfillmentStatus::NotCreated
+        && logistics_workflow::booking_in_progress(txn, req.order_id).await?
+    {
+        return Err(Status::failed_precondition(
+            "A courier is being booked for this order right now. Try again in a few minutes.",
+        ));
+    }
+
     if order.fulfillment_status != FulfillmentStatus::NotCreated {
         if !is_admin_override {
             return Err(Status::failed_precondition(
@@ -85,14 +96,7 @@ pub async fn cancel_order_items(
                 // confirms. Don't also run the immediate item-cancellation path below: that would
                 // restore inventory before the physical shipment is actually confirmed stopped,
                 // and would stomp on the worker's own status transition.
-                let updated_order = orders::Entity::find_by_id(req.order_id)
-                    .one(txn)
-                    .await
-                    .map_err(map_db_error_to_status)?
-                    .ok_or_else(|| Status::not_found("Order not found"))?;
-                return Ok(Response::new(OrdersResponse {
-                    items: vec![order_response::from_model(&updated_order)],
-                }));
+                return order_as_it_is_now(txn, req.order_id).await;
             }
             // Anything else — e.g. pickup/logistics already in progress (same block a customer's
             // own cancel button would hit), or a data-integrity issue like a shipment with no
@@ -103,7 +107,7 @@ pub async fn cancel_order_items(
 
     if !is_admin_override {
         let cancel_window_row = txn
-            .query_one(Statement::from_sql_and_values(
+            .query_one_raw(Statement::from_sql_and_values(
                 DbBackend::MySql,
                 r#"SELECT COALESCE(cancel_window_ends_at, DATE_ADD(created_at, INTERVAL ? HOUR)) AS cancel_window_ends_at
                    FROM Orders
@@ -167,10 +171,42 @@ pub async fn cancel_order_items(
         ));
     }
 
+    let remaining_active = order_details::Entity::find()
+        .filter(order_details::Column::OrderId.eq(req.order_id))
+        .filter(order_details::Column::ItemStatus.eq("active"))
+        .filter(order_details::Column::OrderDetailId.is_not_in(requested_ids.iter().copied()))
+        .count(txn)
+        .await
+        .map_err(map_db_error_to_status)?;
+    if remaining_active > 0 && order_status_name.eq_ignore_ascii_case("needs_review") {
+        return Err(Status::failed_precondition(
+            "The payment for this order is being checked, so single items cannot be cancelled yet",
+        ));
+    }
+    // A booking that failed halfway left an order at Shiprocket, which must be cancelled there too.
+    if remaining_active == 0 && order.fulfillment_status == FulfillmentStatus::NotCreated {
+        match logistics_workflow::cancel_order_via_logistics(txn, req.order_id, req.acting_user_id)
+            .await
+        {
+            Ok(_) => {}
+            Err(status) if status.code() == tonic::Code::Unavailable => {
+                return order_as_it_is_now(txn, req.order_id).await;
+            }
+            Err(status) => return Err(status),
+        }
+    }
+    if !is_admin_override
+        && remaining_active == 0
+        && unpaid_order_cart_return::is_unpaid_prepaid_order(txn, &order, &order_status_name)
+            .await?
+    {
+        unpaid_order_cart_return::return_active_items_to_cart(txn, &order).await?;
+    }
+
     let mut changed = 0_u64;
     for row in &mut items {
         let result = txn
-            .execute(Statement::from_sql_and_values(
+            .execute_raw(Statement::from_sql_and_values(
                 DbBackend::MySql,
                 r#"UPDATE OrderDetails
                    SET item_status = 'cancelled',
@@ -191,6 +227,10 @@ pub async fn cancel_order_items(
         ));
     }
 
+    // Before the stock: checkout also locks the coupon first and the stock after it.
+    if remaining_active == 0 {
+        release_coupon_use(txn, req.order_id).await?;
+    }
     cancellation_saga::restore_inventory_for_items(txn, req.order_id, &requested_ids).await?;
 
     let active_count = order_details::Entity::find()
@@ -213,7 +253,7 @@ pub async fn cancel_order_items(
         .ok_or_else(|| Status::internal("Target order status is not configured"))?
         .status_id;
 
-    txn.execute(Statement::from_sql_and_values(
+    txn.execute_raw(Statement::from_sql_and_values(
         DbBackend::MySql,
         r#"UPDATE Orders
            SET StatusID = ?,
@@ -252,7 +292,14 @@ pub async fn cancel_order_items(
         enqueue_admin_alert(txn, req.order_id, order.user_id, &alert).await;
     }
 
-    let updated_order = orders::Entity::find_by_id(req.order_id)
+    order_as_it_is_now(txn, req.order_id).await
+}
+
+async fn order_as_it_is_now(
+    txn: &DatabaseTransaction,
+    order_id: i64,
+) -> Result<Response<OrdersResponse>, Status> {
+    let updated_order = orders::Entity::find_by_id(order_id)
         .one(txn)
         .await
         .map_err(map_db_error_to_status)?

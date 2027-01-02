@@ -11,7 +11,7 @@ use crate::resolvers::{
     utils::{connect_grpc_client, to_i64, to_option_i64},
 };
 
-#[instrument]
+#[instrument(skip_all)]
 pub(crate) async fn add_wishlist_item(
     wishlist: NewWishlistItem,
 ) -> Result<Vec<WishlistItem>, GqlError> {
@@ -32,7 +32,7 @@ pub(crate) async fn add_wishlist_item(
         .collect())
 }
 
-#[instrument]
+#[instrument(skip_all)]
 pub(crate) async fn search_wishlist_item(
     search: SearchWishlistItem,
 ) -> Result<Vec<WishlistItem>, GqlError> {
@@ -54,7 +54,7 @@ pub(crate) async fn search_wishlist_item(
         .collect())
 }
 
-#[instrument]
+#[instrument(skip_all)]
 pub(crate) async fn delete_wishlist_item(
     delete: DeleteWishlistItem,
 ) -> Result<Vec<WishlistItem>, GqlError> {

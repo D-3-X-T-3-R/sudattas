@@ -11,7 +11,7 @@ pub async fn create_fabric(
     let req = request.into_inner();
     let model = fabrics::ActiveModel {
         fabric_id: ActiveValue::NotSet,
-        name: ActiveValue::Set(req.fabric_name),
+        name: ActiveValue::Set(crate::catalog_labels::normalize_label(&req.fabric_name)),
     };
 
     match model.insert(txn).await {

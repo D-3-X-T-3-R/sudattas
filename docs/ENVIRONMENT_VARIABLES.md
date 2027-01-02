@@ -38,10 +38,12 @@ This document defines public-safe vs server-only variables and startup validatio
 - `GRAPHQL_LISTEN_ADDR` (default `0.0.0.0:8080`)
 - `REDIS_URL` (optional; required for guest sessions)
 - `ALLOWED_ORIGINS` (optional comma-separated allowlist)
-- `RAZORPAY_WEBHOOK_SECRET` (required when webhook secret enforcement is enabled; validates `x-razorpay-signature` on `POST /wheresthemoney/razorpay`)
-- `SHIPROCKET_WEBHOOK_SECRET` (required when webhook secret enforcement is enabled; validates `x-shiprocket-token` on `POST /blastoff/parcelupdate`)
-- `REQUIRE_WEBHOOK_SECRETS` (default `true` when `APP_ENV`, `RUST_ENV`, or `NODE_ENV` is `production`, otherwise `false`; when enabled, GraphQL startup fails if webhook secrets are missing)
+- `RAZORPAY_WEBHOOK_SECRET` (required in production; validates `x-razorpay-signature` on `POST /wheresthemoney/razorpay`)
+- `SHIPROCKET_WEBHOOK_SECRET` (required in production; validates `x-api-key` on `POST /blastoff/parcelupdate`)
+- `APP_ENV` (`development` or `production`; unset counts as `production`). In production both services refuse to start when a setting they need is missing
+- `REQUIRE_WEBHOOK_SECRETS` (default `false`; `true` requires both webhook secrets outside production as well)
 - `RATE_LIMIT_PER_MINUTE` (default `240`)
+- `GRAPHQL_QUERY_TIMEOUT_SEC` (default `30`; queries only, mutations are never cut off)
 - `RATE_LIMIT_WEBHOOK_PER_MINUTE` (default `120`)
 - `RATE_LIMIT_TRUST_PROXY_HEADERS` (default `false`)
 

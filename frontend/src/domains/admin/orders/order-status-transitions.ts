@@ -1,42 +1,30 @@
 /**
- * Mirrors `core_operations::order_state_machine::allowed_transitions` (DB status names) — minus
- * "cancelled"/"partially_cancelled" as raw picks. Those go through the dedicated "Cancel order"
- * action (`deleteOrder`) instead, which — unlike a raw status flip via `updateOrder` — enforces
- * the cancel window, checks fulfillment status, and restores inventory. Offering "cancelled" here
- * would let an admin bypass all of that with a plain status-dropdown pick.
+ * Next statuses an admin may pick. `update_order` in core_operations enforces the same rules:
+ * the dropdown only changes the label, so anything that moves stock or money is left out.
+ * - Cancelling goes through "Cancel order", which returns the stock and refunds the customer.
+ * - "refunded" is set when the money is actually returned.
+ * - "confirmed" is set when the payment arrives, or by "Mark paid" on an order under review.
  */
 const TARGETS_BY_CURRENT: Record<string, string[]> = {
-  pending: ["pending", "confirmed", "needs_review"],
-  confirmed: ["confirmed", "processing", "refunded"],
-  processing: ["processing", "shipped", "refunded"],
-  shipped: ["shipped", "delivered", "refunded"],
-  delivered: ["delivered", "refunded"],
-  needs_review: ["needs_review", "pending", "confirmed", "refunded"],
-  cancelled: ["cancelled"],
-  refunded: ["refunded"],
+  active_sale: ["needs_review"],
+  pending: ["needs_review"],
+  confirmed: ["processing"],
+  processing: ["shipped"],
+  shipped: ["delivered"],
+  partially_cancelled: ["processing", "shipped"],
+  needs_review: ["pending"],
 };
 
 function normalizeStatusName(name: string): string {
   return name.trim().toLowerCase();
 }
 
-/**
- * Lowercase status names allowed as the next status (including staying on current).
- * `null` if current name is unknown — caller should show all statuses and rely on server.
- */
-export function allowedTargetStatusNames(currentStatusName: string): string[] | null {
-  const key = normalizeStatusName(currentStatusName);
-  return TARGETS_BY_CURRENT[key] ?? null;
-}
-
+/** The current status plus the ones it may change to. */
 export function filterStatusesForTransition<T extends { statusId: string; statusName: string }>(
   statuses: T[],
   currentStatusName: string
 ): T[] {
-  const allowed = allowedTargetStatusNames(currentStatusName);
-  if (allowed == null) {
-    return statuses;
-  }
-  const allowedSet = new Set(allowed);
-  return statuses.filter((s) => allowedSet.has(normalizeStatusName(s.statusName)));
+  const current = normalizeStatusName(currentStatusName);
+  const allowed = new Set([current, ...(TARGETS_BY_CURRENT[current] ?? [])]);
+  return statuses.filter((s) => allowed.has(normalizeStatusName(s.statusName)));
 }

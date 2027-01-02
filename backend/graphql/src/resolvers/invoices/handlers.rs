@@ -72,7 +72,7 @@ fn parse_order_id_from_invoice_number(invoice_number: &str) -> Result<i64, GqlEr
     })
 }
 
-#[instrument]
+#[instrument(skip_all)]
 pub(crate) async fn get_order_invoice_download(
     order_id: String,
 ) -> Result<InvoiceDownload, GqlError> {
@@ -93,7 +93,7 @@ pub(crate) async fn get_order_invoice_download(
     Ok(InvoiceDownload { download_url })
 }
 
-#[instrument(skip(context))]
+#[instrument(skip_all)]
 pub async fn download_invoice_pdf(
     context: &Context,
     invoice_number: &str,

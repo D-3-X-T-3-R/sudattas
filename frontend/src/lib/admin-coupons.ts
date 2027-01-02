@@ -7,9 +7,14 @@ export interface AdminCouponRow {
   discountType: string;
   discountValue: number;
   minOrderValuePaise: number | null;
+  /** Percentage coupons only: the most one order can save. */
+  maxDiscountPaise: number | null;
   usageLimit: number | null;
   usageCount: number | null;
   maxUsesPerCustomer: number | null;
+  firstOrderOnly: boolean;
+  /** Loyalty coupons: delivered orders the account needs. */
+  minDeliveredOrders: number | null;
   /** "active" | "inactive" */
   status: string;
   startsAt: string;
@@ -22,9 +27,12 @@ const COUPON_FIELDS = `
   discountType
   discountValue
   minOrderValuePaise
+  maxDiscountPaise
   usageLimit
   usageCount
   maxUsesPerCustomer
+  firstOrderOnly
+  minDeliveredOrders
   status
   startsAt
   endsAt
@@ -46,8 +54,11 @@ export async function createCouponAdmin(params: {
   discountType: "percentage" | "fixed_amount";
   discountValue: number;
   minOrderValuePaise?: number | null;
+  maxDiscountPaise?: number | null;
   usageLimit?: number | null;
   maxUsesPerCustomer?: number | null;
+  firstOrderOnly?: boolean;
+  minDeliveredOrders?: number | null;
   startsAt: string;
   endsAt?: string | null;
 }): Promise<void> {
@@ -60,8 +71,12 @@ export async function createCouponAdmin(params: {
 export async function updateCouponAdmin(params: {
   couponId: string;
   status?: "active" | "inactive";
-  usageLimit?: number | null;
-  endsAt?: string | null;
+  /** 0 removes the limit; leave out to keep it. */
+  usageLimit?: number;
+  /** 0 removes the limit; leave out to keep it. */
+  maxUsesPerCustomer?: number;
+  /** Empty removes the end date; leave out to keep it. */
+  endsAt?: string;
 }): Promise<void> {
   await gqlAdmin(
     `mutation AdminUpdateCoupon($input: UpdateCouponInput!) { updateCouponAdmin(input: $input) }`,

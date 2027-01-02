@@ -16,8 +16,9 @@ use core_db_entities::entity::{
     product_variants, products, shipping_addresses, users,
 };
 use core_operations::handlers::invoices::{ensure_invoice_for_order, InvoiceDocumentSnapshot};
-use core_operations::handlers::outbox::INVOICE_GENERATED;
+use core_operations::handlers::outbox::{INVOICE_GENERATED, INVOICE_REQUESTED};
 use core_operations::handlers::payment_intents::finalize_order_paid;
+use core_operations::notifications::delivery::deliver_event;
 use core_operations::procedures::outbox_worker::process_pending_outbox_events;
 use pdf_extract::extract_text_from_mem;
 use rust_decimal::Decimal;
@@ -153,6 +154,8 @@ async fn seed_order(
     .await
     .expect("insert invoice category");
     let product = products::ActiveModel {
+        cost_price_paise: sea_orm::ActiveValue::Set(0),
+        max_per_order: sea_orm::ActiveValue::Set(None),
         product_id: ActiveValue::NotSet,
         sku: ActiveValue::Set(None),
         name: ActiveValue::Set("Invoice Test Saree".to_string()),
@@ -438,6 +441,23 @@ async fn duplicate_payment_finalization_does_not_regenerate_invoice_or_email_eve
     .await
     .expect("duplicate finalize should be idempotent");
     txn.commit().await.expect("commit");
+
+    let requests = outbox_events::Entity::find()
+        .filter(outbox_events::Column::EventType.eq(INVOICE_REQUESTED))
+        .filter(outbox_events::Column::AggregateId.eq(seeded.order_id.to_string()))
+        .all(&db)
+        .await
+        .expect("query invoice requests");
+    assert_eq!(
+        requests.len(),
+        1,
+        "duplicate payment must not ask for the invoice twice"
+    );
+    for _ in 0..2 {
+        deliver_event(&db, &requests[0])
+            .await
+            .expect("make the invoice");
+    }
 
     let invoice_count = invoices::Entity::find()
         .filter(invoices::Column::OrderId.eq(seeded.order_id))

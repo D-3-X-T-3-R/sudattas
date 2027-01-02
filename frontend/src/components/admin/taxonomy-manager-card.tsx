@@ -1,5 +1,7 @@
 "use client";
 
+import { RowsSkeleton } from "@/components/ui/skeleton";
+
 import { useState, type ReactNode } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Pencil, Trash2 } from "lucide-react";
@@ -24,6 +26,7 @@ interface TaxonomyRowProps {
   onSave: () => void;
   onCancel: () => void;
   onRequestDelete: () => void;
+  actions?: ReactNode;
 }
 
 function TaxonomyRow({
@@ -36,14 +39,16 @@ function TaxonomyRow({
   onSave,
   onCancel,
   onRequestDelete,
+  actions,
 }: TaxonomyRowProps) {
   if (isEditing) {
     return (
       <div className="flex items-center gap-2 p-2.5">
-        <Input
+        <Input maxLength={128}
+          aria-label={`New name for ${item.name}`}
           value={editingName}
           onChange={(e) => setEditingName(e.target.value)}
-          className="min-w-0 flex-1 rounded-lg text-[15px]"
+          className="min-w-0 flex-1"
           autoFocus
         />
         <Button
@@ -51,7 +56,6 @@ function TaxonomyRow({
           size="sm"
           disabled={isSaving}
           onClick={onSave}
-          className="rounded-lg bg-[var(--color-accent-brown)] hover:bg-[var(--color-accent-brown)]/90"
         >
           {isSaving ? "Saving…" : "Save"}
         </Button>
@@ -62,31 +66,33 @@ function TaxonomyRow({
     );
   }
   return (
-    <div className="flex items-center gap-2 p-2.5">
-      <span className="min-w-0 flex-1 truncate text-[15px] text-[var(--color-ink)]">{item.name}</span>
-      <button
-        type="button"
-        onClick={onBeginEdit}
-        aria-label={`Rename ${item.name}`}
-        className="rounded-md p-1.5 text-[var(--color-muted)] hover:bg-[var(--color-surface-soft)] hover:text-[var(--color-ink)]"
-      >
-        <Pencil className="h-4 w-4" />
-      </button>
-      <button
-        type="button"
-        onClick={onRequestDelete}
-        aria-label={`Delete ${item.name}`}
-        className="rounded-md p-1.5 text-[var(--color-muted)] hover:bg-red-50 hover:text-red-600"
-      >
-        <Trash2 className="h-4 w-4" />
-      </button>
+    <div className="flex flex-wrap items-center gap-1 py-1 pl-3 pr-1">
+      <span className="min-w-20 flex-1 break-words py-1 text-sm text-[var(--color-ink)]">{item.name}</span>
+      <div className="ml-auto flex items-center gap-1">
+        {actions}
+        <Button
+          type="button"
+          onClick={onBeginEdit}
+          aria-label={`Rename ${item.name}`}
+          variant="ghost" size="icon" className="text-[var(--color-muted)] hover:bg-[var(--color-surface-soft)] hover:text-[var(--color-ink)]"
+        >
+          <Pencil className="h-4 w-4" />
+        </Button>
+        <Button
+          type="button"
+          onClick={onRequestDelete}
+          aria-label={`Delete ${item.name}`}
+          variant="ghost" size="icon" className="text-[var(--color-error)] hover:bg-[var(--color-error)]/10"
+        >
+          <Trash2 className="h-4 w-4" />
+        </Button>
+      </div>
     </div>
   );
 }
 
 interface TaxonomyManagerCardProps {
   title: string;
-  icon: ReactNode;
   /** react-query key for the list this card reads — invalidated after create/rename/delete. */
   queryKey: unknown[];
   items: TaxonomyItem[];
@@ -98,6 +104,8 @@ interface TaxonomyManagerCardProps {
   onCreate: (name: string) => Promise<unknown>;
   onUpdate: (id: string, name: string) => Promise<unknown>;
   onDelete: (id: string) => Promise<void>;
+  headerContent?: ReactNode;
+  renderItemActions?: (item: TaxonomyItem) => ReactNode;
 }
 
 /**
@@ -107,7 +115,6 @@ interface TaxonomyManagerCardProps {
  */
 export function TaxonomyManagerCard({
   title,
-  icon,
   queryKey,
   items,
   isLoading,
@@ -117,6 +124,8 @@ export function TaxonomyManagerCard({
   onCreate,
   onUpdate,
   onDelete,
+  headerContent,
+  renderItemActions,
 }: TaxonomyManagerCardProps) {
   const queryClient = useQueryClient();
   const { showToast } = useToast();
@@ -147,7 +156,7 @@ export function TaxonomyManagerCard({
       setEditingId(null);
       setEditingName("");
       setManageError("");
-      showToast({ title, description: `${title.replace(/s$/, "")} renamed.` });
+      showToast({ title, description: `${noun[0].toUpperCase()}${noun.slice(1)} renamed.` });
     },
     onError: (err: Error) => setManageError(err.message || `Failed to rename ${noun}.`),
   });
@@ -173,12 +182,13 @@ export function TaxonomyManagerCard({
   };
 
   return (
-    <AdminTableCard title={title} icon={icon}>
+    <AdminTableCard title={title}>
+      {headerContent}
       {isLoading ? (
-        <p className="py-4 text-center text-sm text-[var(--color-muted)]">Loading…</p>
+        <RowsSkeleton label="Loading" />
       ) : null}
       {isError ? (
-        <p className="py-4 text-center text-sm text-rose-700">Could not load {title.toLowerCase()}.</p>
+        <p data-error="true" className="py-4 text-center text-sm text-[var(--color-error)]">Could not load {title.toLowerCase()}.</p>
       ) : null}
 
       {!isLoading && !isError && (
@@ -186,11 +196,12 @@ export function TaxonomyManagerCard({
           {items.length === 0 ? (
             <p className="py-4 text-sm text-[var(--color-muted)]">None yet. Add one below.</p>
           ) : (
-            <div className="divide-y divide-[var(--color-line)] rounded-lg border border-[var(--color-line)]">
+            <div className="max-h-96 divide-y divide-[var(--color-line)] overflow-y-auto rounded-lg border border-[var(--color-line)]">
               {items.map((item) => (
                 <TaxonomyRow
                   key={item.id}
                   item={item}
+                  actions={renderItemActions?.(item)}
                   isEditing={editingId === item.id}
                   editingName={editingName}
                   setEditingName={(name) => {
@@ -218,13 +229,13 @@ export function TaxonomyManagerCard({
             </div>
           )}
           {manageError && (
-            <p className="mt-2 text-sm text-red-600" role="alert">
+            <p data-error="true" className="mt-2 text-sm text-[var(--color-error)]" role="alert">
               {manageError}
             </p>
           )}
 
-          <div className="mt-3 flex flex-wrap items-center gap-2">
-            <Input
+          <div className="mt-3 flex items-center gap-2">
+            <Input maxLength={128}
               value={newName}
               onChange={(e) => {
                 setNewName(e.target.value);
@@ -237,8 +248,9 @@ export function TaxonomyManagerCard({
                   if (name) createMutation.mutate(name);
                 }
               }}
+              aria-label={`New ${noun}`}
               placeholder={namePlaceholder}
-              className="h-10 max-w-[12rem] rounded-lg text-[15px]"
+              className="min-w-0 flex-1"
             />
             <Button
               type="button"
@@ -254,7 +266,7 @@ export function TaxonomyManagerCard({
             </Button>
           </div>
           {createError && (
-            <p className="mt-2 text-sm text-red-600" role="alert">
+            <p data-error="true" className="mt-2 text-sm text-[var(--color-error)]" role="alert">
               {createError}
             </p>
           )}

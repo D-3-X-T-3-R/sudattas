@@ -11,7 +11,7 @@ pub async fn create_product_mood(
     let req = request.into_inner();
     let model = product_moods::ActiveModel {
         mood_id: ActiveValue::NotSet,
-        mood_name: ActiveValue::Set(req.mood_name),
+        mood_name: ActiveValue::Set(crate::catalog_labels::normalize_label(&req.mood_name)),
     };
 
     match model.insert(txn).await {

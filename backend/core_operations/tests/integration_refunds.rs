@@ -8,7 +8,7 @@
 //! - `cargo test --test integration_refunds -- --ignored`
 
 mod integration_common;
-mod provider_test_gate;
+mod local_providers;
 
 use chrono::Utc;
 use core_db_entities::entity::sea_orm_active_enums::PaymentStatus;
@@ -45,7 +45,7 @@ async fn ensure_order_status(txn: &sea_orm::DatabaseTransaction, name: &str) -> 
 
 async fn make_order_booking_eligible(txn: &sea_orm::DatabaseTransaction, order_id: i64) {
     let _ = txn
-        .execute(Statement::from_sql_and_values(
+        .execute_raw(Statement::from_sql_and_values(
             DatabaseBackend::MySql,
             r#"UPDATE Orders
                SET earliest_booking_at = DATE_SUB(UTC_TIMESTAMP(), INTERVAL 1 HOUR),
@@ -142,6 +142,8 @@ async fn place_order_minimal(db: &DatabaseConnection, now_tag: i64) -> PlaceOrde
     .expect("insert ProductCategories");
 
     let prod = products::ActiveModel {
+        cost_price_paise: sea_orm::ActiveValue::Set(0),
+        max_per_order: sea_orm::ActiveValue::Set(None),
         product_id: ActiveValue::NotSet,
         sku: ActiveValue::Set(None),
         name: ActiveValue::Set("Refund Test Product".to_string()),
@@ -249,7 +251,7 @@ async fn cleanup_place_order_minimal_fixture(
         ("Orders", "OrderID"),
     ] {
         if let Err(e) = db
-            .execute(Statement::from_sql_and_values(
+            .execute_raw(Statement::from_sql_and_values(
                 DatabaseBackend::MySql,
                 format!("DELETE FROM `{table}` WHERE `{column}` = ?"),
                 [fixture.order_id.into()],
@@ -263,7 +265,7 @@ async fn cleanup_place_order_minimal_fixture(
         }
     }
     if let Err(e) = db
-        .execute(Statement::from_sql_and_values(
+        .execute_raw(Statement::from_sql_and_values(
             DatabaseBackend::MySql,
             "DELETE FROM `Cart` WHERE `UserID` = ?",
             [fixture.user_id.into()],
@@ -276,7 +278,7 @@ async fn cleanup_place_order_minimal_fixture(
         );
     }
     if let Err(e) = db
-        .execute(Statement::from_sql_and_values(
+        .execute_raw(Statement::from_sql_and_values(
             DatabaseBackend::MySql,
             "DELETE FROM `Inventory` WHERE `VariantID` = ?",
             [fixture.variant_id.into()],
@@ -289,7 +291,7 @@ async fn cleanup_place_order_minimal_fixture(
         );
     }
     if let Err(e) = db
-        .execute(Statement::from_sql_and_values(
+        .execute_raw(Statement::from_sql_and_values(
             DatabaseBackend::MySql,
             "DELETE FROM `ProductVariants` WHERE `VariantID` = ?",
             [fixture.variant_id.into()],
@@ -302,7 +304,7 @@ async fn cleanup_place_order_minimal_fixture(
         );
     }
     if let Err(e) = db
-        .execute(Statement::from_sql_and_values(
+        .execute_raw(Statement::from_sql_and_values(
             DatabaseBackend::MySql,
             "DELETE FROM `Products` WHERE `CategoryID` = ?",
             [fixture.category_id.into()],
@@ -315,7 +317,7 @@ async fn cleanup_place_order_minimal_fixture(
         );
     }
     if let Err(e) = db
-        .execute(Statement::from_sql_and_values(
+        .execute_raw(Statement::from_sql_and_values(
             DatabaseBackend::MySql,
             "DELETE FROM `ProductCategories` WHERE `CategoryID` = ?",
             [fixture.category_id.into()],
@@ -328,7 +330,7 @@ async fn cleanup_place_order_minimal_fixture(
         );
     }
     if let Err(e) = db
-        .execute(Statement::from_sql_and_values(
+        .execute_raw(Statement::from_sql_and_values(
             DatabaseBackend::MySql,
             "DELETE FROM `ShippingAddresses` WHERE `ShippingAddressID` = ?",
             [fixture.shipping_id.into()],
@@ -341,7 +343,7 @@ async fn cleanup_place_order_minimal_fixture(
         );
     }
     if let Err(e) = db
-        .execute(Statement::from_sql_and_values(
+        .execute_raw(Statement::from_sql_and_values(
             DatabaseBackend::MySql,
             "DELETE FROM `Users` WHERE `UserID` = ?",
             [fixture.user_id.into()],
@@ -354,7 +356,7 @@ async fn cleanup_place_order_minimal_fixture(
         );
     }
     if let Err(e) = db
-        .execute(Statement::from_sql_and_values(
+        .execute_raw(Statement::from_sql_and_values(
             DatabaseBackend::MySql,
             "DELETE FROM `UserRoles` WHERE `RoleID` = ?",
             [fixture.role_id.into()],
@@ -385,6 +387,14 @@ async fn transition_order_to_delivered(
     let confirmed_id = ensure_order_status(txn, "confirmed").await;
     let processing_id = ensure_order_status(txn, "processing").await;
 
+    // Only a paid order can be confirmed from the status dropdown.
+    txn.execute_raw(Statement::from_sql_and_values(
+        sea_orm::DatabaseBackend::MySql,
+        "UPDATE Orders SET payment_status = 'captured' WHERE OrderID = ?",
+        [order_id.into()],
+    ))
+    .await
+    .expect("mark order paid");
     let _ = core_operations::handlers::orders::update_order(
         txn,
         Request::new(UpdateOrderRequest {
@@ -452,6 +462,14 @@ async fn transition_order_to_shipped(
     let confirmed_id = ensure_order_status(txn, "confirmed").await;
     let processing_id = ensure_order_status(txn, "processing").await;
 
+    // Only a paid order can be confirmed from the status dropdown.
+    txn.execute_raw(Statement::from_sql_and_values(
+        sea_orm::DatabaseBackend::MySql,
+        "UPDATE Orders SET payment_status = 'captured' WHERE OrderID = ?",
+        [order_id.into()],
+    ))
+    .await
+    .expect("mark order paid");
     let _ = core_operations::handlers::orders::update_order(
         txn,
         Request::new(UpdateOrderRequest {
@@ -501,11 +519,7 @@ async fn transition_order_to_shipped(
 #[tokio::test]
 #[ignore = "requires TEST_DATABASE_URL and migrated schema"]
 async fn integration_full_refund_delivered_transitions_to_refunded() {
-    if !provider_test_gate::should_run_provider_dependent_test(
-        "integration_full_refund_delivered_transitions_to_refunded",
-    ) {
-        return;
-    }
+    local_providers::start();
 
     let db = Database::connect(&test_db_url())
         .await
@@ -564,11 +578,7 @@ async fn integration_full_refund_delivered_transitions_to_refunded() {
 #[tokio::test]
 #[ignore = "requires TEST_DATABASE_URL and migrated schema"]
 async fn integration_partial_refund_shipped_leaves_status_shipped() {
-    if !provider_test_gate::should_run_provider_dependent_test(
-        "integration_partial_refund_shipped_leaves_status_shipped",
-    ) {
-        return;
-    }
+    local_providers::start();
 
     let db = Database::connect(&test_db_url())
         .await
@@ -632,11 +642,7 @@ async fn integration_partial_refund_shipped_leaves_status_shipped() {
 #[tokio::test]
 #[ignore = "requires TEST_DATABASE_URL and migrated schema"]
 async fn integration_create_refund_duplicate_gateway_id_idempotent() {
-    if !provider_test_gate::should_run_provider_dependent_test(
-        "integration_create_refund_duplicate_gateway_id_idempotent",
-    ) {
-        return;
-    }
+    local_providers::start();
 
     let db = Database::connect(&test_db_url())
         .await
@@ -656,6 +662,14 @@ async fn integration_create_refund_duplicate_gateway_id_idempotent() {
     // back at the end, same as before.
     let txn = db.begin().await.expect("begin transaction");
     let confirmed_id = ensure_order_status(&txn, "confirmed").await;
+    // Only a paid order can be confirmed from the status dropdown.
+    txn.execute_raw(Statement::from_sql_and_values(
+        sea_orm::DatabaseBackend::MySql,
+        "UPDATE Orders SET payment_status = 'captured' WHERE OrderID = ?",
+        [order_id.into()],
+    ))
+    .await
+    .expect("mark order paid");
     let _ = core_operations::handlers::orders::update_order(
         &txn,
         Request::new(UpdateOrderRequest {
@@ -719,11 +733,7 @@ async fn integration_create_refund_duplicate_gateway_id_idempotent() {
 #[tokio::test]
 #[ignore = "requires TEST_DATABASE_URL and migrated schema"]
 async fn integration_create_refund_pending_returns_failed_precondition() {
-    if !provider_test_gate::should_run_provider_dependent_test(
-        "integration_create_refund_pending_returns_failed_precondition",
-    ) {
-        return;
-    }
+    local_providers::start();
 
     let db = Database::connect(&test_db_url())
         .await
@@ -770,11 +780,7 @@ async fn integration_create_refund_pending_returns_failed_precondition() {
 #[tokio::test]
 #[ignore = "requires TEST_DATABASE_URL and migrated schema"]
 async fn integration_create_refund_cancelled_order_succeeds() {
-    if !provider_test_gate::should_run_provider_dependent_test(
-        "integration_create_refund_cancelled_order_succeeds",
-    ) {
-        return;
-    }
+    local_providers::start();
 
     let db = Database::connect(&test_db_url())
         .await
@@ -795,7 +801,15 @@ async fn integration_create_refund_cancelled_order_succeeds() {
     let txn = db.begin().await.expect("begin transaction");
 
     let confirmed_id = ensure_order_status(&txn, "confirmed").await;
-    let cancelled_id = ensure_order_status(&txn, "cancelled").await;
+    ensure_order_status(&txn, "cancelled").await;
+    // Only a paid order can be confirmed from the status dropdown.
+    txn.execute_raw(Statement::from_sql_and_values(
+        sea_orm::DatabaseBackend::MySql,
+        "UPDATE Orders SET payment_status = 'captured' WHERE OrderID = ?",
+        [order_id.into()],
+    ))
+    .await
+    .expect("mark order paid");
     let _ = core_operations::handlers::orders::update_order(
         &txn,
         Request::new(UpdateOrderRequest {
@@ -809,18 +823,11 @@ async fn integration_create_refund_cancelled_order_succeeds() {
     .await
     .expect("update to confirmed");
 
-    let _ = core_operations::handlers::orders::update_order(
-        &txn,
-        Request::new(UpdateOrderRequest {
-            order_id,
-            user_id,
-            shipping_address_id: shipping_id,
-            total_amount_paise: total_paise,
-            status_id: cancelled_id,
-        }),
+    core_operations::handlers::shipments::logistics_workflow::ensure_local_order_cancelled(
+        &txn, order_id,
     )
     .await
-    .expect("update to cancelled");
+    .expect("cancel the order");
 
     let create_res = core_operations::handlers::refunds::create_refund(
         &txn,

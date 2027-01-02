@@ -9,6 +9,7 @@ import { ToastProvider } from "@/components/ui/toast";
 import { LiveAnnouncerProvider } from "@/components/ui/live-announcer";
 import { StorefrontLoginProvider } from "@/context/storefront-login-context";
 import { StorefrontAuthSync } from "@/components/storefront-auth-sync";
+import { StorefrontSettingsProvider } from "@/context/storefront-settings-context";
 
 function isAdminRoute(pathname: string | null): boolean {
   if (!pathname) return false;
@@ -42,15 +43,17 @@ export function Providers({ children }: { children: React.ReactNode }) {
     <SessionProvider refetchInterval={300}>
       {adminRoute ? null : <StorefrontAuthSync />}
       <QueryClientProvider client={queryClient}>
-        <LiveAnnouncerProvider>
-          {adminRoute ? (
-            <ToastProvider>{children}</ToastProvider>
-          ) : (
-            <StorefrontLoginProvider>
+        <StorefrontSettingsProvider enabled={!adminRoute}>
+          <LiveAnnouncerProvider>
+            {adminRoute ? (
               <ToastProvider>{children}</ToastProvider>
-            </StorefrontLoginProvider>
-          )}
-        </LiveAnnouncerProvider>
+            ) : (
+              <StorefrontLoginProvider>
+                <ToastProvider>{children}</ToastProvider>
+              </StorefrontLoginProvider>
+            )}
+          </LiveAnnouncerProvider>
+        </StorefrontSettingsProvider>
       </QueryClientProvider>
     </SessionProvider>
   );

@@ -1,0 +1,152 @@
+@import "tailwindcss" source(none);
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --font-sans: var(--font-sans);
+  --font-display: var(--font-display);
+  --font-allura: var(--font-allura-heading);
+}
+@source "./";
+@source "../../domains/admin";
+@source "../../components/admin";
+@source "../../components/admin-shell.tsx";
+@source "../../components/dashboard-*.tsx";
+
+/* Admin-only overrides belong to this route, not every storefront document. */
+/* Preserve the admin heading scale when shared typography uses storefront modes. */
+@media (min-width: 40rem) {
+  body:has(.admin-root) {
+    --fluid-hero: 3.4rem;
+    --fluid-hero-sm: 2.6rem;
+  }
+}
+@media (min-width: 48rem) {
+  body:has(.admin-root) {
+    --fluid-hero: 4.5rem;
+    --fluid-hero-sm: 3.4rem;
+    --fluid-section: 2.4rem;
+    --fluid-section-lg: 2.75rem;
+  }
+}
+@media (min-width: 64rem) {
+  body:has(.admin-root) {
+    --fluid-hero: 5.25rem;
+    --fluid-hero-sm: 3.9rem;
+    --fluid-section: 2.65rem;
+    --fluid-section-lg: 3.25rem;
+  }
+}
+
+.admin-root {
+  --background: var(--admin-surface);
+  --foreground: var(--color-ink);
+}
+
+/* Space taken by the fixed phone/tablet nav. Pinned action bars sit above it. */
+html:has(.admin-root) {
+  --admin-dock: calc(4.75rem + env(safe-area-inset-bottom));
+  scroll-padding-top: 4.5rem;
+  scroll-padding-bottom: var(--admin-dock);
+}
+@media (min-width: 64rem) {
+  html:has(.admin-root) {
+    --admin-dock: 0px;
+    scroll-padding-top: 1rem;
+  }
+}
+
+.admin-root :is(input[type="checkbox"], input[type="radio"]) { accent-color: var(--color-green); }
+
+.admin-tab-strip { scrollbar-width: none; }
+.admin-tab-strip::-webkit-scrollbar { display: none; }
+
+/* Tables stay tables from 768px. Below that, each row reads as a labelled card. */
+.admin-table tbody tr:last-child { border-bottom: 0; }
+@media (max-width: 47.99rem) {
+  .admin-table, .admin-table tbody, .admin-table tr, .admin-table td { display: block; }
+  .admin-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .admin-table tr { padding-block: 0.875rem; }
+  .admin-table tbody tr:first-child { padding-top: 0; }
+  .admin-table td {
+    display: flow-root;
+    max-width: none;
+    min-height: 1.75rem;
+    padding: 0.25rem 0 0.25rem 7.5rem;
+    overflow: visible;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    text-align: left;
+    font-size: 0.875rem;
+    line-height: 1.25rem;
+  }
+  .admin-table td::before {
+    content: attr(data-label);
+    float: left;
+    width: 7rem;
+    margin-left: -7.5rem;
+    color: var(--color-muted);
+    font-weight: 400;
+  }
+  .admin-table td:first-child {
+    padding-left: 0;
+    font-size: 1rem;
+    font-weight: 600;
+    color: var(--color-ink);
+  }
+  .admin-table td:first-child::before { content: none; }
+  .admin-table td[data-actions] { padding: 0.625rem 0 0; }
+  .admin-table td[data-actions]:empty { display: none; }
+}
+
+html:has(.admin-root) :is(
+  input:not([type]),
+  input:is([type="text"], [type="search"], [type="email"], [type="tel"], [type="number"], [type="url"], [type="password"], [type="date"], [type="datetime-local"], [type="time"]),
+  textarea,
+  select
+) {
+  background-color: white;
+  color: var(--color-ink);
+}
+
+html:has(.admin-root) :is(
+  input:not([type]),
+  input:is([type="text"], [type="search"], [type="email"], [type="tel"], [type="number"], [type="url"], [type="password"], [type="date"], [type="datetime-local"], [type="time"]),
+  textarea,
+  select
+):not([aria-invalid="true"]) {
+  border-color: var(--admin-field-border);
+}
+
+html:has(.admin-root) :is(input, textarea, select):focus-visible {
+  outline: 2px solid var(--color-green);
+  outline-offset: 2px;
+}
+
+.admin-toast .toast-body {
+  padding: 1rem;
+  border: 2px solid var(--color-green);
+  background: color-mix(in srgb, var(--color-green) 6%, white);
+  box-shadow: 0 12px 36px rgb(0 0 0 / 22%);
+}
+
+.admin-toast[data-variant="error"] .toast-body {
+  border-color: var(--color-error);
+  background: color-mix(in srgb, var(--color-error) 10%, white);
+}
+
+.admin-toast[data-variant="error"] .toast-icon { background: var(--color-error); }
+
+.admin-toast .toast-title { font-size: 0.8rem; font-weight: 700; }
+
+.admin-toast .toast-description {
+  font-size: 0.95rem;
+  line-height: 1.5;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}

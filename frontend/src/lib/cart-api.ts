@@ -7,6 +7,8 @@ import { gql } from "@/lib/graphqlClient";
 import { getGuestSessionId } from "@/lib/session";
 import { getAccessToken, getCustomerUserId } from "@/lib/authStore";
 import type { Product } from "@/lib/schemas";
+import type { ProductVariantStockRow } from "@/lib/graphql-types";
+import { productWithVariantPrice } from "@/lib/variant-price";
 import { parsePaise, paiseToRupeesNumber } from "@/lib/money";
 
 /** Cart line as returned by getCartItems (GraphQL). */
@@ -15,20 +17,25 @@ export interface CartItemGql {
   userId: string;
   variantId: string;
   quantity: string;
+  /** The product was taken off sale, so this item can't be ordered. */
+  unavailable?: boolean;
   productDetails: CartProductDetail[];
 }
 
 export interface CartProductDetail {
   productId: string;
+  slug?: string | null;
   name: string;
   description?: string | null;
   amountPaise: string;
   formatted: string;
   categoryId?: string | null;
   fabric?: string | null;
+  weave?: string | null;
   occasion?: string | null;
+  maxPerOrder?: number | null;
   images?: { url?: string | null; thumbnailUrl?: string | null }[] | null;
-  variantStock?: { variantId?: string; sizeId: string; sizeName: string; quantity: number }[] | null;
+  variantStock?: ProductVariantStockRow[] | null;
 }
 
 /** Map GraphQL cart product to storefront Product shape (minimal for cart line). */
@@ -39,6 +46,7 @@ function mapCartProductToProduct(d: CartProductDetail, categoryName?: string): P
   const allUrls = imageList.map((i) => i?.url || i?.thumbnailUrl || "").filter(Boolean);
   return {
     id: d.productId,
+    slug: d.slug ?? undefined,
     name: d.name,
     collection: categoryName ?? "Collection",
     price: priceRupees,
@@ -47,14 +55,18 @@ function mapCartProductToProduct(d: CartProductDetail, categoryName?: string): P
     rating: 4.5,
     reviews: 0,
     fabric: d.fabric ?? "",
+    weave: d.weave ?? undefined,
     occasion: d.occasion ?? "",
     description: d.description ?? "",
+    maxPerOrder: d.maxPerOrder ?? null,
     image: allUrls[0] ?? "",
     hoverImage: allUrls[1],
     images: allUrls.length > 0 ? allUrls : undefined,
     imageAlt: d.name,
     variantStock: d.variantStock?.map((v) => ({
       variantId: v.variantId,
+      colorId: v.colorId,
+      additionalPricePaise: v.additionalPricePaise,
       sizeId: v.sizeId,
       sizeName: v.sizeName,
       quantity: v.quantity,
@@ -78,17 +90,20 @@ const GET_CART_ITEMS = `query GetCartItems($userId: String, $sessionId: String) 
     userId
     variantId
     quantity
+    unavailable
     productDetails {
-      productId
+      productId slug
       name
       description
       amountPaise
       formatted
       categoryId
       fabric
+      weave
       occasion
+      maxPerOrder
       images { url thumbnailUrl }
-      variantStock { variantId sizeId sizeName quantity }
+      variantStock { variantId sizeId sizeName colorId additionalPricePaise quantity }
     }
   }
 }`;
@@ -99,17 +114,20 @@ const ADD_CART_ITEM = `mutation AddCartItem($input: NewCart!) {
     userId
     variantId
     quantity
+    unavailable
     productDetails {
-      productId
+      productId slug
       name
       description
       amountPaise
       formatted
       categoryId
       fabric
+      weave
       occasion
+      maxPerOrder
       images { url thumbnailUrl }
-      variantStock { variantId sizeId sizeName quantity }
+      variantStock { variantId sizeId sizeName colorId additionalPricePaise quantity }
     }
   }
 }`;
@@ -120,17 +138,20 @@ const UPDATE_CART_ITEM = `mutation UpdateCartItem($input: CartMutation!) {
     userId
     variantId
     quantity
+    unavailable
     productDetails {
-      productId
+      productId slug
       name
       description
       amountPaise
       formatted
       categoryId
       fabric
+      weave
       occasion
+      maxPerOrder
       images { url thumbnailUrl }
-      variantStock { variantId sizeId sizeName quantity }
+      variantStock { variantId sizeId sizeName colorId additionalPricePaise quantity }
     }
   }
 }`;
@@ -141,17 +162,20 @@ const DELETE_CART_ITEM = `mutation DeleteCartItem($input: DeleteCartItem!) {
     userId
     variantId
     quantity
+    unavailable
     productDetails {
-      productId
+      productId slug
       name
       description
       amountPaise
       formatted
       categoryId
       fabric
+      weave
       occasion
+      maxPerOrder
       images { url thumbnailUrl }
-      variantStock { variantId sizeId sizeName quantity }
+      variantStock { variantId sizeId sizeName colorId additionalPricePaise quantity }
     }
   }
 }`;
@@ -161,6 +185,7 @@ export type CartLineMapped = {
   product: Product;
   qty: number;
   sizeName: string | null;
+  unavailable: boolean;
 };
 
 type CartEnvelope = {
@@ -203,13 +228,14 @@ function mapCartItems(items: CartItemGql[]): CartLineMapped[] {
     .map((item) => {
       const productDetail = item.productDetails?.[0];
       if (!productDetail) return null;
-      const product = mapCartProductToProduct(productDetail);
+      const product = productWithVariantPrice(mapCartProductToProduct(productDetail), item.variantId);
       const sizeName = sizeNameForVariant(item.variantId, productDetail.variantStock);
       return {
         id: item.cartId,
         product,
         qty: parseInt(item.quantity, 10) || 1,
         sizeName,
+        unavailable: item.unavailable === true,
       };
     })
     .filter((line): line is CartLineMapped => line != null);

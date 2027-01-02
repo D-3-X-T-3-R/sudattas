@@ -49,7 +49,7 @@ pub struct Context {
     /// auth-gate DB/cache lookup as `admin_authorized` (see `admin_roles::resolve_admin_from_db`).
     /// `None` for non-JWT auth (guest session, internal service/customer) or when the user has
     /// never had a status explicitly set (treated as active). Used by `require_jwt` to reject
-    /// deactivated/suspended accounts.
+    /// deactivated/suspended accounts. `ACCOUNT_STATUS_UNKNOWN` when the lookup failed.
     pub account_status: Option<String>,
 }
 
@@ -134,6 +134,12 @@ impl Context {
         )
     }
 
+    /// True when the account of the person signed in could not be looked up, so it may be
+    /// suspended.
+    pub fn account_unchecked(&self) -> bool {
+        self.account_status.as_deref() == Some(admin_roles::ACCOUNT_STATUS_UNKNOWN)
+    }
+
     pub fn auth_mode(&self) -> &'static str {
         match &self.auth {
             Some(AuthSource::Jwt(_)) => "jwt",
@@ -144,11 +150,27 @@ impl Context {
         }
     }
 
+    /// The only product status this caller may see; `None` means all of them.
+    pub fn visible_product_status(&self) -> Option<&'static str> {
+        (!self.is_admin()).then_some("active")
+    }
+
     /// Admin is resolved at request auth gate via DB role lookup.
     /// Temporary fallback: if request-gate did not compute admin, uses `ADMIN_ALLOWED_USER_IDS`.
+    /// Never true for a deactivated or suspended account.
     pub fn is_admin(&self) -> bool {
+        if self.account_deactivated() {
+            return false;
+        }
         if let Some(is_admin) = self.admin_authorized {
             return is_admin;
+        }
+        // The internal secret lets its holder name any customer, so that login must not reach
+        // admin rights by naming an allowlisted id. Only the live E2E run opts in.
+        if matches!(self.auth, Some(AuthSource::InternalCustomer(_)))
+            && std::env::var("E2E_ALLOW_INTERNAL_CUSTOMER_ADMIN").as_deref() != Ok("true")
+        {
+            return false;
         }
         let Some(uid) = self.jwt_user_id() else {
             return false;

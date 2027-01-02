@@ -1,16 +1,17 @@
 "use client";
 
-import { formatInrFromPaise } from "@/lib/money";
-import type { ActiveCouponRow } from "@/lib/active-coupons";
+import { useState } from "react";
+import { Dialog, DialogContent } from "@/components/ui/dialog";
 
-function describeDiscount(coupon: ActiveCouponRow): string {
-  if (coupon.discountType === "percentage") return `${coupon.discountValue}% off`;
-  return `${formatInrFromPaise(String(coupon.discountValue))} off`;
-}
+import { couponAudienceLabel, couponDiscountLabel, shortRupees } from "@/lib/coupon-label";
+import type { ActiveCouponRow } from "@/lib/active-coupons";
+import { Button } from "@/components/ui/button";
 
 function describeConditions(coupon: ActiveCouponRow): string | null {
-  if (!coupon.minOrderValuePaise) return null;
-  return `on orders above ${formatInrFromPaise(String(coupon.minOrderValuePaise))}`;
+  const minimum = coupon.minOrderValuePaise ? `on orders above ${shortRupees(coupon.minOrderValuePaise)}` : null;
+  // The list already leaves out coupons this account can't use, so a loyalty coupon here is earned.
+  const audience = coupon.minDeliveredOrders ? "Thank you for your loyalty" : couponAudienceLabel(coupon);
+  return [minimum, audience].filter(Boolean).join(" · ") || null;
 }
 
 interface AvailableOffersListProps {
@@ -24,14 +25,15 @@ interface AvailableOffersListProps {
  * already know a code. Applying still runs the same real eligibility checks as typing a code by
  * hand; this list is just a discovery convenience. */
 export function AvailableOffersList({ offers, isLoading, appliedCouponCode, onSelect }: AvailableOffersListProps) {
-  if (isLoading) return null;
-  if (offers.length === 0) return null;
+  const [open, setOpen] = useState(false);
+  // The link simply appears once offers arrive; a placeholder here would only add noise.
+  if (isLoading || offers.length === 0) return null;
 
   return (
-    <div className="mt-4 border-t border-[var(--color-line)] pt-4">
-      <p className="mb-2 text-xs font-semibold uppercase tracking-[0.14em] text-[var(--color-muted)]">
-        Available offers
-      </p>
+    <>
+      <button type="button" onClick={() => setOpen(true)} className="min-h-11 text-sm text-[var(--color-green)] hover:underline">Check offers</button>
+      <Dialog open={open} onOpenChange={setOpen}>
+        <DialogContent title="Check offers" className="max-w-lg" contentClassName="max-h-[65dvh] overflow-y-auto overscroll-contain touch-pan-y">
       <ul className="space-y-2">
         {offers.map((offer) => {
           const isApplied = appliedCouponCode === offer.code;
@@ -42,23 +44,24 @@ export function AvailableOffersList({ offers, isLoading, appliedCouponCode, onSe
               className="flex items-center justify-between gap-3 rounded-md border border-dashed border-[var(--color-line)] px-3 py-2"
             >
               <div className="min-w-0">
-                <p className="text-sm font-semibold text-[var(--color-ink)]">
-                  {offer.code} <span className="font-normal text-[var(--color-muted)]">— {describeDiscount(offer)}</span>
-                </p>
+                <p className="break-words text-sm font-semibold text-[var(--color-ink)]">{offer.code}</p>
+                <p className="mt-0.5 text-sm text-[var(--color-green)]">{couponDiscountLabel(offer)}</p>
                 {conditions ? <p className="mt-0.5 text-xs text-[var(--color-muted)]">{conditions}</p> : null}
               </div>
-              <button
+              <Button
                 type="button"
-                onClick={() => onSelect(offer.code)}
+                onClick={() => { onSelect(offer.code); setOpen(false); }}
                 disabled={isApplied}
-                className="shrink-0 rounded-md border border-[var(--color-green)] px-3 py-1.5 text-xs font-semibold uppercase tracking-[0.08em] text-[var(--color-green)] transition hover:bg-[var(--color-green)] hover:text-white disabled:cursor-not-allowed disabled:border-[var(--color-line)] disabled:text-[var(--color-muted)] disabled:hover:bg-transparent"
+                variant="outline" size="sm" className="shrink-0"
               >
                 {isApplied ? "Applied" : "Apply"}
-              </button>
+              </Button>
             </li>
           );
         })}
       </ul>
-    </div>
+        </DialogContent>
+      </Dialog>
+    </>
   );
 }

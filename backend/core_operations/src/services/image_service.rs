@@ -30,7 +30,7 @@ pub enum ImageError {
 
 /// Allowed image types
 const ALLOWED_TYPES: &[&str] = &["image/jpeg", "image/png", "image/webp"];
-const MAX_SIZE_MB: usize = 5;
+const MAX_SIZE_MB: usize = 10;
 
 /// Image upload configuration
 #[derive(Clone)]
@@ -61,7 +61,7 @@ impl ImageConfig {
             r2_public_url: std::env::var("R2_PUBLIC_URL")
                 .map_err(|_| ImageError::ConfigError("R2_PUBLIC_URL not set".to_string()))?,
             max_size_mb: std::env::var("MAX_IMAGE_SIZE_MB")
-                .unwrap_or("5".to_string())
+                .unwrap_or_default()
                 .parse()
                 .unwrap_or(MAX_SIZE_MB),
         })

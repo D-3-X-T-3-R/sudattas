@@ -1,4 +1,4 @@
-//! Admin alerts: a plain email to `ADMIN_NOTIFY_EMAILS` and an ntfy push to `NTFY_TOPIC`, each
+//! Admin alerts: a plain email to saved admin recipients and an ntfy push to `NTFY_TOPIC`, each
 //! driven by its own outbox event (`AdminOrderEmail` / `AdminOrderPush`) so a failing channel
 //! retries on its own without re-sending the customer's emails. The payload's `kind` says what
 //! happened — new paid order, customer cancellation, exchange request, or Shiprocket booking.
@@ -38,6 +38,12 @@ pub enum AdminAlert {
         /// Pre-formatted for display (IST), or `None` if pickup scheduling failed.
         pickup: Option<String>,
     },
+    /// The courier reported something that only a person can sort out.
+    ShipmentProblem {
+        status: String,
+        awb: String,
+        advice: String,
+    },
 }
 
 impl AdminAlert {
@@ -70,6 +76,16 @@ impl AdminAlert {
                 "awb": awb,
                 "shiprocket_order_id": shiprocket_order_id,
                 "pickup": pickup,
+            }),
+            AdminAlert::ShipmentProblem {
+                status,
+                awb,
+                advice,
+            } => json!({
+                "kind": "shipment_problem",
+                "status": status,
+                "awb": awb,
+                "advice": advice,
             }),
         };
         payload["order_id"] = json!(order_id);
@@ -106,6 +122,11 @@ impl AdminAlert {
                 to: str_field("to"),
                 reason: str_field("reason"),
             },
+            Some("shipment_problem") => AdminAlert::ShipmentProblem {
+                status: str_field("status"),
+                awb: str_field("awb"),
+                advice: str_field("advice"),
+            },
             Some("shipment_booked") => {
                 let opt_field = |key: &str| {
                     payload
@@ -127,15 +148,48 @@ impl AdminAlert {
     }
 }
 
-/// Comma-separated `ADMIN_NOTIFY_EMAILS`, trimmed; empty when unset (channel disabled).
+/// The payload of a message about the system itself rather than about one order.
+pub fn notice_payload(title: &str, message: &str) -> Value {
+    json!({ "kind": "notice", "title": title, "message": message })
+}
+
+fn render_notice(payload: &Value) -> Option<Rendered> {
+    if payload.get("kind").and_then(Value::as_str) != Some("notice") {
+        return None;
+    }
+    let text = |key: &str| payload.get(key).and_then(Value::as_str).unwrap_or_default();
+    let (title, message) = (text("title").to_string(), text("message").to_string());
+    Some(Rendered {
+        subject: title.clone(),
+        headline: title.clone(),
+        facts: vec![("What happened", message.clone())],
+        list_heading: "",
+        list: vec![],
+        ship: None,
+        links: vec![("Admin", admin_url(""))],
+        push_title: title,
+        push_body: message,
+        push_tags: "warning",
+        push_priority: "high",
+    })
+}
+
+/// (subject, text, html) if the payload is a notice; `None` if it is about an order.
+pub fn build_notice_email(payload: &Value) -> Option<(String, String, String)> {
+    render_notice(payload).map(to_email)
+}
+
+/// Pushes the payload if it is a notice. Returns whether it was one.
+pub async fn send_ntfy_notice(topic: &str, payload: &Value) -> Result<bool, Status> {
+    match render_notice(payload) {
+        Some(rendered) => push(topic, rendered).await.map(|()| true),
+        None => Ok(false),
+    }
+}
+
+/// Recipients from the saved business settings; empty disables the email channel.
 pub fn admin_notify_emails() -> Vec<String> {
-    std::env::var("ADMIN_NOTIFY_EMAILS")
-        .unwrap_or_default()
-        .split(',')
-        .map(str::trim)
-        .filter(|s| !s.is_empty())
-        .map(String::from)
-        .collect()
+    crate::business_settings::current().notification_emails
 }
 
 /// `NTFY_TOPIC`, or `None` when unset (channel disabled).
@@ -294,6 +348,37 @@ fn render(s: &OrderMailSnapshot, alert: &AdminAlert) -> Rendered {
                 push_priority: "default",
             }
         }
+        AdminAlert::ShipmentProblem {
+            status,
+            awb,
+            advice,
+        } => {
+            let mut links = vec![admin_link];
+            if !awb.trim().is_empty() {
+                links.push(("Tracking", shiprocket_tracking_url(awb.trim())));
+            }
+            Rendered {
+                subject: format!("Shipment needs attention — order #{}: {status}", s.order_id),
+                headline: format!(
+                    "Shiprocket reports \"{status}\" for order #{} ({})",
+                    s.order_id, s.public_order_ref
+                ),
+                facts: vec![
+                    ("What to do", advice.clone()),
+                    ("AWB", awb.clone()),
+                    ("Payment", format!("{total} ({payment})")),
+                    ("Customer", customer),
+                ],
+                list_heading: "Items",
+                list: item_lines(s),
+                ship: Some(s.shipping_block.clone()),
+                links,
+                push_title: format!("Shipment needs attention - order #{}", s.order_id),
+                push_body: format!("{status} | AWB {awb}\n{}\n{advice}", s.customer_name),
+                push_tags: "warning",
+                push_priority: "high",
+            }
+        }
         AdminAlert::ShipmentBooked {
             courier,
             awb,
@@ -353,13 +438,17 @@ fn render(s: &OrderMailSnapshot, alert: &AdminAlert) -> Rendered {
 
 /// (subject, text, html) for the admin email.
 pub fn build_admin_email(s: &OrderMailSnapshot, alert: &AdminAlert) -> (String, String, String) {
-    let r = render(s, alert);
+    to_email(render(s, alert))
+}
 
+fn to_email(r: Rendered) -> (String, String, String) {
     let mut text = format!("{}\n", r.headline);
     for (label, value) in &r.facts {
         text.push_str(&format!("{label}: {value}\n"));
     }
-    text.push_str(&format!("\n{}:\n", r.list_heading));
+    if !r.list_heading.is_empty() {
+        text.push_str(&format!("\n{}:\n", r.list_heading));
+    }
     for item in &r.list {
         text.push_str(&format!("- {item}\n"));
     }
@@ -382,6 +471,11 @@ pub fn build_admin_email(s: &OrderMailSnapshot, alert: &AdminAlert) -> (String, 
         .iter()
         .map(|i| format!("<li>{}</li>", html_escape(i)))
         .collect::<String>();
+    let list_html = if r.list_heading.is_empty() {
+        String::new()
+    } else {
+        format!("<p>{}:</p><ul>{list_html}</ul>", r.list_heading)
+    };
     let ship_html = r
         .ship
         .as_deref()
@@ -401,11 +495,10 @@ pub fn build_admin_email(s: &OrderMailSnapshot, alert: &AdminAlert) -> (String, 
     let html = format!(
         "<p><strong>{headline}</strong></p>\
          <p>{facts_html}</p>\
-         <p>{list_heading}:</p><ul>{list_html}</ul>\
+         {list_html}\
          {ship_html}\
          <p>{links_html}</p>",
         headline = html_escape(&r.headline),
-        list_heading = r.list_heading,
     );
 
     (r.subject, text, html)
@@ -432,7 +525,12 @@ pub async fn send_ntfy(
     s: &OrderMailSnapshot,
     alert: &AdminAlert,
 ) -> Result<(), Status> {
-    let r = render(s, alert);
+    push(topic, render(s, alert)).await?;
+    info!(order_id = s.order_id, "admin alert pushed via ntfy");
+    Ok(())
+}
+
+async fn push(topic: &str, r: Rendered) -> Result<(), Status> {
     let base = std::env::var("NTFY_URL")
         .ok()
         .filter(|v| !v.trim().is_empty())
@@ -474,7 +572,6 @@ pub async fn send_ntfy(
             status, err_text
         )));
     }
-    info!(order_id = s.order_id, "admin alert pushed via ntfy");
     Ok(())
 }
 
@@ -573,11 +670,29 @@ mod tests {
     }
 
     #[test]
+    fn shipment_problem_says_what_happened_and_what_to_do() {
+        let alert = AdminAlert::ShipmentProblem {
+            status: "Lost".to_string(),
+            awb: "AWB123".to_string(),
+            advice: "Nothing was refunded.".to_string(),
+        };
+        let payload = alert.to_payload(42, 7);
+        assert_eq!(payload["kind"], "shipment_problem");
+        assert_eq!(AdminAlert::from_payload(&payload), alert);
+        let (subject, text, _) = build_admin_email(&snapshot("prepaid"), &alert);
+        assert_eq!(subject, "Shipment needs attention — order #42: Lost");
+        assert!(text.contains("AWB: AWB123") && text.contains("Nothing was refunded."));
+        let r = render(&snapshot("prepaid"), &alert);
+        assert!(r.push_title.is_ascii());
+        assert!(r.push_body.contains("Nothing was refunded."));
+    }
+
+    #[test]
     fn placed_subject_shows_total_and_payment_method() {
         let (subject, _, _) = build_admin_email(&snapshot("cod"), &AdminAlert::Placed);
-        assert_eq!(subject, "New order #42 — ₹2499.00 (COD)");
+        assert_eq!(subject, "New order #42 — ₹2,499.00 (COD)");
         let (subject, _, _) = build_admin_email(&snapshot("prepaid"), &AdminAlert::Placed);
-        assert_eq!(subject, "New order #42 — ₹2499.00 (Online)");
+        assert_eq!(subject, "New order #42 — ₹2,499.00 (Online)");
     }
 
     #[test]
@@ -621,7 +736,7 @@ mod tests {
         }
         assert_eq!(
             render(&snapshot("cod"), &AdminAlert::Placed).push_title,
-            "New order #42 - Rs.2499.00 (COD)"
+            "New order #42 - Rs.2,499.00 (COD)"
         );
     }
 

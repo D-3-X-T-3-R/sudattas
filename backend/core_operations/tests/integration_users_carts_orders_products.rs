@@ -8,7 +8,7 @@
 //! - `cargo test --test integration_users_carts_orders_products -- --ignored`
 
 mod integration_common;
-mod provider_test_gate;
+mod local_providers;
 
 use chrono::Utc;
 use integration_common::test_db_url;
@@ -69,7 +69,7 @@ async fn cleanup_checkout_rows(
             ("Orders", "OrderID"),
         ] {
             if let Err(e) = db
-                .execute(Statement::from_sql_and_values(
+                .execute_raw(Statement::from_sql_and_values(
                     DbBackend::MySql,
                     format!("DELETE FROM `{table}` WHERE `{column}` = ?"),
                     [(*order_id).into()],
@@ -84,7 +84,7 @@ async fn cleanup_checkout_rows(
     }
     for user_id in user_ids {
         if let Err(e) = db
-            .execute(Statement::from_sql_and_values(
+            .execute_raw(Statement::from_sql_and_values(
                 DbBackend::MySql,
                 "DELETE FROM `Cart` WHERE `UserID` = ?",
                 [(*user_id).into()],
@@ -97,7 +97,7 @@ async fn cleanup_checkout_rows(
     for variant_id in variant_ids {
         for table in ["Inventory", "ProductVariants"] {
             if let Err(e) = db
-                .execute(Statement::from_sql_and_values(
+                .execute_raw(Statement::from_sql_and_values(
                     DbBackend::MySql,
                     format!("DELETE FROM `{table}` WHERE `VariantID` = ?"),
                     [(*variant_id).into()],
@@ -113,7 +113,7 @@ async fn cleanup_checkout_rows(
     for category_id in category_ids {
         for table in ["Products", "ProductCategories"] {
             if let Err(e) = db
-                .execute(Statement::from_sql_and_values(
+                .execute_raw(Statement::from_sql_and_values(
                     DbBackend::MySql,
                     format!("DELETE FROM `{table}` WHERE `CategoryID` = ?"),
                     [(*category_id).into()],
@@ -128,7 +128,7 @@ async fn cleanup_checkout_rows(
     }
     for shipping_address_id in shipping_address_ids {
         if let Err(e) = db
-            .execute(Statement::from_sql_and_values(
+            .execute_raw(Statement::from_sql_and_values(
                 DbBackend::MySql,
                 "DELETE FROM `ShippingAddresses` WHERE `ShippingAddressID` = ?",
                 [(*shipping_address_id).into()],
@@ -142,7 +142,7 @@ async fn cleanup_checkout_rows(
     }
     for user_id in user_ids {
         if let Err(e) = db
-            .execute(Statement::from_sql_and_values(
+            .execute_raw(Statement::from_sql_and_values(
                 DbBackend::MySql,
                 "DELETE FROM `Users` WHERE `UserID` = ?",
                 [(*user_id).into()],
@@ -154,7 +154,7 @@ async fn cleanup_checkout_rows(
     }
     for role_id in role_ids {
         if let Err(e) = db
-            .execute(Statement::from_sql_and_values(
+            .execute_raw(Statement::from_sql_and_values(
                 DbBackend::MySql,
                 "DELETE FROM `UserRoles` WHERE `RoleID` = ?",
                 [(*role_id).into()],
@@ -169,11 +169,7 @@ async fn cleanup_checkout_rows(
 #[tokio::test]
 #[ignore = "requires TEST_DATABASE_URL and migrated schema"]
 async fn integration_place_order_happy_path_removes_only_selected_items_after_creation() {
-    if !provider_test_gate::should_run_provider_dependent_test(
-        "integration_place_order_happy_path_removes_only_selected_items_after_creation",
-    ) {
-        return;
-    }
+    local_providers::start();
 
     use core_db_entities::entity::{inventory as inventory_entity, orders};
 
@@ -218,7 +214,7 @@ async fn integration_place_order_happy_path_removes_only_selected_items_after_cr
             email: format!("itest+{}@example.com", now_tag),
             full_name: Some("Integration User".to_string()),
             address: Some("123 Test Street".to_string()),
-            phone: Some("1234567890".to_string()),
+            phone: Some(format!("+{now_tag}")),
             auth_provider: "email".to_string(),
             password_plain: Some("StrongPass123!".to_string()),
             google_sub: None,
@@ -265,6 +261,8 @@ async fn integration_place_order_happy_path_removes_only_selected_items_after_cr
     .expect("insert ProductCategories");
 
     let product = products::ActiveModel {
+        cost_price_paise: sea_orm::ActiveValue::Set(0),
+        max_per_order: sea_orm::ActiveValue::Set(None),
         product_id: ActiveValue::NotSet,
         sku: ActiveValue::Set(None),
         name: ActiveValue::Set("Integration Product".to_string()),
@@ -425,11 +423,7 @@ async fn integration_place_order_happy_path_removes_only_selected_items_after_cr
 #[tokio::test]
 #[ignore = "requires TEST_DATABASE_URL and migrated schema"]
 async fn integration_place_order_insufficient_inventory_fails_and_preserves_cart() {
-    if !provider_test_gate::should_run_provider_dependent_test(
-        "integration_place_order_insufficient_inventory_fails_and_preserves_cart",
-    ) {
-        return;
-    }
+    local_providers::start();
 
     use core_db_entities::entity::orders;
 
@@ -473,7 +467,7 @@ async fn integration_place_order_insufficient_inventory_fails_and_preserves_cart
             email: format!("itest_insufficient+{}@example.com", now_tag),
             full_name: Some("Integration User Insufficient".to_string()),
             address: Some("456 Test Street".to_string()),
-            phone: Some("0987654321".to_string()),
+            phone: Some(format!("+{now_tag}")),
             auth_provider: "email".to_string(),
             password_plain: Some("StrongPass123!".to_string()),
             google_sub: None,
@@ -518,6 +512,8 @@ async fn integration_place_order_insufficient_inventory_fails_and_preserves_cart
     .expect("insert ProductCategories");
 
     let product = products::ActiveModel {
+        cost_price_paise: sea_orm::ActiveValue::Set(0),
+        max_per_order: sea_orm::ActiveValue::Set(None),
         product_id: ActiveValue::NotSet,
         sku: ActiveValue::Set(None),
         name: ActiveValue::Set("Integration Product Insufficient".to_string()),
@@ -755,11 +751,7 @@ async fn integration_place_order_empty_cart_fails() {
 #[tokio::test]
 #[ignore = "requires TEST_DATABASE_URL and migrated schema"]
 async fn integration_cart_add_get_update_then_place_order() {
-    if !provider_test_gate::should_run_provider_dependent_test(
-        "integration_cart_add_get_update_then_place_order",
-    ) {
-        return;
-    }
+    local_providers::start();
 
     use core_db_entities::entity::{inventory as inventory_entity, orders};
 
@@ -840,6 +832,8 @@ async fn integration_cart_add_get_update_then_place_order() {
     .expect("insert ProductCategories");
 
     let product = products::ActiveModel {
+        cost_price_paise: sea_orm::ActiveValue::Set(0),
+        max_per_order: sea_orm::ActiveValue::Set(None),
         product_id: ActiveValue::NotSet,
         sku: ActiveValue::Set(None),
         name: ActiveValue::Set("Cart Update Product".to_string()),
@@ -987,11 +981,7 @@ async fn integration_cart_add_get_update_then_place_order() {
 #[tokio::test]
 #[ignore = "requires TEST_DATABASE_URL and migrated schema"]
 async fn integration_place_order_multiple_items_two_variants() {
-    if !provider_test_gate::should_run_provider_dependent_test(
-        "integration_place_order_multiple_items_two_variants",
-    ) {
-        return;
-    }
+    local_providers::start();
 
     use core_db_entities::entity::{inventory as inventory_entity, orders};
 
@@ -1072,6 +1062,8 @@ async fn integration_place_order_multiple_items_two_variants() {
     .expect("insert ProductCategories");
 
     let product_a = products::ActiveModel {
+        cost_price_paise: sea_orm::ActiveValue::Set(0),
+        max_per_order: sea_orm::ActiveValue::Set(None),
         product_id: ActiveValue::NotSet,
         sku: ActiveValue::Set(None),
         name: ActiveValue::Set("Product A".to_string()),
@@ -1094,6 +1086,8 @@ async fn integration_place_order_multiple_items_two_variants() {
     .await
     .expect("insert Products");
     let product_b = products::ActiveModel {
+        cost_price_paise: sea_orm::ActiveValue::Set(0),
+        max_per_order: sea_orm::ActiveValue::Set(None),
         product_id: ActiveValue::NotSet,
         sku: ActiveValue::Set(None),
         name: ActiveValue::Set("Product B".to_string()),
@@ -1255,11 +1249,7 @@ async fn integration_place_order_multiple_items_two_variants() {
 #[tokio::test]
 #[ignore = "requires TEST_DATABASE_URL and migrated schema"]
 async fn integration_place_order_then_search_order() {
-    if !provider_test_gate::should_run_provider_dependent_test(
-        "integration_place_order_then_search_order",
-    ) {
-        return;
-    }
+    local_providers::start();
 
     let db = Database::connect(&test_db_url())
         .await
@@ -1338,6 +1328,8 @@ async fn integration_place_order_then_search_order() {
     .expect("insert ProductCategories");
 
     let product = products::ActiveModel {
+        cost_price_paise: sea_orm::ActiveValue::Set(0),
+        max_per_order: sea_orm::ActiveValue::Set(None),
         product_id: ActiveValue::NotSet,
         sku: ActiveValue::Set(None),
         name: ActiveValue::Set("Search Order Product".to_string()),

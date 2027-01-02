@@ -26,7 +26,7 @@ fn subs_response_to_vec(resp: NewsletterSubscribersResponse) -> Vec<NewsletterSu
     resp.items.into_iter().map(sub_response_to_gql).collect()
 }
 
-#[instrument]
+#[instrument(skip_all)]
 pub(crate) async fn create_newsletter_subscriber(
     input: NewNewsletterSubscriber,
 ) -> Result<Vec<NewsletterSubscriber>, GqlError> {
@@ -37,7 +37,7 @@ pub(crate) async fn create_newsletter_subscriber(
     Ok(subs_response_to_vec(resp.into_inner()))
 }
 
-#[instrument]
+#[instrument(skip_all)]
 pub(crate) async fn search_newsletter_subscriber(
     input: SearchNewsletterSubscriberInput,
 ) -> Result<Vec<NewsletterSubscriber>, GqlError> {
@@ -50,7 +50,7 @@ pub(crate) async fn search_newsletter_subscriber(
     Ok(subs_response_to_vec(resp.into_inner()))
 }
 
-#[instrument]
+#[instrument(skip_all)]
 pub(crate) async fn update_newsletter_subscriber(
     input: NewsletterSubscriberMutation,
 ) -> Result<Vec<NewsletterSubscriber>, GqlError> {
@@ -65,7 +65,7 @@ pub(crate) async fn update_newsletter_subscriber(
     Ok(subs_response_to_vec(resp.into_inner()))
 }
 
-#[instrument]
+#[instrument(skip_all)]
 pub(crate) async fn delete_newsletter_subscriber(
     input: DeleteNewsletterSubscriberInput,
 ) -> Result<Vec<NewsletterSubscriber>, GqlError> {
@@ -78,7 +78,7 @@ pub(crate) async fn delete_newsletter_subscriber(
     Ok(subs_response_to_vec(resp.into_inner()))
 }
 
-#[instrument]
+#[instrument(skip_all)]
 pub(crate) async fn unsubscribe_newsletter(
     input: UnsubscribeNewsletterInput,
 ) -> Result<Vec<NewsletterSubscriber>, GqlError> {
@@ -108,7 +108,7 @@ fn campaign_response_to_gql(
     }
 }
 
-#[instrument]
+#[instrument(skip_all)]
 pub(crate) async fn send_newsletter_campaign(
     input: SendNewsletterCampaignInput,
 ) -> Result<Vec<NewsletterCampaign>, GqlError> {
@@ -129,7 +129,7 @@ pub(crate) async fn send_newsletter_campaign(
         .collect())
 }
 
-#[instrument]
+#[instrument(skip_all)]
 pub(crate) async fn search_newsletter_campaign(
     input: SearchNewsletterCampaignInput,
 ) -> Result<Vec<NewsletterCampaign>, GqlError> {

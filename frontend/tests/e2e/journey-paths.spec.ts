@@ -257,7 +257,7 @@ test("bucket: checkout representative harness (stateful, not empty-bag)", async 
   await expect(page).toHaveURL(/\/bag$/);
 
   await expect(page.locator("body")).not.toContainText("Your bag is empty");
-  await expect(page.locator("body")).toContainText(/Delivery & Payment/i);
+  await expect(page.locator("body")).toContainText(/Deliver to/i);
   await expect(page.locator("body")).toContainText(/Order Summary/i);
   await expect(checkoutButton(page).first()).toBeVisible();
 });
@@ -277,7 +277,7 @@ test("bucket: payment_states representative harness (failed)", async ({ page }) 
 test("bucket: payment_states representative harness (pending)", async ({ page }) => {
   await runCheckoutFlowToCompletion(page, { verifyPaymentState: "pending", verifyOrderUiState: "pending" });
   await expect(page).toHaveURL(/payment=pending/);
-  await expect(page.locator("body")).toContainText("We're confirming your payment. Please don't place another order yet.");
+  await expect(page.locator("body")).toContainText("Please don't place another order yet.");
   await expect(page.locator("body")).not.toContainText(/payment is verified/i);
 });
 
@@ -303,7 +303,8 @@ test("bucket: account_orders representative harness", async ({ page }) => {
   await page.goto("/profile", { waitUntil: "domcontentloaded" });
   await page.getByRole("button", { name: "Orders" }).click();
   await expect(page.locator("body")).toContainText("Order #9001");
-  await page.getByRole("button", { name: /Refresh tracking/i }).click();
+  await page.getByText("Track order").first().click();
+  await page.getByRole("button", { name: /Refresh tracking/i }).first().click();
   await expect(page.locator("body")).toContainText("AWB AWB-123");
 });
 
@@ -349,17 +350,17 @@ test("bucket: accessibility_smoke representative harness", async ({ page }) => {
   const mocks = await installCommerceMocks(page);
   await prepareAuthenticatedBag(page, mocks);
 
-  const addAddressButton = page.getByRole("button", { name: "Add New" }).first();
-  await addAddressButton.focus();
-  await addAddressButton.click();
+  const changeAddressButton = page.getByRole("button", { name: "Change", exact: true });
+  await changeAddressButton.click();
+  await page.getByRole("button", { name: "Add new address" }).click();
 
-  await expect(page.getByLabel("Full name")).toBeVisible();
+  await expect(page.getByLabel("Recipient name")).toBeVisible();
   await expect(page.getByLabel("Phone")).toBeVisible();
-  await expect(page.getByLabel("Address line")).toBeVisible();
+  await expect(page.getByLabel("Road / street")).toBeVisible();
   await expect(page.getByLabel("City")).toBeVisible();
   await expect(page.getByLabel("State")).toBeVisible();
   await expect(page.getByLabel("Country")).toBeVisible();
-  await expect(page.getByLabel("Postal code")).toBeVisible();
+  await expect(page.getByLabel("Pincode")).toBeVisible();
 
   await expect(page.locator("#bag-address-recipient-name")).toBeFocused();
   await page.keyboard.press("Tab");
@@ -372,7 +373,7 @@ test("bucket: accessibility_smoke representative harness", async ({ page }) => {
   expect(focusInsideDialog).toBeTruthy();
 
   await page.keyboard.press("Escape");
-  await expect(addAddressButton).toBeFocused();
+  await expect(changeAddressButton).toBeFocused();
 });
 
 test("bucket: responsive_mobile representative harness", async ({ page }) => {

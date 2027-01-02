@@ -19,7 +19,7 @@ fn inventory_response_to_gql(i: InventoryItemResponse) -> InventoryItem {
     }
 }
 
-#[instrument]
+#[instrument(skip_all)]
 pub(crate) async fn search_inventory_item(
     input: SearchInventoryItem,
 ) -> Result<Vec<InventoryItem>, GqlError> {
@@ -32,6 +32,7 @@ pub(crate) async fn search_inventory_item(
                 .as_deref()
                 .map(|s| parse_i64(s, "variant id"))
                 .transpose()?,
+            variant_ids: vec![],
         })
         .await?;
     Ok(response
@@ -42,7 +43,7 @@ pub(crate) async fn search_inventory_item(
         .collect())
 }
 
-#[instrument]
+#[instrument(skip_all)]
 pub(crate) async fn create_inventory_item(
     input: NewInventoryItem,
 ) -> Result<Vec<InventoryItem>, GqlError> {
@@ -67,7 +68,7 @@ pub(crate) async fn create_inventory_item(
         .collect())
 }
 
-#[instrument]
+#[instrument(skip_all)]
 pub(crate) async fn update_inventory_item(
     input: InventoryItemMutation,
 ) -> Result<Vec<InventoryItem>, GqlError> {
@@ -90,6 +91,11 @@ pub(crate) async fn update_inventory_item(
                 .as_deref()
                 .map(|s| parse_i64(s, "reorder_level"))
                 .transpose()?,
+            expected_quantity_available: input
+                .expected_quantity_available
+                .as_deref()
+                .map(|s| parse_i64(s, "expected_quantity_available"))
+                .transpose()?,
         })
         .await?;
     Ok(response
@@ -100,7 +106,7 @@ pub(crate) async fn update_inventory_item(
         .collect())
 }
 
-#[instrument]
+#[instrument(skip_all)]
 pub(crate) async fn delete_inventory_item(
     inventory_id: String,
 ) -> Result<Vec<InventoryItem>, GqlError> {

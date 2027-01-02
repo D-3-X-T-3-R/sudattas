@@ -1,22 +1,27 @@
 "use client";
 
+import { FormSkeleton } from "@/components/ui/skeleton";
+
 import { useCallback, useEffect, useMemo, useRef, useState, type Dispatch, type SetStateAction } from "react";
 import { signOut, useSession } from "next-auth/react";
 import { RouteFailureBanner } from "@/components/route-failure-banner";
 import { useStorefrontLogin } from "@/context/storefront-login-context";
 import { fetchApiEnvelope } from "@/lib/api-envelope";
-import { addressInputSchema, profileUpdateSchema } from "@/lib/validation-schemas";
+import { notifyCartChanged } from "@/lib/cart-events";
+import { profileUpdateSchema } from "@/lib/validation-schemas";
 import { toRouteFailureUi, type RouteFailureUi } from "@/lib/route-state";
 import { useLiveAnnouncer } from "@/components/ui/live-announcer";
-import { PageShell } from "@/components/ui/page-shell";
+import { EmptyState, PageShell, SectionHeader } from "@/components/ui/page-shell";
 import { ProfileAuthenticatedContent } from "@/domains/profile/components/profile-authenticated-content";
 import type {
   AccountOrderDetailPayload,
   AccountOrderRow,
   AccountProfileRow,
   ShippingAddressRow,
-} from "@/domains/profile/components/profile-authenticated-content";
+} from "@/domains/profile/order-types";
 import type { AddressFormState, ProfileFormState } from "@/domains/profile/types";
+import { EMPTY_ADDRESS, parseAddressForm } from "@/components/address-form";
+import { Button } from "@/components/ui/button";
 
 type AuthenticatedSectionProps = {
   routeFailure: RouteFailureUi | null;
@@ -24,19 +29,20 @@ type AuthenticatedSectionProps = {
   openLogin: (returnTo?: string) => void;
   displayName: string;
   displayEmail: string;
+  profileImage?: string | null;
   loginMethodLabel: string;
   accountProfile: AccountProfileRow | null;
   error: string | null;
+  clearError: () => void;
   loadingData: boolean;
   addresses: ShippingAddressRow[];
   orders: AccountOrderRow[];
   orderDetailsById: Record<string, AccountOrderDetailPayload>;
   form: AddressFormState;
   setForm: Dispatch<SetStateAction<AddressFormState>>;
-  canSaveAddress: boolean;
   adding: boolean;
-  addAddress: () => Promise<void>;
-  updateAddress: (shippingAddressId: string) => Promise<void>;
+  addAddress: () => Promise<boolean | undefined>;
+  updateAddress: (shippingAddressId: string) => Promise<boolean | undefined>;
   deleteAddress: (shippingAddressId: string) => Promise<void>;
   setDefaultAddress: (shippingAddressId: string) => Promise<void>;
   profileForm: ProfileFormState;
@@ -114,22 +120,11 @@ function useAccountDataLoader({
 
 function UnauthenticatedProfile({ openLogin }: { openLogin: (returnTo?: string) => void }) {
   return (
-    <section className="rounded-lg border border-[var(--color-line)] bg-[var(--color-surface)] p-8 shadow-[var(--shadow-soft)] sm:p-10">
-      <span className="inline-block rounded-md border border-[var(--color-line)] bg-[var(--color-surface-soft)] px-3 py-1.5 text-[10px] font-semibold uppercase tracking-[0.18em] text-[var(--color-muted)]">
-        Account
-      </span>
-      <h1 className="mt-4 font-display text-3xl font-semibold text-[var(--color-ink)] sm:text-4xl">Your Profile</h1>
-      <p className="mt-3 max-w-md text-sm leading-relaxed text-[var(--color-muted)]">
-        Sign in to see your account, saved addresses, and order history in the premium Sudatta&apos;s dashboard.
-      </p>
-      <button
-        type="button"
-        onClick={() => openLogin("/profile")}
-        className="mt-6 inline-flex h-11 items-center justify-center rounded-md border border-[var(--color-green)] bg-[var(--color-green)] px-6 text-[11px] font-semibold uppercase tracking-[0.16em] text-white"
-      >
-        Sign in
-      </button>
-    </section>
+    <EmptyState
+      title="Sign in to your account"
+      description="See your orders, addresses and details."
+      action={<Button type="button" onClick={() => openLogin("/profile")}>Sign in</Button>}
+    />
   );
 }
 
@@ -140,16 +135,17 @@ function AuthenticatedProfileSection(props: AuthenticatedSectionProps) {
     openLogin,
     displayName,
     displayEmail,
+    profileImage,
     loginMethodLabel,
     accountProfile,
     error,
+    clearError,
     loadingData,
     addresses,
     orders,
     orderDetailsById,
     form,
     setForm,
-    canSaveAddress,
     adding,
   addAddress,
   updateAddress,
@@ -181,16 +177,17 @@ function AuthenticatedProfileSection(props: AuthenticatedSectionProps) {
       <ProfileAuthenticatedContent
         displayName={displayName}
         displayEmail={displayEmail}
+        profileImage={profileImage}
         loginMethodLabel={loginMethodLabel}
         accountProfile={accountProfile}
         error={error}
+        clearError={clearError}
         loadingData={loadingData}
         addresses={addresses}
         orders={orders}
         orderDetailsById={orderDetailsById}
         form={form}
         setForm={setForm}
-        canSaveAddress={canSaveAddress}
         adding={adding}
         addAddress={addAddress}
         updateAddress={updateAddress}
@@ -228,16 +225,7 @@ export default function ProfilePage() {
   const [error, setError] = useState<string | null>(null);
   const [routeFailure, setRouteFailure] = useState<RouteFailureUi | null>(null);
   const [adding, setAdding] = useState(false);
-  const [form, setForm] = useState<AddressFormState>({
-    recipientName: "",
-    phoneNumber: "",
-    country: "India",
-    stateRegion: "",
-    city: "",
-    postalCode: "",
-    road: "",
-    apartmentNoOrName: "",
-  });
+  const [form, setForm] = useState<AddressFormState>(EMPTY_ADDRESS);
   const [profileForm, setProfileForm] = useState<ProfileFormState>({
     firstName: "",
     lastName: "",
@@ -250,20 +238,6 @@ export default function ProfilePage() {
   const displayName = accountProfile?.fullName?.trim() || session?.user?.name?.trim() || "Member";
   const displayEmail = accountProfile?.email?.trim() || session?.user?.email?.trim() || "No email linked";
   const loginMethodLabel = useMemo(() => (session?.idToken ? "Google" : "Email"), [session?.idToken]);
-
-  const canSaveAddress = useMemo(() => {
-    const parsed = addressInputSchema.safeParse({
-      recipientName: form.recipientName.trim() || null,
-      phoneNumber: form.phoneNumber.trim() || null,
-      country: form.country.trim(),
-      stateRegion: form.stateRegion.trim(),
-      city: form.city.trim(),
-      postalCode: form.postalCode.replace(/\D/g, "").slice(0, 6),
-      road: form.road.trim(),
-      apartmentNoOrName: form.apartmentNoOrName.trim() || null,
-    });
-    return parsed.success;
-  }, [form]);
 
   const profileFormSeededRef = useRef(false);
   useEffect(() => {
@@ -349,6 +323,7 @@ export default function ProfilePage() {
           `/api/account/orders/${encodeURIComponent(orderId)}/cancel`,
           { method: "POST" }
         );
+        notifyCartChanged();
         await loadAccountData();
         announce("Order cancelled.");
       } catch (e) {
@@ -459,21 +434,12 @@ export default function ProfilePage() {
   };
 
   const addAddress = async () => {
-    if (!canSaveAddress || adding) return;
+    if (adding) return;
     setAdding(true);
     setError(null);
     setRouteFailure(null);
     try {
-      const parsed = addressInputSchema.safeParse({
-        recipientName: form.recipientName.trim() || null,
-        phoneNumber: form.phoneNumber.trim() || null,
-        country: form.country.trim(),
-        stateRegion: form.stateRegion.trim(),
-        city: form.city.trim(),
-        postalCode: form.postalCode.replace(/\D/g, "").slice(0, 6),
-        road: form.road.trim(),
-        apartmentNoOrName: form.apartmentNoOrName.trim() || null,
-      });
+      const parsed = parseAddressForm(form);
       if (!parsed.success) {
         setError(parsed.error.issues[0]?.message ?? "Invalid address.");
         return;
@@ -483,20 +449,13 @@ export default function ProfilePage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ input: { ...parsed.data, isDefault: addresses.length === 0 } }),
       });
-      setForm({
-        recipientName: "",
-        phoneNumber: "",
-        country: "India",
-        stateRegion: "",
-        city: "",
-        postalCode: "",
-        road: "",
-        apartmentNoOrName: "",
-      });
+      setForm(EMPTY_ADDRESS);
       await loadAccountData();
       announce("Address saved successfully.");
+      return true;
     } catch (e) {
       const ui = toRouteFailureUi("account", e);
+      setError(ui.message);
       setRouteFailure(ui);
       announce(ui.message, "assertive");
     } finally {
@@ -505,23 +464,14 @@ export default function ProfilePage() {
   };
 
   const updateAddress = async (shippingAddressId: string) => {
-    if (!canSaveAddress || adding) return;
+    if (adding) return;
     const row = addresses.find((a) => a.shippingAddressId === shippingAddressId);
     if (!row) return;
     setAdding(true);
     setError(null);
     setRouteFailure(null);
     try {
-      const parsed = addressInputSchema.safeParse({
-        recipientName: form.recipientName.trim() || null,
-        phoneNumber: form.phoneNumber.trim() || null,
-        country: form.country.trim(),
-        stateRegion: form.stateRegion.trim(),
-        city: form.city.trim(),
-        postalCode: form.postalCode.replace(/\D/g, "").slice(0, 6),
-        road: form.road.trim(),
-        apartmentNoOrName: form.apartmentNoOrName.trim() || null,
-      });
+      const parsed = parseAddressForm(form);
       if (!parsed.success) {
         setError(parsed.error.issues[0]?.message ?? "Invalid address.");
         return;
@@ -537,20 +487,13 @@ export default function ProfilePage() {
           },
         }),
       });
-      setForm({
-        recipientName: "",
-        phoneNumber: "",
-        country: "India",
-        stateRegion: "",
-        city: "",
-        postalCode: "",
-        road: "",
-        apartmentNoOrName: "",
-      });
+      setForm(EMPTY_ADDRESS);
       await loadAccountData();
       announce("Address updated successfully.");
+      return true;
     } catch (e) {
       const ui = toRouteFailureUi("account", e);
+      setError(ui.message);
       setRouteFailure(ui);
       announce(ui.message, "assertive");
     } finally {
@@ -608,10 +551,14 @@ export default function ProfilePage() {
   };
 
   return (
-    <div className="min-h-screen w-full min-w-0 bg-[var(--background)] text-[var(--foreground)]">
-      <PageShell wide containerClassName="pt-4 pb-10 md:pt-6">
+    <div className="storefront-page bg-[var(--background)] text-[var(--foreground)]">
+      <PageShell wide>
+        {/* Signed in, the title sits inside the account layout so it stays put on phones. */}
+        {authenticated && !loadingSession ? null : (
+          <SectionHeader headingAs="h1" title="Your Profile" className="border-b-0 pb-4 lg:pb-5" />
+        )}
         {loadingSession ? (
-          <p className="text-sm text-[var(--color-muted)]">Loading profile...</p>
+          <FormSkeleton label="Loading profile" />
         ) : !authenticated ? (
           <UnauthenticatedProfile openLogin={openLogin} />
         ) : (
@@ -621,16 +568,17 @@ export default function ProfilePage() {
             openLogin={openLogin}
             displayName={displayName}
             displayEmail={displayEmail}
+            profileImage={session?.user?.image}
             loginMethodLabel={loginMethodLabel}
             accountProfile={accountProfile}
             error={error}
+            clearError={() => setError(null)}
             loadingData={loadingData}
             addresses={addresses}
             orders={orders}
             orderDetailsById={orderDetailsById}
             form={form}
             setForm={setForm}
-            canSaveAddress={canSaveAddress}
             adding={adding}
             addAddress={addAddress}
             updateAddress={updateAddress}

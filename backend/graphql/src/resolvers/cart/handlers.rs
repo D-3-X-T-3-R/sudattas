@@ -13,7 +13,7 @@ use crate::resolvers::{
 };
 use crate::validation;
 
-#[instrument]
+#[instrument(skip_all)]
 pub(crate) async fn add_cart_item(cart_item: NewCart) -> Result<Vec<Cart>, GqlError> {
     let mut client = connect_grpc_client().await?;
 
@@ -44,7 +44,7 @@ pub(crate) async fn add_cart_item(cart_item: NewCart) -> Result<Vec<Cart>, GqlEr
         .collect())
 }
 
-#[instrument]
+#[instrument(skip_all)]
 pub(crate) async fn enqueue_abandoned_cart(
     delay_hours: Option<String>,
 ) -> Result<EnqueueAbandonedCartResponse, GqlError> {
@@ -93,7 +93,7 @@ pub(crate) async fn get_cart_items(
 /// in use beforehand (e.g. from local storage). `user_id` must come from the
 /// authenticated caller's own JWT, never from client input, so one account's
 /// cart can't be merged into another's.
-#[instrument]
+#[instrument(skip_all)]
 pub(crate) async fn merge_cart(user_id: String, session_id: String) -> Result<Vec<Cart>, GqlError> {
     let mut client = connect_grpc_client().await?;
 
@@ -147,7 +147,7 @@ pub(crate) async fn delete_cart_item(delete: DeleteCartItem) -> Result<Vec<Cart>
         .collect())
 }
 
-#[instrument]
+#[instrument(skip_all)]
 pub(crate) async fn update_cart_item(cart_item: CartMutation) -> Result<Vec<Cart>, GqlError> {
     let mut client = connect_grpc_client().await?;
 

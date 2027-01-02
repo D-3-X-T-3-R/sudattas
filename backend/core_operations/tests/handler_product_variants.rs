@@ -1,12 +1,37 @@
 //! Unit tests for product_variants handlers using SeaORM MockDatabase.
 
-use core_db_entities::entity::{order_details, product_variants};
+use core_db_entities::entity::{order_details, product_variants, products};
 use proto::proto::core::{
     CreateProductVariantRequest, DeleteProductVariantRequest, ProductVariantsResponse,
     UpdateProductVariantRequest,
 };
 use sea_orm::{DatabaseBackend, MockDatabase, MockExecResult, TransactionTrait};
 use tonic::Request;
+
+/// The product row that is locked while a variant is checked for duplicates.
+fn product(product_id: i64) -> products::Model {
+    products::Model {
+        product_id,
+        sku: None,
+        name: "Saree".into(),
+        slug: None,
+        description: None,
+        price_paise: 1000,
+        cost_price_paise: 0,
+        max_per_order: None,
+        category_id: 1,
+        fabric: None,
+        weave: None,
+        occasion: None,
+        has_blouse_piece: None,
+        care_instructions: None,
+        product_status_id: None,
+        created_at: None,
+        updated_at: None,
+        meta_title: None,
+        meta_description: None,
+    }
+}
 
 #[tokio::test]
 async fn delete_product_variant_success_returns_deleted_item() {
@@ -137,7 +162,8 @@ async fn create_product_variant_inserts_and_returns_created_model() {
     };
 
     let db = MockDatabase::new(DatabaseBackend::MySql)
-        // 1st query: duplicate-variant guard — none found.
+        .append_query_results(vec![vec![product(100)]])
+        // Duplicate-variant guard — none found.
         .append_query_results(vec![Vec::<product_variants::Model>::new()])
         .append_exec_results(vec![MockExecResult {
             last_insert_id: 7,
@@ -179,6 +205,7 @@ async fn create_product_variant_rejects_duplicate_size_color_combo() {
     };
 
     let db = MockDatabase::new(DatabaseBackend::MySql)
+        .append_query_results(vec![vec![product(100)]])
         // Duplicate-variant guard finds the existing "Free Size" variant on this product.
         .append_query_results(vec![vec![existing]])
         .into_connection();
@@ -221,6 +248,7 @@ async fn update_product_variant_rejects_duplicate_size_color_combo() {
     let db = MockDatabase::new(DatabaseBackend::MySql)
         // find_by_id for variant 21 (the one being updated).
         .append_query_results(vec![vec![existing]])
+        .append_query_results(vec![vec![product(100)]])
         // Duplicate-variant guard finds variant 22, already using the target size/color.
         .append_query_results(vec![vec![other_variant_with_target_size]])
         .into_connection();
@@ -232,6 +260,7 @@ async fn update_product_variant_rejects_duplicate_size_color_combo() {
         size_id: Some(1),
         color_id: None,
         additional_price_paise: None,
+        ..Default::default()
     });
 
     let result = update_product_variant(&txn, req).await;
@@ -257,6 +286,7 @@ async fn update_product_variant_not_found_yields_not_found_status() {
         size_id: None,
         color_id: None,
         additional_price_paise: None,
+        ..Default::default()
     });
     let result = update_product_variant(&txn, req).await;
     assert!(result.is_err());
@@ -285,7 +315,10 @@ async fn update_product_variant_updates_fields_and_preserves_existing_when_missi
     let db = MockDatabase::new(DatabaseBackend::MySql)
         // 1st query: find_by_id (the existing variant).
         .append_query_results(vec![vec![existing]])
-        // 2nd query: duplicate-variant guard — none found.
+        // The variant moves to another product, so its orders are looked up: none.
+        .append_query_results(vec![Vec::<order_details::Model>::new()])
+        .append_query_results(vec![vec![product(201)]])
+        // Duplicate-variant guard: none found.
         .append_query_results(vec![Vec::<product_variants::Model>::new()])
         .append_exec_results(vec![MockExecResult {
             last_insert_id: 0,
@@ -301,6 +334,7 @@ async fn update_product_variant_updates_fields_and_preserves_existing_when_missi
         size_id: None,
         color_id: Some(5),
         additional_price_paise: Some(250),
+        ..Default::default()
     });
 
     let result = update_product_variant(&txn, req).await;

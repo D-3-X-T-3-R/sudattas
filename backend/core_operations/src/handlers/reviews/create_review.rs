@@ -26,7 +26,7 @@ async fn has_delivered_purchase(
           AND o.fulfillment_status = 'delivered' \
     ) AS SIGNED) AS has_delivered_purchase";
     let row = txn
-        .query_one(Statement::from_sql_and_values(
+        .query_one_raw(Statement::from_sql_and_values(
             DbBackend::MySql,
             sql,
             [user_id.into(), product_id.into()],

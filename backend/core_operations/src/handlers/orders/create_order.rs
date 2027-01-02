@@ -116,7 +116,7 @@ pub async fn create_order(
 
         match order.insert(txn).await {
             Ok(model) => {
-                txn.execute(Statement::from_sql_and_values(
+                txn.execute_raw(Statement::from_sql_and_values(
                     DbBackend::MySql,
                     r#"UPDATE Orders
                        SET cancel_window_ends_at = COALESCE(

@@ -31,6 +31,7 @@ There are exactly three request families.
 `/api/account/profile`
 - `/api/checkout/place-order`
 - `/api/checkout/verify-payment`
+- `/api/checkout/pay-order` (GET hold state, POST reopen payment for an existing unpaid order)
 - Backend auth mode: internal trusted server proxy (`AuthSource::InternalCustomer`) using canonical `customerUserId`
 - Allowed operations: customer-scoped cart/checkout/profile/wishlist/order actions
 - Not allowed: admin-only actions

@@ -1,46 +1,64 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useReducedMotion } from "framer-motion";
 import { Button } from "@/components/ui/button";
 import { HeroHeading, Kicker } from "@/components/ui/typography";
-import { useHeaderHeight } from "@/hooks/use-header-height";
 import { cn } from "@/lib/utils";
+import { COMPACT_VIEWPORT } from "@/lib/breakpoints";
+import { storefrontVideoPoster as posterFor } from "@/lib/storefront-media";
 
-function useIsMobile(breakpointPx = 767): boolean {
-  const [isMobile, setIsMobile] = useState(false);
+const MOBILE_VIDEO_QUERY = COMPACT_VIEWPORT;
 
-  useEffect(() => {
-    const query = window.matchMedia(`(max-width: ${breakpointPx}px)`);
-    const update = () => setIsMobile(query.matches);
-    update();
-    query.addEventListener("change", update);
-    return () => query.removeEventListener("change", update);
-  }, [breakpointPx]);
+function subscribeToMobileViewport(onChange: () => void) {
+  const query = window.matchMedia(MOBILE_VIDEO_QUERY);
+  query.addEventListener("change", onChange);
+  return () => query.removeEventListener("change", onChange);
+}
 
-  return isMobile;
+function isMobileViewport() {
+  return window.matchMedia(MOBILE_VIDEO_QUERY).matches;
 }
 
 const CROSSFADE_SEC = 0.6;
+const connection = () => (navigator as Navigator & { connection?: EventTarget & { saveData?: boolean } }).connection;
+const subscribeToConnection = (update: () => void) => {
+  const current = connection();
+  current?.addEventListener("change", update);
+  return () => current?.removeEventListener("change", update);
+};
 
 /**
  * Plays a sequence of clips on a loop with a brief crossfade between each one. Uses two stacked
  * <video> elements ("slots") and swaps which is on top — the back slot is preloaded and starts
  * playing slightly before the front slot ends, so both play simultaneously during the fade.
  */
-function PlaylistVideo({ playlist }: { playlist: string[] }) {
+function PlaylistVideo({ playlist, playing, onPlay }: { playlist: string[]; playing: boolean; onPlay: () => void }) {
   const [slotItem, setSlotItem] = useState<[number, number]>([0, playlist.length > 1 ? 1 : 0]);
   const [front, setFront] = useState<0 | 1>(0);
+  const [preloadNext, setPreloadNext] = useState(false);
   const videoRefs = useRef<[HTMLVideoElement | null, HTMLVideoElement | null]>([null, null]);
   const transitioningRef = useRef(false);
   const frontRef = useRef<0 | 1>(0);
 
   useEffect(() => {
     frontRef.current = front;
+    if (!playing) {
+      videoRefs.current.forEach((video) => video?.pause());
+      return;
+    }
     videoRefs.current[front]?.play().catch(() => {});
-  }, [front]);
+    // Let an interrupted outgoing clip finish so the next playlist slot is prepared.
+    const outgoing = videoRefs.current[front === 0 ? 1 : 0];
+    if (transitioningRef.current && outgoing && !outgoing.ended) {
+      outgoing.play().catch(() => {});
+    }
+  }, [front, playing]);
 
   const triggerCrossfade = (slot: 0 | 1) => {
-    if (transitioningRef.current || slot !== frontRef.current) return;
+    if (!playing || transitioningRef.current || slot !== frontRef.current) return;
+    const next = videoRefs.current[slot === 0 ? 1 : 0];
+    if (!next || next.readyState < HTMLMediaElement.HAVE_CURRENT_DATA) return;
     transitioningRef.current = true;
     const otherSlot: 0 | 1 = slot === 0 ? 1 : 0;
     videoRefs.current[otherSlot]?.play().catch(() => {});
@@ -50,10 +68,17 @@ function PlaylistVideo({ playlist }: { playlist: string[] }) {
   const handleTimeUpdate = (slot: 0 | 1) => {
     const video = videoRefs.current[slot];
     if (!video || !video.duration) return;
+    // Avoid downloading an entire background clip as soon as the section appears.
+    if (playing && slot === frontRef.current && video.duration - video.currentTime <= 3) setPreloadNext(true);
     if (video.duration - video.currentTime <= CROSSFADE_SEC) triggerCrossfade(slot);
   };
 
   const handleEnded = (slot: 0 | 1) => {
+    if (slot === frontRef.current && !transitioningRef.current) {
+      const otherSlot = slot === 0 ? 1 : 0;
+      frontRef.current = otherSlot;
+      setFront(otherSlot);
+    }
     // This slot just finished and is now in the background — load it with the clip that comes
     // after whatever the other (now-front) slot is showing, so it's ready for its next turn.
     setSlotItem((prev) => {
@@ -63,6 +88,7 @@ function PlaylistVideo({ playlist }: { playlist: string[] }) {
       return next;
     });
     transitioningRef.current = false;
+    setPreloadNext(false);
   };
 
   return (
@@ -77,8 +103,10 @@ function PlaylistVideo({ playlist }: { playlist: string[] }) {
           style={{ opacity: front === slot ? 1 : 0, transitionDuration: `${CROSSFADE_SEC * 1000}ms` }}
           muted
           playsInline
-          preload="auto"
+          preload={playing && (front === slot || preloadNext) ? "auto" : "none"}
+          poster={posterFor(playlist[slotItem[slot]])}
           aria-hidden="true"
+          onPlay={onPlay}
           onTimeUpdate={() => handleTimeUpdate(slot)}
           onEnded={() => handleEnded(slot)}
         >
@@ -117,71 +145,111 @@ export function FullBleedVideoSection({
   onCtaClick,
   align = "left",
 }: FullBleedVideoSectionProps) {
-  const windowRef = useRef<HTMLDivElement>(null);
+  const section = useRef<HTMLDivElement>(null);
+  const video = useRef<HTMLVideoElement>(null);
   const [visible, setVisible] = useState(false);
-  const headerHeight = useHeaderHeight();
+  const [near, setNear] = useState(false);
+  const [tabVisible, setTabVisible] = useState(true);
+  const [override, setOverride] = useState<boolean | null>(null);
+  const [hasStarted, setHasStarted] = useState(false);
+  const saveData = useSyncExternalStore(subscribeToConnection, () => Boolean(connection()?.saveData), () => false);
+  const reducedMotion = useReducedMotion();
   const isRight = align === "right";
-  const isMobile = useIsMobile();
-  const usePlaylist = isMobile && !!mobilePlaylist && mobilePlaylist.length > 0;
-
+  const isMobile = useSyncExternalStore(subscribeToMobileViewport, isMobileViewport, () => null);
+  const hasPlaylist = Boolean(mobilePlaylist?.length);
+  const usePlaylist = isMobile && hasPlaylist;
+  const waitingForViewport = isMobile === null && (Boolean(mobileSrc) || hasPlaylist);
+  const selectedSrc = isMobile ? mobileSrc ?? src : src;
+  const wantsPlayback = override ?? (!reducedMotion && !saveData);
+  const playing = visible && tabVisible && wantsPlayback;
+  const showVideo = near && (wantsPlayback || hasStarted);
+  const showSingleVideo = showVideo && !usePlaylist && !waitingForViewport;
+  const poster = posterFor(usePlaylist ? mobilePlaylist![0] : selectedSrc);
   useEffect(() => {
-    const el = windowRef.current;
-    if (!el) return;
-    const observer = new IntersectionObserver(([entry]) => setVisible(entry.isIntersecting), {
-      threshold: 0,
+    if (!section.current) return;
+    const observer = new IntersectionObserver(([entry]) => {
+      setVisible(entry.isIntersecting);
+      if (entry.isIntersecting) setNear(true);
     });
-    observer.observe(el);
-    return () => observer.disconnect();
+    observer.observe(section.current);
+    const onVisibility = () => setTabVisible(!document.hidden);
+    onVisibility();
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => {
+      observer.disconnect();
+      document.removeEventListener("visibilitychange", onVisibility);
+    };
   }, []);
+  useEffect(() => {
+    const node = video.current;
+    if (!node) return;
+    if (!playing) {
+      node.pause();
+      return;
+    }
+    let cancelled = false;
+    void node.play().catch(() => {
+      if (!cancelled) setOverride(false);
+    });
+    return () => { cancelled = true; };
+  }, [playing, selectedSrc, showSingleVideo]);
 
   return (
-    <div id={id}>
-      {/* The video+content are truly fixed to the viewport (below the sticky header) and never
-          move. Visibility is toggled by an IntersectionObserver watching the "window" div below,
-          fading in/out as it scrolls through view. The next section in the page always has its own
-          opaque background, which safely absorbs the unavoidable one-viewport overlap as this
-          fades out. */}
+    <div ref={section} id={id} className="relative isolate h-[160vh] overflow-clip bg-[var(--color-deep)]">
+      {/* Pin the video inside this section; its bounds keep media and copy out of adjacent content. */}
       <div
-        className="pointer-events-none fixed inset-x-0 bottom-0 -z-10 overflow-hidden transition-opacity duration-500 ease-out"
-        style={{ top: headerHeight, opacity: visible ? 1 : 0 }}
+        className="pointer-events-none sticky top-[var(--site-header-h)] h-[calc(100svh-var(--site-header-h))] w-full overflow-hidden bg-cover bg-center"
+        style={near && poster ? { backgroundImage: `url("${poster}")` } : undefined}
       >
-        {usePlaylist ? (
-          <PlaylistVideo playlist={mobilePlaylist!} />
-        ) : (
+        {showVideo && usePlaylist ? (
+          <PlaylistVideo playlist={mobilePlaylist!} playing={playing} onPlay={() => setHasStarted(true)} />
+        ) : showSingleVideo ? (
           <video
+            ref={video}
+            key={selectedSrc}
+            src={selectedSrc}
             className="absolute inset-0 h-full w-full object-cover"
-            autoPlay
             muted
             loop
             playsInline
             preload="metadata"
+            poster={poster}
             aria-hidden="true"
-          >
-            {mobileSrc ? <source media="(max-width: 767px)" src={mobileSrc} type="video/mp4" /> : null}
-            <source src={src} type="video/mp4" />
-          </video>
-        )}
+            onPlay={() => setHasStarted(true)}
+          />
+        ) : null}
         <div className="absolute inset-0 bg-gradient-to-t from-[var(--color-deep)]/80 via-[var(--color-deep)]/10 to-transparent" />
+        <Button
+          type="button"
+          variant="ghost" size="sm" className="pointer-events-auto absolute right-4 top-4 z-10 bg-[var(--color-deep)]/80 text-white hover:bg-[var(--color-deep)]"
+          onClick={() => {
+            if (showVideo) setHasStarted(true);
+            setOverride(!wantsPlayback);
+          }}
+        >
+          {wantsPlayback ? "Pause video" : "Play video"}
+        </Button>
         <div
           className={cn(
-            "absolute inset-x-0 bottom-0 px-6 pt-8 text-center sm:px-12 sm:pt-12 lg:pb-12",
-            "pb-[calc(5.5rem+env(safe-area-inset-bottom))]",
-            isRight ? "md:text-right" : "md:text-left"
+            "absolute inset-x-0 bottom-0 px-6 pt-8 text-center lg:px-12 lg:pt-12 lg:pb-12",
+            "pb-[calc(var(--mobile-dock-offset)+0.5rem)]",
+            isRight ? "lg:text-right" : "lg:text-left"
           )}
         >
           {kicker ? <Kicker tone="inverse">{kicker}</Kicker> : null}
-          <HeroHeading
+          <HeroHeading as="h2"
             inverse
             size="sm"
-            className={cn("mx-auto max-w-xl", kicker && "mt-3", isRight ? "md:ml-auto md:mr-0" : "md:mx-0")}
+            typeface="allura"
+            className={cn("mx-auto max-w-xl", kicker && "mt-3", isRight ? "lg:ml-auto lg:mr-0" : "lg:mx-0")}
           >
             {heading}
           </HeroHeading>
           {body ? (
             <p
               className={cn(
-                "mx-auto mt-4 max-w-md text-sm leading-relaxed text-[var(--color-on-deep-muted)] sm:text-base",
-                isRight ? "md:ml-auto md:mr-0" : "md:mx-0"
+                "mx-auto mt-4 max-w-md text-sm leading-relaxed text-[var(--color-on-deep-muted)] lg:text-base",
+                isRight ? "lg:ml-auto lg:mr-0" : "lg:mx-0"
               )}
             >
               {body}
@@ -191,14 +259,13 @@ export function FullBleedVideoSection({
             <Button
               size="lg"
               onClick={onCtaClick}
-              className="pointer-events-auto mt-6 rounded-full border-[var(--color-gold)] bg-[var(--color-gold)] text-[var(--color-deep)] hover:border-[var(--color-gold-soft)] hover:bg-[var(--color-gold-soft)]"
+              variant="gold" className="pointer-events-auto mt-6"
             >
               {ctaLabel}
             </Button>
           ) : null}
         </div>
       </div>
-      <div ref={windowRef} className="h-[160vh] w-full" aria-hidden="true" />
     </div>
   );
 }

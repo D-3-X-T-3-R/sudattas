@@ -11,7 +11,7 @@ use crate::resolvers::{
     utils::{connect_grpc_client, parse_i64, to_i64, to_option_i64},
 };
 
-#[instrument]
+#[instrument(skip_all)]
 pub(crate) async fn create_category(category: NewCategory) -> Result<Vec<Category>, GqlError> {
     let mut client = connect_grpc_client().await?;
 
@@ -32,7 +32,7 @@ pub(crate) async fn create_category(category: NewCategory) -> Result<Vec<Categor
         .collect())
 }
 
-#[instrument]
+#[instrument(skip_all)]
 pub(crate) async fn search_category(search: SearchCategory) -> Result<Vec<Category>, GqlError> {
     let mut client = connect_grpc_client().await?;
 
@@ -51,7 +51,7 @@ pub(crate) async fn search_category(search: SearchCategory) -> Result<Vec<Catego
         .collect())
 }
 
-#[instrument]
+#[instrument(skip_all)]
 pub(crate) async fn delete_category(category_id: String) -> Result<Vec<Category>, GqlError> {
     let mut client = connect_grpc_client().await?;
 
@@ -69,7 +69,7 @@ pub(crate) async fn delete_category(category_id: String) -> Result<Vec<Category>
         .collect())
 }
 
-#[instrument]
+#[instrument(skip_all)]
 pub(crate) async fn update_category(category: CategoryMutation) -> Result<Vec<Category>, GqlError> {
     let mut client = connect_grpc_client().await?;
 

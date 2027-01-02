@@ -5,7 +5,8 @@ use juniper::GraphQLObject;
 #[derive(GraphQLObject)]
 #[graphql(description = "Current user PII export (data retention / GDPR)")]
 pub struct UserPiiExport {
-    pub user_id: i32,
+    /// As text: GraphQL's `Int` has only 32 bits.
+    pub user_id: String,
     pub email: String,
     pub full_name: Option<String>,
     pub address: Option<String>,

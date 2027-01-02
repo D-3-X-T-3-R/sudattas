@@ -1,5 +1,6 @@
 import type { DatePreset } from "@/domains/admin/orders/types";
 import type { OrderListRow } from "@/lib/admin-queries";
+import { formatInrFromPaise } from "@/lib/money";
 
 export function getDateRange(
   preset: DatePreset
@@ -74,7 +75,7 @@ export function downloadOrdersCsv(
         o.orderId,
         escaped(formatOrderDate(o.orderDate)),
         o.userId,
-        escaped(o.totalAmountFormatted),
+        escaped(formatInrFromPaise(o.totalAmountPaise)),
         escaped(getStatusLabel(o.statusId, statuses)),
       ].join(",")
     ),

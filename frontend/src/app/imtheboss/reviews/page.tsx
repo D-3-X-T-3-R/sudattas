@@ -1,9 +1,13 @@
 "use client";
 
+import { RowsSkeleton } from "@/components/ui/skeleton";
+
+import { AdminNumber } from "@/components/admin/admin-number";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { MessageSquareText, Star, Trash2 } from "lucide-react";
+import { Star, Trash2 } from "lucide-react";
 import { AdminPageShell } from "@/components/admin/admin-page-shell";
+import { AdminTabButton, AdminTabStrip } from "@/components/admin/admin-tab-strip";
 import { AdminTableCard } from "@/components/admin/admin-cards";
 import { Button } from "@/components/ui/button";
 import { StatusBadge } from "@/components/admin/status-badge";
@@ -23,7 +27,7 @@ const STATUS_TABS = [
 ] as const;
 
 function formatReviewDate(raw: string): string {
-  if (!raw) return "—";
+  if (!raw) return "N/A";
   const d = new Date(raw);
   if (Number.isNaN(d.getTime())) return raw;
   return d.toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" });
@@ -61,34 +65,29 @@ export default function AdminReviewsPage() {
   const reviews = reviewsQuery.data ?? [];
 
   return (
-    <AdminPageShell
-      label="Reviews"
-      title="Review moderation"
-      description="Approve or reject customer reviews. The storefront only collects a star rating today (no comment box), so Comment is usually empty, but the field is shown in case one is ever set."
-    >
+    <AdminPageShell>
       <AdminTableCard
         title="Reviews"
-        icon={<MessageSquareText className="h-4 w-4 text-[var(--color-green)]" />}
+        titleHidden
       >
-        <div className="mb-4 flex flex-wrap gap-2">
+        <AdminTabStrip activeId={statusFilter || "all"} role="group" aria-label="Review status" className="mb-4">
           {STATUS_TABS.map((tab) => (
-            <Button
+            <AdminTabButton
               key={tab.value}
-              type="button"
-              size="sm"
-              variant={statusFilter === tab.value ? "default" : "outline"}
+              tabId={tab.value || "all"}
+              active={statusFilter === tab.value}
               onClick={() => setStatusFilter(tab.value)}
             >
               {tab.label}
-            </Button>
+            </AdminTabButton>
           ))}
-        </div>
+        </AdminTabStrip>
 
         {reviewsQuery.isLoading ? (
-          <p className="py-8 text-center text-sm text-[var(--color-muted)]">Loading reviews…</p>
+          <RowsSkeleton label="Loading reviews" />
         ) : null}
         {reviewsQuery.isError ? (
-          <p className="py-8 text-center text-sm text-rose-700">Could not load reviews.</p>
+          <p data-error="true" className="py-8 text-center text-sm text-[var(--color-error)]">Could not load reviews.</p>
         ) : null}
         {!reviewsQuery.isLoading && !reviewsQuery.isError && reviews.length === 0 ? (
           <p className="py-8 text-center text-sm text-[var(--color-muted)]">No reviews here.</p>
@@ -96,7 +95,7 @@ export default function AdminReviewsPage() {
 
         {!reviewsQuery.isLoading && !reviewsQuery.isError && reviews.length > 0 ? (
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[720px] border-collapse text-[15px]">
+            <table className="admin-table w-full border-collapse text-sm md:min-w-[720px]">
               <caption className="sr-only">Product reviews awaiting or under moderation</caption>
               <thead>
                 <tr className="border-b border-[var(--color-line)] text-left text-sm text-[var(--color-muted)]">
@@ -112,29 +111,29 @@ export default function AdminReviewsPage() {
               <tbody>
                 {reviews.map((r) => (
                   <tr key={r.reviewId} className="border-b border-[var(--color-line)] last:border-0">
-                    <td className="py-3 pr-4 text-[var(--color-ink)]">
+                    <td data-label="Product" className="py-3 pr-4 text-[var(--color-ink)]">
                       #{r.productId}
                       {r.isVerifiedPurchase ? (
-                        <span className="ml-2 rounded-full bg-emerald-100 px-2 py-0.5 text-xs font-medium text-emerald-800">
+                        <span className="ml-2 rounded-full bg-[var(--color-green)]/10 px-2 py-0.5 text-xs font-medium text-[var(--color-green)]">
                           Verified purchase
                         </span>
                       ) : null}
                     </td>
-                    <td className="py-3 pr-4 text-[var(--color-muted)]">#{r.userId}</td>
-                    <td className="py-3 pr-4">
+                    <td data-label="Customer" className="py-3 pr-4 text-[var(--color-muted)]">#{r.userId}</td>
+                    <td data-label="Rating" className="py-3 pr-4">
                       <span className="inline-flex items-center gap-1 text-[var(--color-ink)]">
                         <Star className="h-4 w-4 fill-[var(--color-gold)] text-[var(--color-gold)]" />
-                        {r.rating}
+                        <AdminNumber value={r.rating} format={(value) => value.toFixed(1)} digitScale={10} finalText={String(r.rating)} />
                       </span>
                     </td>
-                    <td className="max-w-[16rem] py-3 pr-4 text-[var(--color-muted)]">
+                    <td data-label="Comment" className="max-w-[16rem] py-3 pr-4 text-[var(--color-muted)]">
                       {r.comment ? r.comment : <span className="italic">No comment</span>}
                     </td>
-                    <td className="py-3 pr-4">
+                    <td data-label="Status" className="py-3 pr-4">
                       <StatusBadge label={r.reviewStatus} />
                     </td>
-                    <td className="py-3 pr-4 text-[var(--color-muted)]">{formatReviewDate(r.createdAt)}</td>
-                    <td className="py-3">
+                    <td data-label="Date" className="py-3 pr-4 text-[var(--color-muted)]">{formatReviewDate(r.createdAt)}</td>
+                    <td data-actions className="py-3">
                       <div className="flex flex-wrap gap-1.5">
                         {r.reviewStatus !== "approved" && (
                           <Button
@@ -158,17 +157,17 @@ export default function AdminReviewsPage() {
                             Reject
                           </Button>
                         )}
-                        <button
+                        <Button
                           type="button"
                           onClick={() => {
                             setDeleteError("");
                             setDeleteConfirm(r);
                           }}
                           aria-label={`Delete review ${r.reviewId}`}
-                          className="rounded-md p-1.5 text-[var(--color-muted)] hover:bg-red-50 hover:text-red-600"
+                          variant="ghost" size="icon" className="text-[var(--color-error)] hover:bg-[var(--color-error)]/10"
                         >
                           <Trash2 className="h-4 w-4" />
-                        </button>
+                        </Button>
                       </div>
                     </td>
                   </tr>

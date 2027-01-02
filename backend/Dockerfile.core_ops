@@ -1,5 +1,5 @@
-# Use the official Rust image as a base
-FROM rust:slim as builder
+# The same Rust version as rust-toolchain.toml
+FROM rust:1.94.1-slim-trixie as builder
 
 # Argument to invalidate cache
 ARG CACHEBUST=1
@@ -15,7 +15,7 @@ RUN apt-get update && apt-get install -y \
 WORKDIR /usr/src/app
 
 # Copy the entire workspace definition files
-COPY ./Cargo.toml .
+COPY ./Cargo.toml ./Cargo.lock ./
 
 # Copy all workspace members
 COPY ./core_db_entities ./core_db_entities
@@ -24,10 +24,10 @@ COPY ./protos ./protos
 COPY ./graphql ./graphql
 
 # Build the core_operations binary
-RUN cargo build --release --package core_operations
+RUN cargo build --release --locked --package core_operations
 
-# Start another stage (trixie has glibc 2.38+; bookworm has 2.36 and is too old for rust:slim-built binary)
-FROM debian:trixie-slim as core-operations-runner
+# Start another stage (the same Debian release as the builder, or the program finds no matching glibc)
+FROM debian:trixie-20261218-slim as core-operations-runner
 
 # rustls-based TLS clients that use the OS's native root store (e.g. the AWS SDK's default S3
 # client, used for R2 image uploads/deletes) find zero trusted CAs without this — every such
@@ -42,6 +42,9 @@ ENV GRPC_SERVER=0.0.0.0:50051
 
 # Copy the core_operations binary from the builder stage
 COPY --from=builder /usr/src/app/target/release/core_operations /usr/local/bin/core_operations
+
+# A normal user: the program writes no files and uses ports above 1024.
+USER 10001:10001
 
 # Set the command to run the core_operations binary
 CMD ["core_operations"]

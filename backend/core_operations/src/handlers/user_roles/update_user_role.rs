@@ -1,4 +1,3 @@
-use crate::handlers::db_errors::map_db_error_to_status;
 use core_db_entities::entity::user_roles;
 use proto::proto::core::{UpdateUserRoleRequest, UserRoleResponse, UserRolesResponse};
 use sea_orm::{ActiveModelTrait, ActiveValue, DatabaseTransaction};
@@ -21,6 +20,6 @@ pub async fn update_user_role(
                 role_name: updated.role_name,
             }],
         })),
-        Err(e) => Err(map_db_error_to_status(e)),
+        Err(e) => Err(super::save_error(e)),
     }
 }

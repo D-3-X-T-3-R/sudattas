@@ -59,6 +59,9 @@ async fn wishlist_test_setup(txn: &sea_orm::DatabaseTransaction, now_tag: i64) -
     let create_res = core_operations::handlers::products::create_product(
         txn,
         Request::new(CreateProductRequest {
+            product_code: Some(uuid::Uuid::new_v4().simple().to_string()),
+            max_per_order: None,
+            cost_price_paise: Some(0),
             name: format!("Wishlist Product {}", now_tag),
             description: None,
             price_paise: 4_000,
@@ -73,6 +76,7 @@ async fn wishlist_test_setup(txn: &sea_orm::DatabaseTransaction, now_tag: i64) -
             product_status_id: None,
             meta_title: None,
             meta_description: None,
+            details: None,
         }),
     )
     .await

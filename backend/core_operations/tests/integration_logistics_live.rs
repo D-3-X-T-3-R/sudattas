@@ -702,6 +702,8 @@ async fn seed_checkout_user(txn: &sea_orm::DatabaseTransaction, tag: i64) -> (i6
     .expect("insert category");
 
     let product = products::ActiveModel {
+        cost_price_paise: sea_orm::ActiveValue::Set(0),
+        max_per_order: sea_orm::ActiveValue::Set(None),
         product_id: ActiveValue::NotSet,
         sku: ActiveValue::Set(None),
         name: ActiveValue::Set("Live Logistics Saree".to_string()),
@@ -927,7 +929,7 @@ async fn shipment_meta(
 ) -> Result<sea_orm::QueryResult, String> {
     let txn = db.begin().await.map_err(|e| e.to_string())?;
     let row = txn
-        .query_one(Statement::from_sql_and_values(
+        .query_one_raw(Statement::from_sql_and_values(
             sea_orm::DbBackend::MySql,
             r#"SELECT shiprocket_order_id, shiprocket_external_order_id, awb_code, pickup_scheduled_for,
                       logistics_status, razorpay_refund_id, refund_status
@@ -960,7 +962,7 @@ async fn payment_intent_meta(
 async fn inventory_quantity(db: &DatabaseConnection, order_id: i64) -> Result<i64, String> {
     let txn = db.begin().await.map_err(|e| e.to_string())?;
     let row = txn
-        .query_one(Statement::from_sql_and_values(
+        .query_one_raw(Statement::from_sql_and_values(
             sea_orm::DbBackend::MySql,
             r#"SELECT i.QuantityAvailable AS quantity_available
                FROM Inventory i
@@ -983,7 +985,7 @@ async fn inventory_quantity(db: &DatabaseConnection, order_id: i64) -> Result<i6
 async fn order_status_name(db: &DatabaseConnection, order_id: i64) -> Result<String, String> {
     let txn = db.begin().await.map_err(|e| e.to_string())?;
     let row = txn
-        .query_one(Statement::from_sql_and_values(
+        .query_one_raw(Statement::from_sql_and_values(
             sea_orm::DbBackend::MySql,
             r#"SELECT s.StatusName
                FROM Orders o
@@ -1004,7 +1006,7 @@ async fn order_status_name(db: &DatabaseConnection, order_id: i64) -> Result<Str
 async fn order_payment_status(db: &DatabaseConnection, order_id: i64) -> Result<String, String> {
     let txn = db.begin().await.map_err(|e| e.to_string())?;
     let row = txn
-        .query_one(Statement::from_sql_and_values(
+        .query_one_raw(Statement::from_sql_and_values(
             sea_orm::DbBackend::MySql,
             r#"SELECT payment_status FROM Orders WHERE OrderID = ?"#,
             [order_id.into()],
@@ -1034,7 +1036,7 @@ async fn confirmed_event_count(db: &DatabaseConnection, order_id: i64) -> Result
 async fn shipment_count(db: &DatabaseConnection, order_id: i64) -> Result<u64, String> {
     let txn = db.begin().await.map_err(|e| e.to_string())?;
     let count = txn
-        .query_one(Statement::from_sql_and_values(
+        .query_one_raw(Statement::from_sql_and_values(
             sea_orm::DbBackend::MySql,
             r#"SELECT COUNT(*) AS count FROM Shipments WHERE order_id = ?"#,
             [order_id.into()],
@@ -1051,7 +1053,7 @@ async fn shipment_count(db: &DatabaseConnection, order_id: i64) -> Result<u64, S
 async fn refund_attempt_count(db: &DatabaseConnection, order_id: i64) -> Result<u64, String> {
     let txn = db.begin().await.map_err(|e| e.to_string())?;
     let count = txn
-        .query_one(Statement::from_sql_and_values(
+        .query_one_raw(Statement::from_sql_and_values(
             sea_orm::DbBackend::MySql,
             r#"SELECT COUNT(*) AS count FROM RefundAttempts WHERE order_id = ?"#,
             [order_id.into()],
@@ -1071,7 +1073,7 @@ async fn latest_refund_attempt_status(
 ) -> Result<Option<String>, String> {
     let txn = db.begin().await.map_err(|e| e.to_string())?;
     let row = txn
-        .query_one(Statement::from_sql_and_values(
+        .query_one_raw(Statement::from_sql_and_values(
             sea_orm::DbBackend::MySql,
             r#"SELECT status
                FROM RefundAttempts
@@ -1092,7 +1094,7 @@ async fn order_refund_settlement_status(
 ) -> Result<Option<String>, String> {
     let txn = db.begin().await.map_err(|e| e.to_string())?;
     let row = txn
-        .query_one(Statement::from_sql_and_values(
+        .query_one_raw(Statement::from_sql_and_values(
             sea_orm::DbBackend::MySql,
             r#"SELECT refund_settlement_status FROM Orders WHERE OrderID = ?"#,
             [order_id.into()],
@@ -1111,7 +1113,7 @@ async fn webhook_row_by_provider_event_id(
 ) -> Result<Option<(i64, String, String)>, String> {
     let txn = db.begin().await.map_err(|e| e.to_string())?;
     let row = txn
-        .query_one(Statement::from_sql_and_values(
+        .query_one_raw(Statement::from_sql_and_values(
             sea_orm::DbBackend::MySql,
             r#"SELECT event_id, webhook_id, status
                FROM WebhookEvents
@@ -1137,7 +1139,7 @@ async fn webhook_count_by_provider_event_id(
 ) -> Result<u64, String> {
     let txn = db.begin().await.map_err(|e| e.to_string())?;
     let count = txn
-        .query_one(Statement::from_sql_and_values(
+        .query_one_raw(Statement::from_sql_and_values(
             sea_orm::DbBackend::MySql,
             r#"SELECT COUNT(*) AS count
                FROM WebhookEvents
@@ -1189,7 +1191,7 @@ async fn ensure_live_shipment_booked(db: &DatabaseConnection, order_id: i64) -> 
     {
         let eligibility_txn = db.begin().await.map_err(|e| e.to_string())?;
         eligibility_txn
-            .execute(Statement::from_sql_and_values(
+            .execute_raw(Statement::from_sql_and_values(
                 sea_orm::DbBackend::MySql,
                 r#"UPDATE Orders
                    SET earliest_booking_at = UTC_TIMESTAMP() - INTERVAL 1 MINUTE,
@@ -1205,7 +1207,7 @@ async fn ensure_live_shipment_booked(db: &DatabaseConnection, order_id: i64) -> 
     {
         let txn = db.begin().await.map_err(|e| e.to_string())?;
         let has_shipment = txn
-            .query_one(Statement::from_sql_and_values(
+            .query_one_raw(Statement::from_sql_and_values(
                 sea_orm::DbBackend::MySql,
                 r#"SELECT shipment_id
                    FROM Shipments
@@ -1219,7 +1221,7 @@ async fn ensure_live_shipment_booked(db: &DatabaseConnection, order_id: i64) -> 
             .map_err(|e| e.to_string())?
             .is_some();
         if !has_shipment {
-            txn.execute(Statement::from_sql_and_values(
+            txn.execute_raw(Statement::from_sql_and_values(
                 sea_orm::DbBackend::MySql,
                 r#"INSERT INTO Shipments (
                        order_id,
@@ -1275,7 +1277,7 @@ async fn ensure_live_shipment_booked(db: &DatabaseConnection, order_id: i64) -> 
             .map_err(|e| e.to_string())?;
         let txn = db.begin().await.map_err(|e| e.to_string())?;
         let row = txn
-            .query_one(Statement::from_sql_and_values(
+            .query_one_raw(Statement::from_sql_and_values(
                 sea_orm::DbBackend::MySql,
                 r#"SELECT shiprocket_order_id,
                           awb_code,

@@ -2,7 +2,7 @@
 //! `OrderPlaced` is kept for constants / legacy rows; customer confirmation email is sent on `PaymentCaptured`.
 
 use crate::handlers::db_errors::map_db_error_to_status;
-use crate::notifications::admin_alert::AdminAlert;
+use crate::notifications::admin_alert::{admin_notify_emails, notice_payload, AdminAlert};
 use chrono::Utc;
 use core_db_entities::entity::outbox_events;
 use core_db_entities::entity::sea_orm_active_enums::Status as OutboxStatus;
@@ -17,6 +17,8 @@ pub const SHIPPED: &str = "Shipped";
 pub const DELIVERED: &str = "Delivered";
 pub const REFUNDED: &str = "Refunded";
 pub const INVOICE_GENERATED: &str = "InvoiceGenerated";
+/// Asks the worker to make an order's invoice (payload: order_id, trigger).
+pub const INVOICE_REQUESTED: &str = "InvoiceRequested";
 /// P2: Abandoned cart reminder (payload: cart_id, user_id?, session_id?, email?)
 pub const ABANDONED_CART: &str = "AbandonedCart";
 /// Admin alerts (payload: `AdminAlert::to_payload`), one event per channel so each retries independently.
@@ -45,8 +47,26 @@ pub async fn enqueue_outbox_event(
     Ok(())
 }
 
-/// Enqueue an admin alert on both channels (email + push), one outbox row each so they retry
-/// independently. Best-effort: a failure is logged, never propagated, so an alert can't block
+/// One message per admin address and one push, so that each is retried on its own: an address that
+/// refuses mail must not repeat the alert for the others.
+fn admin_messages(payload: &Value) -> Vec<(&'static str, Value)> {
+    let mut messages: Vec<_> = admin_notify_emails()
+        .into_iter()
+        .map(|to| {
+            let mut payload = payload.clone();
+            payload["to"] = Value::String(to);
+            (ADMIN_ORDER_EMAIL, payload)
+        })
+        .collect();
+    if messages.is_empty() {
+        // Kept as a record; delivery skips it while no address is set.
+        messages.push((ADMIN_ORDER_EMAIL, payload.clone()));
+    }
+    messages.push((ADMIN_ORDER_PUSH, payload.clone()));
+    messages
+}
+
+/// Enqueue an admin alert on both channels (email + push). Best-effort: a failure is logged, never propagated, so an alert can't block
 /// the business operation it describes.
 pub async fn enqueue_admin_alert(
     txn: &DatabaseTransaction,
@@ -55,9 +75,9 @@ pub async fn enqueue_admin_alert(
     alert: &AdminAlert,
 ) {
     let payload = alert.to_payload(order_id, user_id);
-    for evt in [ADMIN_ORDER_EMAIL, ADMIN_ORDER_PUSH] {
+    for (evt, payload) in admin_messages(&payload) {
         if let Err(e) =
-            enqueue_outbox_event(txn, evt, "order", &order_id.to_string(), payload.clone()).await
+            enqueue_outbox_event(txn, evt, "order", &order_id.to_string(), payload).await
         {
             tracing::error!(
                 order_id,
@@ -77,8 +97,22 @@ pub async fn enqueue_admin_alert_required(
     alert: &AdminAlert,
 ) -> Result<(), Status> {
     let payload = alert.to_payload(order_id, user_id);
-    for event in [ADMIN_ORDER_EMAIL, ADMIN_ORDER_PUSH] {
-        enqueue_outbox_event(txn, event, "order", &order_id.to_string(), payload.clone()).await?;
+    for (event, payload) in admin_messages(&payload) {
+        enqueue_outbox_event(txn, event, "order", &order_id.to_string(), payload).await?;
+    }
+    Ok(())
+}
+
+/// Tells the admins about a problem with the system itself, on both channels.
+/// `title` must be ASCII: it becomes an HTTP header of the push message.
+pub async fn enqueue_admin_notice(
+    txn: &DatabaseTransaction,
+    title: &str,
+    message: &str,
+) -> Result<(), Status> {
+    let payload = notice_payload(title, message);
+    for (event, payload) in admin_messages(&payload) {
+        enqueue_outbox_event(txn, event, "system", "admin", payload).await?;
     }
     Ok(())
 }

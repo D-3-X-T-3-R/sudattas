@@ -1,3 +1,4 @@
+use super::admin_roles;
 use super::query_root;
 use super::Context;
 use crate::resolvers::{
@@ -318,6 +319,7 @@ fn bind_cart_scope(
     requested_user_id: &str,
     requested_session_id: Option<String>,
 ) -> Result<(String, Option<String>), juniper::FieldError> {
+    require_not_deactivated(context)?;
     if context.is_admin() {
         return Ok((requested_user_id.to_string(), requested_session_id));
     }
@@ -336,7 +338,11 @@ fn bind_cart_scope(
         return Ok((String::new(), Some(sid.to_string())));
     }
 
-    Ok((requested_user_id.to_string(), requested_session_id))
+    // Only the storefront's own server may name whose cart it means.
+    if matches!(&context.auth, Some(super::AuthSource::InternalService)) {
+        return Ok((requested_user_id.to_string(), requested_session_id));
+    }
+    Err(query_root::cart_login_required())
 }
 
 #[juniper::graphql_object(Context = Context)]
@@ -387,20 +393,16 @@ impl MutationRoot {
     // Users
     #[instrument(skip_all, err(Debug))]
     async fn create_user(context: &Context, mut input: NewUser) -> FieldResult<Vec<User>> {
+        // The email, phone and Google id in the input are unverified, so customers must not
+        // supply them; the storefront server registers customers after Google verified them.
         if !context.is_admin() {
-            match &context.auth {
-                Some(super::AuthSource::Jwt(_))
-                | Some(super::AuthSource::InternalCustomer(_))
-                | Some(super::AuthSource::InternalService) => {
-                    input.role_id = None;
-                }
-                _ => {
-                    return Err(juniper::FieldError::new(
-                        "Verified customer or internal auth required for user onboarding",
-                        juniper::Value::null(),
-                    ));
-                }
+            if !matches!(&context.auth, Some(super::AuthSource::InternalService)) {
+                return Err(juniper::FieldError::new(
+                    "Admin or internal auth required for user onboarding",
+                    juniper::Value::null(),
+                ));
             }
+            input.role_id = None;
         }
         users::handlers::create_user(input)
             .await
@@ -426,25 +428,20 @@ impl MutationRoot {
             input.password_plain = None;
             input.google_sub = None;
         }
-        users::handlers::update_user(input)
-            .await
-            .map_err(|e| e.into_field_error())
+        let updated = users::handlers::update_user(input).await;
+        if context.is_admin() {
+            admin_roles::forget_all();
+        }
+        updated.map_err(|e| e.into_field_error())
     }
 
     #[instrument(skip_all, err(Debug))]
     async fn delete_user(context: &Context, input: DeleteUserInput) -> FieldResult<Vec<User>> {
-        if !context.is_admin() {
-            let uid = require_customer_actor(context)?;
-            if input.user_id != uid {
-                return Err(juniper::FieldError::new(
-                    "Customers can only delete their own profile",
-                    juniper::Value::null(),
-                ));
-            }
-        }
-        users::handlers::delete_user(input)
-            .await
-            .map_err(|e| e.into_field_error())
+        // By design, customers cannot delete their own account.
+        require_admin(context)?;
+        let deleted = users::handlers::delete_user(input).await;
+        admin_roles::forget_all();
+        deleted.map_err(|e| e.into_field_error())
     }
 
     /// Admin-only: activate/deactivate/suspend a user account. A deactivated/suspended
@@ -457,9 +454,9 @@ impl MutationRoot {
         input: SetUserStatusInput,
     ) -> FieldResult<Vec<User>> {
         require_admin(context)?;
-        users::handlers::set_user_status(input)
-            .await
-            .map_err(|e| e.into_field_error())
+        let changed = users::handlers::set_user_status(input).await;
+        admin_roles::forget_all();
+        changed.map_err(|e| e.into_field_error())
     }
 
     /// P2 security audit hook (e.g. secrets rotation).
@@ -873,7 +870,7 @@ impl MutationRoot {
         input: PlaceOrderAdminInput,
     ) -> FieldResult<Vec<Order>> {
         require_admin(context)?;
-        orders::handlers::place_order_admin(input)
+        orders::handlers::place_order_admin(input, context.idempotency_key())
             .await
             .map_err(|e| e.into_field_error())
     }
@@ -1113,12 +1110,12 @@ impl MutationRoot {
     // Coupons
     #[instrument(skip_all, err(Debug))]
     async fn apply_coupon(context: &Context, input: ApplyCoupon) -> FieldResult<Vec<Coupon>> {
-        let _ = require_customer_actor(context)?;
+        let user_id = require_customer_actor(context)?;
         crate::idempotency::with_idempotency(
             context.redis_url.as_deref(),
             "apply_coupon",
             context.idempotency_key(),
-            || async move { coupons::handlers::apply_coupon(input).await },
+            || async move { coupons::handlers::apply_coupon(input, user_id).await },
         )
         .await
         .map_err(|e| e.into_field_error())
@@ -1180,9 +1177,9 @@ impl MutationRoot {
         input: UserRoleMutation,
     ) -> FieldResult<Vec<UserRole>> {
         require_admin(context)?;
-        user_roles::handlers::update_user_role(input)
-            .await
-            .map_err(|e| e.into_field_error())
+        let updated = user_roles::handlers::update_user_role(input).await;
+        admin_roles::forget_all();
+        updated.map_err(|e| e.into_field_error())
     }
 
     #[instrument(skip_all, err(Debug))]
@@ -1191,9 +1188,9 @@ impl MutationRoot {
         input: DeleteUserRoleInput,
     ) -> FieldResult<Vec<UserRole>> {
         require_admin(context)?;
-        user_roles::handlers::delete_user_role(input)
-            .await
-            .map_err(|e| e.into_field_error())
+        let deleted = user_roles::handlers::delete_user_role(input).await;
+        admin_roles::forget_all();
+        deleted.map_err(|e| e.into_field_error())
     }
 
     // Transactions
@@ -1292,14 +1289,28 @@ impl MutationRoot {
     /// A duplicate email surfaces as the DB's existing unique-constraint error
     /// (`AlreadyExists`); the frontend maps that to a friendly "already subscribed" message.
     #[instrument(skip_all, err(Debug))]
-    async fn subscribe_newsletter(_context: &Context, email: String) -> FieldResult<bool> {
+    async fn subscribe_newsletter(
+        context: &Context,
+        email: String,
+        website: Option<String>,
+    ) -> FieldResult<bool> {
+        // A filled honeypot receives a generic success without storing anything.
+        if website
+            .as_deref()
+            .is_some_and(|value| !value.trim().is_empty())
+        {
+            return Ok(true);
+        }
         let trimmed = email.trim();
-        if trimmed.is_empty() || !trimmed.contains('@') {
+        if trimmed.chars().any(char::is_whitespace) || trimmed.matches('@').count() != 1 {
             return Err(juniper::FieldError::new(
                 "A valid email address is required",
                 juniper::Value::null(),
             ));
         }
+        crate::validation::validate_email(trimmed).map_err(|error| error.into_field_error())?;
+        crate::newsletter_guard::check_signup(trimmed, context.guest_session_id())
+            .map_err(|error| error.into_field_error())?;
         newsletter_subscribers::handlers::create_newsletter_subscriber(NewNewsletterSubscriber {
             email: trimmed.to_string(),
         })
@@ -1914,6 +1925,16 @@ impl MutationRoot {
     ) -> FieldResult<AbandonedCartSettings> {
         require_admin(context)?;
         app_settings::handlers::update_abandoned_cart_settings(input)
+            .await
+            .map_err(|e| e.into_field_error())
+    }
+
+    async fn update_business_settings(
+        context: &Context,
+        settings_json: String,
+    ) -> FieldResult<String> {
+        require_admin(context)?;
+        app_settings::handlers::update_business_settings(settings_json)
             .await
             .map_err(|e| e.into_field_error())
     }

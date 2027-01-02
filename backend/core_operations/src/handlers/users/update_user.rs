@@ -5,9 +5,14 @@ use crate::handlers::db_errors::{map_auth_error_to_status, map_db_error_to_statu
 use core_db_entities::entity::sea_orm_active_enums::AuthProvider;
 use core_db_entities::entity::users;
 use proto::proto::core::{UpdateUserRequest, UserResponse, UsersResponse};
-use sea_orm::{ActiveModelTrait, ActiveValue, DatabaseTransaction, EntityTrait};
+use sea_orm::sea_query::LockType;
+use sea_orm::{
+    ActiveModelTrait, ActiveValue, DatabaseTransaction, EntityTrait, IntoActiveModel, QuerySelect,
+};
 use tonic::{Request, Response, Status};
 
+/// Saves only the fields that were sent. The others may have been changed by somebody else in the
+/// meantime, such as an admin suspending the account.
 pub async fn update_user(
     txn: &DatabaseTransaction,
     request: Request<UpdateUserRequest>,
@@ -15,89 +20,78 @@ pub async fn update_user(
     let req = request.into_inner();
 
     let existing = users::Entity::find_by_id(req.user_id)
+        .lock(LockType::Update)
         .one(txn)
         .await
         .map_err(map_db_error_to_status)?
         .ok_or_else(|| Status::not_found(format!("User with ID {} not found", req.user_id)))?;
 
-    let password_hash = match &existing.auth_provider {
-        AuthProvider::Email => match req.password_plain {
-            Some(ref plain) if !plain.trim().is_empty() => {
-                let hash = auth::hash_password(plain).map_err(map_auth_error_to_status)?;
-                Some(hash)
-            }
-            _ => existing.password_hash.clone(),
-        },
-        AuthProvider::Google => None,
-    };
-
-    let google_sub = match &existing.auth_provider {
-        AuthProvider::Google => req.google_sub.or(existing.google_sub.clone()),
-        AuthProvider::Email => None,
-    };
+    let mut model = existing.clone().into_active_model();
 
     let auth_provider_str = match &existing.auth_provider {
-        AuthProvider::Email => "email",
-        AuthProvider::Google => "google",
+        AuthProvider::Email => {
+            if let Some(plain) = req.password_plain.filter(|p| !p.trim().is_empty()) {
+                let hash = auth::hash_password(&plain).map_err(map_auth_error_to_status)?;
+                model.password_hash = ActiveValue::Set(Some(hash));
+            }
+            "email"
+        }
+        AuthProvider::Google => {
+            if req.google_sub.is_some() {
+                model.google_sub = ActiveValue::Set(req.google_sub);
+            }
+            "google"
+        }
     };
 
-    let first_name = req.first_name.clone().or(existing.first_name.clone());
-    let last_name = req.last_name.clone().or(existing.last_name.clone());
-
-    let gender = match req.gender {
-        Some(ref raw) => Some(parse_gender(raw)?),
-        None => existing.gender.clone(),
-    };
-
-    let date_of_birth = match req.date_of_birth {
-        Some(ref raw) => Some(parse_date_of_birth(raw)?),
-        None => existing.date_of_birth,
-    };
+    if let Some(ref raw) = req.gender {
+        model.gender = ActiveValue::Set(Some(parse_gender(raw)?));
+    }
+    if let Some(ref raw) = req.date_of_birth {
+        model.date_of_birth = ActiveValue::Set(Some(parse_date_of_birth(raw)?));
+    }
 
     // Derive full_name from first/last when the caller updates either one and doesn't
     // explicitly override full_name itself; keeps admin views, order emails, and invoices
     // (which all read full_name) in sync with the new first/last name fields.
-    let full_name = if req.full_name.is_some() {
-        req.full_name.clone()
+    if req.full_name.is_some() {
+        model.full_name = ActiveValue::Set(req.full_name);
     } else if req.first_name.is_some() || req.last_name.is_some() {
-        let combined = [first_name.as_deref(), last_name.as_deref()]
+        let first_name = req.first_name.as_ref().or(existing.first_name.as_ref());
+        let last_name = req.last_name.as_ref().or(existing.last_name.as_ref());
+        let combined = [first_name, last_name]
             .into_iter()
             .flatten()
+            .map(String::as_str)
             .collect::<Vec<_>>()
             .join(" ");
         let trimmed = combined.trim();
-        if trimmed.is_empty() {
-            existing.full_name.clone()
-        } else {
-            Some(trimmed.to_string())
+        if !trimmed.is_empty() {
+            model.full_name = ActiveValue::Set(Some(trimmed.to_string()));
         }
-    } else {
-        existing.full_name.clone()
-    };
+    }
 
-    let model = users::ActiveModel {
-        user_id: ActiveValue::Set(existing.user_id),
-        username: ActiveValue::Set(req.username.unwrap_or(existing.username)),
-        email: ActiveValue::Set(req.email.unwrap_or(existing.email)),
-        auth_provider: ActiveValue::Set(existing.auth_provider),
-        password_hash: ActiveValue::Set(password_hash),
-        google_sub: ActiveValue::Set(google_sub),
-        full_name: ActiveValue::Set(full_name),
-        address: ActiveValue::Set(req.address.or(existing.address)),
-        phone: ActiveValue::Set(req.phone.or(existing.phone)),
-        first_name: ActiveValue::Set(first_name),
-        last_name: ActiveValue::Set(last_name),
-        gender: ActiveValue::Set(gender),
-        date_of_birth: ActiveValue::Set(date_of_birth),
-        create_date: ActiveValue::Set(existing.create_date),
-        role_id: ActiveValue::Set(req.role_id.or(existing.role_id)),
-        email_verified: ActiveValue::Set(existing.email_verified),
-        email_verified_at: ActiveValue::Set(existing.email_verified_at),
-        user_status_id: ActiveValue::Set(existing.user_status_id),
-        last_login_at: ActiveValue::Set(existing.last_login_at),
-        marketing_opt_out: ActiveValue::Set(existing.marketing_opt_out),
-        updated_at: ActiveValue::NotSet,
-    };
+    if let Some(username) = req.username {
+        model.username = ActiveValue::Set(username);
+    }
+    if let Some(email) = req.email {
+        model.email = ActiveValue::Set(email);
+    }
+    if req.address.is_some() {
+        model.address = ActiveValue::Set(req.address);
+    }
+    if req.phone.is_some() {
+        model.phone = ActiveValue::Set(req.phone);
+    }
+    if req.first_name.is_some() {
+        model.first_name = ActiveValue::Set(req.first_name);
+    }
+    if req.last_name.is_some() {
+        model.last_name = ActiveValue::Set(req.last_name);
+    }
+    if req.role_id.is_some() {
+        model.role_id = ActiveValue::Set(req.role_id);
+    }
 
     match model.update(txn).await {
         Ok(updated) => {

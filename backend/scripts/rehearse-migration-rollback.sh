@@ -1,31 +1,32 @@
 #!/usr/bin/env bash
 #
-# Rehearse schema migration + rollback on local Docker MySQL.
+# Rehearse schema migration + rollback on a copy of the database.
 #
 # Usage (from backend/):
 #   ./scripts/rehearse-migration-rollback.sh --apply-schema
-#   ./scripts/rehearse-migration-rollback.sh --apply-schema --schema-file ./database/sql_dump/01_schema.sql
+#   ./scripts/rehearse-migration-rollback.sh --apply-schema --schema-file ./database/migrations/next.sql
 #
-# What it does:
-#   1) Creates a backup (backup-db.sh)
-#   2) Captures pre-change table snapshot (name + row estimate)
-#   3) Optionally applies schema SQL
-#   4) Runs basic smoke checks
-#   5) Restores backup (restore-db.sh)
-#   6) Captures post-restore snapshot and compares with pre-change snapshot
+# The shop's own container (sudattas-mysql) is only read, to take a backup. Everything else
+# happens in a throwaway container that is deleted at the end, also when a step fails:
+#   1) Backs up the shop's database (backup-db.sh)
+#   2) Starts the throwaway container
+#   3) Loads the backup, applies the SQL, checks the required tables and rolls back
+#      (rehearsal-steps.sh). 01_schema.sql is applied to an empty database, any other file
+#      on top of the data.
+#   4) Compares table checksums from before and after; exit code 2 means they differ
 
 set -euo pipefail
 
 BACKEND_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-DB_CONTAINER_NAME="sudattas-mysql"
-DEFAULT_SCHEMA="$BACKEND_ROOT/database/sql_dump/01_schema.sql"
-SCHEMA_FILE="$DEFAULT_SCHEMA"
-APPLY_SCHEMA=0
+SCHEMA_FILE="$BACKEND_ROOT/database/sql_dump/01_schema.sql"
+IMAGE="sudattas-mysql:local"
+CONTAINER="sudattas-rehearsal-$$"
+MODE=none
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --apply-schema)
-      APPLY_SCHEMA=1
+      MODE=migration
       shift
       ;;
     --schema-file)
@@ -39,91 +40,47 @@ while [[ $# -gt 0 ]]; do
   esac
 done
 
-parse_database_url() {
-  local env_file="$1"
-  local line url
-  [[ -f "$env_file" ]] || { echo "missing .env at $env_file" >&2; return 1; }
-  line="$(grep -E '^[[:space:]]*DATABASE_URL=' "$env_file" | head -1 || true)"
-  [[ -n "$line" ]] || { echo "DATABASE_URL missing in $env_file" >&2; return 1; }
-  url="${line#*=}"
-  url="${url//[[:space:]]/}"
-  if [[ ! "$url" =~ ^mysql://([^:]+):([^@]+)@[^/]+/([^?]+) ]]; then
-    echo "invalid DATABASE_URL format" >&2
-    return 1
-  fi
-  DB_USER="${BASH_REMATCH[1]}"
-  DB_PASSWORD="${BASH_REMATCH[2]}"
-  DB_NAME="${BASH_REMATCH[3]}"
-}
+[[ -f "$SCHEMA_FILE" ]] || { echo "Schema file not found: $SCHEMA_FILE" >&2; exit 1; }
+if [[ "$MODE" == migration && "$(basename "$SCHEMA_FILE")" == 01_schema.sql ]]; then
+  MODE=full
+fi
 
-ensure_db_container_running() {
-  if ! docker ps --format '{{.Names}}' 2>/dev/null | grep -qx "$DB_CONTAINER_NAME"; then
-    echo "DB container '$DB_CONTAINER_NAME' is not running." >&2
-    exit 1
-  fi
-}
-
-table_snapshot() {
-  docker exec -e MYSQL_PWD="$DB_PASSWORD" "$DB_CONTAINER_NAME" \
-    mysql -h127.0.0.1 -u"$DB_USER" -N -e \
-    "SELECT TABLE_NAME, TABLE_ROWS FROM information_schema.tables WHERE table_schema='$DB_NAME' ORDER BY TABLE_NAME;"
-}
-
-run_smoke_checks() {
-  local required=(users products orders order_details payment_intents)
-  local t count
-  for t in "${required[@]}"; do
-    count="$(docker exec -e MYSQL_PWD="$DB_PASSWORD" "$DB_CONTAINER_NAME" \
-      mysql -h127.0.0.1 -u"$DB_USER" -N -e \
-      "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema='$DB_NAME' AND table_name='$t';")"
-    if [[ "${count:-0}" -lt 1 ]]; then
-      echo "Smoke check failed: missing required table '$t'" >&2
-      exit 1
-    fi
-  done
+in_container() {
+  docker exec -e MYSQL_PWD=rehearsal "$CONTAINER" sh -c "$1"
 }
 
 echo "== Migration + Rollback Rehearsal =="
-ensure_db_container_running
-parse_database_url "$BACKEND_ROOT/.env"
-
-echo "Step 1/6: creating backup..."
-"$BACKEND_ROOT/backup-db.sh"
-
-BACKUP_DIR="$BACKEND_ROOT/database/db-backups"
-BACKUP_PATH="$(ls -t "$BACKUP_DIR"/db-backup-*.sql | head -1)"
-[[ -n "${BACKUP_PATH:-}" ]] || { echo "Could not locate backup file."; exit 1; }
-echo "Backup: $BACKUP_PATH"
-
 TS="$(date +%Y%m%d-%H%M%S)"
-REHEARSAL_DIR="$BACKUP_DIR/rehearsal"
-mkdir -p "$REHEARSAL_DIR"
+REHEARSAL_DIR="$BACKEND_ROOT/database/db-backups/rehearsal"
+BACKUP_PATH="$REHEARSAL_DIR/backup-$TS.sql"
 PRE_SNAPSHOT="$REHEARSAL_DIR/snapshot-pre-$TS.txt"
 POST_SNAPSHOT="$REHEARSAL_DIR/snapshot-post-$TS.txt"
+mkdir -p "$REHEARSAL_DIR"
 
-echo "Step 2/6: capturing pre-change snapshot..."
-table_snapshot > "$PRE_SNAPSHOT"
+echo "Step 1/4: backing up the shop's database..."
+bash "$BACKEND_ROOT/backup-db.sh" "$BACKUP_PATH"
 
-if [[ "$APPLY_SCHEMA" -eq 1 ]]; then
-  [[ -f "$SCHEMA_FILE" ]] || { echo "Schema file not found: $SCHEMA_FILE" >&2; exit 1; }
-  echo "Step 3/6: applying schema from '$SCHEMA_FILE'..."
-  docker cp "$SCHEMA_FILE" "$DB_CONTAINER_NAME:/tmp/rehearsal-schema.sql"
-  docker exec -e MYSQL_PWD="$DB_PASSWORD" "$DB_CONTAINER_NAME" \
-    sh -c "mysql -h127.0.0.1 -u$DB_USER $DB_NAME < /tmp/rehearsal-schema.sql"
-else
-  echo "Step 3/6: schema apply skipped (pass --apply-schema to run full rehearsal)."
-fi
+echo "Step 2/4: starting throwaway container '$CONTAINER'..."
+trap 'docker rm -f -v "$CONTAINER" >/dev/null 2>&1 || true' EXIT
+docker run -d --name "$CONTAINER" -e MYSQL_ROOT_PASSWORD=rehearsal -e MYSQL_DATABASE=SUDATTAS \
+  "$IMAGE" --max_allowed_packet=1073741824 >/dev/null
+ready=0
+for _ in $(seq 60); do
+  if in_container "mysql -h127.0.0.1 -uroot -e 'select 1'" &>/dev/null; then ready=1; break; fi
+  sleep 2
+done
+[[ "$ready" -eq 1 ]] || { echo "The throwaway MySQL did not become ready in time." >&2; exit 1; }
 
-echo "Step 4/6: running smoke checks..."
-run_smoke_checks
+echo "Step 3/4: rehearsing (SQL: $MODE)..."
+docker cp "$BACKUP_PATH" "$CONTAINER:/tmp/rehearsal-backup.sql"
+docker cp "$SCHEMA_FILE" "$CONTAINER:/tmp/rehearsal-schema.sql"
+docker cp "$BACKEND_ROOT/scripts/rehearsal-steps.sh" "$CONTAINER:/tmp/rehearsal-steps.sh"
+in_container "sh /tmp/rehearsal-steps.sh $MODE"
+docker cp "$CONTAINER:/tmp/rehearsal-pre.txt" "$PRE_SNAPSHOT"
+docker cp "$CONTAINER:/tmp/rehearsal-post.txt" "$POST_SNAPSHOT"
 
-echo "Step 5/6: restoring backup..."
-"$BACKEND_ROOT/restore-db.sh" "$BACKUP_PATH"
-
-echo "Step 6/6: capturing post-restore snapshot..."
-table_snapshot > "$POST_SNAPSHOT"
-
-if ! diff -u "$PRE_SNAPSHOT" "$POST_SNAPSHOT" >/dev/null; then
+echo "Step 4/4: comparing snapshots..."
+if ! cmp -s "$PRE_SNAPSHOT" "$POST_SNAPSHOT"; then
   echo "Rollback rehearsal completed with snapshot differences."
   echo "Review:"
   echo "  $PRE_SNAPSHOT"
@@ -136,4 +93,3 @@ echo "Artifacts:"
 echo "  $BACKUP_PATH"
 echo "  $PRE_SNAPSHOT"
 echo "  $POST_SNAPSHOT"
-

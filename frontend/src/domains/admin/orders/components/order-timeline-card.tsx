@@ -2,11 +2,12 @@
 
 import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { History } from "lucide-react";
+import { adminCardTitleClass } from "@/components/admin/admin-cards";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardTitle } from "@/components/ui/card";
 import { createAdminOrderNote, type AdminOrderEvent } from "@/lib/admin-order-detail";
 import { formatOrderDate } from "@/domains/admin/orders/utils";
+import { Textarea } from "@/components/ui/textarea";
 
 function actorLabel(actorType: string): string {
   const t = actorType.trim().toLowerCase();
@@ -41,9 +42,8 @@ export function OrderTimelineCard({ orderId, events }: OrderTimelineCardProps) {
   });
 
   return (
-    <Card className="bg-[var(--admin-surface-muted)]">
-      <CardTitle className="flex items-center gap-2.5 text-sm font-semibold normal-case tracking-normal text-[var(--color-ink)] md:text-[15px]">
-        <History className="h-4 w-4 text-[var(--color-green)]" />
+    <Card className="p-4 md:p-6">
+      <CardTitle className={adminCardTitleClass}>
         Timeline
       </CardTitle>
       <CardContent className="mt-4">
@@ -54,7 +54,7 @@ export function OrderTimelineCard({ orderId, events }: OrderTimelineCardProps) {
             {events.map((event) => (
               <li key={event.eventId} className="relative">
                 <span className="absolute -left-[1.35rem] top-1 h-2 w-2 rounded-full bg-[var(--color-green)]" />
-                <p className="text-[15px] font-medium text-[var(--color-ink)]">{eventSummary(event)}</p>
+                <p className="text-sm font-medium text-[var(--color-ink)]">{eventSummary(event)}</p>
                 <p className="mt-0.5 text-xs text-[var(--color-muted)]">
                   {formatOrderDate(event.createdAt)} &middot; {actorLabel(event.actorType)}
                 </p>
@@ -70,17 +70,17 @@ export function OrderTimelineCard({ orderId, events }: OrderTimelineCardProps) {
           <label htmlFor="admin-order-note" className="mb-1.5 block text-sm font-medium text-[var(--color-muted)]">
             Add a note
           </label>
-          <textarea
+          <Textarea maxLength={5000}
             id="admin-order-note"
             value={noteDraft}
             onChange={(e) => setNoteDraft(e.target.value)}
             placeholder="e.g. Called customer to confirm delivery slot"
             rows={2}
-            className="w-full rounded-lg border border-[var(--color-line)] bg-white px-3 py-2 text-[15px] text-[var(--color-ink)] focus:outline-none focus:ring-2 focus:ring-[var(--color-focus)]"
+           
           />
           <Button
             type="button"
-            size="sm"
+            variant="outline"
             className="mt-2"
             disabled={addNoteMutation.isPending || !noteDraft.trim()}
             onClick={() => addNoteMutation.mutate(noteDraft.trim())}
@@ -88,7 +88,7 @@ export function OrderTimelineCard({ orderId, events }: OrderTimelineCardProps) {
             {addNoteMutation.isPending ? "Adding…" : "Add note"}
           </Button>
           {addNoteMutation.isError ? (
-            <p className="mt-2 text-sm text-rose-700" role="alert">
+            <p className="mt-2 text-sm text-[var(--color-error)]" role="alert">
               {addNoteMutation.error instanceof Error
                 ? addNoteMutation.error.message
                 : "Could not add note."}

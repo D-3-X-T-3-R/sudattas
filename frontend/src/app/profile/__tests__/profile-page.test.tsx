@@ -13,6 +13,8 @@ vi.mock("next-auth/react", () => ({
   signOut: vi.fn(),
 }));
 
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
+
 vi.mock("@/components/site-header", () => ({
   SiteHeader: () => <div>SiteHeader</div>,
 }));
@@ -135,7 +137,7 @@ describe("ProfilePage", () => {
     };
   }
 
-  async function renderOrdersWithDetail(detailPayload: ReturnType<typeof makeOrderDetailPayload>, orderOverrides?: Partial<typeof baseOrder>) {
+  async function renderOrdersWithDetail(detailPayload: object, orderOverrides?: Partial<typeof baseOrder>) {
     const user = userEvent.setup();
     fetchApiEnvelopeMock
       .mockResolvedValueOnce(baseProfile)
@@ -143,7 +145,7 @@ describe("ProfilePage", () => {
       .mockResolvedValueOnce([{ ...baseOrder, ...orderOverrides }])
       .mockResolvedValueOnce(detailPayload);
 
-    render(
+    const view = render(
       <LiveAnnouncerProvider>
         <ProfilePage />
       </LiveAnnouncerProvider>
@@ -154,8 +156,9 @@ describe("ProfilePage", () => {
     });
     await user.click(screen.getByRole("button", { name: /^orders$/i }));
     await waitFor(() => {
-      expect(screen.getByRole("heading", { name: /recent orders/i })).toBeInTheDocument();
+      expect(screen.getByRole("heading", { name: "Orders" })).toBeInTheDocument();
     });
+    return view;
   }
 
   it("submits address form and persists via /api/account/addresses", async () => {
@@ -202,18 +205,21 @@ describe("ProfilePage", () => {
     await user.click(screen.getByRole("button", { name: /^addresses$/i }));
 
     await waitFor(() => {
-      expect(screen.getByRole("heading", { name: /saved addresses/i })).toBeInTheDocument();
+      expect(screen.getByRole("heading", { name: "Addresses" })).toBeInTheDocument();
     });
+
+    expect(screen.queryByLabelText("Recipient name")).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Add address" }));
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
 
     fireEvent.input(screen.getByLabelText("Recipient name"), { target: { value: "Test User" } });
     fireEvent.input(screen.getByLabelText("Phone number"), { target: { value: "9876543210" } });
     fireEvent.input(screen.getByLabelText("Road / street"), { target: { value: "MG Road" } });
     fireEvent.input(screen.getByLabelText("Apartment / house (optional)"), { target: { value: "Test Apt" } });
-    fireEvent.input(screen.getByLabelText("City"), { target: { value: "Bengaluru" } });
-    fireEvent.input(screen.getByLabelText("State / region"), { target: { value: "Karnataka" } });
-    fireEvent.input(screen.getByLabelText("Country"), { target: { value: "India" } });
+    await user.selectOptions(screen.getByLabelText("State / region"), "Karnataka");
+    await user.selectOptions(screen.getByLabelText("City"), "Bengaluru");
     fireEvent.input(screen.getByLabelText("Pincode"), { target: { value: "560001" } });
-    await user.click(screen.getByRole("button", { name: "Save Address" }));
+    await user.click(screen.getByRole("button", { name: "Save address" }));
 
     await waitFor(() =>
       expect(fetchApiEnvelopeMock).toHaveBeenCalledWith(
@@ -221,6 +227,31 @@ describe("ProfilePage", () => {
         expect.objectContaining({ method: "POST" })
       )
     );
+  });
+
+  it("asks before removing an address", async () => {
+    const user = userEvent.setup();
+    const address = {
+      shippingAddressId: "44", isDefault: true, recipientName: "Asha Sen", phoneNumber: "9876543210",
+      country: "India", stateRegion: "West Bengal", city: "Kolkata", postalCode: "700001", road: "12 Park Street",
+    };
+    fetchApiEnvelopeMock.mockImplementation(async (url: string) =>
+      url === "/api/account/profile" ? baseProfile : url === "/api/account/addresses" ? [address] : []
+    );
+    const deletes = () => fetchApiEnvelopeMock.mock.calls.filter(([, init]) => init?.method === "DELETE");
+    render(<LiveAnnouncerProvider><ProfilePage /></LiveAnnouncerProvider>);
+    await user.click(await screen.findByRole("button", { name: "Addresses" }));
+
+    await user.click(await screen.findByRole("button", { name: "Remove" }));
+    expect(screen.getByRole("dialog", { name: "Remove this address?" })).toHaveTextContent("12 Park Street");
+    await user.click(screen.getByRole("button", { name: "Keep it" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(deletes()).toHaveLength(0);
+
+    await user.click(screen.getByRole("button", { name: "Remove" }));
+    await user.click(screen.getByRole("button", { name: "Yes, remove address" }));
+    await waitFor(() => expect(deletes()).toHaveLength(1));
+    expect(JSON.stringify(deletes()[0])).toContain("44");
   });
 
   it("edits and saves profile fields via /api/account/profile", async () => {
@@ -289,13 +320,122 @@ describe("ProfilePage", () => {
     });
   });
 
-  // Skipped while RETURNS_ENABLED = false in profile-authenticated-content.tsx (2026-09-12,
+  function unpaidDetail(payableUntil: string | null) {
+    return {
+      ...makeOrderDetailPayload(),
+      statusName: "pending",
+      shipments: [],
+      fulfillmentState: "not_shipped",
+      awaitingPayment: { payableUntil },
+    };
+  }
+  const unpaidOrder = { statusName: "pending", orderDate: new Date().toISOString() };
+
+  it("lets the customer pay or cancel a whole unpaid order", async () => {
+    const user = userEvent.setup();
+    await renderOrdersWithDetail(unpaidDetail(new Date(Date.now() + 20 * 60_000).toISOString()), unpaidOrder);
+    expect(await screen.findByRole("button", { name: "Pay now" })).toBeEnabled();
+    expect(screen.getByText("Awaiting payment")).toBeInTheDocument();
+    expect(screen.getByText(/holding this order until/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Cancel item" })).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Cancel order" }));
+    expect(screen.getByText(/puts the items back in your bag/)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Yes, cancel order" }));
+    await waitFor(() =>
+      expect(fetchApiEnvelopeMock).toHaveBeenCalledWith("/api/account/orders/7001/cancel", { method: "POST" })
+    );
+  });
+
+  it("doesn't offer payment once the hold has ended", async () => {
+    await renderOrdersWithDetail(unpaidDetail(null), unpaidOrder);
+    expect(await screen.findByText(/The hold has ended/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Pay now" })).not.toBeInTheDocument();
+  });
+
+  function twoItemDetail(overrides: Record<string, unknown> = {}) {
+    const base = makeOrderDetailPayload();
+    const [line] = base.order.orderDetails;
+    const variantStock = [
+      { variantId: "11", sizeId: "1", sizeName: "M", quantity: 1 },
+      { variantId: "12", sizeId: "2", sizeName: "L", quantity: 1 },
+    ];
+    return {
+      ...base,
+      order: {
+        ...base.order,
+        orderDetails: [
+          { ...line, productDetails: [{ ...line.productDetails[0], variantStock, categoryDetails: [{ exchangeEligible: true }] }] },
+          { ...line, orderDetailId: "502", variantId: "21", productDetails: [{ ...line.productDetails[0], name: "Second Saree" }] },
+        ],
+      },
+      ...overrides,
+    };
+  }
+
+  it("shows one card per order, with its status and tracking once", async () => {
+    await renderOrdersWithDetail(twoItemDetail());
+    expect(await screen.findByText("Second Saree")).toBeInTheDocument();
+    expect(screen.getAllByRole("article")).toHaveLength(1);
+    expect(screen.getAllByText("Order #7001")).toHaveLength(1);
+    expect(screen.getAllByText("Track order")).toHaveLength(1);
+    expect(screen.getByText("Size M · Qty 1")).toBeInTheDocument();
+    expect(screen.getByText("Test Saree")).toBeInTheDocument();
+  });
+
+  it("requests an exchange for an eligible item", async () => {
+    const user = userEvent.setup();
+    await renderOrdersWithDetail(twoItemDetail());
+    await user.click(await screen.findByRole("button", { name: "Request exchange" }));
+    await user.selectOptions(screen.getByLabelText("New size"), "L");
+    await user.type(screen.getByLabelText("Reason for exchange"), "Too small");
+    await user.click(screen.getByRole("button", { name: "Submit exchange" }));
+    await waitFor(() =>
+      expect(fetchApiEnvelopeMock).toHaveBeenCalledWith(
+        "/api/account/orders/7001/exchanges",
+        expect.objectContaining({ body: JSON.stringify({ orderDetailId: "501", desiredVariantId: "12", reason: "Too small" }) })
+      )
+    );
+  });
+
+  it("cancels a single item inside the cancellation window", async () => {
+    const user = userEvent.setup();
+    const processing = { statusName: "processing", shipments: [], fulfillmentState: "not_shipped" };
+    await renderOrdersWithDetail(twoItemDetail(processing), { statusName: "processing", orderDate: new Date().toISOString() });
+    expect(await screen.findByRole("button", { name: "Cancel full order" })).toBeEnabled();
+    // "not_shipped" must not read as shipped.
+    expect(screen.getByText("· Placed")).toBeInTheDocument();
+    await user.click(screen.getAllByRole("button", { name: "Cancel item" })[1]);
+    await user.click(screen.getByRole("button", { name: "Yes, cancel item" }));
+    await waitFor(() => expect(JSON.stringify(fetchApiEnvelopeMock.mock.calls)).toContain("502"));
+  });
+
+  it("only mentions a refund on a cancelled order that was paid for", async () => {
+    const cancelled = { statusName: "cancelled" };
+    const { unmount } = await renderOrdersWithDetail(twoItemDetail({ ...cancelled, shipments: [], paymentState: "unpaid" }), cancelled);
+    expect(await screen.findByText("Second Saree")).toBeInTheDocument();
+    expect(screen.queryByText(/refund/i)).toBeNull();
+    expect(screen.queryByText("Track order")).toBeNull();
+    unmount();
+    await renderOrdersWithDetail(twoItemDetail({ ...cancelled, shipments: [], paymentState: "paid" }), cancelled);
+    expect(await screen.findByText("Your refund is being processed.")).toBeInTheDocument();
+  });
+
+  it("asks for a message before opening a support email", async () => {
+    const user = userEvent.setup();
+    await renderOrdersWithDetail(makeOrderDetailPayload());
+    await user.click(screen.getByRole("button", { name: "Support" }));
+    await user.click(screen.getByRole("button", { name: "Write email" }));
+    expect(screen.getByRole("alert")).toHaveTextContent("Please describe your issue.");
+    expect(screen.getByLabelText("Message")).toHaveAttribute("aria-invalid", "true");
+  });
+
+  // Skipped while RETURNS_ENABLED = false in order-card.tsx (2026-09-12,
   // testing the exchange flow in isolation) — all four assert on return UI that's currently
   // gated off. Re-enable alongside that flag.
   it.skip("shows return selection controls only for eligible prepaid delivered orders within window", async () => {
     await renderOrdersWithDetail(makeOrderDetailPayload());
     await waitFor(() => {
-      expect(screen.getByText("Select for return")).toBeInTheDocument();
+      expect(screen.getByRole("checkbox", { name: "Test Saree" })).toBeInTheDocument();
       expect(screen.getByText("Request return")).toBeInTheDocument();
     });
   });
@@ -306,7 +446,7 @@ describe("ProfilePage", () => {
       { paymentMethod: "cod" }
     );
     await waitFor(() => {
-      expect(screen.queryByText("Select for return")).not.toBeInTheDocument();
+      expect(screen.queryByText("Request return")).not.toBeInTheDocument();
       expect(
         screen.getByText("Returns are available only for prepaid orders.")
       ).toBeInTheDocument();
@@ -322,7 +462,7 @@ describe("ProfilePage", () => {
       { returnWindowDays: 7 }
     );
     await waitFor(() => {
-      expect(screen.queryByText("Select for return")).not.toBeInTheDocument();
+      expect(screen.queryByText("Request return")).not.toBeInTheDocument();
       expect(screen.getByText("Return window closed.")).toBeInTheDocument();
     });
   });

@@ -25,7 +25,7 @@ export function StatusTimeline({
             <div className="flex flex-col items-center pt-0.5">
               <span
                 className={cn(
-                  "h-2.5 w-2.5 rounded-full border",
+                  "h-2.5 w-2.5 shrink-0 rounded-full border",
                   done && "border-[var(--color-green)] bg-[var(--color-green)]",
                   current && "border-[var(--color-gold)] bg-[var(--color-gold)]",
                   step.state === "pending" && "border-[var(--color-line-strong)] bg-white"

@@ -27,7 +27,7 @@ fn logs_response_to_vec(resp: InventoryLogsResponse) -> Vec<InventoryLog> {
     resp.items.into_iter().map(log_response_to_gql).collect()
 }
 
-#[instrument]
+#[instrument(skip_all)]
 pub(crate) async fn create_inventory_log(
     input: NewInventoryLog,
 ) -> Result<Vec<InventoryLog>, GqlError> {
@@ -45,7 +45,7 @@ pub(crate) async fn create_inventory_log(
     Ok(logs_response_to_vec(resp.into_inner()))
 }
 
-#[instrument]
+#[instrument(skip_all)]
 pub(crate) async fn search_inventory_log(
     input: SearchInventoryLogInput,
 ) -> Result<Vec<InventoryLog>, GqlError> {
@@ -59,7 +59,7 @@ pub(crate) async fn search_inventory_log(
     Ok(logs_response_to_vec(resp.into_inner()))
 }
 
-#[instrument]
+#[instrument(skip_all)]
 pub(crate) async fn update_inventory_log(
     input: InventoryLogMutation,
 ) -> Result<Vec<InventoryLog>, GqlError> {
@@ -83,7 +83,7 @@ pub(crate) async fn update_inventory_log(
     Ok(logs_response_to_vec(resp.into_inner()))
 }
 
-#[instrument]
+#[instrument(skip_all)]
 pub(crate) async fn delete_inventory_log(
     input: DeleteInventoryLogInput,
 ) -> Result<Vec<InventoryLog>, GqlError> {

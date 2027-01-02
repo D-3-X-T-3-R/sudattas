@@ -2,39 +2,55 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { cn } from "@/lib/utils";
+import { createContext, useContext, useEffect, useRef, type ReactNode, type RefObject } from "react";
 import type { AdminGroupTab } from "@/lib/admin-nav-groups";
+import { AdminTabStrip, adminTabClassName } from "@/components/admin/admin-tab-strip";
 
-/**
- * Underline tab strip for switching between sibling pages within one grouped nav section
- * (e.g. Orders/Shipments/Returns). Deliberately styled differently from in-page filter
- * pills (see reviews/returns status tabs) so the two aren't mistaken for each other —
- * this one navigates to a different route, those just re-filter the current one.
- */
+const AdminTabHistory = createContext<RefObject<{ currentPath: string; previousPath: string }> | null>(null);
+
+export function AdminTabHistoryProvider({ children }: { children: ReactNode }) {
+  const pathname = usePathname() ?? "";
+  const history = useRef({ currentPath: pathname, previousPath: "" });
+
+  useEffect(() => {
+    if (history.current.currentPath !== pathname) {
+      history.current = { currentPath: pathname, previousPath: history.current.currentPath };
+    }
+  }, [pathname]);
+
+  return <AdminTabHistory.Provider value={history}>{children}</AdminTabHistory.Provider>;
+}
+
+function activeTab(tabs: AdminGroupTab[], pathname: string) {
+  return tabs.find((tab) => pathname === tab.href || pathname.startsWith(`${tab.href}/`))?.href;
+}
+
 export function AdminGroupTabs({ tabs }: { tabs: AdminGroupTab[] }) {
   const pathname = usePathname() ?? "";
+  const history = useContext(AdminTabHistory);
+  const selected = activeTab(tabs, pathname);
+  const previous = () => {
+    const entry = history?.current;
+    return activeTab(tabs, (entry?.currentPath === pathname ? entry.previousPath : entry?.currentPath) ?? "");
+  };
 
   return (
-    <div className="-mt-2 flex gap-1 border-b border-[var(--color-line)]" role="tablist">
+    <AdminTabStrip activeId={selected} getPreviousId={previous} role="tablist" aria-label="Section pages">
       {tabs.map((tab) => {
-        const isActive = pathname === tab.href || pathname.startsWith(`${tab.href}/`);
+        const isActive = selected === tab.href;
         return (
           <Link
             key={tab.href}
             href={tab.href}
             role="tab"
             aria-selected={isActive}
-            className={cn(
-              "-mb-px border-b-2 px-4 py-2.5 text-sm font-semibold transition-colors",
-              isActive
-                ? "border-[var(--color-green)] text-[var(--color-ink)]"
-                : "border-transparent text-[var(--color-muted)] hover:text-[var(--color-ink)]"
-            )}
+            data-tab-id={tab.href}
+            className={adminTabClassName(isActive)}
           >
             {tab.label}
           </Link>
         );
       })}
-    </div>
+    </AdminTabStrip>
   );
 }

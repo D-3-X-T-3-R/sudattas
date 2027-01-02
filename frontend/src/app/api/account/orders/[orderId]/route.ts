@@ -1,3 +1,4 @@
+import { getStorefrontSettings } from "@/lib/storefront-settings-server";
 ﻿import {
   apiError,
   callGraphqlAsCustomer,
@@ -11,6 +12,7 @@ import {
   statusNameFromId,
 } from "@/lib/order-state";
 import { formatInrFromPaise } from "@/lib/money";
+import { resolveUnpaidOrder } from "@/lib/unpaid-order";
 
 type OrderDetailRow = {
   orderDetailId: string;
@@ -59,6 +61,7 @@ type PaymentIntentRow = {
   status: string;
   razorpayPaymentId?: string | null;
   createdAt: string;
+  expiresAt?: string | null;
 };
 
 type ShipmentRow = {
@@ -103,6 +106,8 @@ type AccountOrderDetailResponse = {
   events: OrderEventRow[];
   fulfillmentState: string;
   paymentState: string;
+  /** Set while an online order waits for payment. `payableUntil` is null once the hold has ended. */
+  awaitingPayment: { payableUntil: string | null } | null;
   returnWindowDays: number;
   exchangeRequests: Array<{
     exchangeId: string;
@@ -248,6 +253,7 @@ const PAYMENT_QUERY = `query AccountOrderPayments($input: GetPaymentIntent!) {
     status
     razorpayPaymentId
     createdAt
+    expiresAt
   }
 }`;
 
@@ -492,14 +498,9 @@ export async function GET(
   const refunds = refundsResult.data?.getRefunds ?? [];
   const returnRequests = returnsResult.data?.searchReturnRequests ?? [];
   const exchangeRequests = exchangesResult.data?.searchExchangeRequests ?? [];
-  const returnWindowDays = Number.parseInt(
-    (process.env.RETURN_WINDOW_DAYS ?? "7").trim(),
-    10
-  );
-  const normalizedReturnWindowDays =
-    Number.isFinite(returnWindowDays) && returnWindowDays > 0
-      ? returnWindowDays
-      : 7;
+  let settings;
+  try { settings = await getStorefrontSettings(); } catch { return apiError("Store settings are temporarily unavailable", 503, "SERVICE_UNAVAILABLE"); }
+  const normalizedReturnWindowDays = settings.returnWindowDays;
 
   const refundSettlementStatus = order.refundSettlementStatus?.trim() || null;
   const processedRefunds = refunds.filter(
@@ -535,6 +536,7 @@ export async function GET(
       breakdownAvailable = true;
     }
   }
+  const unpaid = resolveUnpaidOrder({ statusName, paymentMethod: order.paymentMethod }, paymentIntents);
   const payload: AccountOrderDetailResponse = {
     order,
     statusName,
@@ -543,6 +545,10 @@ export async function GET(
     shipments,
     events,
     paymentState: derivePaymentStateFromIntents(paymentIntents),
+    awaitingPayment:
+      unpaid.state === "payable" || (unpaid.state === "released" && !statusName.includes("cancel"))
+        ? { payableUntil: unpaid.payableUntil }
+        : null,
     fulfillmentState: deriveShipmentState(shipments),
     returnRequests,
     exchangeRequests,

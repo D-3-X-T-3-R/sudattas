@@ -3,6 +3,7 @@ export const INR = new Intl.NumberFormat("en-IN", {
   currency: "INR",
   minimumFractionDigits: 2,
   maximumFractionDigits: 2,
+  useGrouping: true,
 });
 
 export const COLLECTIONS = [

@@ -48,8 +48,11 @@ async fn create_coupon_rejects_invalid_discount_type() {
         discount_type: "invalid".to_string(),
         discount_value: 10,
         min_order_value_paise: None,
+        max_discount_paise: None,
         usage_limit: None,
         max_uses_per_customer: None,
+        first_order_only: false,
+        min_delivered_orders: None,
         starts_at: "2025-01-01T00:00:00Z".to_string(),
         ends_at: None,
     });
@@ -88,9 +91,12 @@ async fn update_coupon_rejects_invalid_status() {
         discount_type: DiscountType::Percentage,
         discount_value: 10,
         min_order_value_paise: None,
+        max_discount_paise: None,
         usage_limit: None,
         usage_count: Some(0),
         max_uses_per_customer: None,
+        first_order_only: 0,
+        min_delivered_orders: None,
         coupon_status: Some(CouponStatus::Active),
         starts_at: chrono::Utc::now(),
         ends_at: None,
@@ -104,9 +110,38 @@ async fn update_coupon_rejects_invalid_status() {
         coupon_id: 1,
         status: Some("invalid".to_string()),
         usage_limit: None,
+        max_uses_per_customer: None,
         ends_at: None,
     });
     let result = update_coupon(&txn, req).await;
     assert!(result.is_err());
     assert_eq!(result.unwrap_err().code(), tonic::Code::InvalidArgument);
+}
+
+#[tokio::test]
+async fn create_coupon_rejects_invalid_discount_cap() {
+    use core_operations::handlers::coupons::create_coupon;
+
+    for (discount_type, cap) in [("fixed_amount", 1_000), ("percentage", 0)] {
+        let db = MockDatabase::new(DatabaseBackend::MySql).into_connection();
+        let txn = db.begin().await.expect("begin");
+        let result = create_coupon(
+            &txn,
+            Request::new(CreateCouponRequest {
+                code: "CAP".to_string(),
+                discount_type: discount_type.to_string(),
+                discount_value: 10,
+                min_order_value_paise: None,
+                max_discount_paise: Some(cap),
+                usage_limit: None,
+                max_uses_per_customer: None,
+                first_order_only: false,
+                min_delivered_orders: None,
+                starts_at: chrono::Utc::now().to_rfc3339(),
+                ends_at: None,
+            }),
+        )
+        .await;
+        assert_eq!(result.unwrap_err().code(), tonic::Code::InvalidArgument);
+    }
 }

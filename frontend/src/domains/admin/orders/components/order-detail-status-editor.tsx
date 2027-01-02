@@ -10,9 +10,9 @@ import {
   type AdminOrderDetail,
 } from "@/lib/admin-order-detail";
 import { DeleteEntityDialog } from "@/components/admin/delete-entity-dialog";
-import { cn } from "@/lib/utils";
 import { filterStatusesForTransition } from "@/domains/admin/orders/order-status-transitions";
 import { formatOrderStatusName, getStatusLabel } from "@/domains/admin/orders/utils";
+import { NativeSelect } from "@/components/ui/native-select";
 
 function formatStatusMutationError(err: unknown): string {
   if (!(err instanceof Error)) return "Could not update status.";
@@ -91,8 +91,8 @@ export function OrderDetailStatusEditor({
   return (
     <div>
       {needsReview ? (
-        <div className="mb-4 rounded-lg border border-amber-200 bg-amber-50 p-3">
-          <p className="text-sm font-medium text-amber-900">
+        <div className="mb-4 rounded-lg border border-[var(--color-gold)] bg-[var(--color-gold)]/15 p-3">
+          <p className="text-sm font-medium text-[var(--color-gold-text)]">
             This order needs manual review (e.g. an ambiguous payment result).
           </p>
           <div className="mt-2 flex flex-wrap gap-2">
@@ -104,7 +104,7 @@ export function OrderDetailStatusEditor({
             >
               Mark paid
             </Button>
-            <Button
+            <Button data-destructive={true}
               type="button"
               size="sm"
               variant="outline"
@@ -124,19 +124,17 @@ export function OrderDetailStatusEditor({
             </Button>
           </div>
           {resolveMutation.isError ? (
-            <p className="mt-2 text-sm text-rose-700" role="alert">
+            <p className="mt-2 text-sm text-[var(--color-error)]" role="alert">
               {formatStatusMutationError(resolveMutation.error)}
             </p>
           ) : null}
         </div>
       ) : null}
 
-      <div className="flex flex-wrap items-end gap-3">
-        <select
-          className={cn(
-            "h-11 min-w-[13rem] rounded-lg border border-[var(--color-line)] bg-white px-3 text-[15px]",
-            "focus:outline-none focus:ring-2 focus:ring-[var(--color-focus)]"
-          )}
+      <div className="flex flex-wrap items-end gap-2">
+        <NativeSelect
+          aria-label="Order status"
+          className="min-w-0 flex-1"
           value={statusDraft}
           onChange={(e) => setStatusDraft(e.target.value)}
           disabled={statusMutation.isPending}
@@ -155,7 +153,7 @@ export function OrderDetailStatusEditor({
               ) : null}
             </>
           )}
-        </select>
+        </NativeSelect>
 
         <Button
           type="button"
@@ -171,25 +169,25 @@ export function OrderDetailStatusEditor({
       </p>
 
       {statusMutation.isError ? (
-        <p className="mt-2 text-sm text-rose-700" role="alert">
+        <p className="mt-2 text-sm text-[var(--color-error)]" role="alert">
           {formatStatusMutationError(statusMutation.error)}
         </p>
       ) : null}
 
       {canCancel ? (
         <div className="mt-5 border-t border-[var(--color-line)] pt-4">
-          <Button
+          <Button data-destructive={true}
             type="button"
             variant="outline"
             size="sm"
-            className="border-red-200 text-red-600 hover:bg-red-50"
+            className="border-[var(--color-error)] text-[var(--color-error)] hover:bg-[var(--color-error)]/10"
             disabled={cancelMutation.isPending}
             onClick={() => setCancelConfirmOpen(true)}
           >
             Cancel order
           </Button>
           <p className="mt-2 text-xs leading-relaxed text-[var(--color-muted)]">
-            Only works within the cancellation window and before a shipment is booked — restores
+            Only works within the cancellation window and before a shipment is booked. This restores
             inventory and settles any refund owed. Once that window closes, use returns / refuse
             delivery instead.
           </p>
@@ -201,7 +199,7 @@ export function OrderDetailStatusEditor({
         label="order"
         isPending={cancelMutation.isPending}
         error={cancelMutation.isError ? formatStatusMutationError(cancelMutation.error) : ""}
-        warning="Restores inventory for the cancelled lines and settles any refund owed — either queued with the payment gateway, or, if this order has no online payment on file (e.g. a manually created order), recorded as already refunded by you outside the system. If that's the case, make sure you've actually returned the money before confirming. Cannot be undone from here."
+        warning="Restores inventory for the cancelled lines and settles any refund owed. The refund is either queued with the payment gateway, or, if this order has no online payment on file (e.g. a manually created order), recorded as already refunded by you outside the system. If that's the case, make sure you've actually returned the money before confirming. Cannot be undone from here."
         onClose={() => {
           setCancelConfirmOpen(false);
           cancelMutation.reset();

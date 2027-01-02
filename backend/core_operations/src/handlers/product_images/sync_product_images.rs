@@ -1,5 +1,6 @@
 //! Sync product images: update display_order for kept rows, bulk insert new, delete removed.
 
+use super::photo_rules::{photo_key, public_url};
 use crate::handlers::db_errors::map_db_error_to_status;
 use core_db_entities::entity::product_images;
 use proto::proto::core::{ProductImageResponse, ProductImagesResponse, SyncProductImagesRequest};
@@ -8,14 +9,6 @@ use sea_orm::{
     QueryOrder, Set,
 };
 use tonic::{Request, Response, Status};
-
-fn url_from_key(key: &str) -> String {
-    let base = std::env::var("R2_PUBLIC_URL")
-        .unwrap_or_else(|_| "https://images.example.com".to_string())
-        .trim_end_matches('/')
-        .to_string();
-    format!("{}/{}", base, key)
-}
 
 pub async fn sync_product_images(
     txn: &DatabaseTransaction,
@@ -48,10 +41,7 @@ pub async fn sync_product_images(
                 }
             }
         } else {
-            let url = item
-                .url
-                .clone()
-                .unwrap_or_else(|| url_from_key(item.key.as_deref().unwrap_or("")));
+            let url = public_url(&photo_key(item.key.as_deref(), item.url.as_deref())?);
             let inserted = product_images::ActiveModel {
                 image_id: ActiveValue::NotSet,
                 product_id: ActiveValue::Set(req.product_id),

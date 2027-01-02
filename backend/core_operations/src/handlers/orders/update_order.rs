@@ -1,16 +1,46 @@
-use crate::cancellation_saga;
+//! The admin status dropdown. It only changes the label, so every change that must also move
+//! stock, coupons or money is refused here and has its own action.
 use crate::handlers::db_errors::map_db_error_to_status;
 use crate::handlers::order_events::create_order_event;
 use crate::handlers::orders::order_response;
-use crate::money::paise_to_decimal;
 use crate::order_state_machine;
-use core_db_entities::entity::{order_status, orders};
+use core_db_entities::entity::orders;
+use core_db_entities::entity::sea_orm_active_enums::PaymentStatus;
 use proto::proto::core::{CreateOrderEventRequest, OrdersResponse, UpdateOrderRequest};
 use sea_orm::{
-    ActiveModelTrait, ActiveValue, ColumnTrait, DatabaseTransaction, EntityTrait, QueryFilter,
+    sea_query::LockType, ActiveModelTrait, ActiveValue, DatabaseTransaction, EntityTrait,
+    IntoActiveModel, QuerySelect,
 };
 use tonic::{Request, Response, Status};
 
+/// Why this status cannot simply be picked, if it cannot.
+fn refusal(order: &orders::Model, from: &str, to: &str) -> Option<&'static str> {
+    let is_cod = order
+        .payment_method
+        .as_deref()
+        .is_some_and(|method| method.trim().eq_ignore_ascii_case("cod"));
+    if from == "needs_review" && order.payment_status == Some(PaymentStatus::NeedsReview) {
+        return Some(
+            "The payment for this order is under review. Use the review buttons to resolve it",
+        );
+    }
+    match to {
+        "cancelled" | "partially_cancelled" | "cancel_pending_logistics" => {
+            Some("Use Cancel order instead: it also returns the stock and refunds the customer")
+        }
+        "refunded" => Some(
+            "An order becomes refunded when the money is returned. Cancel it to start the refund",
+        ),
+        "confirmed" | "processing" | "shipped" | "delivered"
+            if !is_cod && order.payment_status != Some(PaymentStatus::Captured) =>
+        {
+            Some("This order is not paid yet. It is confirmed when the payment arrives")
+        }
+        _ => None,
+    }
+}
+
+/// Changes only the status. The customer, address and total in the request are ignored.
 pub async fn update_order(
     txn: &DatabaseTransaction,
     request: Request<UpdateOrderRequest>,
@@ -18,108 +48,58 @@ pub async fn update_order(
     let req = request.into_inner();
 
     let existing = orders::Entity::find_by_id(req.order_id)
+        .lock(LockType::Update)
         .one(txn)
         .await
-        .map_err(map_db_error_to_status)?;
-    let existing = existing.ok_or_else(|| Status::not_found("Order not found"))?;
-    let prev_status_id = existing.status_id;
+        .map_err(map_db_error_to_status)?
+        .ok_or_else(|| Status::not_found("Order not found"))?;
+    let from_id = existing.status_id;
+    if from_id == req.status_id {
+        return Ok(Response::new(OrdersResponse {
+            items: vec![order_response::from_model(&existing)],
+        }));
+    }
 
-    let allowed = order_state_machine::can_transition_by_ids(txn, prev_status_id, req.status_id)
-        .await
-        .map_err(|e: tonic::Status| Status::internal(e.message().to_string()))?;
-    if !allowed {
-        return Err(Status::invalid_argument(format!(
+    let illegal = || {
+        Status::invalid_argument(format!(
             "Illegal order state transition from status_id {} to {}",
-            prev_status_id, req.status_id
-        )));
-    }
-
-    let orders = orders::ActiveModel {
-        order_id: ActiveValue::Set(req.order_id),
-        user_id: ActiveValue::Set(req.user_id),
-        order_date: ActiveValue::Set(existing.order_date),
-        created_at: ActiveValue::Set(existing.created_at),
-        cancel_window_ends_at: ActiveValue::Set(existing.cancel_window_ends_at),
-        earliest_booking_at: ActiveValue::Set(existing.earliest_booking_at),
-        pickup_target_at: ActiveValue::Set(existing.pickup_target_at),
-        pickup_target_reason: ActiveValue::Set(existing.pickup_target_reason.clone()),
-        pickup_target_set_by: ActiveValue::Set(existing.pickup_target_set_by.clone()),
-        pickup_target_updated_at: ActiveValue::Set(existing.pickup_target_updated_at),
-        shipping_address_id: ActiveValue::Set(req.shipping_address_id),
-        total_amount: ActiveValue::Set(Some(paise_to_decimal(req.total_amount_paise))),
-        status_id: ActiveValue::Set(req.status_id),
-        order_number: ActiveValue::NotSet,
-        public_order_ref: ActiveValue::NotSet,
-        payment_status: ActiveValue::NotSet,
-        payment_method: ActiveValue::NotSet,
-        currency: ActiveValue::NotSet,
-        updated_at: ActiveValue::NotSet,
-        subtotal_minor: ActiveValue::NotSet,
-        items_total_minor_before_discount: ActiveValue::NotSet,
-        shipping_minor: ActiveValue::NotSet,
-        shipping_charge_minor: ActiveValue::NotSet,
-        tax_total_minor: ActiveValue::NotSet,
-        discount_total_minor: ActiveValue::NotSet,
-        items_total_minor_after_discount: ActiveValue::NotSet,
-        grand_total_minor: ActiveValue::NotSet,
-        invoice_id: ActiveValue::NotSet,
-        invoice_number: ActiveValue::NotSet,
-        invoice_generated_at: ActiveValue::NotSet,
-        invoice_storage_path: ActiveValue::NotSet,
-        applied_coupon_id: ActiveValue::NotSet,
-        applied_coupon_code: ActiveValue::NotSet,
-        applied_discount_paise: ActiveValue::NotSet,
-        refund_settlement_status: ActiveValue::NotSet,
-        fulfillment_status: ActiveValue::NotSet,
+            from_id, req.status_id
+        ))
     };
-
-    match orders.update(txn).await {
-        Ok(model) => {
-            // When transitioning to cancelled, restore inventory from order line items.
-            let cancelled = order_status::Entity::find()
-                .filter(order_status::Column::StatusName.eq("cancelled"))
-                .one(txn)
-                .await
-                .map_err(map_db_error_to_status)?;
-            if let Some(ref c) = cancelled {
-                if model.status_id == c.status_id && prev_status_id != c.status_id {
-                    cancellation_saga::restore_inventory_once(txn, model.order_id).await?;
-                }
-            }
-
-            if prev_status_id != model.status_id {
-                let from_name = order_state_machine::get_status_name(txn, prev_status_id)
-                    .await
-                    .ok()
-                    .flatten()
-                    .unwrap_or_else(|| prev_status_id.to_string());
-                let to_name = order_state_machine::get_status_name(txn, model.status_id)
-                    .await
-                    .ok()
-                    .flatten()
-                    .unwrap_or_else(|| model.status_id.to_string());
-                let _ = create_order_event(
-                    txn,
-                    tonic::Request::new(CreateOrderEventRequest {
-                        order_id: model.order_id,
-                        event_type: "status_changed".to_string(),
-                        from_status: Some(from_name),
-                        to_status: Some(to_name.clone()),
-                        actor_type: "system".to_string(),
-                        message: Some(format!(
-                            "Order {} status changed to {}",
-                            model.order_id, model.status_id
-                        )),
-                    }),
-                )
-                .await;
-            }
-
-            let response = OrdersResponse {
-                items: vec![order_response::from_model(&model)],
-            };
-            Ok(Response::new(response))
-        }
-        Err(e) => Err(map_db_error_to_status(e)),
+    let from_name = order_state_machine::get_status_name(txn, from_id)
+        .await?
+        .ok_or_else(illegal)?;
+    let to_name = order_state_machine::get_status_name(txn, req.status_id)
+        .await?
+        .ok_or_else(illegal)?;
+    if !order_state_machine::can_transition_by_names(&from_name, &to_name) {
+        return Err(illegal());
     }
+    if let Some(reason) = refusal(&existing, &from_name, &to_name) {
+        return Err(Status::failed_precondition(reason));
+    }
+
+    let mut active = existing.into_active_model();
+    active.status_id = ActiveValue::Set(req.status_id);
+    let model = active.update(txn).await.map_err(map_db_error_to_status)?;
+
+    create_order_event(
+        txn,
+        Request::new(CreateOrderEventRequest {
+            order_id: model.order_id,
+            event_type: "status_changed".to_string(),
+            message: Some(format!(
+                "Order {} status changed to {}",
+                model.order_id, to_name
+            )),
+            from_status: Some(from_name),
+            to_status: Some(to_name),
+            actor_type: "admin".to_string(),
+        }),
+    )
+    .await?;
+
+    Ok(Response::new(OrdersResponse {
+        items: vec![order_response::from_model(&model)],
+    }))
 }

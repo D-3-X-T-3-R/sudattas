@@ -4,7 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Section } from "@/components/ui/section";
-import { Kicker } from "@/components/ui/typography";
+import { Kicker, alluraHeadingClass } from "@/components/ui/typography";
 import { ScrollReveal } from "@/components/scroll-reveal";
 
 // Placeholder collage — swap files in /public/journal for the real photography (see README there).
@@ -39,7 +39,7 @@ const COLLAGE_TILES = [
 export function JournalTeaserSection() {
   return (
     <Section id="journal" fullWidth className="overflow-hidden">
-      <div className="relative aspect-[4/5] w-full sm:aspect-[16/9] lg:aspect-[21/9]">
+      <div className="relative aspect-[4/5] w-full lg:aspect-[21/9]">
         {/* Overlapping photo mosaic, sits behind the frosted glass */}
         <div className="absolute inset-0 bg-deep-feature">
           {COLLAGE_TILES.map((tile, i) => (
@@ -52,7 +52,7 @@ export function JournalTeaserSection() {
                 alt={tile.alt}
                 fill
                 className="object-cover"
-                sizes="(max-width: 640px) 40vw, 25vw"
+                sizes="(width < 64rem) 40vw, 25vw"
               />
             </div>
           ))}
@@ -61,18 +61,18 @@ export function JournalTeaserSection() {
         {/* Frosted glass card floats over the crisp mosaic — only this panel is blurred/washed, not the whole section */}
         <div className="absolute inset-0 flex items-center justify-center px-6">
           <ScrollReveal>
-            <div className="flex max-w-md flex-col items-center gap-4 rounded-2xl border border-white/25 bg-white/10 px-8 py-10 text-center shadow-[0_8px_40px_rgba(0,0,0,0.3)] backdrop-blur-xl sm:px-12 sm:py-12">
+            <div className="flex max-w-md flex-col items-center gap-4 rounded-2xl border border-white/25 bg-white/10 px-8 py-10 text-center shadow-[0_8px_40px_rgba(0,0,0,0.3)] backdrop-blur-xl lg:px-12 lg:py-12">
               <Kicker tone="inverse">The Journal</Kicker>
-              <h2 className="font-display text-2xl text-white sm:text-3xl">
+              <h2 className={`${alluraHeadingClass} text-2xl text-white lg:text-3xl`}>
                 The story behind every weave
               </h2>
-              <p className="text-sm text-white/80 sm:text-base">
-                From loom to wardrobe — follow the people, places, and process behind Sudatta&apos;s.
+              <p className="text-sm text-white/80 lg:text-base">
+                From loom to wardrobe, follow the people, places, and process behind Sudatta&apos;s.
               </p>
               <Button
                 asChild
                 size="lg"
-                className="mt-2 rounded-full border-[var(--color-gold)] bg-[var(--color-gold)] text-[var(--color-deep)] hover:border-[var(--color-gold-soft)] hover:bg-[var(--color-gold-soft)]"
+                variant="gold" className="mt-2"
               >
                 <Link href="/journal">Read the Journal</Link>
               </Button>

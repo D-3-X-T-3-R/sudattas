@@ -9,19 +9,19 @@ fn parse_positive_i64_env(key: &str, default_value: i64) -> i64 {
 }
 
 pub fn cancel_window_hours() -> i64 {
-    parse_positive_i64_env("CANCEL_WINDOW_HOURS", 12)
+    crate::business_settings::current().cancel_window_hours
 }
 
 pub fn pickup_delay_hours() -> i64 {
-    parse_positive_i64_env("PICKUP_DELAY_HOURS", 48)
+    crate::business_settings::current().pickup_delay_hours
 }
 
 pub fn free_shipping_threshold_minor() -> i64 {
-    parse_positive_i64_env("FREE_SHIPPING_THRESHOLD_MINOR", i64::MAX)
+    crate::business_settings::current().free_shipping_threshold_minor
 }
 
 pub fn return_window_days() -> i64 {
-    parse_positive_i64_env("RETURN_WINDOW_DAYS", 7)
+    crate::business_settings::current().return_window_days
 }
 
 pub fn worker_reclaim_timeout_minutes() -> i64 {
@@ -54,6 +54,11 @@ pub fn webhook_reclaim_timeout_minutes() -> i64 {
         "WEBHOOK_RECLAIM_TIMEOUT_MINUTES",
         worker_reclaim_timeout_minutes(),
     )
+}
+
+/// How long an unpaid prepaid order keeps its stock reserved before the expiry worker cancels it.
+pub fn unpaid_order_hold_minutes() -> i64 {
+    crate::business_settings::current().unpaid_order_hold_minutes
 }
 
 /// Number of times the refund worker will retry a gateway-failing refund attempt before

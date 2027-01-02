@@ -31,7 +31,7 @@ pub enum TokenParseError {
     TokenParse(String),
 }
 
-#[instrument]
+#[instrument(skip_all)]
 pub fn validate_token(b64_token: &str, jwks: &JWKSet) -> Result<Claims, TokenParseError> {
     let b64_token = b64_token.strip_prefix("Bearer ").ok_or_else(|| {
         TokenParseError::TokenParse("Authorization header must use Bearer".to_string())
@@ -40,12 +40,13 @@ pub fn validate_token(b64_token: &str, jwks: &JWKSet) -> Result<Claims, TokenPar
     let mut validation = jsonwebtoken::Validation::new(jsonwebtoken::Algorithm::RS256);
     validation.leeway = 5;
 
-    validation.iss =
-        Some(hashset! {std::env::var("OAUTH_DOMAIN").expect("OAUTH_DOMAIN env var not set")});
+    let not_set = |name| TokenParseError::TokenValidation(format!("{name} is not set"));
+    let issuer = std::env::var("OAUTH_DOMAIN").map_err(|_| not_set("OAUTH_DOMAIN"))?;
+    validation.iss = Some(hashset! { issuer });
 
     let aud = std::env::var("OAUTH_AUDIENCE")
         .or_else(|_| std::env::var("OAUTH_AUDIANCE"))
-        .expect("OAUTH_AUDIENCE or OAUTH_AUDIANCE env var not set");
+        .map_err(|_| not_set("OAUTH_AUDIENCE"))?;
     validation.aud = Some(hashset! { aud });
 
     for jwk in &jwks.keys {

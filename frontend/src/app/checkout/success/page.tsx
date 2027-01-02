@@ -1,7 +1,12 @@
+import { getStorefrontSettings } from "@/lib/storefront-settings-server";
 import Link from "next/link";
 import { Check, Clock3, ShieldAlert } from "lucide-react";
-import { StatusTimeline, type TimelineStep } from "@/components/status-timeline";
-import { TrustStrip } from "@/components/trust-strip";
+import type { TimelineStep } from "@/components/status-timeline";
+import { RefreshBag } from "@/components/refresh-bag";
+import { PageShell } from "@/components/ui/page-shell";
+import { Button } from "@/components/ui/button";
+import { textActionClass } from "@/components/ui/text-action";
+import { PaymentResult } from "@/domains/checkout/components/payment-result";
 
 type SuccessVariant = "paid" | "pending" | "needs_review" | "cod";
 
@@ -43,22 +48,12 @@ export default async function CheckoutSuccessPage({
 }: {
   searchParams: Promise<{ orderId?: string; payment?: string; invoice?: string }>;
 }) {
-  const cancelWindowHours = Number.parseInt((process.env.CANCEL_WINDOW_HOURS ?? "12").trim(), 10);
-  const pickupDelayHours = Number.parseInt((process.env.PICKUP_DELAY_HOURS ?? "48").trim(), 10);
-  const normalizedCancelWindowHours = Number.isFinite(cancelWindowHours) && cancelWindowHours > 0 ? cancelWindowHours : 12;
-  const normalizedPickupDelayHours = Number.isFinite(pickupDelayHours) && pickupDelayHours > 0 ? pickupDelayHours : 48;
+  const { cancelWindowHours } = await getStorefrontSettings();
 
   const params = await searchParams;
   const orderId = params.orderId?.trim() ?? "";
   const variant = resolveSuccessVariant(params.payment);
   const invoiceAvailable = (params.invoice ?? "").trim().toLowerCase() === "available";
-
-  const badgeByVariant: Record<SuccessVariant, string> = {
-    paid: "Order Confirmed",
-    pending: "Payment Pending",
-    needs_review: "Payment Under Review",
-    cod: "Order Received",
-  };
 
   const headingByVariant: Record<SuccessVariant, string> = {
     paid: "Thank you. Your order has been placed.",
@@ -69,17 +64,10 @@ export default async function CheckoutSuccessPage({
 
   const summaryByVariant: Record<SuccessVariant, string> = {
     paid: "Your payment is verified and your order is now in processing.",
-    pending: "We're confirming your payment. Please don't place another order yet.",
+    pending: "Please don't place another order yet. We'll update this order as soon as your payment is confirmed.",
     needs_review:
       "We received your payment update, but it needs manual verification. We'll contact you if action is needed.",
-    cod: "Your order is confirmed with Cash on Delivery and will move to shipment processing.",
-  };
-
-  const nextStepByVariant: Record<SuccessVariant, string> = {
-    paid: `Shipment is booked after the cancellation window and scheduled with a ${normalizedPickupDelayHours}-hour pickup buffer.`,
-    pending: "We will update this order as soon as payment confirmation is complete.",
-    needs_review: "Manual verification is in progress. We will notify you if any action is needed.",
-    cod: `Shipment is booked after the cancellation window and scheduled with a ${normalizedPickupDelayHours}-hour pickup buffer.`,
+    cod: "We'll now prepare it for delivery.",
   };
 
   const iconByVariant = {
@@ -89,88 +77,33 @@ export default async function CheckoutSuccessPage({
     needs_review: ShieldAlert,
   } as const;
 
-  const Icon = iconByVariant[variant];
-  const timeline = timelineForVariant(variant);
+  const confirmed = variant === "paid" || variant === "cod";
 
   return (
-    <main className="min-h-screen bg-[var(--background)] px-4 py-8 text-[var(--foreground)] sm:px-6">
-      <section className="mx-auto w-full max-w-[1280px] space-y-6">
-        <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_380px]">
-          <article className="rounded-lg border border-[var(--color-line)] bg-[var(--color-surface)] p-5 shadow-[var(--shadow-subtle)] md:p-6">
-            <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full border border-[var(--color-green)] bg-[var(--color-green)] text-white">
-              <Icon className="h-6 w-6" />
-            </div>
-            <p className="mt-4 text-center text-[10px] font-semibold uppercase tracking-[0.2em] text-[var(--color-muted)]">
-              {badgeByVariant[variant]}
-            </p>
-            <h1 className="mt-2 text-center font-display text-[2rem] leading-[1.2] text-[var(--color-ink)] md:text-[2.4rem]">
-              {headingByVariant[variant]}
-            </h1>
-            <p className="mt-3 text-center text-sm leading-relaxed text-[var(--color-muted)]">
-              {summaryByVariant[variant]}
-            </p>
-
-            {orderId ? (
-              <div className="mx-auto mt-5 max-w-sm rounded-md border border-[var(--color-line)] bg-[var(--color-surface-soft)] px-4 py-3 text-center">
-                <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-[var(--color-muted)]">Order ID</p>
-                <p className="mt-1 font-mono text-sm text-[var(--color-ink)]">{orderId}</p>
-              </div>
+    <PageShell>
+      <RefreshBag />
+      <PaymentResult
+        icon={iconByVariant[variant]}
+        heading={headingByVariant[variant]}
+        body={summaryByVariant[variant]}
+        orderLabel={orderId ? `Order ${orderId}` : undefined}
+        actions={
+          <>
+            <Button asChild size="lg"><Link href="/profile" data-button-press>View orders</Link></Button>
+            <Button asChild size="lg" variant="outline"><Link href="/" data-button-press>Continue shopping</Link></Button>
+          </>
+        }
+        links={
+          <>
+            {orderId && invoiceAvailable ? (
+              <Link href={`/api/account/orders/${encodeURIComponent(orderId)}/invoice`} className={textActionClass}>Download invoice</Link>
             ) : null}
-
-            <div className="mt-6 rounded-md border border-[var(--color-line)] bg-[var(--color-surface-soft)] p-4 text-sm text-[var(--color-muted)]">
-              {nextStepByVariant[variant]}
-            </div>
-
-            <div className="mt-6 grid gap-2 sm:grid-cols-2">
-              <Link
-                href="/profile"
-                className="inline-flex h-11 items-center justify-center rounded-md border border-[var(--color-green)] bg-[var(--color-green)] px-5 text-[11px] font-semibold uppercase tracking-[0.16em] text-white"
-              >
-                View Orders
-              </Link>
-              <Link
-                href="/"
-                className="inline-flex h-11 items-center justify-center rounded-md border border-[var(--color-line)] bg-white px-5 text-[11px] font-semibold uppercase tracking-[0.16em] text-[var(--color-ink)]"
-              >
-                Continue Shopping
-              </Link>
-              <Link
-                href="/contact-support"
-                className="inline-flex h-11 items-center justify-center rounded-md border border-[var(--color-gold)] bg-[var(--color-surface-soft)] px-5 text-[11px] font-semibold uppercase tracking-[0.16em] text-[var(--color-green)]"
-              >
-                Contact Support
-              </Link>
-              {orderId && invoiceAvailable ? (
-                <Link
-                  href={`/api/account/orders/${encodeURIComponent(orderId)}/invoice`}
-                  className="inline-flex h-11 items-center justify-center rounded-md border border-[var(--color-line)] bg-white px-5 text-[11px] font-semibold uppercase tracking-[0.16em] text-[var(--color-ink)]"
-                >
-                  Download Invoice
-                </Link>
-              ) : (
-                <p className="inline-flex h-11 items-center justify-center rounded-md border border-[var(--color-line)] bg-[var(--color-surface-soft)] px-5 text-[10px] font-semibold uppercase tracking-[0.14em] text-[var(--color-muted)]">
-                  Invoice will be available after confirmation.
-                </p>
-              )}
-            </div>
-          </article>
-
-          <aside className="rounded-lg border border-[var(--color-line)] bg-[var(--color-surface)] p-5 shadow-[var(--shadow-subtle)] md:p-6">
-            <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[var(--color-muted)]">Order Status</p>
-            <div className="mt-4">
-              <StatusTimeline steps={timeline} />
-            </div>
-            <div className="mt-5 border-t border-[var(--color-line)] pt-4 text-sm text-[var(--color-muted)]">
-              <p>
-                Cancellation is available for {normalizedCancelWindowHours} hours from order creation. After this window,
-                you can refuse delivery and request support.
-              </p>
-            </div>
-          </aside>
-        </div>
-
-        <TrustStrip />
-      </section>
-    </main>
+            <Link href="/contact" className={textActionClass}>Contact support</Link>
+          </>
+        }
+        steps={timelineForVariant(variant)}
+        note={confirmed ? `You can cancel from your orders for ${cancelWindowHours} hours after ordering. After that, you can refuse the parcel at delivery.` : undefined}
+      />
+    </PageShell>
   );
 }

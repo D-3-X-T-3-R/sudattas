@@ -25,7 +25,10 @@ pub async fn admin_update_review_status(
         "UPDATE Reviews SET review_status = ? WHERE ReviewID = ?",
         [status.into(), req.review_id.into()],
     );
-    let result = txn.execute(stmt).await.map_err(map_db_error_to_status)?;
+    let result = txn
+        .execute_raw(stmt)
+        .await
+        .map_err(map_db_error_to_status)?;
     Ok(Response::new(AdminUpdateReviewStatusResponse {
         success: result.rows_affected() > 0,
     }))

@@ -1,13 +1,12 @@
 import type { Metadata } from "next";
+import { pageMetadata } from "@/lib/page-metadata";
 import { StorefrontExploreListingPage } from "@/components/storefront-explore-listing-page";
+import { CatalogDirectory } from "@/components/catalog-directory";
 
-export const metadata: Metadata = {
-  title: "Explore | Sudatta's",
-  description: "Browse curated sarees, kurtis, and occasion-ready pieces from Sudatta's.",
-};
+export const metadata: Metadata = pageMetadata("Explore Collections | Sudatta's Designer Boutique", "Explore Indian sarees and ethnic wear at Sudatta's Designer Boutique. Browse our collections and find pieces for everyday styling and special events.", "/collections");
 
 export const dynamic = "force-dynamic";
 
 export default function CollectionsIndexPage() {
-  return <StorefrontExploreListingPage />;
+  return <main><StorefrontExploreListingPage discovery={<CatalogDirectory allProducts />} /></main>;
 }

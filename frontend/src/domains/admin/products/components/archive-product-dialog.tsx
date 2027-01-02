@@ -20,16 +20,16 @@ export function ArchiveProductDialog({
   return (
     <Dialog open={!!product} onOpenChange={(open) => !open && onClose()}>
       <DialogContent className="sm:max-w-md">
-        <p className="text-[15px] leading-relaxed text-[var(--color-ink)]">
-          Archive <strong>{product?.name ?? ""}</strong>? It will be hidden from the store but not deleted — you can bring it back later.
+        <p className="text-sm leading-relaxed text-[var(--color-ink)]">
+          Archive <strong>{product?.name ?? ""}</strong>? It will be hidden from the store but not deleted. You can bring it back later.
         </p>
         <div className="mt-5 flex justify-end gap-2">
           <Button variant="outline" onClick={onClose}>
             Cancel
           </Button>
-          <Button
+          <Button data-destructive={true}
             variant="outline"
-            className="border-red-200 text-red-600 hover:bg-red-50"
+            className="border-[var(--color-error)] text-[var(--color-error)] hover:bg-[var(--color-error)]/10"
             onClick={onConfirm}
             disabled={isPending}
           >

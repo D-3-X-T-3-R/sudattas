@@ -1,15 +1,20 @@
 import Link from "next/link";
+import { productPath } from "@/lib/product-url";
 import { motion } from "framer-motion";
+import { Minus, Plus } from "lucide-react";
 import type { CartLine, Product } from "@/lib/schemas";
 import { cn } from "@/lib/utils";
 import { formatInrFromPaise } from "@/lib/money";
+import { orderLimitNote } from "@/lib/order-limit";
 import { BagSizeDropdown } from "@/domains/bag/components/bag-size-dropdown";
-import { CheckIcon, HeartIcon, TrashIcon, buildSizeOptions } from "@/domains/bag/components/bag-shared";
+import { CheckIcon, buildSizeOptions, fabricAndWeave, stockProblem } from "@/domains/bag/components/bag-shared";
 
 type CatalogSize = { sizeId: string; sizeName: string };
 
 type BagLineCardProps = {
   line: CartLine;
+  /** How many of this product are in the bag, in every size and colour. */
+  inBag: number;
   catalogSizes: CatalogSize[];
   isSelected: boolean;
   isSizeMenuOpen: boolean;
@@ -25,6 +30,7 @@ type BagLineCardProps = {
 
 export function BagLineCard({
   line,
+  inBag,
   catalogSizes,
   isSelected,
   isSizeMenuOpen,
@@ -40,10 +46,11 @@ export function BagLineCard({
   const { id, product, qty, sizeName } = line;
   const options = buildSizeOptions(product as Product, catalogSizes);
   const hasCurrent = !!sizeName && options.some((option) => option.sizeName === sizeName);
-  const descriptor = [product.collection, product.fabric]
-    .map((value) => value?.trim())
-    .filter(Boolean)
-    .join(" | ");
+  const problem = stockProblem(line, inBag);
+  const max = product.maxPerOrder ?? null;
+  const atLimit = max !== null && inBag >= max;
+  const overLimit = max !== null && inBag > max;
+  const descriptor = fabricAndWeave(product);
 
   return (
     <motion.article
@@ -53,44 +60,64 @@ export function BagLineCard({
       exit={reduceMotion ? { opacity: 0 } : { opacity: 0, y: 8 }}
       transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
       className={cn(
-        "relative rounded-lg border border-[var(--color-line)] bg-[var(--color-surface)] p-2.5 shadow-[var(--shadow-subtle)] md:p-4",
-        isSizeMenuOpen ? "z-20 overflow-visible" : "z-0 overflow-hidden"
+        "relative grid grid-cols-[5rem_minmax(0,1fr)] min-[375px]:grid-cols-[5.5rem_minmax(0,1fr)] gap-3 p-4 lg:grid-cols-[7.5rem_minmax(0,1fr)] lg:gap-6 lg:p-6",
+        isSizeMenuOpen ? "z-20" : "z-0"
       )}
     >
-      <div className="grid grid-cols-[5.5rem_minmax(0,1fr)] gap-3 md:grid-cols-[140px_minmax(0,1fr)] md:gap-4 md:pr-8">
+      <div className="relative self-start">
         <Link
-          href={`/product/${product.id}`}
-          className="block aspect-[2/3] w-full overflow-hidden rounded-[var(--radius-md)] border border-[var(--color-line)] bg-[var(--color-surface-soft)]"
+          data-product-photo={product.id}
+          href={productPath(product)}
+          className="block aspect-[2/3] w-full overflow-hidden rounded-[var(--radius-panel)] bg-[var(--color-surface-soft)]"
         >
           {product.image ? (
             // eslint-disable-next-line @next/next/no-img-element
             <img src={product.image} alt={product.name} className="h-full w-full object-cover" />
-          ) : (
-            <div className="aspect-[2/3] w-full" />
-          )}
+          ) : null}
         </Link>
+        <button
+          type="button"
+          onClick={onSelect}
+          disabled={!!problem}
+          aria-label={problem ? `${product.name} can't be selected: ${problem}` : `Select ${product.name}`}
+          aria-pressed={isSelected}
+          className="absolute left-0 top-0 flex h-11 w-11 items-start justify-start p-1.5 disabled:cursor-not-allowed disabled:opacity-60"
+        >
+          <span
+            className={cn(
+              "flex h-6 w-6 items-center justify-center rounded-[var(--radius-sm)] border transition-colors",
+              isSelected
+                ? "border-[var(--color-green)] bg-[var(--color-green)] text-white"
+                : "border-[var(--color-muted)] bg-[var(--color-surface)] text-transparent"
+            )}
+          >
+            <CheckIcon className="h-4 w-4" />
+          </span>
+        </button>
+      </div>
 
-        <div className="min-w-0">
-          <div className="md:flex md:items-start md:justify-between md:gap-3">
-            <div className="min-w-0">
-              <Link href={`/product/${product.id}`}>
-                <p className="line-clamp-2 font-display text-[1.08rem] leading-[1.12] text-[var(--color-ink)] md:text-2xl">
-                  {product.name}
-                </p>
-              </Link>
-              {descriptor ? (
-                <p className="mt-1 line-clamp-1 text-[10px] font-semibold uppercase tracking-[0.16em] text-[var(--color-muted)] md:tracking-[0.18em]">
-                  {descriptor}
-                </p>
-              ) : null}
-            </div>
-            <p className="mt-2 font-sans text-base font-semibold leading-tight text-[var(--color-ink)] md:mt-0 md:shrink-0 md:text-xl">
-              {formatInrFromPaise(qty * (product.pricePaise ?? Math.round(product.price * 100)))}
-            </p>
+      <div className="flex min-w-0 flex-col">
+        <div className="lg:flex lg:items-start lg:justify-between lg:gap-6">
+          <div className="min-w-0">
+            <Link
+              href={productPath(product)}
+              className="line-clamp-2 text-base leading-snug text-[var(--color-green)] hover:underline lg:text-lg"
+            >
+              {product.name}
+            </Link>
+            {descriptor ? <p className="mt-0.5 text-sm text-[var(--color-muted)]">{descriptor}</p> : null}
           </div>
+          <p className="mt-1 text-base font-semibold tabular-nums text-[var(--color-ink)] lg:mt-0 lg:shrink-0 lg:text-lg">
+            {formatInrFromPaise(qty * (product.pricePaise ?? Math.round(product.price * 100)))}
+          </p>
+        </div>
 
-          <div className="mt-2 flex flex-wrap items-center gap-2 md:mt-4">
-            {options.length > 0 ? (
+        {problem ? <p className="mt-2 text-sm font-semibold text-[var(--color-error)]">{problem}</p> : null}
+
+        {line.unavailable ? null : (
+          <div className="mt-3 flex flex-wrap items-end gap-2 lg:mt-4">
+            {/* Another size is added as a new item, which the limit would refuse. */}
+            {options.length > 0 && !overLimit ? (
               <BagSizeDropdown
                 options={options}
                 sizeName={sizeName}
@@ -99,64 +126,56 @@ export function BagLineCard({
                 onSelectSize={(newSize) => onReplaceSize(line, newSize)}
               />
             ) : null}
-
-            <div className="inline-flex h-9 items-center rounded-[var(--radius-md)] border border-[var(--color-line)] bg-[var(--color-surface)] p-1">
-              <button
-                type="button"
-                onClick={() => onDec(id)}
-                aria-label={`Decrease quantity for ${product.name}`}
-                className="h-7 w-7 rounded-sm text-base text-[var(--color-ink)] md:h-8 md:w-8 md:text-lg"
-              >
-                -
-              </button>
-              <span className="min-w-[2rem] text-center text-sm font-semibold text-[var(--color-ink)]">{qty}</span>
-              <button
-                type="button"
-                onClick={() => onInc(id)}
-                aria-label={`Increase quantity for ${product.name}`}
-                className="h-7 w-7 rounded-sm text-base text-[var(--color-ink)] md:h-8 md:w-8 md:text-lg"
-              >
-                +
-              </button>
+            <div role="group" aria-label={`Quantity for ${product.name}`}>
+              <span className="mb-1 block text-xs text-[var(--color-muted)]" aria-hidden="true">Qty</span>
+              <div className="inline-flex items-center rounded-[var(--radius-control)] border border-[var(--color-line)] text-[var(--color-ink)]">
+                <button
+                  type="button"
+                  onClick={() => onDec(id)}
+                  aria-label={`Decrease quantity for ${product.name}`}
+                  className="flex h-11 w-11 items-center justify-center rounded-[var(--radius-sm)] hover:bg-[var(--color-surface-soft)]"
+                >
+                  <Minus className="h-4 w-4" aria-hidden="true" />
+                </button>
+                <span className="min-w-5 text-center text-sm font-semibold tabular-nums">{qty}</span>
+                <button
+                  type="button"
+                  onClick={() => onInc(id)}
+                  disabled={atLimit}
+                  aria-label={`Increase quantity for ${product.name}`}
+                  className="flex h-11 w-11 items-center justify-center rounded-[var(--radius-sm)] hover:bg-[var(--color-surface-soft)] disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent"
+                >
+                  <Plus className="h-4 w-4" aria-hidden="true" />
+                </button>
+              </div>
             </div>
+            {max !== null && atLimit && !problem ? (
+              <p className="flex min-h-11 items-center text-xs text-[var(--color-muted)]">{orderLimitNote(max)}</p>
+            ) : null}
           </div>
+        )}
+
+        <div className="-mb-2 mt-1 flex flex-wrap items-center gap-x-5 text-sm lg:mt-auto lg:pt-2">
+          {line.unavailable ? null : (
+            <button
+              type="button"
+              onClick={() => onMoveToWishlist(line)}
+              aria-label={`Move to wishlist: ${product.name}`}
+              className="inline-flex min-h-11 items-center text-[var(--color-green)] hover:underline"
+            >
+              Move to wishlist
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => onRemove(id)}
+            aria-label={`Remove ${product.name} from bag`}
+            className="inline-flex min-h-11 items-center text-[var(--color-error)] hover:underline"
+          >
+            Remove
+          </button>
         </div>
       </div>
-
-      <div className="mt-3 grid grid-cols-2 divide-x divide-[var(--color-line)] border-t border-[var(--color-line)] pt-2 md:ml-[156px] md:flex md:items-center md:gap-4 md:divide-x-0 md:pt-3">
-        <button
-          type="button"
-          onClick={() => onRemove(id)}
-          aria-label={`Remove ${product.name} from bag`}
-          className="inline-flex min-h-9 items-center justify-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-[#8A5D52] hover:text-[#73493f] md:min-h-0 md:justify-start md:text-[11px]"
-        >
-          <TrashIcon className="h-3.5 w-3.5 md:h-4 md:w-4" />
-          Remove
-        </button>
-        <button
-          type="button"
-          onClick={() => onMoveToWishlist(line)}
-          aria-label={`Move ${product.name} to wishlist`}
-          className="inline-flex min-h-9 items-center justify-center gap-1.5 pl-2 text-[10px] font-semibold uppercase tracking-[0.14em] text-[var(--color-green)] hover:text-[var(--color-green-2)] md:min-h-0 md:justify-start md:pl-0 md:text-[11px]"
-        >
-          <HeartIcon className="h-3.5 w-3.5 md:h-4 md:w-4" />
-          Move To Wishlist
-        </button>
-      </div>
-
-      <button
-        type="button"
-        onClick={onSelect}
-        aria-label={`Select ${product.name}`}
-        className={cn(
-          "absolute left-2 top-2 z-10 flex h-6 w-6 items-center justify-center rounded-[var(--radius-sm)] border shadow-[0_2px_8px_rgba(45,42,38,0.08)] md:left-auto md:right-4 md:top-4",
-          isSelected
-            ? "border-[var(--color-green)] bg-[var(--color-green)] text-white"
-            : "border-[var(--color-line-strong)] bg-[var(--color-surface)] text-transparent"
-        )}
-      >
-        <CheckIcon className="h-3.5 w-3.5" />
-      </button>
     </motion.article>
   );
 }

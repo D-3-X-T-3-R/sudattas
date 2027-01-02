@@ -1,5 +1,5 @@
 use crate::handlers::shipments::{
-    create_shipments_after_cancel_window_batch, process_booking_intents_batch,
+    create_shipments_after_cancel_window_batch, process_booking_intents_batch, retry_failed_pickups,
 };
 use sea_orm::DatabaseConnection;
 use tonic::Status;
@@ -15,5 +15,7 @@ pub async fn process_create_shipments_after_cancel_window(
     // exactly the bug this restructuring fixes.
     create_shipments_after_cancel_window_batch(db, batch_limit).await?;
 
-    process_booking_intents_batch(db, batch_limit).await
+    let booked = process_booking_intents_batch(db, batch_limit).await?;
+    retry_failed_pickups(db, batch_limit).await?;
+    Ok(booked)
 }

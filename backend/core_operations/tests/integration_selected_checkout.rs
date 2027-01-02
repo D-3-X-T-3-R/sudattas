@@ -8,7 +8,7 @@
 //! - `cargo test --test integration_selected_checkout -- --ignored`
 
 mod integration_common;
-mod provider_test_gate;
+mod local_providers;
 
 use chrono::{Duration, Utc};
 use integration_common::test_db_url;
@@ -131,6 +131,8 @@ async fn create_variant_with_cart_item(
     .expect("insert ProductCategories");
 
     let product = products::ActiveModel {
+        cost_price_paise: sea_orm::ActiveValue::Set(0),
+        max_per_order: sea_orm::ActiveValue::Set(None),
         product_id: ActiveValue::NotSet,
         sku: ActiveValue::Set(None),
         name: ActiveValue::Set(format!("Selected Checkout {}", name_suffix)),
@@ -222,7 +224,7 @@ async fn cleanup_checkout_rows(
             ("Orders", "OrderID"),
         ] {
             if let Err(e) = db
-                .execute(Statement::from_sql_and_values(
+                .execute_raw(Statement::from_sql_and_values(
                     DbBackend::MySql,
                     format!("DELETE FROM `{table}` WHERE `{column}` = ?"),
                     [(*order_id).into()],
@@ -237,7 +239,7 @@ async fn cleanup_checkout_rows(
     }
     for user_id in user_ids {
         if let Err(e) = db
-            .execute(Statement::from_sql_and_values(
+            .execute_raw(Statement::from_sql_and_values(
                 DbBackend::MySql,
                 "DELETE FROM `Cart` WHERE `UserID` = ?",
                 [(*user_id).into()],
@@ -249,7 +251,7 @@ async fn cleanup_checkout_rows(
     }
     for coupon_code in coupon_codes {
         if let Err(e) = db
-            .execute(Statement::from_sql_and_values(
+            .execute_raw(Statement::from_sql_and_values(
                 DbBackend::MySql,
                 "DELETE FROM `Coupons` WHERE `code` = ?",
                 [(*coupon_code).into()],
@@ -262,7 +264,7 @@ async fn cleanup_checkout_rows(
     for variant_id in variant_ids {
         for table in ["Inventory", "ProductVariants"] {
             if let Err(e) = db
-                .execute(Statement::from_sql_and_values(
+                .execute_raw(Statement::from_sql_and_values(
                     DbBackend::MySql,
                     format!("DELETE FROM `{table}` WHERE `VariantID` = ?"),
                     [(*variant_id).into()],
@@ -278,7 +280,7 @@ async fn cleanup_checkout_rows(
     for category_id in category_ids {
         for table in ["Products", "ProductCategories"] {
             if let Err(e) = db
-                .execute(Statement::from_sql_and_values(
+                .execute_raw(Statement::from_sql_and_values(
                     DbBackend::MySql,
                     format!("DELETE FROM `{table}` WHERE `CategoryID` = ?"),
                     [(*category_id).into()],
@@ -293,7 +295,7 @@ async fn cleanup_checkout_rows(
     }
     for shipping_address_id in shipping_address_ids {
         if let Err(e) = db
-            .execute(Statement::from_sql_and_values(
+            .execute_raw(Statement::from_sql_and_values(
                 DbBackend::MySql,
                 "DELETE FROM `ShippingAddresses` WHERE `ShippingAddressID` = ?",
                 [(*shipping_address_id).into()],
@@ -307,7 +309,7 @@ async fn cleanup_checkout_rows(
     }
     for user_id in user_ids {
         if let Err(e) = db
-            .execute(Statement::from_sql_and_values(
+            .execute_raw(Statement::from_sql_and_values(
                 DbBackend::MySql,
                 "DELETE FROM `Users` WHERE `UserID` = ?",
                 [(*user_id).into()],
@@ -319,7 +321,7 @@ async fn cleanup_checkout_rows(
     }
     for role_id in role_ids {
         if let Err(e) = db
-            .execute(Statement::from_sql_and_values(
+            .execute_raw(Statement::from_sql_and_values(
                 DbBackend::MySql,
                 "DELETE FROM `UserRoles` WHERE `RoleID` = ?",
                 [(*role_id).into()],
@@ -334,11 +336,7 @@ async fn cleanup_checkout_rows(
 #[tokio::test]
 #[ignore = "requires TEST_DATABASE_URL and migrated schema"]
 async fn integration_selected_subset_creates_order_for_only_selected_lines() {
-    if !provider_test_gate::should_run_provider_dependent_test(
-        "integration_selected_subset_creates_order_for_only_selected_lines",
-    ) {
-        return;
-    }
+    local_providers::start();
 
     let db = Database::connect(&test_db_url())
         .await
@@ -430,11 +428,7 @@ async fn integration_selected_subset_creates_order_for_only_selected_lines() {
 #[tokio::test]
 #[ignore = "requires TEST_DATABASE_URL and migrated schema"]
 async fn integration_selected_subset_coupon_logic_uses_only_selected_lines() {
-    if !provider_test_gate::should_run_provider_dependent_test(
-        "integration_selected_subset_coupon_logic_uses_only_selected_lines",
-    ) {
-        return;
-    }
+    local_providers::start();
 
     let db = Database::connect(&test_db_url())
         .await
@@ -456,8 +450,11 @@ async fn integration_selected_subset_coupon_logic_uses_only_selected_lines() {
             discount_type: "fixed_amount".to_string(),
             discount_value: 50_000,
             min_order_value_paise: Some(200_000),
+            max_discount_paise: None,
             usage_limit: Some(10),
             max_uses_per_customer: None,
+            first_order_only: false,
+            min_delivered_orders: None,
             starts_at: (Utc::now() - Duration::hours(1)).to_rfc3339(),
             ends_at: Some((Utc::now() + Duration::days(1)).to_rfc3339()),
         }),
@@ -478,20 +475,13 @@ async fn integration_selected_subset_coupon_logic_uses_only_selected_lines() {
             payment_mode: None,
         }),
     )
-    .await
-    .expect("place_order should succeed");
-    let order = place_res.into_inner().items[0].clone();
-
-    assert_eq!(
-        order.total_amount_paise, 120_000,
-        "coupon should not apply because selected subset is below min order"
-    );
-
-    let db_order = orders::Entity::find_by_id(order.order_id)
-        .one(&db)
+    .await;
+    let orders_placed = orders::Entity::find()
+        .filter(orders::Column::UserId.eq(user_id))
+        .all(&db)
         .await
-        .expect("query order")
-        .expect("order exists");
+        .expect("query orders")
+        .len();
 
     let coupon_row = coupons::Entity::find()
         .filter(coupons::Column::Code.eq(&code))
@@ -502,7 +492,7 @@ async fn integration_selected_subset_coupon_logic_uses_only_selected_lines() {
 
     cleanup_checkout_rows(
         &db,
-        &[order.order_id],
+        &[],
         &[user_id],
         &[role_id],
         &[selected_category_id, unselected_category_id],
@@ -512,11 +502,12 @@ async fn integration_selected_subset_coupon_logic_uses_only_selected_lines() {
     )
     .await;
 
+    let refused = place_res.expect_err("the selected items are below the coupon's minimum");
     assert!(
-        db_order.applied_coupon_id.is_none(),
-        "coupon snapshot should not be stored"
+        refused.message().contains("Order value too low"),
+        "{refused}"
     );
-    assert!(db_order.applied_coupon_code.is_none());
+    assert_eq!(orders_placed, 0);
 
     assert_eq!(
         coupon_row.usage_count,
@@ -528,11 +519,7 @@ async fn integration_selected_subset_coupon_logic_uses_only_selected_lines() {
 #[tokio::test]
 #[ignore = "requires TEST_DATABASE_URL and migrated schema"]
 async fn integration_selected_subset_coupon_allocation_rounding_is_deterministic() {
-    if !provider_test_gate::should_run_provider_dependent_test(
-        "integration_selected_subset_coupon_allocation_rounding_is_deterministic",
-    ) {
-        return;
-    }
+    local_providers::start();
 
     let db = Database::connect(&test_db_url())
         .await
@@ -556,8 +543,11 @@ async fn integration_selected_subset_coupon_allocation_rounding_is_deterministic
             discount_type: "fixed_amount".to_string(),
             discount_value: 10_001,
             min_order_value_paise: Some(1),
+            max_discount_paise: None,
             usage_limit: Some(20),
             max_uses_per_customer: None,
+            first_order_only: false,
+            min_delivered_orders: None,
             starts_at: (Utc::now() - Duration::hours(1)).to_rfc3339(),
             ends_at: Some((Utc::now() + Duration::days(1)).to_rfc3339()),
         }),
@@ -805,11 +795,7 @@ async fn integration_selected_checkout_rejects_empty_or_invalid_selection() {
 #[tokio::test]
 #[ignore = "requires TEST_DATABASE_URL and migrated schema"]
 async fn integration_selected_checkout_rejects_out_of_stock_selected_line() {
-    if !provider_test_gate::should_run_provider_dependent_test(
-        "integration_selected_checkout_rejects_out_of_stock_selected_line",
-    ) {
-        return;
-    }
+    local_providers::start();
 
     let db = Database::connect(&test_db_url())
         .await
@@ -881,11 +867,7 @@ async fn integration_selected_checkout_rejects_out_of_stock_selected_line() {
 #[tokio::test]
 #[ignore = "requires TEST_DATABASE_URL and migrated schema"]
 async fn integration_selected_checkout_rejects_cross_user_cancellation_attempts() {
-    if !provider_test_gate::should_run_provider_dependent_test(
-        "integration_selected_checkout_rejects_cross_user_cancellation_attempts",
-    ) {
-        return;
-    }
+    local_providers::start();
 
     let db = Database::connect(&test_db_url())
         .await

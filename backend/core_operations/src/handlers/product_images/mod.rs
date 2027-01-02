@@ -9,6 +9,7 @@ pub use update_product_images::*;
 
 pub mod confirm_image_upload;
 pub mod get_presigned_upload_url;
+pub(crate) mod photo_rules;
 pub mod r2_client;
 pub mod sync_product_images;
 

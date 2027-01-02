@@ -30,6 +30,7 @@ function mapToStorefrontProduct(
 
   return {
     id: row.productId,
+    slug: row.slug ?? undefined,
     name: row.name,
     collection:
       (row.categoryId && categoryNameById[row.categoryId]) || "Collection",
@@ -40,6 +41,9 @@ function mapToStorefrontProduct(
     reviews: 0,
     fabric: row.fabric ?? "",
     occasion: row.occasion ?? "",
+    occasions: row.occasions ?? undefined,
+    hasBlousePiece: row.hasBlousePiece ?? null,
+    maxPerOrder: row.maxPerOrder ?? null,
     description: row.description ?? "",
     image: imageUrl,
     hoverImage: hoverUrl || undefined,

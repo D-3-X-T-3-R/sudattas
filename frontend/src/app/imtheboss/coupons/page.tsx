@@ -1,12 +1,14 @@
 "use client";
 
+import { RowsSkeleton } from "@/components/ui/skeleton";
+
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Tag } from "lucide-react";
 import { AdminPageShell } from "@/components/admin/admin-page-shell";
 import { AdminTableCard } from "@/components/admin/admin-cards";
 import { DeleteEntityDialog } from "@/components/admin/delete-entity-dialog";
 import { CouponCreateForm } from "@/domains/admin/coupons/components/coupon-create-form";
+import { CouponEditDialog } from "@/domains/admin/coupons/components/coupon-edit-dialog";
 import { CouponRow } from "@/domains/admin/coupons/components/coupon-row";
 import {
   deleteCouponAdmin,
@@ -19,6 +21,7 @@ export default function AdminCouponsPage() {
   const queryClient = useQueryClient();
   const couponsQuery = useQuery({ queryKey: ["admin", "coupons"], queryFn: fetchCouponsAdmin });
 
+  const [editing, setEditing] = useState<AdminCouponRow | null>(null);
   const [deleteConfirm, setDeleteConfirm] = useState<AdminCouponRow | null>(null);
   const [deleteError, setDeleteError] = useState("");
   const [toggleError, setToggleError] = useState("");
@@ -51,17 +54,13 @@ export default function AdminCouponsPage() {
   const coupons = couponsQuery.data ?? [];
 
   return (
-    <AdminPageShell
-      label="Coupons"
-      title="Coupon codes"
-      description="Create, activate/deactivate, and delete checkout coupons. Deleting a coupon with existing redemptions is blocked — deactivate it instead."
-    >
-      <AdminTableCard title="Coupons" icon={<Tag className="h-4 w-4 text-[var(--color-green)]" />}>
+    <AdminPageShell>
+      <AdminTableCard title="Coupons" titleHidden>
         {couponsQuery.isLoading ? (
-          <p className="py-8 text-center text-sm text-[var(--color-muted)]">Loading coupons…</p>
+          <RowsSkeleton label="Loading coupons" />
         ) : null}
         {couponsQuery.isError ? (
-          <p className="py-8 text-center text-sm text-rose-700">Could not load coupons.</p>
+          <p data-error="true" className="py-8 text-center text-sm text-[var(--color-error)]">Could not load coupons.</p>
         ) : null}
         {!couponsQuery.isLoading && !couponsQuery.isError && coupons.length === 0 ? (
           <p className="py-8 text-center text-sm text-[var(--color-muted)]">No coupons yet. Create one below.</p>
@@ -69,14 +68,16 @@ export default function AdminCouponsPage() {
 
         {!couponsQuery.isLoading && !couponsQuery.isError && coupons.length > 0 ? (
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[760px] border-collapse text-[15px]">
+            <table className="admin-table w-full border-collapse text-sm md:min-w-[760px]">
               <caption className="sr-only">Coupon codes</caption>
               <thead>
                 <tr className="border-b border-[var(--color-line)] text-left text-sm text-[var(--color-muted)]">
                   <th className="pb-2 pr-4 font-medium">Code</th>
                   <th className="pb-2 pr-4 font-medium">Discount</th>
+                  <th className="pb-2 pr-4 font-medium">Who can use it</th>
                   <th className="pb-2 pr-4 font-medium">Min order</th>
                   <th className="pb-2 pr-4 font-medium">Usage</th>
+                  <th className="pb-2 pr-4 font-medium">Uses per customer</th>
                   <th className="pb-2 pr-4 font-medium">Status</th>
                   <th className="pb-2 pr-4 font-medium">Window</th>
                   <th className="pb-2 font-medium">Actions</th>
@@ -88,6 +89,7 @@ export default function AdminCouponsPage() {
                     key={coupon.couponId}
                     coupon={coupon}
                     isToggling={toggleMutation.isPending}
+                    onEdit={() => setEditing(coupon)}
                     onToggleStatus={() => toggleMutation.mutate(coupon)}
                     onRequestDelete={() => {
                       setDeleteError("");
@@ -100,20 +102,22 @@ export default function AdminCouponsPage() {
           </div>
         ) : null}
         {toggleError && (
-          <p className="mt-2 text-sm text-red-600" role="alert">
+          <p data-error="true" className="mt-2 text-sm text-[var(--color-error)]" role="alert">
             {toggleError}
           </p>
         )}
-
-        <CouponCreateForm />
       </AdminTableCard>
+
+      <CouponCreateForm />
+
+      <CouponEditDialog coupon={editing} onClose={() => setEditing(null)} />
 
       <DeleteEntityDialog
         entity={deleteConfirm ? { name: deleteConfirm.code } : null}
         label="coupon"
         isPending={deleteMutation.isPending}
         error={deleteError}
-        warning="This cannot be undone. Coupons with existing redemptions can't be deleted — deactivate instead."
+        warning="This cannot be undone. Coupons with existing redemptions can't be deleted. Deactivate instead."
         onClose={() => {
           setDeleteConfirm(null);
           setDeleteError("");

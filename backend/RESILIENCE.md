@@ -42,8 +42,8 @@
 
 ## Idempotency (mutations)
 
-- **place_order** and **capture_payment** accept optional header `Idempotency-Key`. When set and `REDIS_URL` is configured, the mutation result is cached in Redis; repeated requests with the same key within the window return the cached response.
-- Window: 24 hours (configurable via `IDEMPOTENCY_WINDOW_HOURS`). Keys are stored as `idempotency:{operation}:{key}` with SETEX.
+- **place_order** accepts the optional header `Idempotency-Key`. The key is stored in MySQL (`idempotency_keys`) together with the customer and the order, so repeating the request returns the same order.
+- No other mutation uses the key. They check for duplicates themselves on every request.
 
 ## Structured logging
 

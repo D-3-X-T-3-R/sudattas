@@ -24,7 +24,7 @@ fn moods_response_to_vec(resp: ProductMoodsResponse) -> Vec<ProductMood> {
     resp.items.into_iter().map(mood_response_to_gql).collect()
 }
 
-#[instrument]
+#[instrument(skip_all)]
 pub(crate) async fn create_product_mood(
     input: NewProductMood,
 ) -> Result<Vec<ProductMood>, GqlError> {
@@ -37,7 +37,7 @@ pub(crate) async fn create_product_mood(
     Ok(moods_response_to_vec(resp.into_inner()))
 }
 
-#[instrument]
+#[instrument(skip_all)]
 pub(crate) async fn search_product_mood(
     input: SearchProductMoodInput,
 ) -> Result<Vec<ProductMood>, GqlError> {
@@ -52,7 +52,7 @@ pub(crate) async fn search_product_mood(
 }
 
 /// Storefront: up to `max_moods` distinct moods from the newest `recent_product_limit` products.
-#[instrument]
+#[instrument(skip_all)]
 pub(crate) async fn shop_highlight_moods(
     recent_product_limit: Option<i32>,
     max_moods: Option<i32>,
@@ -76,7 +76,7 @@ pub(crate) async fn shop_highlight_moods(
     Ok(out)
 }
 
-#[instrument]
+#[instrument(skip_all)]
 pub(crate) async fn update_product_mood(
     input: ProductMoodMutation,
 ) -> Result<Vec<ProductMood>, GqlError> {
@@ -90,7 +90,7 @@ pub(crate) async fn update_product_mood(
     Ok(moods_response_to_vec(resp.into_inner()))
 }
 
-#[instrument]
+#[instrument(skip_all)]
 pub(crate) async fn delete_product_mood(
     input: DeleteProductMoodInput,
 ) -> Result<Vec<ProductMood>, GqlError> {

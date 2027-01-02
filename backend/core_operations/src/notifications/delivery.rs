@@ -2,12 +2,14 @@
 //! Returns Ok on skip (missing order / no email) so stale outbox rows do not retry forever.
 //! Returns Err on transport failure so the worker leaves the event Pending for retry.
 
+use crate::handlers::invoices::make_invoice;
 use crate::handlers::outbox::{
     ABANDONED_CART, ADMIN_ORDER_EMAIL, ADMIN_ORDER_PUSH, DELIVERED, INVOICE_GENERATED,
-    ORDER_PLACED, PAYMENT_CAPTURED, REFUNDED, SHIPPED,
+    INVOICE_REQUESTED, ORDER_PLACED, PAYMENT_CAPTURED, REFUNDED, SHIPPED,
 };
 use crate::notifications::admin_alert::{
-    admin_notify_emails, build_admin_email, ntfy_topic, send_ntfy, AdminAlert,
+    admin_notify_emails, build_admin_email, build_notice_email, ntfy_topic, send_ntfy,
+    send_ntfy_notice, AdminAlert,
 };
 use crate::notifications::email_provider::{
     send_transactional_email, send_transactional_email_with_attachments, EmailAttachment,
@@ -24,13 +26,14 @@ use sea_orm::{ColumnTrait, DatabaseConnection, EntityTrait, QueryFilter};
 use tonic::Status;
 use tracing::{info, warn};
 
-/// Deliver one outbox event. Uses `db` for read-only enrichment (no long-held txn during HTTP).
-/// Set env `OUTBOX_DELIVER_FAIL=1` to simulate delivery failure (for retry-path tests).
+/// Deliver one outbox event. No transaction is held during HTTP calls.
+/// Set env `OUTBOX_DELIVER_FAIL=1` to simulate delivery failure (for retry-path tests). Release builds
+/// ignore it.
 pub async fn deliver_event(
     db: &DatabaseConnection,
     event: &outbox_events::Model,
 ) -> Result<(), Status> {
-    if std::env::var("OUTBOX_DELIVER_FAIL").as_deref() == Ok("1") {
+    if cfg!(debug_assertions) && std::env::var("OUTBOX_DELIVER_FAIL").as_deref() == Ok("1") {
         return Err(Status::internal("simulated delivery failure for test"));
     }
 
@@ -48,6 +51,7 @@ pub async fn deliver_event(
         DELIVERED => deliver_order_typed(db, event, OrderEmailKind::Delivered).await,
         REFUNDED => deliver_order_typed(db, event, OrderEmailKind::Refunded).await,
         INVOICE_GENERATED => deliver_invoice_generated(db, event).await,
+        INVOICE_REQUESTED => deliver_invoice_requested(db, event).await,
         ABANDONED_CART => deliver_abandoned_cart(event).await,
         ADMIN_ORDER_EMAIL => deliver_admin_order_email(db, event).await,
         ADMIN_ORDER_PUSH => deliver_admin_order_push(db, event).await,
@@ -101,11 +105,16 @@ async fn deliver_order_typed(
 
     // The order-received email doubles as the invoice email — attach the PDF here instead of
     // InvoiceGenerated sending its own separate email (see deliver_invoice_generated's doc
-    // comment). Generation normally finishes, in the same procedure, just before this
-    // PaymentCaptured event is even enqueued, so by outbox-delivery time the invoice row
-    // should already exist; if it genuinely doesn't (race, or generation failed), send the
-    // confirmation without an attachment rather than blocking it on the invoice.
+    // comment). It is made here if its own InvoiceRequested job has not run yet. If it cannot
+    // be made, the confirmation goes out without it: that job keeps trying.
     if matches!(kind, OrderEmailKind::PaymentCaptured) {
+        if let Err(error) = make_invoice(db, order_id, "payment_captured").await {
+            warn!(
+                order_id,
+                error = %error.message(),
+                "outbox: invoice not ready; sending confirmation without attachment"
+            );
+        }
         if let Some(attachment) = load_invoice_attachment(db, order_id).await? {
             return send_transactional_email_with_attachments(
                 &snap.customer_email,
@@ -159,6 +168,18 @@ async fn load_invoice_attachment(
     }))
 }
 
+/// Makes the invoice of an order that was just paid or placed.
+async fn deliver_invoice_requested(
+    db: &DatabaseConnection,
+    event: &outbox_events::Model,
+) -> Result<(), Status> {
+    let Some(order_id) = parse_payload_order_id(&event.payload) else {
+        return Err(Status::internal("the invoice request has no order id"));
+    };
+    let trigger = event.payload["trigger"].as_str().unwrap_or("requested");
+    make_invoice(db, order_id, trigger).await
+}
+
 async fn deliver_abandoned_cart(event: &outbox_events::Model) -> Result<(), Status> {
     let Some(to) = parse_abandoned_cart_email(&event.payload) else {
         warn!(
@@ -172,27 +193,47 @@ async fn deliver_abandoned_cart(event: &outbox_events::Model) -> Result<(), Stat
     send_transactional_email(&to, &subject, &text, &html).await
 }
 
-/// Admin alert email to every `ADMIN_NOTIFY_EMAILS` recipient; skipped when unset.
+/// Admin alert email to the address in the event. Events queued before each address got its own
+/// go to every saved recipient, and are not repeated once one of them has it.
 async fn deliver_admin_order_email(
     db: &DatabaseConnection,
     event: &outbox_events::Model,
 ) -> Result<(), Status> {
-    let recipients = admin_notify_emails();
+    let recipients = match event.payload.get("to").and_then(|to| to.as_str()) {
+        Some(to) => vec![to.to_string()],
+        None => admin_notify_emails(),
+    };
     if recipients.is_empty() {
         info!(
             event_id = event.event_id,
-            "outbox: AdminOrderEmail skipped (ADMIN_NOTIFY_EMAILS not set)"
+            "outbox: AdminOrderEmail skipped (no notification recipients configured)"
         );
         return Ok(());
     }
-    let Some(snap) = load_admin_alert_snapshot(db, event).await? else {
-        return Ok(());
+    let (subject, text, html) = match build_notice_email(&event.payload) {
+        Some(notice) => notice,
+        None => {
+            let Some(snap) = load_admin_alert_snapshot(db, event).await? else {
+                return Ok(());
+            };
+            build_admin_email(&snap, &AdminAlert::from_payload(&event.payload))
+        }
     };
-    let (subject, text, html) = build_admin_email(&snap, &AdminAlert::from_payload(&event.payload));
+    let mut delivered = false;
+    let mut failure = None;
     for to in &recipients {
-        send_transactional_email(to, &subject, &text, &html).await?;
+        match send_transactional_email(to, &subject, &text, &html).await {
+            Ok(()) => delivered = true,
+            Err(e) => {
+                warn!(event_id = event.event_id, error = %e.message(), "outbox: an admin address refused the alert");
+                failure = Some(e);
+            }
+        }
     }
-    Ok(())
+    match failure {
+        Some(e) if !delivered => Err(e),
+        _ => Ok(()),
+    }
 }
 
 /// Admin alert push via ntfy; skipped when `NTFY_TOPIC` is unset.
@@ -207,6 +248,9 @@ async fn deliver_admin_order_push(
         );
         return Ok(());
     };
+    if send_ntfy_notice(&topic, &event.payload).await? {
+        return Ok(());
+    }
     let Some(snap) = load_admin_alert_snapshot(db, event).await? else {
         return Ok(());
     };

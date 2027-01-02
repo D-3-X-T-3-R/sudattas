@@ -1,16 +1,23 @@
 "use client";
 
+import { ChartSkeleton } from "@/components/ui/skeleton";
+
 import { useState, useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { ResponsiveBar } from "@nivo/bar";
-import { Card, CardContent } from "@/components/ui/card";
+import { Card } from "@/components/ui/card";
+import { adminCardTitleClass } from "@/components/admin/admin-cards";
+import { AdminTabButton, AdminTabStrip } from "@/components/admin/admin-tab-strip";
 import {
   fetchAllOrdersByDateRange,
   fetchAllCustomersList,
   lastNYearsRange,
 } from "@/lib/admin-queries";
 import { formatInrFromPaise } from "@/lib/money";
+import { AdminNumber } from "@/components/admin/admin-number";
 import { cn } from "@/lib/utils";
+import { NativeSelect } from "@/components/ui/native-select";
+import { CHART_GRID, CHART_AXIS, CHART_PREPAID } from "@/lib/chart-colors";
 
 type Granularity = "day" | "week" | "month" | "year";
 
@@ -142,21 +149,19 @@ function aggregateCustomersByGranularity(
 }
 
 // Chart chrome tokens (hairline, one step off the card surface — never the loud brand ink).
-const GRID_LINE = "#e1e0d9";
-const AXIS_MUTED = "#898781";
 
 const chartTheme = {
   axis: {
     ticks: {
       text: {
-        fill: AXIS_MUTED,
+        fill: CHART_AXIS,
         fontSize: 13,
       },
     },
   },
   grid: {
     line: {
-      stroke: GRID_LINE,
+      stroke: CHART_GRID,
       strokeWidth: 1,
     },
   },
@@ -171,10 +176,10 @@ function DeltaPill({ current, previous }: { current: number; previous: number })
     <span
       className={cn(
         "inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-sm font-semibold",
-        up ? "bg-emerald-50 text-emerald-600" : "bg-rose-50 text-rose-600"
+        up ? "bg-[var(--color-green)]/10 text-[var(--color-green)]" : "bg-[var(--color-error)]/10 text-[var(--color-error)]"
       )}
     >
-      {up ? "▲" : "▼"} {Math.abs(pct).toFixed(0)}% vs previous
+      {up ? "▲" : "▼"} <AdminNumber value={Math.abs(pct)} />% vs previous
     </span>
   );
 }
@@ -182,7 +187,7 @@ function DeltaPill({ current, previous }: { current: number; previous: number })
 function BarChart({
   data,
   valueFormat = (v) => String(v),
-  barColor = "#fb923c",
+  barColor = CHART_PREPAID,
   className,
 }: {
   data: BarDatum[];
@@ -201,8 +206,7 @@ function BarChart({
   return (
     <div className={className}>
       <div
-        className="rounded-2xl bg-white"
-        style={{ height: 300, width: "100%", padding: "20px 16px 16px 16px" }}
+        style={{ height: 300, width: "100%", padding: 0 }}
       >
         <ResponsiveBar
           data={data}
@@ -229,8 +233,8 @@ function BarChart({
           gridYValues={5}
           valueFormat={valueFormat}
           tooltip={({ label, value }) => (
-            <div className="rounded-lg border border-[var(--color-line)] bg-white px-3.5 py-2.5 shadow-[0_8px_24px_rgba(45,42,38,0.12)]">
-              <p className="text-base font-semibold text-[var(--color-ink)]">{valueFormat(Number(value))}</p>
+            <div className="rounded-lg border border-[var(--color-line)] bg-white px-3.5 py-2.5 shadow-[var(--shadow-soft)]">
+              <p className="text-base font-semibold text-[var(--color-ink)]"><AdminNumber value={Number(value)} format={(n) => valueFormat(Math.round(n))} /></p>
               <p className="text-sm text-[var(--color-muted)]">{label}</p>
             </div>
           )}
@@ -238,7 +242,7 @@ function BarChart({
       </div>
       <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
         <p className="text-sm text-[var(--color-muted)]">
-          Highest: {valueFormat(maxVal)} · Total: {valueFormat(total)}
+          Highest: <AdminNumber value={maxVal} format={(n) => valueFormat(Math.round(n))} /> · Total: <AdminNumber value={total} format={(n) => valueFormat(Math.round(n))} />
         </p>
         <DeltaPill current={current} previous={previous} />
       </div>
@@ -253,20 +257,23 @@ const GRANULARITY_OPTIONS: { value: Granularity; label: string }[] = [
   { value: "year", label: "By year" },
 ];
 
+type ChartId = "orders" | "revenue" | "customers";
+
 function DashboardChartsInner() {
+  const [chart, setChart] = useState<ChartId>("orders");
   const [ordersGranularity, setOrdersGranularity] = useState<Granularity>("month");
   const [revenueGranularity, setRevenueGranularity] = useState<Granularity>("day");
   const [customersGranularity, setCustomersGranularity] = useState<Granularity>("month");
 
   const years5 = lastNYearsRange(5);
 
-  const { data: orders = [] } = useQuery({
+  const { data: orders = [], isLoading: ordersLoading } = useQuery({
     queryKey: ["admin", "dashboard-orders-charts", years5],
     queryFn: () => fetchAllOrdersByDateRange(years5),
     staleTime: 2 * 60 * 1000,
   });
 
-  const { data: customers = [] } = useQuery({
+  const { data: customers = [], isLoading: customersLoading } = useQuery({
     queryKey: ["admin", "customers"],
     queryFn: () => fetchAllCustomersList(),
     staleTime: 2 * 60 * 1000,
@@ -292,95 +299,33 @@ function DashboardChartsInner() {
 
   const formatCurrency = (paise: number) => formatInrFromPaise(paise);
 
+  const charts = {
+    orders: { label: "Orders", data: ordersData, loading: ordersLoading, format: String, color: "var(--color-green-2)", granularity: ordersGranularity, setGranularity: setOrdersGranularity },
+    revenue: { label: "Revenue", data: revenueData, loading: ordersLoading, format: formatCurrency, color: "var(--color-accent-gold)", granularity: revenueGranularity, setGranularity: setRevenueGranularity },
+    customers: { label: "New customers", data: customersData, loading: customersLoading, format: String, color: CHART_PREPAID, granularity: customersGranularity, setGranularity: setCustomersGranularity },
+  };
+  const shown = charts[chart];
+
   return (
-    <div className="mt-10 space-y-6">
-      <p className="text-base font-semibold text-[var(--color-ink)]">Charts</p>
-
-      <div className="grid gap-6 grid-cols-1">
-        <Card className="overflow-hidden rounded-2xl border-[var(--color-line)] bg-white shadow-[var(--admin-card-shadow)]">
-          <div className="flex flex-wrap items-center justify-between gap-2 p-5 pb-0">
-            <p className="text-[15px] font-semibold text-[var(--color-ink)]">Orders over time</p>
-            <select
-              className={cn(
-                "h-11 rounded-lg border border-[var(--color-line)] bg-white px-3 text-[15px]",
-                "focus:outline-none focus:ring-2 focus:ring-[var(--color-focus)]"
-              )}
-              value={ordersGranularity}
-              onChange={(e) => setOrdersGranularity(e.target.value as Granularity)}
-              aria-label="Orders chart granularity"
-            >
-              {GRANULARITY_OPTIONS.map((opt) => (
-                <option key={opt.value} value={opt.value}>
-                  {opt.label}
-                </option>
-              ))}
-            </select>
-          </div>
-          <CardContent className="mt-0 pt-3">
-            <BarChart
-              data={ordersData}
-              valueFormat={(v) => String(v)}
-              barColor="var(--color-green-2)"
-            />
-          </CardContent>
-        </Card>
-
-        <Card className="overflow-hidden rounded-2xl border-[var(--color-line)] bg-white shadow-[var(--admin-card-shadow)]">
-          <div className="flex flex-wrap items-center justify-between gap-2 p-5 pb-0">
-            <p className="text-[15px] font-semibold text-[var(--color-ink)]">Revenue over time</p>
-            <select
-              className={cn(
-                "h-11 rounded-lg border border-[var(--color-line)] bg-white px-3 text-[15px]",
-                "focus:outline-none focus:ring-2 focus:ring-[var(--color-focus)]"
-              )}
-              value={revenueGranularity}
-              onChange={(e) => setRevenueGranularity(e.target.value as Granularity)}
-              aria-label="Revenue chart granularity"
-            >
-              {GRANULARITY_OPTIONS.map((opt) => (
-                <option key={opt.value} value={opt.value}>
-                  {opt.label}
-                </option>
-              ))}
-            </select>
-          </div>
-          <CardContent className="mt-0 pt-3">
-            <BarChart
-              data={revenueData}
-              valueFormat={formatCurrency}
-              barColor="var(--color-accent-gold)"
-            />
-          </CardContent>
-        </Card>
-        <Card className="overflow-hidden rounded-2xl border-[var(--color-line)] bg-white shadow-[var(--admin-card-shadow)]">
-          <div className="flex flex-wrap items-center justify-between gap-2 p-5 pb-0">
-            <p className="text-[15px] font-semibold text-[var(--color-ink)]">New customers over time</p>
-            <select
-              className={cn(
-                "h-11 rounded-lg border border-[var(--color-line)] bg-white px-3 text-[15px]",
-                "focus:outline-none focus:ring-2 focus:ring-[var(--color-focus)]"
-              )}
-              value={customersGranularity}
-              onChange={(e) => setCustomersGranularity(e.target.value as Granularity)}
-              aria-label="New customers chart granularity"
-            >
-              {GRANULARITY_OPTIONS.map((opt) => (
-                <option key={opt.value} value={opt.value}>
-                  {opt.label}
-                </option>
-              ))}
-            </select>
-          </div>
-          <CardContent className="mt-0 pt-3">
-            <BarChart
-              data={customersData}
-              valueFormat={(v) => String(v)}
-              barColor="#2a78d6"
-            />
-          </CardContent>
-        </Card>
+    <Card className="p-4 md:p-5">
+      <h2 className={cn(adminCardTitleClass, "mb-3")}>Over time</h2>
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+        <AdminTabStrip activeId={chart} role="group" aria-label="Chart">
+          {(Object.keys(charts) as ChartId[]).map((id) => (
+            <AdminTabButton key={id} tabId={id} active={chart === id} onClick={() => setChart(id)}>{charts[id].label}</AdminTabButton>
+          ))}
+        </AdminTabStrip>
+        <NativeSelect
+          className="w-auto"
+          value={shown.granularity}
+          onChange={(e) => shown.setGranularity(e.target.value as Granularity)}
+          aria-label={`${shown.label} chart granularity`}
+        >
+          {GRANULARITY_OPTIONS.map((opt) => <option key={opt.value} value={opt.value}>{opt.label}</option>)}
+        </NativeSelect>
       </div>
-    </div>
+      {shown.loading ? <ChartSkeleton /> : <BarChart key={chart} data={shown.data} valueFormat={shown.format} barColor={shown.color} />}
+    </Card>
   );
 }
 

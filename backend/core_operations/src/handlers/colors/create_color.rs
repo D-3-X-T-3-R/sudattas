@@ -11,7 +11,7 @@ pub async fn create_color(
     let req = request.into_inner();
     let model = colors::ActiveModel {
         color_id: ActiveValue::NotSet,
-        color_name: ActiveValue::Set(req.color_name),
+        color_name: ActiveValue::Set(crate::catalog_labels::normalize_label(&req.color_name)),
     };
 
     match model.insert(txn).await {

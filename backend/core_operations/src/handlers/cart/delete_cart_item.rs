@@ -1,6 +1,6 @@
 use crate::handlers::db_errors::map_db_error_to_status;
 use core_db_entities::entity::cart;
-use proto::proto::core::{CartItemResponse, CartItemsResponse, DeleteCartItemRequest};
+use proto::proto::core::{CartItemsResponse, DeleteCartItemRequest};
 use sea_orm::{ColumnTrait, DatabaseTransaction, EntityTrait, QueryFilter};
 use tonic::{Request, Response, Status};
 
@@ -34,21 +34,11 @@ pub async fn delete_cart_item(
     let result = query.exec(txn).await.map_err(map_db_error_to_status)?;
 
     if result.rows_affected > 0 {
-        let remaining: Vec<CartItemResponse> = if let Some(cid) = req.cart_id {
-            items_before
-                .into_iter()
-                .filter(|m| m.cart_id != cid)
-                .map(|model| CartItemResponse {
-                    cart_id: model.cart_id,
-                    variant_id: model.variant_id,
-                    quantity: model.quantity,
-                    user_id: model.user_id.unwrap_or(0),
-                })
-                .collect()
-        } else {
-            vec![]
-        };
-        Ok(Response::new(CartItemsResponse { items: remaining }))
+        let remaining = items_before
+            .into_iter()
+            .filter(|item| req.cart_id.is_some_and(|removed| item.cart_id != removed))
+            .collect();
+        super::cart_items_response(txn, remaining).await
     } else {
         Err(Status::not_found("Cart item(s) not found"))
     }

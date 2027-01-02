@@ -18,10 +18,12 @@ use sea_orm::{
 use tonic::{Code, Request};
 use warp::Filter;
 
+mod integration_common;
+
 const FORCED_FAIL_TITLE: &str = "__itest_force_order_details_insert_failure__";
 
 fn isolated_test_db_url() -> String {
-    core_operations::load_env_once();
+    integration_common::disable_real_messages();
     let url = std::env::var("TEST_DATABASE_URL").expect("TEST_DATABASE_URL is required");
     assert!(url.starts_with("mysql://"), "atomicity tests require MySQL");
     let schema = |value: &str| {
@@ -164,7 +166,7 @@ async fn count_orders_by_order_id(
     order_id: i64,
 ) -> Result<i64, String> {
     let row = conn
-        .query_one(Statement::from_sql_and_values(
+        .query_one_raw(Statement::from_sql_and_values(
             DbBackend::MySql,
             r#"SELECT COUNT(*) AS count FROM Orders WHERE OrderID = ?"#,
             [order_id.into()],
@@ -181,7 +183,7 @@ async fn count_order_details_by_order_id(
     order_id: i64,
 ) -> Result<i64, String> {
     let row = conn
-        .query_one(Statement::from_sql_and_values(
+        .query_one_raw(Statement::from_sql_and_values(
             DbBackend::MySql,
             r#"SELECT COUNT(*) AS count FROM OrderDetails WHERE OrderID = ?"#,
             [order_id.into()],
@@ -195,7 +197,7 @@ async fn count_order_details_by_order_id(
 
 async fn count_orders_for_user(conn: &impl ConnectionTrait, user_id: i64) -> Result<i64, String> {
     let row = conn
-        .query_one(Statement::from_sql_and_values(
+        .query_one_raw(Statement::from_sql_and_values(
             DbBackend::MySql,
             r#"SELECT COUNT(*) AS count FROM Orders WHERE UserID = ?"#,
             [user_id.into()],
@@ -212,7 +214,7 @@ async fn latest_order_id_for_user(
     user_id: i64,
 ) -> Result<Option<i64>, String> {
     let row = conn
-        .query_one(Statement::from_sql_and_values(
+        .query_one_raw(Statement::from_sql_and_values(
             DbBackend::MySql,
             r#"SELECT OrderID AS order_id FROM Orders WHERE UserID = ? ORDER BY OrderID DESC LIMIT 1"#,
             [user_id.into()],
@@ -228,7 +230,7 @@ async fn count_payment_intents_by_order_id(
     order_id: i64,
 ) -> Result<i64, String> {
     let row = conn
-        .query_one(Statement::from_sql_and_values(
+        .query_one_raw(Statement::from_sql_and_values(
             DbBackend::MySql,
             r#"SELECT COUNT(*) AS count FROM PaymentIntents WHERE order_id = ?"#,
             [order_id.into()],
@@ -245,7 +247,7 @@ async fn count_shipments_by_order_id(
     order_id: i64,
 ) -> Result<i64, String> {
     let row = conn
-        .query_one(Statement::from_sql_and_values(
+        .query_one_raw(Statement::from_sql_and_values(
             DbBackend::MySql,
             r#"SELECT COUNT(*) AS count FROM Shipments WHERE order_id = ?"#,
             [order_id.into()],
@@ -381,6 +383,8 @@ async fn run_atomicity_scenario(db: &DatabaseConnection, payment_mode: &str) -> 
 
     for (idx, (title, qty)) in product_titles.iter().zip(quantities.iter()).enumerate() {
         let product = products::ActiveModel {
+            cost_price_paise: sea_orm::ActiveValue::Set(0),
+            max_per_order: sea_orm::ActiveValue::Set(None),
             product_id: ActiveValue::NotSet,
             sku: ActiveValue::Set(None),
             name: ActiveValue::Set(title.clone()),
@@ -615,7 +619,7 @@ async fn cleanup_scenario_rows(
             } else {
                 "order_id"
             };
-            db.execute(Statement::from_sql_and_values(
+            db.execute_raw(Statement::from_sql_and_values(
                 DbBackend::MySql,
                 format!("DELETE FROM `{table}` WHERE `{column}` = ?"),
                 [order_id.into()],
@@ -624,7 +628,7 @@ async fn cleanup_scenario_rows(
             .map_err(|e| format!("cleanup {table} for order_id={order_id}: {e}"))?;
         }
     }
-    db.execute(Statement::from_sql_and_values(
+    db.execute_raw(Statement::from_sql_and_values(
         DbBackend::MySql,
         "DELETE FROM `Cart` WHERE `UserID` = ?",
         [user_id.into()],
@@ -632,14 +636,14 @@ async fn cleanup_scenario_rows(
     .await
     .map_err(|e| format!("cleanup Cart for user_id={user_id}: {e}"))?;
     for variant_id in variant_ids {
-        db.execute(Statement::from_sql_and_values(
+        db.execute_raw(Statement::from_sql_and_values(
             DbBackend::MySql,
             "DELETE FROM `Inventory` WHERE `VariantID` = ?",
             [(*variant_id).into()],
         ))
         .await
         .map_err(|e| format!("cleanup Inventory for variant_id={variant_id}: {e}"))?;
-        db.execute(Statement::from_sql_and_values(
+        db.execute_raw(Statement::from_sql_and_values(
             DbBackend::MySql,
             "DELETE FROM `ProductVariants` WHERE `VariantID` = ?",
             [(*variant_id).into()],
@@ -647,35 +651,35 @@ async fn cleanup_scenario_rows(
         .await
         .map_err(|e| format!("cleanup ProductVariants for variant_id={variant_id}: {e}"))?;
     }
-    db.execute(Statement::from_sql_and_values(
+    db.execute_raw(Statement::from_sql_and_values(
         DbBackend::MySql,
         "DELETE FROM `Products` WHERE `CategoryID` = ?",
         [category_id.into()],
     ))
     .await
     .map_err(|e| format!("cleanup Products for category_id={category_id}: {e}"))?;
-    db.execute(Statement::from_sql_and_values(
+    db.execute_raw(Statement::from_sql_and_values(
         DbBackend::MySql,
         "DELETE FROM `ProductCategories` WHERE `CategoryID` = ?",
         [category_id.into()],
     ))
     .await
     .map_err(|e| format!("cleanup ProductCategories for category_id={category_id}: {e}"))?;
-    db.execute(Statement::from_sql_and_values(
+    db.execute_raw(Statement::from_sql_and_values(
         DbBackend::MySql,
         "DELETE FROM `ShippingAddresses` WHERE `ShippingAddressID` = ?",
         [shipping_address_id.into()],
     ))
     .await
     .map_err(|e| format!("cleanup ShippingAddresses id={shipping_address_id}: {e}"))?;
-    db.execute(Statement::from_sql_and_values(
+    db.execute_raw(Statement::from_sql_and_values(
         DbBackend::MySql,
         "DELETE FROM `Users` WHERE `UserID` = ?",
         [user_id.into()],
     ))
     .await
     .map_err(|e| format!("cleanup Users for user_id={user_id}: {e}"))?;
-    db.execute(Statement::from_sql_and_values(
+    db.execute_raw(Statement::from_sql_and_values(
         DbBackend::MySql,
         "DELETE FROM `UserRoles` WHERE `RoleID` = ?",
         [role_id.into()],

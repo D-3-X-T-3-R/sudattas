@@ -1,3 +1,4 @@
+use crate::handlers::coupons::eligibility::{coupon_rejection_for_customer, total_limit_reached};
 use crate::money::format_inr_paise;
 use chrono::Utc;
 use core_db_entities::entity::coupons;
@@ -6,15 +7,39 @@ use proto::proto::core::{CouponResponse, CouponsResponse, ValidateCouponRequest}
 use sea_orm::{ColumnTrait, DatabaseTransaction, EntityTrait, QueryFilter};
 use tonic::{Request, Response, Status as TonicStatus};
 
+pub const LIMIT_REACHED: &str = "Coupon usage limit reached";
+
 pub async fn validate_coupon(
     txn: &DatabaseTransaction,
     request: Request<ValidateCouponRequest>,
 ) -> Result<Response<CouponsResponse>, TonicStatus> {
     let req = request.into_inner();
-    let response = check_coupon(txn, &req.code, req.order_amount_paise, false).await?;
+    let response =
+        check_coupon_for_customer(txn, &req.code, req.order_amount_paise, req.user_id).await?;
     Ok(Response::new(CouponsResponse {
         items: vec![response],
     }))
+}
+
+/// `check_coupon` plus, when the account is known, whether that account may use the coupon.
+pub async fn check_coupon_for_customer(
+    txn: &DatabaseTransaction,
+    code: &str,
+    order_amount_paise: i64,
+    user_id: Option<i64>,
+) -> Result<CouponResponse, TonicStatus> {
+    let mut result = check_coupon(txn, code, order_amount_paise, false).await?;
+    if let (true, Some(user_id)) = (result.is_valid, user_id) {
+        if let Some(reason) =
+            coupon_rejection_for_customer(txn, result.coupon_id, user_id, false).await?
+        {
+            result.is_valid = false;
+            result.discount_amount_paise = 0;
+            result.final_amount_paise = order_amount_paise;
+            result.reason = reason;
+        }
+    }
+    Ok(result)
 }
 
 /// Core validation logic reused by both validate and apply-preview.
@@ -75,14 +100,8 @@ pub async fn check_coupon(
     }
 
     // Usage limit
-    if let (Some(limit), Some(used)) = (coupon.usage_limit, coupon.usage_count) {
-        if used >= limit {
-            return Ok(coupon_invalid(
-                coupon,
-                order_amount_paise,
-                "Coupon usage limit reached",
-            ));
-        }
+    if total_limit_reached(txn, &coupon).await? {
+        return Ok(coupon_invalid(coupon, order_amount_paise, LIMIT_REACHED));
     }
 
     // Minimum order value
@@ -100,7 +119,12 @@ pub async fn check_coupon(
     }
 
     let discount_amount_paise = match coupon.discount_type {
-        DiscountType::Percentage => (order_amount_paise * coupon.discount_value as i64) / 100,
+        DiscountType::Percentage => {
+            let discount = (order_amount_paise * coupon.discount_value as i64) / 100;
+            coupon
+                .max_discount_paise
+                .map_or(discount, |cap| discount.min(i64::from(cap)))
+        }
         DiscountType::FixedAmount => coupon.discount_value as i64,
     };
     let discount_amount_paise = discount_amount_paise.min(order_amount_paise);

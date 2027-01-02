@@ -1,8 +1,10 @@
 "use client";
 
+import { RowsSkeleton } from "@/components/ui/skeleton";
+
 import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { User } from "lucide-react";
+import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { AdminTableCard } from "@/components/admin/admin-cards";
@@ -83,11 +85,11 @@ export function OrderCreateCustomerCard({
   });
 
   return (
-    <AdminTableCard title="Customer" icon={<User className="h-4 w-4 text-[var(--color-green)]" />}>
+    <AdminTableCard title="Customer">
       {selectedCustomer ? (
         <div className="flex items-center justify-between gap-3 rounded-lg border border-[var(--color-line)] bg-[var(--color-surface-soft)] p-3">
           <div>
-            <p className="text-[15px] font-medium text-[var(--color-ink)]">
+            <p className="text-sm font-medium text-[var(--color-ink)]">
               {selectedCustomer.fullName || selectedCustomer.username}
             </p>
             <p className="text-sm text-[var(--color-muted)]">{selectedCustomer.email}</p>
@@ -110,12 +112,12 @@ export function OrderCreateCustomerCard({
             value={customerSearch}
             onChange={(e) => setCustomerSearch(e.target.value)}
             placeholder="Search by name, email, or username…"
-            className="rounded-lg text-[15px]"
+           
           />
           {customerSearch.trim() && (
             <div className="mt-2 max-h-48 overflow-y-auto rounded-lg border border-[var(--color-line)]">
               {customersQuery.isLoading ? (
-                <p className="p-2.5 text-sm text-[var(--color-muted)]">Loading customers…</p>
+                <RowsSkeleton label="Loading customers" rows={3} />
               ) : matchingCustomers.length === 0 ? (
                 <p className="p-2.5 text-sm text-[var(--color-muted)]">No matching customers.</p>
               ) : (
@@ -125,7 +127,7 @@ export function OrderCreateCustomerCard({
                       <button
                         type="button"
                         onClick={() => setSelectedCustomer(c)}
-                        className="w-full px-2.5 py-2 text-left text-[15px] hover:bg-[var(--color-surface-soft)]"
+                        className="w-full px-2.5 py-2 text-left text-sm hover:bg-[var(--color-surface-soft)]"
                       >
                         <span className="font-medium text-[var(--color-ink)]">
                           {c.fullName || c.username}
@@ -145,7 +147,7 @@ export function OrderCreateCustomerCard({
         <div className="mt-4 border-t border-[var(--color-line)] pt-4">
           <p className="mb-2 text-sm font-medium text-[var(--color-muted)]">Shipping address</p>
           {addressesQuery.isLoading ? (
-            <p className="text-sm text-[var(--color-muted)]">Loading addresses…</p>
+            <RowsSkeleton label="Loading addresses" rows={3} />
           ) : (
             <div className="space-y-2">
               {customerAddresses.map((a) => (
@@ -185,7 +187,8 @@ export function OrderCreateCustomerCard({
             {showNewAddress ? "Cancel" : "+ Add new address"}
           </Button>
 
-          {showNewAddress && (
+          <Dialog open={showNewAddress} onOpenChange={(open) => { if (!createAddressMutation.isPending) setShowNewAddress(open); }}>
+            <DialogContent title="Add address" className="max-w-xl">
             <OrderCreateAddressForm
               draft={addressDraft}
               setDraft={setAddressDraft}
@@ -193,7 +196,8 @@ export function OrderCreateCustomerCard({
               error={addressError}
               onSave={() => createAddressMutation.mutate()}
             />
-          )}
+            </DialogContent>
+          </Dialog>
         </div>
       )}
     </AdminTableCard>

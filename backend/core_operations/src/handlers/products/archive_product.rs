@@ -47,6 +47,7 @@ pub async fn archive_product(
                     product_status_id: model.product_status_id,
                     meta_title: model.meta_title,
                     meta_description: model.meta_description,
+                    max_per_order: model.max_per_order.map(i64::from),
                 }],
             };
             Ok(Response::new(response))

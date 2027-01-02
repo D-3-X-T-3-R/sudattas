@@ -1,12 +1,13 @@
 import { cache } from "react";
 import type { Metadata } from "next";
-import { notFound } from "next/navigation";
+import { headers } from "next/headers";
+import { notFound, permanentRedirect } from "next/navigation";
 import { ProductPageClient } from "@/components/product-page-client";
 import type { Product } from "@/lib/schemas";
-import type { ProductListRowWithVariantStock } from "@/lib/graphql-types";
+import type { CategoryRow, ProductListRowWithVariantStock } from "@/lib/graphql-types";
 import { parsePaise, paiseToRupeesNumber } from "@/lib/money";
 import {
-  fetchProductByIdWithVariantStock,
+  fetchProductByUrlKeyWithVariantStock,
   fetchCategoriesWithSession,
   fetchSizesWithSession,
   fetchProductsListWithSession,
@@ -23,6 +24,10 @@ import {
 import { forwardedIpHeadersFromCurrentRequest } from "@/lib/forwarded-ip";
 import { siteUrl } from "@/lib/site-url";
 import { safeJsonLd } from "@/lib/json-ld";
+import { pageMetadata } from "@/lib/page-metadata";
+import { productPath } from "@/lib/product-url";
+import { commercePolicies } from "@/lib/commerce-policies";
+import { productKnownStock } from "@/lib/product-stock";
 
 interface ProductPageData {
   product: Product;
@@ -38,7 +43,7 @@ function absoluteImageUrl(base: string, image: string | undefined): string {
 
 function mapToStorefrontProduct(
   row: ProductListRowWithVariantStock,
-  categoryNameById: Record<string, string>,
+  categoryById: Record<string, CategoryRow>,
   ratingSummary?: ProductRatingSummary
 ): Product {
   const pricePaise = parsePaise(row.amountPaise);
@@ -54,9 +59,11 @@ function mapToStorefrontProduct(
 
   return {
     id: row.productId,
+    slug: row.slug ?? undefined,
     name: row.name,
     collection:
-      (row.categoryId && categoryNameById[row.categoryId]) || "Collection",
+      (row.categoryId && categoryById[row.categoryId]?.name) || "Collection",
+    exchangeEligible: row.categoryId ? categoryById[row.categoryId]?.exchangeEligible : undefined,
     price: priceRupees,
     pricePaise,
     priceFormatted,
@@ -67,7 +74,11 @@ function mapToStorefrontProduct(
     reviews: ratingSummary?.count ?? 0,
     fabric: row.fabric ?? "",
     occasion: row.occasion ?? "",
+    occasions: row.occasions ?? undefined,
+    hasBlousePiece: row.hasBlousePiece ?? null,
+    maxPerOrder: row.maxPerOrder ?? null,
     description: row.description ?? "",
+    careInstructions: row.careInstructions ?? undefined,
     metaTitle: row.metaTitle ?? undefined,
     metaDescription: row.metaDescription ?? undefined,
     image: imageUrl,
@@ -87,7 +98,7 @@ const getProductPageData = cache(async (id: string): Promise<ProductPageData | n
     forwardedHeaders,
     async (activeSessionId) => {
       const [row, categories, sizes] = await Promise.all([
-        fetchProductByIdWithVariantStock(activeSessionId, id, forwardedHeaders),
+        fetchProductByUrlKeyWithVariantStock(activeSessionId, id, forwardedHeaders),
         fetchCategoriesWithSession(activeSessionId, forwardedHeaders),
         fetchSizesWithSession(activeSessionId, forwardedHeaders),
       ]);
@@ -109,16 +120,27 @@ const getProductPageData = cache(async (id: string): Promise<ProductPageData | n
 
   const row = recovered.value.row;
   if (!row) return null;
-  const categoryNameById: Record<string, string> = {};
+  const categoryById: Record<string, CategoryRow> = {};
   for (const c of recovered.value.categories) {
-    categoryNameById[c.categoryId] = c.name;
+    categoryById[c.categoryId] = c;
   }
   const relatedProducts = recovered.value.relatedRows
     .filter((r) => r.productId !== row.productId)
     .slice(0, 6)
-    .map((r) => mapToStorefrontProduct(r, categoryNameById));
+    .map((r) => {
+      const product = mapToStorefrontProduct(r, categoryById);
+      // Cards link to the full PDP; don't serialize unused descriptions, full galleries,
+      // SEO fields and variant rows for every related item into the page payload.
+      return {
+        id: product.id, slug: product.slug, name: product.name, collection: product.collection,
+        price: product.price, pricePaise: product.pricePaise, priceFormatted: product.priceFormatted,
+        image: product.image, hoverImage: product.hoverImage, imageAlt: product.imageAlt,
+        stockQuantity: productKnownStock(product)?.toString(),
+        rating: 0, reviews: 0, fabric: "", occasion: "", description: "",
+      } satisfies Product;
+    });
   return {
-    product: mapToStorefrontProduct(row, categoryNameById, recovered.value.ratingSummary),
+    product: mapToStorefrontProduct(row, categoryById, recovered.value.ratingSummary),
     sizes: recovered.value.sizes,
     relatedProducts,
   };
@@ -132,34 +154,19 @@ export async function generateMetadata({
   const { id } = await params;
   const data = await getProductPageData(id);
   if (!data) {
-    return {
-      title: "Product Not Found | Sudatta's",
-      description: "The product you are looking for does not exist.",
-    };
+    notFound();
   }
 
   const { product } = data;
   const base = siteUrl();
-  const canonical = `${base}/product/${encodeURIComponent(product.id)}`;
   const image = absoluteImageUrl(base, product.image);
   const title = product.metaTitle?.trim() || `${product.name} | Sudatta's Designer Boutique`;
-  const description =
-    product.metaDescription?.trim() ||
-    product.description ||
-    `Buy ${product.name} online from Sudatta's.`;
+  const suppliedDescription = product.metaDescription?.trim() || product.description?.trim();
+  const description = suppliedDescription && suppliedDescription.length >= 120
+    ? suppliedDescription
+    : `Discover ${product.name} from the ${product.collection} collection at Sudatta's Designer Boutique. Explore photos, fabric details, available sizes and care information.`;
 
-  return {
-    title,
-    description,
-    alternates: { canonical },
-    openGraph: {
-      title,
-      description,
-      type: "website",
-      url: canonical,
-      images: [{ url: image, alt: product.imageAlt || product.name }],
-    },
-  };
+  return pageMetadata(title, description, productPath(product), image);
 }
 
 export default async function ProductPage({
@@ -174,14 +181,16 @@ export default async function ProductPage({
   }
 
   const { product, sizes, relatedProducts } = data;
+  if (id !== (product.slug || product.id)) permanentRedirect(productPath(product));
   const base = siteUrl();
-  const productUrl = `${base}/product/${encodeURIComponent(product.id)}`;
+  const productUrl = `${base}${productPath(product)}`;
   const image = absoluteImageUrl(base, product.image);
   const priceValue =
     product.pricePaise != null ? Number(product.pricePaise) / 100 : Number(product.price);
   const productJsonLd = {
     "@context": "https://schema.org",
     "@type": "Product",
+    "@id": `${productUrl}#product`,
     name: product.name,
     description: product.description,
     image: [image],
@@ -193,6 +202,8 @@ export default async function ProductPage({
     },
     offers: {
       "@type": "Offer",
+      ...commercePolicies(base),
+      seller: { "@id": `${base}/#organization` },
       priceCurrency: "INR",
       price: Number(priceValue.toFixed(2)),
       availability: "https://schema.org/InStock",
@@ -235,10 +246,12 @@ export default async function ProductPage({
   return (
     <>
       <script
+        nonce={(await headers()).get("x-document-nonce") ?? undefined}
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: safeJsonLd(productJsonLd) }}
       />
       <script
+        nonce={(await headers()).get("x-document-nonce") ?? undefined}
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: safeJsonLd(breadcrumbJsonLd) }}
       />

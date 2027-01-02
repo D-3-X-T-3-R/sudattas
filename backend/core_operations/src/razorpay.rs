@@ -45,6 +45,87 @@ pub async fn fetch_payment(payment_id: &str) -> Result<PaymentEvidence, String> 
         .map_err(|_| "Invalid payment evidence".into())
 }
 
+/// What the provider says about every payment attempted against one Razorpay order.
+#[derive(Debug)]
+pub enum OrderPaymentState {
+    Captured(PaymentEvidence),
+    /// Money is reserved at the bank but not captured yet.
+    Authorized,
+    Unpaid,
+}
+
+#[derive(Debug, PartialEq, Eq)]
+pub enum OrderPaymentLookupError {
+    /// No provider credentials, so no payment can have been taken through them.
+    NotConfigured,
+    /// The provider does not recognise this order.
+    UnknownOrder,
+    /// Outage, timeout or refusal: the answer is unknown.
+    Unavailable,
+}
+
+#[derive(Deserialize)]
+struct OrderPayments {
+    items: Vec<PaymentEvidence>,
+}
+
+/// Read-only: has anything been paid against this Razorpay order?
+pub async fn fetch_order_payment_state(
+    razorpay_order_id: &str,
+) -> Result<OrderPaymentState, OrderPaymentLookupError> {
+    load_env_once();
+    if !razorpay_order_id.starts_with("order_")
+        || !razorpay_order_id
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || c == '_')
+    {
+        return Err(OrderPaymentLookupError::UnknownOrder);
+    }
+    let (Ok(key), Ok(secret)) = (
+        std::env::var("RAZORPAY_KEY_ID"),
+        std::env::var("RAZORPAY_KEY_SECRET"),
+    ) else {
+        return Err(OrderPaymentLookupError::NotConfigured);
+    };
+    let response = http_client()
+        .get(format!(
+            "{}/{razorpay_order_id}/payments",
+            razorpay_orders_url()
+        ))
+        .basic_auth(key, Some(secret))
+        .send()
+        .await
+        .map_err(|_| OrderPaymentLookupError::Unavailable)?;
+    if matches!(response.status().as_u16(), 400 | 404) {
+        return Err(OrderPaymentLookupError::UnknownOrder);
+    }
+    let payments: OrderPayments = response
+        .error_for_status()
+        .map_err(|_| OrderPaymentLookupError::Unavailable)?
+        .json()
+        .await
+        .map_err(|_| OrderPaymentLookupError::Unavailable)?;
+    Ok(order_payment_state(payments.items, razorpay_order_id))
+}
+
+fn order_payment_state(items: Vec<PaymentEvidence>, razorpay_order_id: &str) -> OrderPaymentState {
+    let mut authorized = false;
+    for payment in items {
+        if payment.order_id != razorpay_order_id {
+            continue;
+        }
+        if payment.captured && payment.status == "captured" {
+            return OrderPaymentState::Captured(payment);
+        }
+        authorized |= payment.status == "authorized";
+    }
+    if authorized {
+        OrderPaymentState::Authorized
+    } else {
+        OrderPaymentState::Unpaid
+    }
+}
+
 /// Shared HTTP client for all Razorpay calls. `reqwest`'s defaults have no timeout,
 /// so a hung/slow Razorpay endpoint would otherwise block checkout/refund/verification
 /// flows indefinitely.
@@ -118,6 +199,81 @@ pub struct RefundEvidence {
     pub status: String,
 }
 
+/// Why Razorpay did not return a refund.
+#[derive(Debug)]
+pub enum RefundError {
+    /// No refund exists: Razorpay said no, or the request was never sent. Safe to send again.
+    Refused(String),
+    /// No clear answer, so the money may already be on its way. Look it up, never send it again.
+    Unknown(String),
+}
+
+impl From<&str> for RefundError {
+    /// Our own checks, made before anything is sent.
+    fn from(reason: &str) -> Self {
+        Self::Refused(reason.to_string())
+    }
+}
+
+/// The note on every refund we create, so it can be found again if the answer is lost.
+const REFUND_KEY_NOTE: &str = "refund_key";
+
+/// Only Razorpay's own "bad request" answer is a refusal. A 409 means an earlier request may
+/// still be running, and server errors say nothing about whether the refund was made.
+fn refund_error(status: u16, body: &str) -> RefundError {
+    let error = serde_json::from_str::<serde_json::Value>(body)
+        .map(|v| v["error"].clone())
+        .unwrap_or_default();
+    if (400..500).contains(&status)
+        && !matches!(status, 408 | 409 | 429)
+        && error["code"] == "BAD_REQUEST_ERROR"
+    {
+        let reason = error["description"].as_str().unwrap_or("no reason given");
+        RefundError::Refused(reason.chars().take(500).collect())
+    } else {
+        RefundError::Unknown(format!("Razorpay refund API error {status}: {body}"))
+    }
+}
+
+/// Read-only: the refund we sent for this payment with this key, if Razorpay has it.
+pub async fn find_refund(payment_id: &str, key: &str) -> Result<Option<RefundEvidence>, String> {
+    #[derive(Deserialize)]
+    struct Refunds {
+        items: Vec<serde_json::Value>,
+    }
+    load_env_once();
+    if !payment_id.starts_with("pay_")
+        || !payment_id
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || c == '_')
+    {
+        return Err("Invalid payment ID".into());
+    }
+    let refunds: Refunds = http_client()
+        .get(format!(
+            "{}/{payment_id}/refunds?count=100",
+            razorpay_payments_url()
+        ))
+        .basic_auth(
+            std::env::var("RAZORPAY_KEY_ID").map_err(|_| "Missing provider key")?,
+            Some(std::env::var("RAZORPAY_KEY_SECRET").map_err(|_| "Missing provider secret")?),
+        )
+        .send()
+        .await
+        .map_err(|_| "Refund lookup unavailable")?
+        .error_for_status()
+        .map_err(|_| "Refund lookup rejected")?
+        .json()
+        .await
+        .map_err(|_| "Invalid refund list")?;
+    refunds
+        .items
+        .into_iter()
+        .find(|refund| refund["notes"][REFUND_KEY_NOTE] == key)
+        .map(|refund| serde_json::from_value(refund).map_err(|_| "Invalid refund evidence".into()))
+        .transpose()
+}
+
 /// GET a known refund. Never substitute a new POST when its outcome is unknown.
 pub async fn fetch_refund(id: &str) -> Result<RefundEvidence, String> {
     load_env_once();
@@ -140,20 +296,43 @@ pub async fn fetch_refund(id: &str) -> Result<RefundEvidence, String> {
         .map_err(|_| "Invalid refund evidence".into())
 }
 
+/// The smallest online payment Razorpay accepts.
+pub const MIN_ORDER_PAISE: i64 = 100;
+
+/// Why Razorpay has no order id for us. The details are for the log, not for customers.
+#[derive(Debug)]
+pub enum CreateOrderError {
+    /// Nothing was created, so the same checkout can safely be tried again.
+    NotCreated(String),
+    /// The request may have gone through, for example after a timeout.
+    Unknown(String),
+}
+
+impl std::fmt::Display for CreateOrderError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::NotCreated(e) | Self::Unknown(e) => f.write_str(e),
+        }
+    }
+}
+
 /// Create a Razorpay order; returns the Razorpay order ID (e.g. "order_xxx").
 /// Amount must be in paise (Razorpay minimum 100 for INR).
 pub async fn create_order(
     amount_paise: i64,
     currency: &str,
     receipt: &str,
-) -> Result<String, String> {
+) -> Result<String, CreateOrderError> {
+    use CreateOrderError::{NotCreated, Unknown};
     load_env_once();
-    let key_id = std::env::var("RAZORPAY_KEY_ID").map_err(|_| "RAZORPAY_KEY_ID not set")?;
-    let key_secret =
-        std::env::var("RAZORPAY_KEY_SECRET").map_err(|_| "RAZORPAY_KEY_SECRET not set")?;
+    let setting = |key: &str| std::env::var(key).map_err(|_| NotCreated(format!("{key} not set")));
+    let key_id = setting("RAZORPAY_KEY_ID")?;
+    let key_secret = setting("RAZORPAY_KEY_SECRET")?;
 
-    if amount_paise < 100 {
-        return Err("Razorpay minimum amount is 100 paise (INR 1.00)".to_string());
+    if amount_paise < MIN_ORDER_PAISE {
+        return Err(NotCreated(
+            "Razorpay minimum amount is 100 paise (INR 1.00)".to_string(),
+        ));
     }
 
     let body = serde_json::json!({
@@ -169,20 +348,34 @@ pub async fn create_order(
         .json(&body)
         .send()
         .await
-        .map_err(|e| format!("Razorpay request failed: {}", e))?;
+        .map_err(|e| {
+            let message = format!("Razorpay request failed: {e}");
+            if e.is_connect() {
+                NotCreated(message)
+            } else {
+                Unknown(message)
+            }
+        })?;
 
     let status = res.status();
     let text = res
         .text()
         .await
-        .map_err(|e| format!("Razorpay response read failed: {}", e))?;
+        .map_err(|e| Unknown(format!("Razorpay response read failed: {e}")))?;
 
     if !status.is_success() {
-        return Err(format!("Razorpay API error {}: {}", status, text));
+        let message = format!("Razorpay API error {status}: {text}");
+        // 408 and 409 can be about a request that is still being handled.
+        let refused = status.is_client_error() && !matches!(status.as_u16(), 408 | 409);
+        return Err(if refused {
+            NotCreated(message)
+        } else {
+            Unknown(message)
+        });
     }
 
     let parsed: RazorpayOrderResponse = serde_json::from_str(&text)
-        .map_err(|e| format!("Razorpay response parse failed: {}", e))?;
+        .map_err(|e| Unknown(format!("Razorpay response parse failed: {e}")))?;
     Ok(parsed.id)
 }
 
@@ -198,7 +391,7 @@ pub async fn create_refund(
     payment_id: &str,
     amount_paise: i64,
     refund_idempotency_key: &str,
-) -> Result<RazorpayRefundResult, String> {
+) -> Result<RazorpayRefundResult, RefundError> {
     load_env_once();
     let key_id = std::env::var("RAZORPAY_KEY_ID").map_err(|_| "RAZORPAY_KEY_ID not set")?;
     let key_secret =
@@ -206,14 +399,14 @@ pub async fn create_refund(
 
     let pid = payment_id.trim();
     if pid.is_empty() {
-        return Err("payment_id is required".to_string());
+        return Err("payment_id is required".into());
     }
     if amount_paise <= 0 {
-        return Err("amount_paise must be positive".to_string());
+        return Err("amount_paise must be positive".into());
     }
     let idem = refund_idempotency_key.trim();
     if idem.is_empty() {
-        return Err("refund_idempotency_key is required".to_string());
+        return Err("refund_idempotency_key is required".into());
     }
     if !idem
         .chars()
@@ -221,12 +414,13 @@ pub async fn create_refund(
     {
         return Err(
             "refund_idempotency_key may only contain alphanumeric characters, underscores, and hyphens"
-                .to_string(),
+                .into(),
         );
     }
 
     let body = serde_json::json!({
-        "amount": amount_paise
+        "amount": amount_paise,
+        "notes": { REFUND_KEY_NOTE: idem }
     });
 
     let api_base = razorpay_api_base();
@@ -256,20 +450,20 @@ pub async fn create_refund(
         .json(&body)
         .send()
         .await
-        .map_err(|e| format!("Razorpay refund request failed: {}", e))?;
+        .map_err(|e| RefundError::Unknown(format!("Razorpay refund request failed: {e}")))?;
 
     let status = res.status();
     let text = res
         .text()
         .await
-        .map_err(|e| format!("Razorpay refund response read failed: {}", e))?;
+        .map_err(|e| RefundError::Unknown(format!("Razorpay refund response read failed: {e}")))?;
 
     if !status.is_success() {
-        return Err(format!("Razorpay refund API error {}: {}", status, text));
+        return Err(refund_error(status.as_u16(), &text));
     }
 
     let parsed: RazorpayRefundResponse = serde_json::from_str(&text)
-        .map_err(|e| format!("Razorpay refund response parse failed: {}", e))?;
+        .map_err(|e| RefundError::Unknown(format!("Razorpay refund response parse failed: {e}")))?;
     Ok(RazorpayRefundResult {
         refund_id: parsed.id,
         status: parsed.status,

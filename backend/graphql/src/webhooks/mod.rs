@@ -5,6 +5,7 @@ use subtle::ConstantTimeEq;
 use tracing::{info, warn};
 use warp::hyper::body::Bytes;
 use warp::reply::{self, Reply};
+use warp::Filter;
 
 use crate::resolvers::utils::connect_grpc_client;
 
@@ -29,7 +30,7 @@ fn verify_razorpay_signature(body: &[u8], signature: &str) -> bool {
 
 /// When RAZORPAY_WEBHOOK_SECRET is set and provider is razorpay, signature is required and must be valid.
 /// Returns Err((status, message)) to reject at HTTP boundary without calling gRPC.
-/// Optional shared secret: send header `X-Shiprocket-Token: <secret>` (or configure URL-only in dev).
+/// Shiprocket sends the secret set in its dashboard as it is, in the `x-api-key` header.
 fn verify_shiprocket_webhook_token(token: Option<&str>) -> bool {
     match std::env::var("SHIPROCKET_WEBHOOK_SECRET") {
         Ok(secret) if !secret.trim().is_empty() => {
@@ -37,7 +38,7 @@ fn verify_shiprocket_webhook_token(token: Option<&str>) -> bool {
             let provided = token.map(str::trim).unwrap_or("").as_bytes();
             let ok = expected.len() == provided.len() && expected.ct_eq(provided).into();
             if !ok {
-                warn!("Shiprocket webhook rejected: X-Shiprocket-Token missing or wrong");
+                warn!("Shiprocket webhook rejected: x-api-key missing or wrong");
             }
             ok
         }
@@ -75,6 +76,35 @@ fn enforce_signature_when_secret_set(
         return Err((warp::http::StatusCode::UNAUTHORIZED, "Invalid signature"));
     }
     Ok(true)
+}
+
+/// `POST /blastoff/parcelupdate`, with the secret in `x-api-key` (or `x-shiprocket-token`).
+pub fn shiprocket_webhook_route(
+    max_body_bytes: u64,
+    rate_limit: impl Filter<Extract = (), Error = warp::Rejection> + Clone + Send + Sync + 'static,
+) -> impl Filter<Extract = (impl Reply,), Error = warp::Rejection> + Clone {
+    warp::post()
+        .and(warp::path("blastoff"))
+        .and(warp::path("parcelupdate"))
+        .and(warp::path::end())
+        .and(rate_limit)
+        .and(warp::body::content_length_limit(max_body_bytes))
+        .and(warp::header::optional::<String>("x-shiprocket-token"))
+        .and(warp::header::optional::<String>("x-api-key"))
+        .and(warp::body::bytes())
+        .and_then(
+            |token: Option<String>, api_key: Option<String>, body: Bytes| async move {
+                handle_webhook(
+                    "shiprocket".to_string(),
+                    None,
+                    None,
+                    token.or(api_key),
+                    body,
+                )
+                .await
+                .map_err(|never| -> warp::Rejection { match never {} })
+            },
+        )
 }
 
 pub async fn handle_webhook(
@@ -326,6 +356,48 @@ mod tests {
                 || status == warp::http::StatusCode::UNAUTHORIZED,
             "expected fail-closed status when webhook secret is unavailable, got {status}"
         );
+    }
+
+    #[tokio::test]
+    async fn shiprocket_webhook_needs_the_shared_token() {
+        let post = |header: Option<(&'static str, &'static str)>| async move {
+            let mut request = warp::test::request()
+                .method("POST")
+                .path("/blastoff/parcelupdate")
+                .body(r#"{"awb":"123456","shipment_status_id":7}"#);
+            if let Some((name, value)) = header {
+                request = request.header(name, value);
+            }
+            request
+                .reply(&shiprocket_webhook_route(
+                    1024,
+                    crate::rate_limit::limit_requests(None, false),
+                ))
+                .await
+        };
+        std::env::remove_var("SHIPROCKET_WEBHOOK_SECRET");
+        assert_eq!(post(Some(("x-api-key", ""))).await.status(), 401);
+
+        std::env::set_var("SHIPROCKET_WEBHOOK_SECRET", "courier-secret");
+        for header in [
+            None,
+            Some(("x-api-key", "")),
+            Some(("x-api-key", "wrong")),
+            Some(("x-api-key", "courier-secret-and-more")),
+            Some(("x-shiprocket-token", "wrong")),
+            Some(("authorization", "courier-secret")),
+        ] {
+            let reply = post(header).await;
+            assert_eq!(reply.status(), 401, "{header:?}");
+            assert!(!String::from_utf8_lossy(reply.body()).contains("courier-secret"));
+        }
+        // Accepted here; only the core service, which is not running, stops it.
+        std::env::set_var("GRPC_URL", "http://127.0.0.1:1");
+        for name in ["x-api-key", "x-shiprocket-token"] {
+            let status = post(Some((name, "courier-secret"))).await.status();
+            assert!(status.is_server_error(), "{name}: {status}");
+        }
+        std::env::remove_var("SHIPROCKET_WEBHOOK_SECRET");
     }
 
     #[tokio::test]

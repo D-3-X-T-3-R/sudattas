@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# Validate that migration-created critical tables are present in the active DB.
+# Validate that the active DB has its critical tables and every migration in database/migrations.
 #
 # Usage:
 #   ./assert-required-schema.sh
@@ -99,4 +99,18 @@ if [[ ${#MISSING[@]} -gt 0 ]]; then
   exit 1
 fi
 
-echo "Schema validation passed. Required migration tables are present."
+APPLIED="$(docker exec -e MYSQL_PWD="$DB_PASSWORD" "$DB_CONTAINER_NAME" sh -c \
+  "mysql -N -s -h$MYSQL_HOST -u$DB_USER $DB_NAME -e \"SELECT file_name FROM schema_migrations;\"")"
+NOT_APPLIED=()
+for migration in "$BACKEND_ROOT"/database/migrations/*.sql; do
+  name="$(basename "$migration")"
+  if ! grep -Fxq "$name" <<< "$APPLIED"; then
+    NOT_APPLIED+=("$name")
+  fi
+done
+if [[ ${#NOT_APPLIED[@]} -gt 0 ]]; then
+  echo "ERROR: Migration(s) not applied: ${NOT_APPLIED[*]}. Database is NOT ready." >&2
+  exit 1
+fi
+
+echo "Schema validation passed. Required tables and all migrations are present."

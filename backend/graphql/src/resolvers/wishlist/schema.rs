@@ -10,7 +10,7 @@ pub struct WishlistItem {
     pub date_added: String,
 }
 
-#[graphql_object]
+#[graphql_object(context = crate::Context)]
 #[graphql(description = "WishlistItem Data")]
 impl WishlistItem {
     async fn wishlist_id(&self) -> &String {
@@ -29,9 +29,11 @@ impl WishlistItem {
         &self.date_added
     }
 
-    async fn product_details(&self) -> FieldResult<Vec<Product>> {
+    async fn product_details(&self, context: &crate::Context) -> FieldResult<Vec<Product>> {
         crate::resolvers::product::handlers::search_product(
             SearchProduct {
+                url_key: None,
+                name_or_sku: None,
                 product_id: Some(self.product_id.to_string()),
                 name: None,
                 description: None,
@@ -47,7 +49,7 @@ impl WishlistItem {
                 limit: None,
                 offset: None,
             },
-            None,
+            context.visible_product_status(),
         )
         .await
         .map_err(|e| e.into())

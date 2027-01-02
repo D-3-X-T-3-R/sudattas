@@ -1,4 +1,19 @@
 import { gqlAdmin } from "./graphql-client";
+import { businessSettingsSchema, type BusinessSettings } from "./business-settings";
+
+export async function fetchBusinessSettings(): Promise<BusinessSettings> {
+  const data = await gqlAdmin<{ businessSettings: string }>(`query BusinessSettings { businessSettings }`);
+  return businessSettingsSchema.parse(JSON.parse(data.businessSettings));
+}
+
+export async function updateBusinessSettings(settings: BusinessSettings): Promise<BusinessSettings> {
+  const validated = businessSettingsSchema.parse(settings);
+  const data = await gqlAdmin<{ updateBusinessSettings: string }>(
+    `mutation UpdateBusinessSettings($settingsJson: String!) { updateBusinessSettings(settingsJson: $settingsJson) }`,
+    { settingsJson: JSON.stringify(validated) }
+  );
+  return businessSettingsSchema.parse(JSON.parse(data.updateBusinessSettings));
+}
 
 export interface AbandonedCartSettingsRow {
   enabled: boolean;

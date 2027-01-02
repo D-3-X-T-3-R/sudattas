@@ -1,8 +1,11 @@
 "use client";
 
+import { RowsSkeleton } from "@/components/ui/skeleton";
+
+import { AdminAmount } from "@/components/admin/admin-number";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Pencil, Trash2, Truck } from "lucide-react";
+import { Pencil, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { AdminTableCard } from "@/components/admin/admin-cards";
@@ -15,7 +18,8 @@ import {
   deleteShippingMethod,
   type ShippingMethodRow,
 } from "@/lib/admin-shipping-methods";
-import { formatInrFromPaise, paiseToRupeesInput, rupeesInputToPaise } from "@/lib/money";
+import { validatedRupeesToPaise } from "@/lib/admin-form-validation";
+import { paiseToRupeesInput } from "@/lib/money";
 
 const QUERY_KEY = ["admin", "shipping-methods"];
 
@@ -29,10 +33,8 @@ const EMPTY_DRAFT: DraftFields = { methodName: "", costRupees: "", estimatedDeli
 
 function validateDraft(draft: DraftFields): string {
   if (!draft.methodName.trim()) return "Method name is required.";
-  if (draft.costRupees.trim() === "" || Number.isNaN(Number(draft.costRupees))) {
-    return "Cost must be a number.";
-  }
-  if (Number(draft.costRupees) < 0) return "Cost can't be negative.";
+  try { validatedRupeesToPaise(draft.costRupees, "Shipping cost", true); }
+  catch (error) { return (error as Error).message; }
   if (!draft.estimatedDeliveryTime.trim()) return "Estimated delivery time is required.";
   return "";
 }
@@ -52,7 +54,7 @@ function DraftFieldsInputs({
         value={draft.methodName}
         onChange={(e) => setDraft({ ...draft, methodName: e.target.value })}
         placeholder="e.g. Standard Delivery"
-        className="h-10 rounded-lg text-[15px]"
+       
         autoFocus={autoFocus}
       />
       <Input
@@ -60,13 +62,13 @@ function DraftFieldsInputs({
         onChange={(e) => setDraft({ ...draft, costRupees: e.target.value })}
         placeholder="Cost in ₹, e.g. 49"
         inputMode="decimal"
-        className="h-10 rounded-lg text-[15px]"
+       
       />
       <Input
         value={draft.estimatedDeliveryTime}
         onChange={(e) => setDraft({ ...draft, estimatedDeliveryTime: e.target.value })}
         placeholder="e.g. 3-5 business days"
-        className="h-10 rounded-lg text-[15px]"
+       
       />
     </div>
   );
@@ -103,7 +105,6 @@ function ShippingMethodRowView({
             size="sm"
             disabled={isSaving}
             onClick={onSave}
-            className="rounded-lg bg-[var(--color-accent-brown)] hover:bg-[var(--color-accent-brown)]/90"
           >
             {isSaving ? "Saving…" : "Save"}
           </Button>
@@ -117,30 +118,30 @@ function ShippingMethodRowView({
   return (
     <div className="flex items-center gap-2 p-2.5">
       <div className="grid min-w-0 flex-1 grid-cols-1 gap-1 sm:grid-cols-3 sm:gap-2">
-        <span className="truncate text-[15px] text-[var(--color-ink)]">{method.methodName}</span>
-        <span className="text-[15px] text-[var(--color-muted)]">
-          {formatInrFromPaise(method.costPaise)}
+        <span className="break-words text-sm text-[var(--color-ink)]">{method.methodName}</span>
+        <span className="text-sm text-[var(--color-muted)]">
+          <AdminAmount paise={method.costPaise} />
         </span>
-        <span className="truncate text-[15px] text-[var(--color-muted)]">
+        <span className="break-words text-sm text-[var(--color-muted)]">
           {method.estimatedDeliveryTime}
         </span>
       </div>
-      <button
+      <Button
         type="button"
         onClick={onBeginEdit}
         aria-label={`Edit ${method.methodName}`}
-        className="rounded-md p-1.5 text-[var(--color-muted)] hover:bg-[var(--color-surface-soft)] hover:text-[var(--color-ink)]"
+        variant="ghost" size="icon" className="text-[var(--color-muted)] hover:bg-[var(--color-surface-soft)] hover:text-[var(--color-ink)]"
       >
         <Pencil className="h-4 w-4" />
-      </button>
-      <button
+      </Button>
+      <Button
         type="button"
         onClick={onRequestDelete}
         aria-label={`Delete ${method.methodName}`}
-        className="rounded-md p-1.5 text-[var(--color-muted)] hover:bg-red-50 hover:text-red-600"
+        variant="ghost" size="icon" className="text-[var(--color-error)] hover:bg-[var(--color-error)]/10"
       >
         <Trash2 className="h-4 w-4" />
-      </button>
+      </Button>
     </div>
   );
 }
@@ -169,7 +170,7 @@ export function ShippingMethodsCard() {
     mutationFn: (draft: DraftFields) =>
       createShippingMethod({
         methodName: draft.methodName.trim(),
-        costPaise: String(rupeesInputToPaise(draft.costRupees.trim())),
+        costPaise: String(validatedRupeesToPaise(draft.costRupees.trim(), "Shipping cost", true)),
         estimatedDeliveryTime: draft.estimatedDeliveryTime.trim(),
       }),
     onSuccess: () => {
@@ -186,7 +187,7 @@ export function ShippingMethodsCard() {
       updateShippingMethod({
         methodId,
         methodName: draft.methodName.trim(),
-        costPaise: String(rupeesInputToPaise(draft.costRupees.trim())),
+        costPaise: String(validatedRupeesToPaise(draft.costRupees.trim(), "Shipping cost", true)),
         estimatedDeliveryTime: draft.estimatedDeliveryTime.trim(),
       }),
     onSuccess: () => {
@@ -229,12 +230,12 @@ export function ShippingMethodsCard() {
   };
 
   return (
-    <AdminTableCard title="Shipping methods" icon={<Truck className="h-4 w-4 text-[var(--color-green)]" />}>
+    <AdminTableCard title="Shipping methods">
       {methodsQuery.isLoading ? (
-        <p className="py-4 text-center text-sm text-[var(--color-muted)]">Loading…</p>
+        <RowsSkeleton label="Loading" />
       ) : null}
       {methodsQuery.isError ? (
-        <p className="py-4 text-center text-sm text-rose-700">Could not load shipping methods.</p>
+        <p data-error="true" className="py-4 text-center text-sm text-[var(--color-error)]">Could not load shipping methods.</p>
       ) : null}
 
       {!methodsQuery.isLoading && !methodsQuery.isError ? (
@@ -283,7 +284,7 @@ export function ShippingMethodsCard() {
             </div>
           )}
           {manageError && (
-            <p className="mt-2 text-sm text-red-600" role="alert">
+            <p data-error="true" className="mt-2 text-sm text-[var(--color-error)]" role="alert">
               {manageError}
             </p>
           )}
@@ -307,7 +308,7 @@ export function ShippingMethodsCard() {
             </Button>
           </div>
           {createError && (
-            <p className="mt-2 text-sm text-red-600" role="alert">
+            <p data-error="true" className="mt-2 text-sm text-[var(--color-error)]" role="alert">
               {createError}
             </p>
           )}

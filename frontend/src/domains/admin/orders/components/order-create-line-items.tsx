@@ -1,13 +1,17 @@
 "use client";
 
+import { RowsSkeleton } from "@/components/ui/skeleton";
+
+import { AdminAmount, AdminNumber } from "@/components/admin/admin-number";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Trash2, Package } from "lucide-react";
+import { Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { AdminTableCard } from "@/components/admin/admin-cards";
 import { fetchProductsList } from "@/lib/admin-queries";
-import { formatInrFromPaise, paiseToRupeesInput, rupeesInputToPaise } from "@/lib/money";
+import { MAX_MONEY_PAISE, RUPEES_INPUT_REGEX, paiseToRupeesInput, rupeesInputToPaise } from "@/lib/money";
+import { NativeSelect } from "@/components/ui/native-select";
 
 export interface OrderLineDraft {
   key: string;
@@ -46,10 +50,13 @@ export function OrderCreateLineItems({ lines, onAdd, onRemove }: OrderCreateLine
     0
   );
 
-  const canAdd = selectedVariantId && Number(quantity) > 0 && Number(unitPriceInput) >= 0;
+  const stock = variantOptions.find(variant => variant.variantId === selectedVariantId)?.quantity ?? 0;
+  const canAdd = selectedVariantId && /^\d+$/.test(quantity) && Number.isSafeInteger(Number(quantity)) && Number(quantity) >= 1
+    && Number(quantity) <= Math.min(999, stock) && RUPEES_INPUT_REGEX.test(unitPriceInput)
+    && rupeesInputToPaise(unitPriceInput) > 0 && rupeesInputToPaise(unitPriceInput) * Number(quantity) <= MAX_MONEY_PAISE;
 
   return (
-    <AdminTableCard title="Line items" icon={<Package className="h-4 w-4 text-[var(--color-green)]" />}>
+    <AdminTableCard title="Line items">
       <div className="space-y-3 rounded-lg border border-[var(--color-line)] p-3">
         <Input
           value={search}
@@ -58,14 +65,15 @@ export function OrderCreateLineItems({ lines, onAdd, onRemove }: OrderCreateLine
             setSelectedProductId("");
             setSelectedVariantId("");
           }}
+          aria-label="Search products"
           placeholder="Search products by name…"
-          className="rounded-lg text-[15px]"
+         
         />
 
         {search.trim() && (
           <div className="max-h-40 overflow-y-auto rounded-lg border border-[var(--color-line)]">
             {searchQuery.isLoading ? (
-              <p className="p-2.5 text-sm text-[var(--color-muted)]">Searching…</p>
+              <RowsSkeleton label="Searching" rows={3} />
             ) : (searchQuery.data ?? []).length === 0 ? (
               <p className="p-2.5 text-sm text-[var(--color-muted)]">No matching products.</p>
             ) : (
@@ -79,11 +87,11 @@ export function OrderCreateLineItems({ lines, onAdd, onRemove }: OrderCreateLine
                         setSelectedVariantId("");
                         setUnitPriceInput(paiseToRupeesInput(p.amountPaise));
                       }}
-                      className={`w-full px-2.5 py-2 text-left text-[15px] hover:bg-[var(--color-surface-soft)] ${
+                      className={`w-full px-2.5 py-2 text-left text-sm hover:bg-[var(--color-surface-soft)] ${
                         selectedProductId === p.productId ? "bg-[var(--color-surface-soft)] font-medium" : ""
                       }`}
                     >
-                      {p.name} <span className="text-[var(--color-muted)]">({p.formatted})</span>
+                      {p.name} <span className="text-[var(--color-muted)]">(<AdminAmount formatted={p.formatted} />)</span>
                     </button>
                   </li>
                 ))}
@@ -96,10 +104,10 @@ export function OrderCreateLineItems({ lines, onAdd, onRemove }: OrderCreateLine
           <div className="flex flex-wrap items-end gap-2.5">
             <label className="text-sm text-[var(--color-muted)]">
               Size
-              <select
+              <NativeSelect
                 value={selectedVariantId}
                 onChange={(e) => setSelectedVariantId(e.target.value)}
-                className="mt-1 block h-10 min-w-[10rem] rounded-lg border border-[var(--color-line)] bg-white px-3 text-[15px] text-[var(--color-ink)] focus:outline-none focus:ring-2 focus:ring-[var(--color-focus)]"
+                className="w-auto mt-1 block min-w-[10rem]"
               >
                 <option value="">Select…</option>
                 {variantOptions.map((v) => (
@@ -107,22 +115,24 @@ export function OrderCreateLineItems({ lines, onAdd, onRemove }: OrderCreateLine
                     {v.sizeName || "Free Size"} {v.quantity <= 0 ? "(out of stock)" : `(${v.quantity} in stock)`}
                   </option>
                 ))}
-              </select>
+              </NativeSelect>
             </label>
             <label className="text-sm text-[var(--color-muted)]">
               Qty
               <Input
+                type="number" min={1} max={Math.min(999, stock)} step={1} required inputMode="numeric"
                 value={quantity}
                 onChange={(e) => setQuantity(e.target.value)}
-                className="mt-1 h-10 w-20 rounded-lg text-[15px]"
+                className="mt-1 w-20"
               />
             </label>
             <label className="text-sm text-[var(--color-muted)]">
               Unit price (₹)
               <Input
+                inputMode="decimal" required
                 value={unitPriceInput}
                 onChange={(e) => setUnitPriceInput(e.target.value)}
-                className="mt-1 h-10 w-32 rounded-lg text-[15px]"
+                className="mt-1 w-32"
               />
             </label>
             <Button
@@ -156,7 +166,7 @@ export function OrderCreateLineItems({ lines, onAdd, onRemove }: OrderCreateLine
 
       {lines.length > 0 ? (
         <div className="mt-4 overflow-x-auto">
-          <table className="w-full min-w-[560px] border-collapse text-[15px]">
+          <table className="admin-table w-full border-collapse text-sm md:min-w-[560px]">
             <caption className="sr-only">Order line items</caption>
             <thead>
               <tr className="border-b border-[var(--color-line)] text-left text-sm text-[var(--color-muted)]">
@@ -171,31 +181,31 @@ export function OrderCreateLineItems({ lines, onAdd, onRemove }: OrderCreateLine
             <tbody>
               {lines.map((l) => (
                 <tr key={l.key} className="border-b border-[var(--color-line)] last:border-0">
-                  <td className="py-2.5 pr-4 text-[var(--color-ink)]">{l.productName}</td>
-                  <td className="py-2.5 pr-4 text-[var(--color-muted)]">{l.sizeName}</td>
-                  <td className="py-2.5 pr-4 text-[var(--color-ink)]">{l.quantity}</td>
-                  <td className="py-2.5 pr-4 text-[var(--color-ink)]">
-                    {formatInrFromPaise(Number(l.unitPricePaise) || 0)}
+                  <td data-label="Product" className="py-2.5 pr-4 text-[var(--color-ink)]">{l.productName}</td>
+                  <td data-label="Size" className="py-2.5 pr-4 text-[var(--color-muted)]">{l.sizeName}</td>
+                  <td data-label="Qty" className="py-2.5 pr-4 text-[var(--color-ink)]"><AdminNumber value={l.quantity} /></td>
+                  <td data-label="Unit price" className="py-2.5 pr-4 text-[var(--color-ink)]">
+                    <AdminAmount paise={Number(l.unitPricePaise) || 0} />
                   </td>
-                  <td className="py-2.5 pr-4 text-[var(--color-ink)]">
-                    {formatInrFromPaise((Number(l.unitPricePaise) || 0) * (Number(l.quantity) || 0))}
+                  <td data-label="Line total" className="py-2.5 pr-4 text-[var(--color-ink)]">
+                    <AdminAmount paise={(Number(l.unitPricePaise) || 0) * (Number(l.quantity) || 0)} />
                   </td>
-                  <td className="py-2.5 text-right">
-                    <button
+                  <td data-actions className="py-2.5 text-right">
+                    <Button
                       type="button"
                       onClick={() => onRemove(l.key)}
-                      aria-label={`Remove ${l.productName} — ${l.sizeName}`}
-                      className="rounded-md p-1.5 text-[var(--color-muted)] hover:bg-red-50 hover:text-red-600"
+                      aria-label={`Remove ${l.productName} (${l.sizeName})`}
+                      variant="ghost" size="icon" className="text-[var(--color-error)] hover:bg-[var(--color-error)]/10"
                     >
                       <Trash2 className="h-4 w-4" />
-                    </button>
+                    </Button>
                   </td>
                 </tr>
               ))}
             </tbody>
           </table>
-          <p className="mt-3 text-right text-[15px] font-semibold text-[var(--color-ink)]">
-            Subtotal: {formatInrFromPaise(subtotalPaise)}
+          <p className="mt-3 text-right text-sm font-semibold text-[var(--color-ink)]">
+            Subtotal: <AdminAmount paise={subtotalPaise} animateFromZero />
           </p>
         </div>
       ) : (

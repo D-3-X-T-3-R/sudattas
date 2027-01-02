@@ -17,14 +17,14 @@ export function CollapsibleSection({
 }) {
   return (
     <details
-      className="group rounded-xl border border-[var(--color-line)] bg-white/60 open:bg-white"
+      className="group rounded-[var(--radius-panel)] border border-[var(--color-line)] bg-[var(--color-surface)]"
       open={defaultOpen}
     >
-      <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-4 py-3.5 md:px-5">
+      <summary className="flex cursor-pointer list-none items-center justify-between gap-3 min-h-11 px-4 py-3.5 md:px-5">
         <span>
-          <span className="text-sm font-semibold text-[var(--color-ink)]">{title}</span>
+          <span className="text-base font-semibold text-[var(--color-ink)]">{title}</span>
           {description ? (
-            <span className="mt-0.5 block text-xs text-[var(--color-muted)]">{description}</span>
+            <span className="mt-0.5 block text-sm text-[var(--color-muted)]">{description}</span>
           ) : null}
         </span>
         <ChevronDown className="h-4 w-4 shrink-0 text-[var(--color-muted)] transition-transform group-open:rotate-180" />

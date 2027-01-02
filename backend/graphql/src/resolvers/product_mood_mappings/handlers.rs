@@ -27,7 +27,7 @@ fn mappings_response_to_vec(resp: ProductMoodMappingsResponse) -> Vec<ProductMoo
         .collect()
 }
 
-#[instrument]
+#[instrument(skip_all)]
 pub(crate) async fn create_product_mood_mapping(
     input: NewProductMoodMapping,
 ) -> Result<Vec<ProductMoodMapping>, GqlError> {
@@ -41,7 +41,7 @@ pub(crate) async fn create_product_mood_mapping(
     Ok(mappings_response_to_vec(resp.into_inner()))
 }
 
-#[instrument]
+#[instrument(skip_all)]
 pub(crate) async fn search_product_mood_mapping(
     input: SearchProductMoodMappingInput,
 ) -> Result<Vec<ProductMoodMapping>, GqlError> {
@@ -59,7 +59,7 @@ pub(crate) async fn search_product_mood_mapping(
     Ok(mappings_response_to_vec(resp.into_inner()))
 }
 
-#[instrument]
+#[instrument(skip_all)]
 pub(crate) async fn delete_product_mood_mapping(
     input: DeleteProductMoodMappingInput,
 ) -> Result<Vec<ProductMoodMapping>, GqlError> {
