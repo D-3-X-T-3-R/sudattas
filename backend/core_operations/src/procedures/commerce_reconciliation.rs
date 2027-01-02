@@ -6,7 +6,7 @@ use sea_orm::{ConnectionTrait, DatabaseConnection, DbBackend, Statement, Transac
 use tonic::Status;
 
 pub async fn process(db: &DatabaseConnection) -> Result<(), Status> {
-    let abandoned=db.execute(Statement::from_string(DbBackend::MySql,
+    let abandoned=db.execute_raw(Statement::from_string(DbBackend::MySql,
         "UPDATE CheckoutAttemptsV2 SET state='needs_review',last_error='Abandoned provider submission or local commit; reconcile using receipt and gateway ID',updated_at=UTC_TIMESTAMP(6) WHERE state IN ('submitting','ready') AND updated_at<DATE_SUB(UTC_TIMESTAMP(6),INTERVAL 15 MINUTE)".to_owned())).await.map_err(db_err)?;
     if abandoned.rows_affected() > 0 {
         tracing::error!(
@@ -14,7 +14,7 @@ pub async fn process(db: &DatabaseConnection) -> Result<(), Status> {
             "checkout attempts require provider reconciliation"
         );
     }
-    let inbox=db.query_all(Statement::from_string(DbBackend::MySql,
+    let inbox=db.query_all_raw(Statement::from_string(DbBackend::MySql,
         "SELECT e.event_id FROM WebhookEvents e JOIN WebhookVerificationV2 v ON v.event_id=e.event_id WHERE v.exhausted=FALSE AND v.next_attempt_at<=UTC_TIMESTAMP(6) AND (e.status='failed' OR (e.status IN ('pending','client_verified') AND e.received_at<DATE_SUB(UTC_TIMESTAMP(),INTERVAL 15 MINUTE))) ORDER BY v.next_attempt_at LIMIT 25".to_owned()))
         .await.map_err(db_err)?;
     for row in inbox {
@@ -31,7 +31,7 @@ pub async fn process(db: &DatabaseConnection) -> Result<(), Status> {
             }
         }
     }
-    let payments=db.query_all(Statement::from_string(DbBackend::MySql,
+    let payments=db.query_all_raw(Statement::from_string(DbBackend::MySql,
         "SELECT p.intent_id,p.razorpay_payment_id,p.razorpay_order_id FROM PaymentIntents p LEFT JOIN PaymentReconciliationV2 r ON r.intent_id=p.intent_id WHERE p.status='client_verified' AND p.razorpay_payment_id IS NOT NULL AND (r.intent_id IS NULL OR r.next_attempt_at<=UTC_TIMESTAMP(6)) ORDER BY p.intent_id LIMIT 25".to_owned()))
         .await.map_err(db_err)?;
     for row in payments {
@@ -44,14 +44,14 @@ pub async fn process(db: &DatabaseConnection) -> Result<(), Status> {
         let gateway: String = row
             .try_get("", "razorpay_order_id")
             .map_err(|e| Status::internal(e.to_string()))?;
-        let claim=db.execute(Statement::from_sql_and_values(DbBackend::MySql,
+        let claim=db.execute_raw(Statement::from_sql_and_values(DbBackend::MySql,
             "INSERT INTO PaymentReconciliationV2(intent_id,attempts,next_attempt_at) VALUES (?,1,DATE_ADD(UTC_TIMESTAMP(6),INTERVAL 5 MINUTE)) ON DUPLICATE KEY UPDATE attempts=IF(next_attempt_at<=UTC_TIMESTAMP(6),attempts+1,attempts),next_attempt_at=IF(next_attempt_at<=UTC_TIMESTAMP(6),DATE_ADD(UTC_TIMESTAMP(6),INTERVAL 5 MINUTE),next_attempt_at)",
             [intent.into()])).await.map_err(db_err)?;
         if claim.rows_affected() == 0 {
             continue;
         }
         let state = db
-            .query_one(Statement::from_sql_and_values(
+            .query_one_raw(Statement::from_sql_and_values(
                 DbBackend::MySql,
                 "SELECT attempts FROM PaymentReconciliationV2 WHERE intent_id=?",
                 [intent.into()],
@@ -90,7 +90,7 @@ pub async fn process(db: &DatabaseConnection) -> Result<(), Status> {
         // Stop asking about this payment. The expiry job still asks about the order, and either
         // records the payment or releases the stock within a day.
         if attempts >= 12 {
-            db.execute(Statement::from_sql_and_values(DbBackend::MySql,
+            db.execute_raw(Statement::from_sql_and_values(DbBackend::MySql,
                 "UPDATE PaymentIntents SET status='needs_review' WHERE intent_id=? AND status='client_verified'",[intent.into()])).await.map_err(db_err)?;
             tracing::error!(
                 intent,
@@ -107,7 +107,7 @@ pub async fn process(db: &DatabaseConnection) -> Result<(), Status> {
 /// left alone.
 async fn find_late_payments(db: &DatabaseConnection) -> Result<(), Status> {
     let closed = db
-        .query_all(Statement::from_string(
+        .query_all_raw(Statement::from_string(
             DbBackend::MySql,
             r#"SELECT p.intent_id, p.razorpay_order_id
                FROM PaymentIntents p
@@ -135,7 +135,7 @@ async fn find_late_payments(db: &DatabaseConnection) -> Result<(), Status> {
             .try_get("", "razorpay_order_id")
             .map_err(|e| Status::internal(e.to_string()))?;
         // Ask again after 15 minutes, then 30, and so on up to 12 hours.
-        db.execute(Statement::from_sql_and_values(
+        db.execute_raw(Statement::from_sql_and_values(
             DbBackend::MySql,
             r#"INSERT INTO PaymentReconciliationV2 (intent_id, attempts, next_attempt_at)
                VALUES (?, 1, DATE_ADD(UTC_TIMESTAMP(6), INTERVAL 15 MINUTE))
@@ -158,7 +158,7 @@ async fn find_late_payments(db: &DatabaseConnection) -> Result<(), Status> {
             | Err(OrderPaymentLookupError::UnknownOrder) => {}
             // No answer about this order, or about the next ones.
             Err(OrderPaymentLookupError::Unavailable | OrderPaymentLookupError::NotConfigured) => {
-                db.execute(Statement::from_sql_and_values(
+                db.execute_raw(Statement::from_sql_and_values(
                     DbBackend::MySql,
                     "UPDATE PaymentReconciliationV2 SET attempts = GREATEST(attempts - 1, 0), next_attempt_at = DATE_ADD(UTC_TIMESTAMP(6), INTERVAL 10 MINUTE) WHERE intent_id = ?",
                     [intent.into()],

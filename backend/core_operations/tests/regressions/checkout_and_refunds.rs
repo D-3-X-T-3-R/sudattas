@@ -209,7 +209,7 @@ async fn check_closed_order(db: &DatabaseConnection, order: i64) {
 }
 
 async fn next_check_in_minutes(db: &DatabaseConnection, order: i64) -> Option<i64> {
-    db.query_one(Statement::from_sql_and_values(
+    db.query_one_raw(Statement::from_sql_and_values(
         sea_orm::DbBackend::MySql,
         "SELECT TIMESTAMPDIFF(MINUTE, UTC_TIMESTAMP(6), r.next_attempt_at) AS n FROM PaymentReconciliationV2 r JOIN PaymentIntents p ON p.intent_id = r.intent_id WHERE p.order_id = ?",
         [order.into()],

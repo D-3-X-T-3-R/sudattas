@@ -75,7 +75,7 @@ async fn held_uses(
     user_id: Option<i64>,
 ) -> Result<i64, Status> {
     let internal = |e: sea_orm::DbErr| Status::internal(e.to_string());
-    txn.query_one(Statement::from_sql_and_values(
+    txn.query_one_raw(Statement::from_sql_and_values(
         DbBackend::MySql,
         r#"SELECT COUNT(*) AS held
            FROM Orders o
@@ -147,7 +147,7 @@ pub async fn load_customer_orders(
            {lock_orders}"#
     );
     let row = txn
-        .query_one(Statement::from_sql_and_values(
+        .query_one_raw(Statement::from_sql_and_values(
             DbBackend::MySql,
             sql,
             [user_id.into()],
@@ -200,7 +200,7 @@ pub async fn coupon_rejection_for_customer(
     if placing_order {
         // Makes this account's checkouts take turns, so two at once cannot both be its first order
         // or both be the last allowed use. Must come before the transaction's first plain read.
-        txn.query_one(Statement::from_sql_and_values(
+        txn.query_one_raw(Statement::from_sql_and_values(
             DbBackend::MySql,
             "SELECT UserID FROM Users WHERE UserID = ? FOR UPDATE",
             [user_id.into()],

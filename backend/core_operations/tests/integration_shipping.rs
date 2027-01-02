@@ -372,7 +372,7 @@ async fn integration_place_order_uses_expected_shipping_address() {
         ("Orders", "OrderID", order_id),
     ] {
         if let Err(e) = db
-            .execute(Statement::from_sql_and_values(
+            .execute_raw(Statement::from_sql_and_values(
                 DbBackend::MySql,
                 format!("DELETE FROM `{table}` WHERE `{column}` = ?"),
                 [value.into()],
@@ -383,7 +383,7 @@ async fn integration_place_order_uses_expected_shipping_address() {
         }
     }
     if let Err(e) = db
-        .execute(Statement::from_sql_and_values(
+        .execute_raw(Statement::from_sql_and_values(
             DbBackend::MySql,
             "DELETE FROM `Cart` WHERE `UserID` = ?",
             [user_id.into()],
@@ -393,7 +393,7 @@ async fn integration_place_order_uses_expected_shipping_address() {
         eprintln!("warning: cleanup Cart for user_id={user_id} failed (non-fatal): {e}");
     }
     if let Err(e) = db
-        .execute(Statement::from_sql_and_values(
+        .execute_raw(Statement::from_sql_and_values(
             DbBackend::MySql,
             "DELETE FROM `Inventory` WHERE `VariantID` = ?",
             [variant.variant_id.into()],
@@ -406,7 +406,7 @@ async fn integration_place_order_uses_expected_shipping_address() {
         );
     }
     if let Err(e) = db
-        .execute(Statement::from_sql_and_values(
+        .execute_raw(Statement::from_sql_and_values(
             DbBackend::MySql,
             "DELETE FROM `ProductVariants` WHERE `VariantID` = ?",
             [variant.variant_id.into()],
@@ -419,7 +419,7 @@ async fn integration_place_order_uses_expected_shipping_address() {
         );
     }
     if let Err(e) = db
-        .execute(Statement::from_sql_and_values(
+        .execute_raw(Statement::from_sql_and_values(
             DbBackend::MySql,
             "DELETE FROM `Products` WHERE `CategoryID` = ?",
             [category.category_id.into()],
@@ -432,7 +432,7 @@ async fn integration_place_order_uses_expected_shipping_address() {
         );
     }
     if let Err(e) = db
-        .execute(Statement::from_sql_and_values(
+        .execute_raw(Statement::from_sql_and_values(
             DbBackend::MySql,
             "DELETE FROM `ProductCategories` WHERE `CategoryID` = ?",
             [category.category_id.into()],
@@ -445,7 +445,7 @@ async fn integration_place_order_uses_expected_shipping_address() {
         );
     }
     if let Err(e) = db
-        .execute(Statement::from_sql_and_values(
+        .execute_raw(Statement::from_sql_and_values(
             DbBackend::MySql,
             "DELETE FROM `ShippingAddresses` WHERE `ShippingAddressID` = ?",
             [shipping_id.into()],
@@ -455,7 +455,7 @@ async fn integration_place_order_uses_expected_shipping_address() {
         eprintln!("warning: cleanup ShippingAddresses id={shipping_id} failed (non-fatal): {e}");
     }
     if let Err(e) = db
-        .execute(Statement::from_sql_and_values(
+        .execute_raw(Statement::from_sql_and_values(
             DbBackend::MySql,
             "DELETE FROM `Users` WHERE `UserID` = ?",
             [user_id.into()],
@@ -465,7 +465,7 @@ async fn integration_place_order_uses_expected_shipping_address() {
         eprintln!("warning: cleanup Users for user_id={user_id} failed (non-fatal): {e}");
     }
     if let Err(e) = db
-        .execute(Statement::from_sql_and_values(
+        .execute_raw(Statement::from_sql_and_values(
             DbBackend::MySql,
             "DELETE FROM `UserRoles` WHERE `RoleID` = ?",
             [role.role_id.into()],

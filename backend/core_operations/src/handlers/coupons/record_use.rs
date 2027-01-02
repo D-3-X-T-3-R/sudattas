@@ -51,7 +51,7 @@ pub async fn record_coupon_use(
         Err(err) => return Err(map_db_error_to_status(err)),
     }
 
-    txn.execute(Statement::from_sql_and_values(
+    txn.execute_raw(Statement::from_sql_and_values(
         DbBackend::MySql,
         "UPDATE Coupons SET usage_count = COALESCE(usage_count, 0) + 1 WHERE coupon_id = ?",
         [coupon_id.into()],
@@ -86,7 +86,7 @@ pub async fn release_coupon_use(txn: &DatabaseTransaction, order_id: i64) -> Res
         .await
         .map_err(map_db_error_to_status)?;
     if removed.rows_affected > 0 {
-        txn.execute(Statement::from_sql_and_values(
+        txn.execute_raw(Statement::from_sql_and_values(
             DbBackend::MySql,
             "UPDATE Coupons SET usage_count = usage_count - 1 WHERE coupon_id = ? AND usage_count > 0",
             [coupon_id.into()],

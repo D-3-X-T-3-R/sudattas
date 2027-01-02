@@ -42,7 +42,7 @@ async fn start_new_parcel(
     model.can_customer_cancel = ActiveValue::Set(1);
     // It may be another Shiprocket order. Cancelling looks up which one.
     model.shiprocket_external_order_id = ActiveValue::Set(None);
-    txn.execute(Statement::from_sql_and_values(
+    txn.execute_raw(Statement::from_sql_and_values(
         DbBackend::MySql,
         "UPDATE Orders SET fulfillment_status = 'booked', updated_at = UTC_TIMESTAMP() WHERE OrderID = ?",
         [order_id.into()],

@@ -28,7 +28,7 @@ pub async fn is_unpaid_prepaid_order(
         return Ok(false);
     }
     let row = txn
-        .query_one(Statement::from_sql_and_values(
+        .query_one_raw(Statement::from_sql_and_values(
             DbBackend::MySql,
             r#"SELECT COUNT(*) AS total,
                       COUNT(CASE WHEN status NOT IN ('pending', 'failed') THEN 1 END) AS touched
@@ -55,7 +55,7 @@ pub async fn return_active_items_to_cart(
     txn: &DatabaseTransaction,
     order: &orders::Model,
 ) -> Result<(), Status> {
-    txn.execute(Statement::from_sql_and_values(
+    txn.execute_raw(Statement::from_sql_and_values(
         DbBackend::MySql,
         r#"INSERT INTO Cart (UserID, VariantID, Quantity)
            SELECT returned.UserID, returned.VariantID, returned.qty

@@ -44,7 +44,7 @@ async fn ensure_order_status(txn: &sea_orm::DatabaseTransaction, name: &str) -> 
 
 async fn make_order_booking_eligible(txn: &sea_orm::DatabaseTransaction, order_id: i64) {
     let _ = txn
-        .execute(Statement::from_sql_and_values(
+        .execute_raw(Statement::from_sql_and_values(
             sea_orm::DatabaseBackend::MySql,
             r#"UPDATE Orders
                SET earliest_booking_at = DATE_SUB(UTC_TIMESTAMP(), INTERVAL 1 HOUR),
@@ -250,7 +250,7 @@ async fn cleanup_order_state_fixtures(
         ("OrderEvents", "OrderID"),
         ("Orders", "OrderID"),
     ] {
-        db.execute(Statement::from_sql_and_values(
+        db.execute_raw(Statement::from_sql_and_values(
             sea_orm::DatabaseBackend::MySql,
             format!("DELETE FROM `{table}` WHERE `{column}` = ?"),
             [fixtures.order_id.into()],
@@ -258,14 +258,14 @@ async fn cleanup_order_state_fixtures(
         .await
         .map_err(|e| format!("cleanup {table} for order_id={}: {e}", fixtures.order_id))?;
     }
-    db.execute(Statement::from_sql_and_values(
+    db.execute_raw(Statement::from_sql_and_values(
         sea_orm::DatabaseBackend::MySql,
         "DELETE FROM `Cart` WHERE `UserID` = ?",
         [fixtures.user_id.into()],
     ))
     .await
     .map_err(|e| format!("cleanup Cart for user_id={}: {e}", fixtures.user_id))?;
-    db.execute(Statement::from_sql_and_values(
+    db.execute_raw(Statement::from_sql_and_values(
         sea_orm::DatabaseBackend::MySql,
         "DELETE FROM `Inventory` WHERE `VariantID` = ?",
         [fixtures.variant_id.into()],
@@ -277,7 +277,7 @@ async fn cleanup_order_state_fixtures(
             fixtures.variant_id
         )
     })?;
-    db.execute(Statement::from_sql_and_values(
+    db.execute_raw(Statement::from_sql_and_values(
         sea_orm::DatabaseBackend::MySql,
         "DELETE FROM `ProductVariants` WHERE `VariantID` = ?",
         [fixtures.variant_id.into()],
@@ -289,7 +289,7 @@ async fn cleanup_order_state_fixtures(
             fixtures.variant_id
         )
     })?;
-    db.execute(Statement::from_sql_and_values(
+    db.execute_raw(Statement::from_sql_and_values(
         sea_orm::DatabaseBackend::MySql,
         "DELETE FROM `Products` WHERE `CategoryID` = ?",
         [fixtures.category_id.into()],
@@ -301,7 +301,7 @@ async fn cleanup_order_state_fixtures(
             fixtures.category_id
         )
     })?;
-    db.execute(Statement::from_sql_and_values(
+    db.execute_raw(Statement::from_sql_and_values(
         sea_orm::DatabaseBackend::MySql,
         "DELETE FROM `ProductCategories` WHERE `CategoryID` = ?",
         [fixtures.category_id.into()],
@@ -313,21 +313,21 @@ async fn cleanup_order_state_fixtures(
             fixtures.category_id
         )
     })?;
-    db.execute(Statement::from_sql_and_values(
+    db.execute_raw(Statement::from_sql_and_values(
         sea_orm::DatabaseBackend::MySql,
         "DELETE FROM `ShippingAddresses` WHERE `ShippingAddressID` = ?",
         [fixtures.shipping_id.into()],
     ))
     .await
     .map_err(|e| format!("cleanup ShippingAddresses id={}: {e}", fixtures.shipping_id))?;
-    db.execute(Statement::from_sql_and_values(
+    db.execute_raw(Statement::from_sql_and_values(
         sea_orm::DatabaseBackend::MySql,
         "DELETE FROM `Users` WHERE `UserID` = ?",
         [fixtures.user_id.into()],
     ))
     .await
     .map_err(|e| format!("cleanup Users for user_id={}: {e}", fixtures.user_id))?;
-    db.execute(Statement::from_sql_and_values(
+    db.execute_raw(Statement::from_sql_and_values(
         sea_orm::DatabaseBackend::MySql,
         "DELETE FROM `UserRoles` WHERE `RoleID` = ?",
         [fixtures.role_id.into()],
@@ -364,7 +364,7 @@ async fn integration_order_update_pending_to_confirmed_and_order_event() {
     let confirmed_id = ensure_order_status(&txn, "confirmed").await;
 
     // Only a paid order can be confirmed from the status dropdown.
-    txn.execute(Statement::from_sql_and_values(
+    txn.execute_raw(Statement::from_sql_and_values(
         sea_orm::DatabaseBackend::MySql,
         "UPDATE Orders SET payment_status = 'captured' WHERE OrderID = ?",
         [order_id.into()],
@@ -546,7 +546,7 @@ async fn integration_admin_mark_shipped_creates_shipment() {
     let processing_id = ensure_order_status(&txn, "processing").await;
 
     // Only a paid order can be confirmed from the status dropdown.
-    txn.execute(Statement::from_sql_and_values(
+    txn.execute_raw(Statement::from_sql_and_values(
         sea_orm::DatabaseBackend::MySql,
         "UPDATE Orders SET payment_status = 'captured' WHERE OrderID = ?",
         [order_id.into()],
@@ -652,7 +652,7 @@ async fn integration_admin_mark_shipped_twice_updates_shipment() {
     let processing_id = ensure_order_status(&txn, "processing").await;
 
     // Only a paid order can be confirmed from the status dropdown.
-    txn.execute(Statement::from_sql_and_values(
+    txn.execute_raw(Statement::from_sql_and_values(
         sea_orm::DatabaseBackend::MySql,
         "UPDATE Orders SET payment_status = 'captured' WHERE OrderID = ?",
         [order_id.into()],
@@ -762,7 +762,7 @@ async fn integration_admin_mark_delivered_transitions_to_delivered() {
     let processing_id = ensure_order_status(&txn, "processing").await;
 
     // Only a paid order can be confirmed from the status dropdown.
-    txn.execute(Statement::from_sql_and_values(
+    txn.execute_raw(Statement::from_sql_and_values(
         sea_orm::DatabaseBackend::MySql,
         "UPDATE Orders SET payment_status = 'captured' WHERE OrderID = ?",
         [order_id.into()],
@@ -872,7 +872,7 @@ async fn integration_order_full_lifecycle_pending_to_delivered() {
     assert_eq!(order.status_id, active_sale_id);
 
     // Only a paid order can be confirmed from the status dropdown.
-    txn.execute(Statement::from_sql_and_values(
+    txn.execute_raw(Statement::from_sql_and_values(
         sea_orm::DatabaseBackend::MySql,
         "UPDATE Orders SET payment_status = 'captured' WHERE OrderID = ?",
         [order_id.into()],

@@ -327,7 +327,7 @@ async fn integration_stale_expiry_two_workers_claim_rows_once() {
     // Keep this concurrency proof deterministic in a shared integration DB:
     // prevent unrelated historical pending intents from being claimed by worker B.
     let _ = setup
-        .execute(Statement::from_sql_and_values(
+        .execute_raw(Statement::from_sql_and_values(
             sea_orm::DatabaseBackend::MySql,
             r#"UPDATE PaymentIntents
                SET expires_at = DATE_ADD(UTC_TIMESTAMP(), INTERVAL 1 DAY)
@@ -507,7 +507,7 @@ async fn integration_same_low_stock_sku_race_allows_only_one_reservation() {
         async {
             let txn = db_a.begin().await.expect("txn a");
             let result = txn
-                .execute(Statement::from_sql_and_values(
+                .execute_raw(Statement::from_sql_and_values(
                     sea_orm::DbBackend::MySql,
                     r#"UPDATE Inventory
                        SET QuantityAvailable = QuantityAvailable - 1
@@ -522,7 +522,7 @@ async fn integration_same_low_stock_sku_race_allows_only_one_reservation() {
         async {
             let txn = db_b.begin().await.expect("txn b");
             let result = txn
-                .execute(Statement::from_sql_and_values(
+                .execute_raw(Statement::from_sql_and_values(
                     sea_orm::DbBackend::MySql,
                     r#"UPDATE Inventory
                        SET QuantityAvailable = QuantityAvailable - 1
@@ -701,7 +701,7 @@ async fn integration_merge_checkout_snapshot_guard_rejects_stale_delete() {
         async {
             let txn = db_a.begin().await.expect("txn a");
             let result = txn
-                .execute(Statement::from_sql_and_values(
+                .execute_raw(Statement::from_sql_and_values(
                     sea_orm::DbBackend::MySql,
                     "UPDATE Cart SET Quantity = 2 WHERE CartID = ?",
                     [row.cart_id.into()],
@@ -716,7 +716,7 @@ async fn integration_merge_checkout_snapshot_guard_rejects_stale_delete() {
             sleep(TokioDuration::from_millis(50)).await;
             let txn = db_b.begin().await.expect("txn b");
             let result = txn
-                .execute(Statement::from_sql_and_values(
+                .execute_raw(Statement::from_sql_and_values(
                     sea_orm::DbBackend::MySql,
                     r#"DELETE FROM Cart
                        WHERE CartID = ?

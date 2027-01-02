@@ -12,7 +12,7 @@ use chrono::Utc;
 use core_db_entities::entity::coupons;
 use core_db_entities::entity::sea_orm_active_enums::CouponStatus;
 use proto::proto::core::{ListActiveCouponsRequest, PublicCouponResponse, PublicCouponsResponse};
-use sea_orm::{ColumnTrait, DatabaseTransaction, EntityTrait, QueryFilter};
+use sea_orm::{ColumnTrait, DatabaseTransaction, EntityTrait, ExprTrait, QueryFilter};
 use tonic::{Request, Response, Status};
 
 pub async fn list_active_coupons(

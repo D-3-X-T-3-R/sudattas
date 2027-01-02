@@ -819,7 +819,7 @@ async fn place_and_pay_order(
 async fn shipment_meta(db: &sea_orm::DatabaseConnection, order_id: i64) -> sea_orm::QueryResult {
     let txn = db.begin().await.expect("begin shipment meta");
     let row = txn
-        .query_one(Statement::from_sql_and_values(
+        .query_one_raw(Statement::from_sql_and_values(
             sea_orm::DbBackend::MySql,
             r#"SELECT shipment_id, shiprocket_order_id, shiprocket_external_order_id, awb_code,
                       selected_courier_id, pickup_scheduled_for, logistics_status,
@@ -864,7 +864,7 @@ async fn inventory_available(db: &sea_orm::DatabaseConnection, inventory_id: i64
 async fn refund_attempt_count(db: &sea_orm::DatabaseConnection, order_id: i64) -> i64 {
     let txn = db.begin().await.expect("begin refund attempt count");
     let row = txn
-        .query_one(Statement::from_sql_and_values(
+        .query_one_raw(Statement::from_sql_and_values(
             sea_orm::DbBackend::MySql,
             r#"SELECT COUNT(*) AS count FROM RefundAttempts WHERE order_id = ?"#,
             [order_id.into()],
@@ -879,7 +879,7 @@ async fn refund_attempt_count(db: &sea_orm::DatabaseConnection, order_id: i64) -
 async fn refund_attempt_status(db: &sea_orm::DatabaseConnection, order_id: i64) -> Option<String> {
     let txn = db.begin().await.expect("begin refund attempt status");
     let row = txn
-        .query_one(Statement::from_sql_and_values(
+        .query_one_raw(Statement::from_sql_and_values(
             sea_orm::DbBackend::MySql,
             r#"SELECT status
                FROM RefundAttempts
@@ -897,7 +897,7 @@ async fn refund_attempt_status(db: &sea_orm::DatabaseConnection, order_id: i64) 
 async fn refund_row_count(db: &sea_orm::DatabaseConnection, order_id: i64) -> i64 {
     let txn = db.begin().await.expect("begin refund count");
     let row = txn
-        .query_one(Statement::from_sql_and_values(
+        .query_one_raw(Statement::from_sql_and_values(
             sea_orm::DbBackend::MySql,
             r#"SELECT COUNT(*) AS count
                FROM Refunds
@@ -914,7 +914,7 @@ async fn refund_row_count(db: &sea_orm::DatabaseConnection, order_id: i64) -> i6
 async fn processed_refund_total_minor(db: &sea_orm::DatabaseConnection, order_id: i64) -> i64 {
     let txn = db.begin().await.expect("begin processed refund total");
     let row = txn
-        .query_one(Statement::from_sql_and_values(
+        .query_one_raw(Statement::from_sql_and_values(
             sea_orm::DbBackend::MySql,
             r#"SELECT CAST(COALESCE(SUM(amount_paise), 0) AS SIGNED) AS total
                FROM Refunds
@@ -942,7 +942,7 @@ async fn latest_refund_attempt_snapshot(
 ) -> Option<RefundAttemptSnapshot> {
     let txn = db.begin().await.expect("begin latest refund attempt");
     let row = txn
-        .query_one(Statement::from_sql_and_values(
+        .query_one_raw(Statement::from_sql_and_values(
             sea_orm::DbBackend::MySql,
             r#"SELECT status,
                       amount_requested_paise,
@@ -969,7 +969,7 @@ async fn latest_refund_attempt_snapshot(
 
 async fn neutralize_open_refund_attempts(db: &sea_orm::DatabaseConnection, reason: &str) {
     let txn = db.begin().await.expect("begin refund attempt cleanup");
-    txn.execute(Statement::from_sql_and_values(
+    txn.execute_raw(Statement::from_sql_and_values(
         sea_orm::DbBackend::MySql,
         r#"UPDATE RefundAttempts
            SET status = 'processed',
@@ -1001,7 +1001,7 @@ async fn drop_trigger(db: &sea_orm::DatabaseConnection, trigger_name: &str) {
 async fn shipment_count(db: &sea_orm::DatabaseConnection, order_id: i64) -> i64 {
     let txn = db.begin().await.expect("begin shipment count");
     let row = txn
-        .query_one(Statement::from_sql_and_values(
+        .query_one_raw(Statement::from_sql_and_values(
             sea_orm::DbBackend::MySql,
             r#"SELECT COUNT(*) AS count FROM Shipments WHERE order_id = ?"#,
             [order_id.into()],
@@ -1016,7 +1016,7 @@ async fn shipment_count(db: &sea_orm::DatabaseConnection, order_id: i64) -> i64 
 async fn order_fulfillment_status(db: &sea_orm::DatabaseConnection, order_id: i64) -> String {
     let txn = db.begin().await.expect("begin fulfillment status");
     let row = txn
-        .query_one(Statement::from_sql_and_values(
+        .query_one_raw(Statement::from_sql_and_values(
             sea_orm::DbBackend::MySql,
             r#"SELECT fulfillment_status FROM Orders WHERE OrderID = ?"#,
             [order_id.into()],
@@ -1032,7 +1032,7 @@ async fn order_fulfillment_status(db: &sea_orm::DatabaseConnection, order_id: i6
 async fn order_grand_total_minor(db: &sea_orm::DatabaseConnection, order_id: i64) -> i64 {
     let txn = db.begin().await.expect("begin grand total");
     let row = txn
-        .query_one(Statement::from_sql_and_values(
+        .query_one_raw(Statement::from_sql_and_values(
             sea_orm::DbBackend::MySql,
             r#"SELECT grand_total_minor FROM Orders WHERE OrderID = ?"#,
             [order_id.into()],
@@ -1048,7 +1048,7 @@ async fn order_grand_total_minor(db: &sea_orm::DatabaseConnection, order_id: i64
 async fn order_payment_status(db: &sea_orm::DatabaseConnection, order_id: i64) -> String {
     let txn = db.begin().await.expect("begin payment status");
     let row = txn
-        .query_one(Statement::from_sql_and_values(
+        .query_one_raw(Statement::from_sql_and_values(
             sea_orm::DbBackend::MySql,
             r#"SELECT payment_status FROM Orders WHERE OrderID = ?"#,
             [order_id.into()],
@@ -1066,7 +1066,7 @@ async fn order_refund_settlement_status(
 ) -> Option<String> {
     let txn = db.begin().await.expect("begin refund settlement status");
     let row = txn
-        .query_one(Statement::from_sql_and_values(
+        .query_one_raw(Statement::from_sql_and_values(
             sea_orm::DbBackend::MySql,
             r#"SELECT refund_settlement_status FROM Orders WHERE OrderID = ?"#,
             [order_id.into()],
@@ -1084,7 +1084,7 @@ async fn webhook_status_by_webhook_id(
 ) -> Option<String> {
     let txn = db.begin().await.expect("begin webhook status");
     let row = txn
-        .query_one(Statement::from_sql_and_values(
+        .query_one_raw(Statement::from_sql_and_values(
             sea_orm::DbBackend::MySql,
             r#"SELECT status
                FROM WebhookEvents
@@ -1105,7 +1105,7 @@ async fn latest_payment_intent_ids_for_order(
 ) -> (String, Option<String>) {
     let txn = db.begin().await.expect("begin payment intent lookup");
     let row = txn
-        .query_one(Statement::from_sql_and_values(
+        .query_one_raw(Statement::from_sql_and_values(
             sea_orm::DbBackend::MySql,
             r#"SELECT razorpay_order_id, razorpay_payment_id
                FROM PaymentIntents
@@ -1131,7 +1131,7 @@ async fn shipment_logistics_status(
 ) -> Option<String> {
     let txn = db.begin().await.expect("begin shipment logistics status");
     let row = txn
-        .query_one(Statement::from_sql_and_values(
+        .query_one_raw(Statement::from_sql_and_values(
             sea_orm::DbBackend::MySql,
             r#"SELECT logistics_status
                FROM Shipments
@@ -1149,7 +1149,7 @@ async fn shipment_logistics_status(
 async fn make_order_eligible_for_delayed_booking(db: &sea_orm::DatabaseConnection, order_id: i64) {
     let rewind_txn = db.begin().await.expect("rewind txn");
     rewind_txn
-        .execute(Statement::from_sql_and_values(
+        .execute_raw(Statement::from_sql_and_values(
             sea_orm::DbBackend::MySql,
             r#"UPDATE Orders
                SET cancel_window_ends_at = UTC_TIMESTAMP() - INTERVAL 1 MINUTE,
@@ -1174,7 +1174,7 @@ async fn order_fulfillment_timestamps(
 ) {
     let txn = db.begin().await.expect("begin timestamp query");
     let row = txn
-        .query_one(Statement::from_sql_and_values(
+        .query_one_raw(Statement::from_sql_and_values(
             sea_orm::DbBackend::MySql,
             r#"SELECT created_at, cancel_window_ends_at, earliest_booking_at, pickup_target_at
                FROM Orders
@@ -1248,7 +1248,7 @@ async fn request_courier_cancellation(
 async fn split_order_into_two_lines(db: &sea_orm::DatabaseConnection, order_id: i64) -> Vec<i64> {
     let txn = db.begin().await.expect("split txn");
     let row = txn
-        .query_one(Statement::from_sql_and_values(
+        .query_one_raw(Statement::from_sql_and_values(
             sea_orm::DbBackend::MySql,
             r#"SELECT OrderDetailID, VariantID
                FROM OrderDetails
@@ -1263,7 +1263,7 @@ async fn split_order_into_two_lines(db: &sea_orm::DatabaseConnection, order_id: 
     let order_detail_id: i64 = row.try_get("", "OrderDetailID").expect("detail id");
     let variant_id: i64 = row.try_get("", "VariantID").expect("variant id");
 
-    txn.execute(Statement::from_sql_and_values(
+    txn.execute_raw(Statement::from_sql_and_values(
         sea_orm::DbBackend::MySql,
         r#"UPDATE OrderDetails
            SET Quantity = 1,
@@ -1276,7 +1276,7 @@ async fn split_order_into_two_lines(db: &sea_orm::DatabaseConnection, order_id: 
     .await
     .expect("update line");
 
-    txn.execute(Statement::from_sql_and_values(
+    txn.execute_raw(Statement::from_sql_and_values(
         sea_orm::DbBackend::MySql,
         r#"INSERT INTO OrderDetails (
                OrderID, VariantID, Quantity, Price, line_total_minor, unit_price_minor,
@@ -1288,7 +1288,7 @@ async fn split_order_into_two_lines(db: &sea_orm::DatabaseConnection, order_id: 
     .expect("insert second line");
 
     let rows = txn
-        .query_all(Statement::from_sql_and_values(
+        .query_all_raw(Statement::from_sql_and_values(
             sea_orm::DbBackend::MySql,
             r#"SELECT OrderDetailID
                FROM OrderDetails
@@ -1362,7 +1362,7 @@ async fn integration_place_order_fails_when_inventory_row_is_missing() {
     .next()
     .expect("cart item");
 
-    txn.execute(Statement::from_sql_and_values(
+    txn.execute_raw(Statement::from_sql_and_values(
         sea_orm::DbBackend::MySql,
         "DELETE FROM Inventory WHERE InventoryID = ?",
         [inventory_marker.into()],
@@ -1424,7 +1424,7 @@ async fn integration_place_order_fails_when_inventory_row_is_missing() {
     // Order/OrderDetails/cart deletion, so only the seed_checkout_user fixtures remain.
     // Errors are logged, not fatal — they must never mask the assertions above.
     if let Err(e) = db
-        .execute(Statement::from_sql_and_values(
+        .execute_raw(Statement::from_sql_and_values(
             sea_orm::DbBackend::MySql,
             "DELETE FROM `Cart` WHERE `UserID` = ?",
             [user_id.into()],
@@ -1434,7 +1434,7 @@ async fn integration_place_order_fails_when_inventory_row_is_missing() {
         eprintln!("warning: cleanup Cart for user_id={user_id} failed (non-fatal): {e}");
     }
     if let Err(e) = db
-        .execute(Statement::from_sql_and_values(
+        .execute_raw(Statement::from_sql_and_values(
             sea_orm::DbBackend::MySql,
             "DELETE FROM `ProductVariants` WHERE `VariantID` = ?",
             [variant_id.into()],
@@ -1447,7 +1447,7 @@ async fn integration_place_order_fails_when_inventory_row_is_missing() {
     }
     if let Some(pid) = product_id {
         if let Err(e) = db
-            .execute(Statement::from_sql_and_values(
+            .execute_raw(Statement::from_sql_and_values(
                 sea_orm::DbBackend::MySql,
                 "DELETE FROM `Products` WHERE `ProductID` = ?",
                 [pid.into()],
@@ -1459,7 +1459,7 @@ async fn integration_place_order_fails_when_inventory_row_is_missing() {
     }
     if let Some(cid) = category_id {
         if let Err(e) = db
-            .execute(Statement::from_sql_and_values(
+            .execute_raw(Statement::from_sql_and_values(
                 sea_orm::DbBackend::MySql,
                 "DELETE FROM `ProductCategories` WHERE `CategoryID` = ?",
                 [cid.into()],
@@ -1472,7 +1472,7 @@ async fn integration_place_order_fails_when_inventory_row_is_missing() {
         }
     }
     if let Err(e) = db
-        .execute(Statement::from_sql_and_values(
+        .execute_raw(Statement::from_sql_and_values(
             sea_orm::DbBackend::MySql,
             "DELETE FROM `ShippingAddresses` WHERE `ShippingAddressID` = ?",
             [shipping_address_id.into()],
@@ -1484,7 +1484,7 @@ async fn integration_place_order_fails_when_inventory_row_is_missing() {
         );
     }
     if let Err(e) = db
-        .execute(Statement::from_sql_and_values(
+        .execute_raw(Statement::from_sql_and_values(
             sea_orm::DbBackend::MySql,
             "DELETE FROM `Users` WHERE `UserID` = ?",
             [user_id.into()],
@@ -1495,7 +1495,7 @@ async fn integration_place_order_fails_when_inventory_row_is_missing() {
     }
     if let Some(rid) = role_id {
         if let Err(e) = db
-            .execute(Statement::from_sql_and_values(
+            .execute_raw(Statement::from_sql_and_values(
                 sea_orm::DbBackend::MySql,
                 "DELETE FROM `UserRoles` WHERE `RoleID` = ?",
                 [rid.into()],
@@ -1519,7 +1519,7 @@ async fn integration_cancel_fails_when_restore_inventory_row_is_missing() {
 
     let delete_inv_txn = db.begin().await.expect("delete inventory txn");
     delete_inv_txn
-        .execute(Statement::from_sql_and_values(
+        .execute_raw(Statement::from_sql_and_values(
             sea_orm::DbBackend::MySql,
             "DELETE FROM Inventory WHERE InventoryID = ?",
             [inventory_marker.into()],
@@ -1578,7 +1578,7 @@ async fn integration_refund_attempt_persisted_before_external_call_and_processed
     .expect("cancellation should queue refund attempt");
 
     let pending_attempts_row = cancel_txn
-        .query_one(Statement::from_sql_and_values(
+        .query_one_raw(Statement::from_sql_and_values(
             sea_orm::DbBackend::MySql,
             "SELECT COUNT(*) AS count FROM RefundAttempts WHERE order_id = ?",
             [order_id.into()],
@@ -1650,7 +1650,7 @@ async fn integration_cod_cancellation_creates_no_refund_attempt_even_with_worker
     let db = Database::connect(&test_db_url()).await.expect("connect");
     let cleanup_txn = db.begin().await.expect("cleanup txn");
     cleanup_txn
-        .execute(Statement::from_sql_and_values(
+        .execute_raw(Statement::from_sql_and_values(
             sea_orm::DbBackend::MySql,
             r#"UPDATE RefundAttempts
                SET status = 'processed',
@@ -1816,7 +1816,7 @@ async fn integration_booking_intent_is_persisted_before_external_call_and_worker
             .await
             .expect("persist booking intent");
     let row = db
-        .query_one(Statement::from_sql_and_values(
+        .query_one_raw(Statement::from_sql_and_values(
             sea_orm::DbBackend::MySql,
             r#"SELECT logistics_status, shiprocket_order_id, awb_code
                FROM Shipments
@@ -1881,7 +1881,7 @@ async fn integration_booking_intent_is_persisted_before_external_call_and_worker
 
 /// Makes the last failed booking look older than any waiting time.
 async fn age_failures(db: &sea_orm::DatabaseConnection, order_id: i64) {
-    db.execute(Statement::from_sql_and_values(
+    db.execute_raw(Statement::from_sql_and_values(
         sea_orm::DbBackend::MySql,
         r#"UPDATE OrderEvents SET created_at = DATE_SUB(created_at, INTERVAL 1 DAY)
            WHERE order_id = ? AND event_type LIKE '%_failed'"#,
@@ -1892,7 +1892,7 @@ async fn age_failures(db: &sea_orm::DatabaseConnection, order_id: i64) {
 }
 
 async fn shipment_alerts(db: &sea_orm::DatabaseConnection, order_id: i64) -> i64 {
-    db.query_one(Statement::from_sql_and_values(
+    db.query_one_raw(Statement::from_sql_and_values(
         sea_orm::DbBackend::MySql,
         r#"SELECT COUNT(*) AS count FROM OutboxEvents
            WHERE aggregate_id = ? AND event_type = 'AdminOrderEmail'
@@ -2178,7 +2178,7 @@ async fn integration_pickup_is_requested_for_a_date_shiprocket_accepts() {
     ] {
         let tag = unique_tag(18146);
         let (order_id, _user_id, _inventory) = place_and_pay_order(&db, 18146, tag).await;
-        db.execute(Statement::from_sql_and_values(
+        db.execute_raw(Statement::from_sql_and_values(
             sea_orm::DbBackend::MySql,
             "UPDATE Orders SET pickup_target_at = ? WHERE OrderID = ?",
             [target.into(), order_id.into()],
@@ -2215,14 +2215,14 @@ async fn integration_tracking_number_lost_in_a_restart_is_looked_up() {
     assert_eq!(order_fulfillment_status(&db, order_id).await, "not_created");
 
     // The restart left the row "in progress". Nobody may start over before the safety wait ends.
-    db.execute(Statement::from_sql_and_values(
+    db.execute_raw(Statement::from_sql_and_values(
         sea_orm::DbBackend::MySql,
         "UPDATE Shipments SET logistics_status = 'booking_in_progress' WHERE order_id = ?",
         [order_id.into()],
     ))
     .await
     .expect("simulate restart");
-    db.execute(Statement::from_sql_and_values(
+    db.execute_raw(Statement::from_sql_and_values(
         sea_orm::DbBackend::MySql,
         "UPDATE Orders SET updated_at = UTC_TIMESTAMP() WHERE OrderID = ?",
         [order_id.into()],
@@ -2237,7 +2237,7 @@ async fn integration_tracking_number_lost_in_a_restart_is_looked_up() {
         Some("booking_in_progress")
     );
 
-    db.execute(Statement::from_sql_and_values(
+    db.execute_raw(Statement::from_sql_and_values(
         sea_orm::DbBackend::MySql,
         "UPDATE Orders SET updated_at = DATE_SUB(UTC_TIMESTAMP(), INTERVAL 1 DAY) WHERE OrderID = ?",
         [order_id.into()],
@@ -2445,7 +2445,7 @@ async fn admin_cancel(
 }
 
 async fn order_events(db: &sea_orm::DatabaseConnection, order_id: i64, kind: &str) -> i64 {
-    db.query_one(Statement::from_sql_and_values(
+    db.query_one_raw(Statement::from_sql_and_values(
         sea_orm::DbBackend::MySql,
         "SELECT COUNT(*) AS count FROM OrderEvents WHERE order_id = ? AND event_type = ?",
         [order_id.into(), kind.into()],
@@ -2459,7 +2459,7 @@ async fn order_events(db: &sea_orm::DatabaseConnection, order_id: i64, kind: &st
 
 /// Cancellations that other tests left waiting would take this test's place in the batch.
 async fn drop_waiting_cancellations(db: &sea_orm::DatabaseConnection) {
-    db.execute(Statement::from_string(
+    db.execute_raw(Statement::from_string(
         sea_orm::DbBackend::MySql,
         "UPDATE Shipments SET logistics_status = 'cancelled' WHERE logistics_status LIKE 'cancel\\_%'"
             .to_owned(),
@@ -2570,7 +2570,7 @@ async fn integration_an_order_is_shipped_only_once_its_courier_is_booked() {
     let db = Database::connect(&test_db_url()).await.expect("connect");
     let (order_id, _, _) = place_and_pay_order(&db, 18152, unique_tag(18152)).await;
     make_order_eligible_for_delayed_booking(&db, order_id).await;
-    db.execute(Statement::from_sql_and_values(
+    db.execute_raw(Statement::from_sql_and_values(
         sea_orm::DbBackend::MySql,
         "UPDATE Orders SET StatusID = (SELECT StatusID FROM OrderStatus WHERE StatusName = 'processing' LIMIT 1) \
          WHERE OrderID = ?",
@@ -2599,7 +2599,7 @@ async fn integration_an_order_is_shipped_only_once_its_courier_is_booked() {
         result.map(|_| ())
     };
     let told = || async {
-        db.query_one(Statement::from_sql_and_values(
+        db.query_one_raw(Statement::from_sql_and_values(
             sea_orm::DbBackend::MySql,
             "SELECT COUNT(*) AS count FROM OutboxEvents WHERE aggregate_id = ? AND event_type = ?",
             [
@@ -2681,7 +2681,7 @@ async fn integration_parcel_booked_for_a_closed_order_is_cancelled() {
     let tag = unique_tag(18140);
     let (order_id, _user_id, _inventory) = place_and_pay_order(&db, 18140, tag).await;
 
-    let close = db.execute(Statement::from_sql_and_values(
+    let close = db.execute_raw(Statement::from_sql_and_values(
         sea_orm::DbBackend::MySql,
         r#"UPDATE Orders SET StatusID =
                (SELECT StatusID FROM OrderStatus WHERE StatusName = 'refunded')
@@ -3193,7 +3193,7 @@ END"#
     drop_trigger(&db, &trigger_name).await;
     // The app would try this webhook again in a minute, and queue a refund in the middle of a
     // later test.
-    db.execute(Statement::from_sql_and_values(
+    db.execute_raw(Statement::from_sql_and_values(
         sea_orm::DbBackend::MySql,
         "UPDATE WebhookVerificationV2 v JOIN WebhookEvents e ON e.event_id = v.event_id \
          SET v.exhausted = TRUE WHERE e.webhook_id = ?",
@@ -4333,7 +4333,7 @@ async fn integration_admin_pickup_target_update_does_not_create_shipment_or_reop
 
     let close_window_txn = db.begin().await.expect("close window txn");
     close_window_txn
-        .execute(Statement::from_sql_and_values(
+        .execute_raw(Statement::from_sql_and_values(
             sea_orm::DbBackend::MySql,
             "UPDATE Orders SET cancel_window_ends_at = UTC_TIMESTAMP() - INTERVAL 1 MINUTE WHERE OrderID = ?",
             [locked_order_id.into()],
@@ -4555,7 +4555,7 @@ async fn integration_cancel_after_window_is_blocked() {
 
     let rewind_txn = db.begin().await.expect("rewind txn");
     rewind_txn
-        .execute(Statement::from_sql_and_values(
+        .execute_raw(Statement::from_sql_and_values(
             sea_orm::DbBackend::MySql,
             "UPDATE Orders SET cancel_window_ends_at = UTC_TIMESTAMP() - INTERVAL 1 MINUTE WHERE OrderID = ?",
             [order_id.into()],

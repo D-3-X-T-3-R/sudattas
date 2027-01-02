@@ -187,7 +187,7 @@ pub(crate) async fn lock_inventory_row_and_get_available_quantity(
     variant_id: i64,
 ) -> Result<i64, Status> {
     let row = txn
-        .query_one(Statement::from_sql_and_values(
+        .query_one_raw(Statement::from_sql_and_values(
             DbBackend::MySql,
             r#"SELECT COUNT(*) AS row_count,
                       COALESCE(MAX(QuantityAvailable), 0) AS quantity_available
@@ -568,7 +568,7 @@ async fn place_order_write(
     if let Some((coupon_id, code, _)) = &prep.coupon_snapshot {
         // Take the coupon's lock first, before any plain read: checkouts with the same coupon then
         // take turns, and each sees the orders saved by the one before it.
-        txn.query_one(Statement::from_sql_and_values(
+        txn.query_one_raw(Statement::from_sql_and_values(
             DbBackend::MySql,
             "SELECT coupon_id FROM Coupons WHERE coupon_id = ? FOR UPDATE",
             [(*coupon_id).into()],
@@ -641,7 +641,7 @@ async fn place_order_write(
     let earliest_booking_at = crate::order_policy::earliest_booking_deadline(order_created_at);
     let pickup_target_at = crate::order_policy::default_pickup_target(order_created_at);
 
-    txn.execute(Statement::from_sql_and_values(
+    txn.execute_raw(Statement::from_sql_and_values(
         DbBackend::MySql,
         r#"UPDATE Orders
            SET payment_method = ?,
@@ -666,7 +666,7 @@ async fn place_order_write(
     .map_err(|e| Status::internal(e.to_string()))?;
 
     // Freeze phase-1 pricing snapshots with explicit columns used by refund and audit logic.
-    txn.execute(Statement::from_sql_and_values(
+    txn.execute_raw(Statement::from_sql_and_values(
         DbBackend::MySql,
         r#"UPDATE Orders
            SET items_total_minor_before_discount = ?,
@@ -751,7 +751,7 @@ async fn place_order_write(
             )));
         }
         let result = txn
-            .execute(Statement::from_sql_and_values(
+            .execute_raw(Statement::from_sql_and_values(
                 DbBackend::MySql,
                 r#"UPDATE Inventory
                    SET QuantityAvailable = QuantityAvailable - ?

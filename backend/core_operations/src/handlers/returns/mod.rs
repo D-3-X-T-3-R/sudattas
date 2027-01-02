@@ -89,7 +89,7 @@ pub(crate) async fn load_delivered_at(
 ) -> Result<Option<DateTime<Utc>>, Status> {
     // Canonical source: first transition timestamp into delivered state.
     let delivered_transition_row = txn
-        .query_one(Statement::from_sql_and_values(
+        .query_one_raw(Statement::from_sql_and_values(
             DbBackend::MySql,
             r#"SELECT MIN(created_at) AS delivered_at
                FROM OrderEvents
@@ -108,7 +108,7 @@ pub(crate) async fn load_delivered_at(
 
     // Legacy fallback: historical orders that predate order-event transition logging.
     let delivered_row = txn
-        .query_one(Statement::from_sql_and_values(
+        .query_one_raw(Statement::from_sql_and_values(
             DbBackend::MySql,
             "SELECT MAX(delivered_at) AS delivered_at FROM Shipments WHERE order_id = ?",
             [order.order_id.into()],
@@ -139,7 +139,7 @@ async fn load_existing_requested_qty(
     order_detail_id: i64,
 ) -> Result<i64, Status> {
     let row = txn
-        .query_one(Statement::from_sql_and_values(
+        .query_one_raw(Statement::from_sql_and_values(
             DbBackend::MySql,
             r#"SELECT CAST(COALESCE(SUM(rri.quantity), 0) AS SIGNED) AS requested_qty
                FROM ReturnRequestItems rri
@@ -166,7 +166,7 @@ async fn load_existing_requested_refund_minor(
     order_detail_id: i64,
 ) -> Result<i64, Status> {
     let row = txn
-        .query_one(Statement::from_sql_and_values(
+        .query_one_raw(Statement::from_sql_and_values(
             DbBackend::MySql,
             r#"SELECT CAST(COALESCE(SUM(rri.refund_amount_minor), 0) AS SIGNED) AS requested_refund_minor
                FROM ReturnRequestItems rri
@@ -545,7 +545,7 @@ pub async fn admin_mark_return_received(
             return_row.return_id, order.order_id, payment_id
         );
         let inserted = txn
-            .execute(Statement::from_sql_and_values(
+            .execute_raw(Statement::from_sql_and_values(
                 DbBackend::MySql,
                 r#"INSERT INTO RefundAttempts (
                        order_id, payment_intent_id, razorpay_payment_id,
@@ -566,7 +566,7 @@ pub async fn admin_mark_return_received(
         let attempt_id = i64::try_from(inserted.last_insert_id())
             .map_err(|_| Status::internal("refund attempt id overflow"))?;
 
-        txn.execute(Statement::from_sql_and_values(
+        txn.execute_raw(Statement::from_sql_and_values(
             DbBackend::MySql,
             r#"UPDATE ReturnRequests
                SET status = 'received',
@@ -581,7 +581,7 @@ pub async fn admin_mark_return_received(
         || current_status == STATUS_APPROVED
         || current_status == STATUS_IN_TRANSIT
     {
-        txn.execute(Statement::from_sql_and_values(
+        txn.execute_raw(Statement::from_sql_and_values(
             DbBackend::MySql,
             r#"UPDATE ReturnRequests
                SET status = 'received',
@@ -593,7 +593,7 @@ pub async fn admin_mark_return_received(
         .map_err(map_db_error_to_status)?;
     }
 
-    txn.execute(Statement::from_sql_and_values(
+    txn.execute_raw(Statement::from_sql_and_values(
         DbBackend::MySql,
         "UPDATE ReturnRequestItems SET status = 'received' WHERE return_id = ?",
         [return_row.return_id.into()],
@@ -671,14 +671,14 @@ pub async fn admin_update_return_status(
         ));
     }
 
-    txn.execute(Statement::from_sql_and_values(
+    txn.execute_raw(Statement::from_sql_and_values(
         DbBackend::MySql,
         "UPDATE ReturnRequests SET status = ? WHERE return_id = ?",
         [target_status.clone().into(), return_row.return_id.into()],
     ))
     .await
     .map_err(map_db_error_to_status)?;
-    txn.execute(Statement::from_sql_and_values(
+    txn.execute_raw(Statement::from_sql_and_values(
         DbBackend::MySql,
         "UPDATE ReturnRequestItems SET status = ? WHERE return_id = ?",
         [target_status.clone().into(), return_row.return_id.into()],
@@ -727,7 +727,7 @@ pub async fn set_return_status_and_items(
     status: &str,
 ) -> Result<(), Status> {
     let normalized = normalize_status(status);
-    txn.execute(Statement::from_sql_and_values(
+    txn.execute_raw(Statement::from_sql_and_values(
         DbBackend::MySql,
         "UPDATE ReturnRequests SET status = ? WHERE return_id = ?",
         [normalized.clone().into(), return_id.into()],
@@ -740,7 +740,7 @@ pub async fn set_return_status_and_items(
     } else {
         normalized.as_str()
     };
-    txn.execute(Statement::from_sql_and_values(
+    txn.execute_raw(Statement::from_sql_and_values(
         DbBackend::MySql,
         "UPDATE ReturnRequestItems SET status = ? WHERE return_id = ?",
         [item_status.into(), return_id.into()],

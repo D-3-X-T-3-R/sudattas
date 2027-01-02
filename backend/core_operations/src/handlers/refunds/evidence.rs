@@ -19,16 +19,16 @@ pub enum Outcome {
 }
 
 async fn review(txn: &DatabaseTransaction, order: i64, id: &str) -> Result<Outcome, Status> {
-    txn.execute(Statement::from_sql_and_values(DbBackend::MySql,
+    txn.execute_raw(Statement::from_sql_and_values(DbBackend::MySql,
         "UPDATE RefundEvidenceV2 SET needs_review=TRUE,updated_at=UTC_TIMESTAMP(6) WHERE gateway_refund_id=?",[id.into()])).await.map_err(db_err)?;
-    txn.execute(Statement::from_sql_and_values(
+    txn.execute_raw(Statement::from_sql_and_values(
         DbBackend::MySql,
         "UPDATE Orders SET refund_settlement_status='refund_failed' WHERE OrderID=?",
         [order.into()],
     ))
     .await
     .map_err(db_err)?;
-    txn.execute(Statement::from_sql_and_values(DbBackend::MySql,
+    txn.execute_raw(Statement::from_sql_and_values(DbBackend::MySql,
         "UPDATE RefundAttempts SET status='needs_review',provider_error='conflicting provider evidence' WHERE order_id=? AND gateway_refund_id=?",
         [order.into(),id.into()])).await.map_err(db_err)?;
     tracing::error!(
@@ -49,7 +49,7 @@ async fn adopt_manual_settlement(
     amount: i64,
 ) -> Result<(), Status> {
     let settled = txn
-        .query_one(Statement::from_sql_and_values(
+        .query_one_raw(Statement::from_sql_and_values(
             DbBackend::MySql,
             r#"SELECT a.attempt_id
                FROM RefundAttempts a
@@ -87,7 +87,7 @@ async fn adopt_manual_settlement(
         "UPDATE Refunds SET gateway_refund_id=? WHERE gateway_refund_id=CONCAT('manual_', ?)",
         "UPDATE RefundAttempts SET gateway_refund_id=? WHERE attempt_id=?",
     ] {
-        txn.execute(Statement::from_sql_and_values(
+        txn.execute_raw(Statement::from_sql_and_values(
             DbBackend::MySql,
             sql,
             [id.into(), attempt_id.into()],
@@ -144,11 +144,11 @@ pub async fn apply(
             "Refund payment/order/amount/currency mismatch; reconciliation required",
         ));
     }
-    txn.execute(Statement::from_sql_and_values(DbBackend::MySql,
+    txn.execute_raw(Statement::from_sql_and_values(DbBackend::MySql,
         "INSERT INTO RefundEvidenceV2(gateway_refund_id,payment_id,order_id,amount_paise,currency,provider_status) VALUES (?,?,?,?,?,?) ON DUPLICATE KEY UPDATE gateway_refund_id=gateway_refund_id",
         [id.into(),payment.into(),order_id.into(),amount.into(),currency.into(),status.into()])).await.map_err(db_err)?;
     let row = txn
-        .query_one(Statement::from_sql_and_values(
+        .query_one_raw(Statement::from_sql_and_values(
             DbBackend::MySql,
             "SELECT * FROM RefundEvidenceV2 WHERE gateway_refund_id=? FOR UPDATE",
             [id.into()],
@@ -254,7 +254,7 @@ pub async fn apply(
         .await
         .map_err(db_err)?;
     }
-    txn.execute(Statement::from_sql_and_values(DbBackend::MySql,
+    txn.execute_raw(Statement::from_sql_and_values(DbBackend::MySql,
         "UPDATE RefundEvidenceV2 SET provider_status=?,updated_at=UTC_TIMESTAMP(6) WHERE gateway_refund_id=?",
         [effective.into(),id.into()])).await.map_err(db_err)?;
     // Prefer the exact provider ID. An unbound attempt can only be associated when
@@ -316,7 +316,7 @@ pub async fn apply(
             .await?;
         }
     }
-    txn.execute(Statement::from_sql_and_values(DbBackend::MySql,
+    txn.execute_raw(Statement::from_sql_and_values(DbBackend::MySql,
         "UPDATE Orders SET refund_settlement_status=CASE WHEN ?='failed' THEN 'refund_failed' WHEN ?='pending' OR EXISTS(SELECT 1 FROM Refunds WHERE order_id=? AND status='pending') OR EXISTS(SELECT 1 FROM RefundAttempts WHERE order_id=? AND status IN ('pending_external','submitting','submitted','needs_review')) THEN 'refund_pending' ELSE 'refund_processed' END WHERE OrderID=?",
         [effective.into(),effective.into(),order_id.into(),order_id.into(),order_id.into()])).await.map_err(db_err)?;
     if effective == "processed" {

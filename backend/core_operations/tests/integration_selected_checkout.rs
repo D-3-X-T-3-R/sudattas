@@ -223,7 +223,7 @@ async fn cleanup_checkout_rows(
             ("Orders", "OrderID"),
         ] {
             if let Err(e) = db
-                .execute(Statement::from_sql_and_values(
+                .execute_raw(Statement::from_sql_and_values(
                     DbBackend::MySql,
                     format!("DELETE FROM `{table}` WHERE `{column}` = ?"),
                     [(*order_id).into()],
@@ -238,7 +238,7 @@ async fn cleanup_checkout_rows(
     }
     for user_id in user_ids {
         if let Err(e) = db
-            .execute(Statement::from_sql_and_values(
+            .execute_raw(Statement::from_sql_and_values(
                 DbBackend::MySql,
                 "DELETE FROM `Cart` WHERE `UserID` = ?",
                 [(*user_id).into()],
@@ -250,7 +250,7 @@ async fn cleanup_checkout_rows(
     }
     for coupon_code in coupon_codes {
         if let Err(e) = db
-            .execute(Statement::from_sql_and_values(
+            .execute_raw(Statement::from_sql_and_values(
                 DbBackend::MySql,
                 "DELETE FROM `Coupons` WHERE `code` = ?",
                 [(*coupon_code).into()],
@@ -263,7 +263,7 @@ async fn cleanup_checkout_rows(
     for variant_id in variant_ids {
         for table in ["Inventory", "ProductVariants"] {
             if let Err(e) = db
-                .execute(Statement::from_sql_and_values(
+                .execute_raw(Statement::from_sql_and_values(
                     DbBackend::MySql,
                     format!("DELETE FROM `{table}` WHERE `VariantID` = ?"),
                     [(*variant_id).into()],
@@ -279,7 +279,7 @@ async fn cleanup_checkout_rows(
     for category_id in category_ids {
         for table in ["Products", "ProductCategories"] {
             if let Err(e) = db
-                .execute(Statement::from_sql_and_values(
+                .execute_raw(Statement::from_sql_and_values(
                     DbBackend::MySql,
                     format!("DELETE FROM `{table}` WHERE `CategoryID` = ?"),
                     [(*category_id).into()],
@@ -294,7 +294,7 @@ async fn cleanup_checkout_rows(
     }
     for shipping_address_id in shipping_address_ids {
         if let Err(e) = db
-            .execute(Statement::from_sql_and_values(
+            .execute_raw(Statement::from_sql_and_values(
                 DbBackend::MySql,
                 "DELETE FROM `ShippingAddresses` WHERE `ShippingAddressID` = ?",
                 [(*shipping_address_id).into()],
@@ -308,7 +308,7 @@ async fn cleanup_checkout_rows(
     }
     for user_id in user_ids {
         if let Err(e) = db
-            .execute(Statement::from_sql_and_values(
+            .execute_raw(Statement::from_sql_and_values(
                 DbBackend::MySql,
                 "DELETE FROM `Users` WHERE `UserID` = ?",
                 [(*user_id).into()],
@@ -320,7 +320,7 @@ async fn cleanup_checkout_rows(
     }
     for role_id in role_ids {
         if let Err(e) = db
-            .execute(Statement::from_sql_and_values(
+            .execute_raw(Statement::from_sql_and_values(
                 DbBackend::MySql,
                 "DELETE FROM `UserRoles` WHERE `RoleID` = ?",
                 [(*role_id).into()],

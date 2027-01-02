@@ -95,7 +95,7 @@ async fn place_order_setup(
 ) -> PlaceOrderSetup {
     // The expiry worker acts on the whole database, so push back unpaid orders that earlier or
     // interrupted runs left behind. Otherwise the tests below would count them too.
-    db.execute(Statement::from_string(
+    db.execute_raw(Statement::from_string(
         DbBackend::MySql,
         "UPDATE PaymentIntents SET expires_at = DATE_ADD(UTC_TIMESTAMP(), INTERVAL 1 DAY) WHERE status = 'pending'",
     ))
@@ -289,7 +289,7 @@ async fn cleanup_payment_test_rows(
             ("Orders", "OrderID"),
         ] {
             if let Err(e) = db
-                .execute(Statement::from_sql_and_values(
+                .execute_raw(Statement::from_sql_and_values(
                     DbBackend::MySql,
                     format!("DELETE FROM `{table}` WHERE `{column}` = ?"),
                     [order_id.into()],
@@ -313,7 +313,7 @@ async fn cleanup_payment_test_rows(
     ];
     for (table, column, id) in deletes {
         if let Err(e) = db
-            .execute(Statement::from_sql_and_values(
+            .execute_raw(Statement::from_sql_and_values(
                 DbBackend::MySql,
                 format!("DELETE FROM `{table}` WHERE `{column}` = ?"),
                 [id.into()],
@@ -325,7 +325,7 @@ async fn cleanup_payment_test_rows(
     }
     // Users last (ShippingAddresses/Cart above reference it), then UserRoles (Users references it).
     if let Err(e) = db
-        .execute(Statement::from_sql_and_values(
+        .execute_raw(Statement::from_sql_and_values(
             DbBackend::MySql,
             "DELETE FROM `Users` WHERE `UserID` = ?",
             [user_id.into()],
@@ -335,7 +335,7 @@ async fn cleanup_payment_test_rows(
         eprintln!("warning: cleanup Users for user_id={user_id} failed (non-fatal): {e}");
     }
     if let Err(e) = db
-        .execute(Statement::from_sql_and_values(
+        .execute_raw(Statement::from_sql_and_values(
             DbBackend::MySql,
             "DELETE FROM `UserRoles` WHERE `RoleID` = ?",
             [role_id.into()],

@@ -771,6 +771,20 @@ fn test_scripts_refuse_the_live_database() {
     }
 }
 
+/// R31: `REQUIRED` refuses to connect without encryption; leaving it out would silently allow that.
+#[test]
+fn the_shop_encrypts_its_mysql_connection() {
+    let compose = read("docker-compose.yml");
+    let urls: Vec<_> = compose
+        .lines()
+        .filter(|line| line.trim_start().starts_with("DATABASE_URL:"))
+        .collect();
+    assert!(!urls.is_empty(), "no DATABASE_URL in docker-compose.yml");
+    for url in urls {
+        assert!(url.contains("?ssl-mode=REQUIRED"), "{}", url.trim());
+    }
+}
+
 #[test]
 fn test_scripts_use_the_test_database() {
     const URL: &str = "mysql://a:b@127.0.0.1:3306/SUDATTAS_CLONED";
@@ -787,8 +801,8 @@ fn test_scripts_use_the_test_database() {
             assert!(seen.contains("\nEMAIL_PROVIDER=log"), "{seen}");
             assert!(seen.contains("\nNTFY_URL=http://127.0.0.1:9"), "{seen}");
             if script == "run_e2e_local" {
-                // A large value can hang on an encrypted connection.
-                let url = format!("\nDATABASE_URL={URL}?ssl-mode=DISABLED\n");
+                // R31: encrypted, like the shop's own connection.
+                let url = format!("\nDATABASE_URL={URL}?ssl-mode=REQUIRED\n");
                 assert!(seen.contains(&url), "{seen}");
                 // The running shop owns 8080 and 50051.
                 assert!(

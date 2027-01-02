@@ -70,7 +70,7 @@ pub async fn get_order_stats(
          FROM Orders {where_sql}"
     );
     let revenue_row = txn
-        .query_one(Statement::from_sql_and_values(
+        .query_one_raw(Statement::from_sql_and_values(
             DbBackend::MySql,
             revenue_sql,
             binds.clone(),
@@ -88,7 +88,7 @@ pub async fn get_order_stats(
          {where_sql} GROUP BY Orders.StatusID, OrderStatus.StatusName"
     );
     let by_status_rows = txn
-        .query_all(Statement::from_sql_and_values(
+        .query_all_raw(Statement::from_sql_and_values(
             DbBackend::MySql,
             by_status_sql,
             binds,

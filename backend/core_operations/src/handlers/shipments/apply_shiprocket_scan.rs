@@ -332,7 +332,7 @@ async fn alert_admin(
     let awb = shipment.awb_code.clone().unwrap_or_default();
     if only_once {
         let sent = txn
-            .query_one(Statement::from_sql_and_values(
+            .query_one_raw(Statement::from_sql_and_values(
                 DbBackend::MySql,
                 r#"SELECT 1 FROM OutboxEvents
                    WHERE event_type = ? AND aggregate_id = ?
@@ -391,7 +391,7 @@ async fn set_fulfillment_status(
         (CourierStage::WithCourier, _) => "in_transit",
         (CourierStage::BeforePickup, _) => "booked",
     };
-    txn.execute(Statement::from_sql_and_values(
+    txn.execute_raw(Statement::from_sql_and_values(
         DbBackend::MySql,
         "UPDATE Orders SET fulfillment_status = ?, updated_at = UTC_TIMESTAMP() WHERE OrderID = ?",
         [value.into(), order_id.into()],

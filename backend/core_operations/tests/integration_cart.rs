@@ -668,7 +668,7 @@ async fn integration_guest_cart_not_used_for_place_order() {
     // creating anything of its own here, so only the setup rows above need removing). Errors are
     // logged, not fatal — the assertions above have already run by this point.
     if let Err(e) = db
-        .execute(Statement::from_sql_and_values(
+        .execute_raw(Statement::from_sql_and_values(
             DbBackend::MySql,
             "DELETE FROM `Cart` WHERE `CartID` = ?",
             [guest_cart_id.into()],
@@ -678,7 +678,7 @@ async fn integration_guest_cart_not_used_for_place_order() {
         eprintln!("warning: cleanup Cart cart_id={guest_cart_id} failed (non-fatal): {e}");
     }
     if let Err(e) = db
-        .execute(Statement::from_sql_and_values(
+        .execute_raw(Statement::from_sql_and_values(
             DbBackend::MySql,
             "DELETE FROM `ProductVariants` WHERE `VariantID` = ?",
             [variant.variant_id.into()],
@@ -691,7 +691,7 @@ async fn integration_guest_cart_not_used_for_place_order() {
         );
     }
     if let Err(e) = db
-        .execute(Statement::from_sql_and_values(
+        .execute_raw(Statement::from_sql_and_values(
             DbBackend::MySql,
             "DELETE FROM `Products` WHERE `CategoryID` = ?",
             [category.category_id.into()],
@@ -704,7 +704,7 @@ async fn integration_guest_cart_not_used_for_place_order() {
         );
     }
     if let Err(e) = db
-        .execute(Statement::from_sql_and_values(
+        .execute_raw(Statement::from_sql_and_values(
             DbBackend::MySql,
             "DELETE FROM `ProductCategories` WHERE `CategoryID` = ?",
             [category.category_id.into()],
@@ -717,7 +717,7 @@ async fn integration_guest_cart_not_used_for_place_order() {
         );
     }
     if let Err(e) = db
-        .execute(Statement::from_sql_and_values(
+        .execute_raw(Statement::from_sql_and_values(
             DbBackend::MySql,
             "DELETE FROM `ShippingAddresses` WHERE `ShippingAddressID` = ?",
             [shipping.shipping_address_id.into()],
@@ -730,7 +730,7 @@ async fn integration_guest_cart_not_used_for_place_order() {
         );
     }
     if let Err(e) = db
-        .execute(Statement::from_sql_and_values(
+        .execute_raw(Statement::from_sql_and_values(
             DbBackend::MySql,
             "DELETE FROM `Users` WHERE `UserID` = ?",
             [user_id.into()],
@@ -740,7 +740,7 @@ async fn integration_guest_cart_not_used_for_place_order() {
         eprintln!("warning: cleanup Users user_id={user_id} failed (non-fatal): {e}");
     }
     if let Err(e) = db
-        .execute(Statement::from_sql_and_values(
+        .execute_raw(Statement::from_sql_and_values(
             DbBackend::MySql,
             "DELETE FROM `UserRoles` WHERE `RoleID` = ?",
             [role.role_id.into()],
@@ -1028,7 +1028,7 @@ async fn integration_place_order_removes_only_selected_user_cart_items() {
         ("Orders", "OrderID"),
     ] {
         if let Err(e) = db
-            .execute(Statement::from_sql_and_values(
+            .execute_raw(Statement::from_sql_and_values(
                 DbBackend::MySql,
                 format!("DELETE FROM `{table}` WHERE `{column}` = ?"),
                 [order_id.into()],
@@ -1039,7 +1039,7 @@ async fn integration_place_order_removes_only_selected_user_cart_items() {
         }
     }
     if let Err(e) = db
-        .execute(Statement::from_sql_and_values(
+        .execute_raw(Statement::from_sql_and_values(
             DbBackend::MySql,
             "DELETE FROM `Cart` WHERE `UserID` = ?",
             [user_id.into()],
@@ -1050,7 +1050,7 @@ async fn integration_place_order_removes_only_selected_user_cart_items() {
     }
     for vid in [v1.variant_id, v2.variant_id, v3.variant_id] {
         if let Err(e) = db
-            .execute(Statement::from_sql_and_values(
+            .execute_raw(Statement::from_sql_and_values(
                 DbBackend::MySql,
                 "DELETE FROM `Inventory` WHERE `VariantID` = ?",
                 [vid.into()],
@@ -1060,7 +1060,7 @@ async fn integration_place_order_removes_only_selected_user_cart_items() {
             eprintln!("warning: cleanup Inventory variant_id={vid} failed (non-fatal): {e}");
         }
         if let Err(e) = db
-            .execute(Statement::from_sql_and_values(
+            .execute_raw(Statement::from_sql_and_values(
                 DbBackend::MySql,
                 "DELETE FROM `ProductVariants` WHERE `VariantID` = ?",
                 [vid.into()],
@@ -1071,7 +1071,7 @@ async fn integration_place_order_removes_only_selected_user_cart_items() {
         }
     }
     if let Err(e) = db
-        .execute(Statement::from_sql_and_values(
+        .execute_raw(Statement::from_sql_and_values(
             DbBackend::MySql,
             "DELETE FROM `Products` WHERE `CategoryID` = ?",
             [category.category_id.into()],
@@ -1084,7 +1084,7 @@ async fn integration_place_order_removes_only_selected_user_cart_items() {
         );
     }
     if let Err(e) = db
-        .execute(Statement::from_sql_and_values(
+        .execute_raw(Statement::from_sql_and_values(
             DbBackend::MySql,
             "DELETE FROM `ProductCategories` WHERE `CategoryID` = ?",
             [category.category_id.into()],
@@ -1097,7 +1097,7 @@ async fn integration_place_order_removes_only_selected_user_cart_items() {
         );
     }
     if let Err(e) = db
-        .execute(Statement::from_sql_and_values(
+        .execute_raw(Statement::from_sql_and_values(
             DbBackend::MySql,
             "DELETE FROM `ShippingAddresses` WHERE `ShippingAddressID` = ?",
             [shipping.shipping_address_id.into()],
@@ -1110,7 +1110,7 @@ async fn integration_place_order_removes_only_selected_user_cart_items() {
         );
     }
     if let Err(e) = db
-        .execute(Statement::from_sql_and_values(
+        .execute_raw(Statement::from_sql_and_values(
             DbBackend::MySql,
             "DELETE FROM `Users` WHERE `UserID` = ?",
             [user_id.into()],
@@ -1120,7 +1120,7 @@ async fn integration_place_order_removes_only_selected_user_cart_items() {
         eprintln!("warning: cleanup Users user_id={user_id} failed (non-fatal): {e}");
     }
     if let Err(e) = db
-        .execute(Statement::from_sql_and_values(
+        .execute_raw(Statement::from_sql_and_values(
             DbBackend::MySql,
             "DELETE FROM `UserRoles` WHERE `RoleID` = ?",
             [role.role_id.into()],

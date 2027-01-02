@@ -124,7 +124,7 @@ async fn upsert_booking_intent(
             // Another run may still be talking to Shiprocket.
             return Ok(existing.shipment_id);
         }
-        txn.execute(Statement::from_sql_and_values(
+        txn.execute_raw(Statement::from_sql_and_values(
             DbBackend::MySql,
             r#"UPDATE Shipments
                SET logistics_status = 'booking_pending',
@@ -139,7 +139,7 @@ async fn upsert_booking_intent(
     }
 
     let insert_result = txn
-        .execute(Statement::from_sql_and_values(
+        .execute_raw(Statement::from_sql_and_values(
             DbBackend::MySql,
             r#"INSERT INTO Shipments (
                    order_id,
@@ -220,7 +220,7 @@ pub async fn validate_order_can_be_booked(
     };
 
     let row = txn
-        .query_one(Statement::from_sql_and_values(
+        .query_one_raw(Statement::from_sql_and_values(
             DbBackend::MySql,
             sql,
             [
@@ -322,7 +322,7 @@ async fn recompute_cod_payable_before_booking(
     order_id: i64,
 ) -> Result<(), TonicStatus> {
     let row = db
-        .query_one(Statement::from_sql_and_values(
+        .query_one_raw(Statement::from_sql_and_values(
             DbBackend::MySql,
             r#"SELECT o.payment_method,
                       o.shipping_charge_minor,
@@ -391,7 +391,7 @@ async fn recompute_cod_payable_before_booking(
     };
     let recomputed_grand_total_minor = active_items_minor.saturating_add(recomputed_shipping_minor);
 
-    db.execute(Statement::from_sql_and_values(
+    db.execute_raw(Statement::from_sql_and_values(
         DbBackend::MySql,
         r#"UPDATE Orders
            SET items_total_minor_after_discount = ?,
@@ -426,7 +426,7 @@ pub async fn upsert_quote_selection(
 ) -> Result<(), TonicStatus> {
     let existing = load_shipment_for_order(txn, order_id, false).await?;
     if let Some(row) = existing {
-        txn.execute(Statement::from_sql_and_values(
+        txn.execute_raw(Statement::from_sql_and_values(
             DbBackend::MySql,
             r#"UPDATE Shipments
                SET carrier = ?,
@@ -451,7 +451,7 @@ pub async fn upsert_quote_selection(
         return Ok(());
     }
 
-    txn.execute(Statement::from_sql_and_values(
+    txn.execute_raw(Statement::from_sql_and_values(
         DbBackend::MySql,
         r#"INSERT INTO Shipments (
                order_id,
@@ -540,7 +540,7 @@ pub async fn load_shipment_for_order(
            LIMIT 1"#
     };
     let row = txn
-        .query_one(Statement::from_sql_and_values(
+        .query_one_raw(Statement::from_sql_and_values(
             DbBackend::MySql,
             sql,
             [order_id.into()],
@@ -629,7 +629,7 @@ async fn stop_booking_if_order_closed(
     } else {
         "cancelled"
     };
-    txn.execute(Statement::from_sql_and_values(
+    txn.execute_raw(Statement::from_sql_and_values(
         DbBackend::MySql,
         "UPDATE Shipments SET logistics_status = ? WHERE shipment_id = ?",
         [next.into(), shipment.shipment_id.into()],
@@ -689,7 +689,7 @@ pub(crate) async fn count_events(
     order_id: i64,
     event_type: &str,
 ) -> Result<i64, TonicStatus> {
-    txn.query_one(Statement::from_sql_and_values(
+    txn.query_one_raw(Statement::from_sql_and_values(
         DbBackend::MySql,
         "SELECT COUNT(*) AS n FROM OrderEvents WHERE order_id = ? AND event_type = ?",
         [order_id.into(), event_type.into()],
@@ -728,7 +728,7 @@ async fn items_cancelled_since_sent(
     shipment: &ShipmentLogisticsRecord,
 ) -> Result<bool, TonicStatus> {
     let row = txn
-        .query_one(Statement::from_sql_and_values(
+        .query_one_raw(Statement::from_sql_and_values(
             DbBackend::MySql,
             r#"SELECT 1
                FROM OrderDetails od
@@ -780,7 +780,7 @@ async fn book_with_shiprocket(
             let txn = db.begin().await.map_err(map_db_error_to_status)?;
             // Saving the event also locks the order, so take that lock first, as cancelling does.
             lock_order_status(&txn, order_id).await?;
-            txn.execute(Statement::from_sql_and_values(
+            txn.execute_raw(Statement::from_sql_and_values(
                 DbBackend::MySql,
                 r#"UPDATE Shipments
                    SET shiprocket_order_id = ?, shiprocket_external_order_id = ?
@@ -858,7 +858,7 @@ async fn record_booking_failure(
     let txn = db.begin().await.map_err(map_db_error_to_status)?;
     lock_order_status(&txn, order_id).await?;
     let waiting = txn
-        .execute(Statement::from_sql_and_values(
+        .execute_raw(Statement::from_sql_and_values(
             DbBackend::MySql,
             r#"UPDATE Shipments
                SET logistics_status = 'booking_failed'
@@ -911,7 +911,7 @@ pub async fn process_booking_intent(
             };
             if existing.logistics_status.as_deref() != Some(booked) {
                 prep_txn
-                    .execute(Statement::from_sql_and_values(
+                    .execute_raw(Statement::from_sql_and_values(
                         DbBackend::MySql,
                         "UPDATE Orders SET fulfillment_status = 'booked', updated_at = UTC_TIMESTAMP() WHERE OrderID = ?",
                         [order_id.into()],
@@ -919,7 +919,7 @@ pub async fn process_booking_intent(
                     .await
                     .map_err(map_db_error_to_status)?;
                 prep_txn
-                    .execute(Statement::from_sql_and_values(
+                    .execute_raw(Statement::from_sql_and_values(
                         DbBackend::MySql,
                         "UPDATE Shipments SET logistics_status = ?, can_customer_cancel = ? WHERE shipment_id = ?",
                         [
@@ -956,7 +956,7 @@ pub async fn process_booking_intent(
     };
 
     prep_txn
-        .execute(Statement::from_sql_and_values(
+        .execute_raw(Statement::from_sql_and_values(
             DbBackend::MySql,
             r#"UPDATE Shipments
                SET logistics_status = 'booking_in_progress'
@@ -966,7 +966,7 @@ pub async fn process_booking_intent(
         .await
         .map_err(map_db_error_to_status)?;
     prep_txn
-        .execute(Statement::from_sql_and_values(
+        .execute_raw(Statement::from_sql_and_values(
             DbBackend::MySql,
             "UPDATE Orders SET updated_at = UTC_TIMESTAMP() WHERE OrderID = ?",
             [order_id.into()],
@@ -975,7 +975,7 @@ pub async fn process_booking_intent(
         .map_err(map_db_error_to_status)?;
 
     let pickup_row = prep_txn
-        .query_one(Statement::from_sql_and_values(
+        .query_one_raw(Statement::from_sql_and_values(
             DbBackend::MySql,
             r#"SELECT COALESCE(pickup_target_at, DATE_ADD(created_at, INTERVAL ? HOUR)) AS pickup_target_at
                FROM Orders
@@ -1053,7 +1053,7 @@ pub async fn process_booking_intent(
         }
 
         persist_txn
-            .execute(Statement::from_sql_and_values(
+            .execute_raw(Statement::from_sql_and_values(
                 DbBackend::MySql,
                 r#"UPDATE Shipments
                    SET shiprocket_order_id = ?,
@@ -1093,7 +1093,7 @@ pub async fn process_booking_intent(
             .map_err(map_db_error_to_status)?;
 
         persist_txn
-            .execute(Statement::from_sql_and_values(
+            .execute_raw(Statement::from_sql_and_values(
                 DbBackend::MySql,
                 "UPDATE Orders SET fulfillment_status = 'booked', updated_at = UTC_TIMESTAMP() WHERE OrderID = ?",
                 [order_id.into()],
@@ -1169,7 +1169,7 @@ pub async fn process_booking_intent(
             persist_txn.rollback().await.ok();
             let fallback_txn = db.begin().await.map_err(map_db_error_to_status)?;
             fallback_txn
-                .execute(Statement::from_sql_and_values(
+                .execute_raw(Statement::from_sql_and_values(
                     DbBackend::MySql,
                     r#"UPDATE Shipments
                        SET shiprocket_order_id = ?,
@@ -1246,7 +1246,7 @@ pub async fn retry_failed_pickups(
 ) -> Result<(), TonicStatus> {
     let due = retry_is_due(PICKUP_FAILED);
     let rows = db
-        .query_all(Statement::from_sql_and_values(
+        .query_all_raw(Statement::from_sql_and_values(
             DbBackend::MySql,
             format!(
                 r#"SELECT s.order_id,
@@ -1302,7 +1302,7 @@ async fn retry_pickup(
     match asked {
         Ok(at) => {
             // A cancellation or courier update that arrived meanwhile wins.
-            txn.execute(Statement::from_sql_and_values(
+            txn.execute_raw(Statement::from_sql_and_values(
                 DbBackend::MySql,
                 r#"UPDATE Shipments
                    SET logistics_status = 'booked',
@@ -1379,7 +1379,7 @@ pub async fn cancel_order_via_logistics(
         })?;
 
     move_order_to_cancel_pending_logistics(txn, order_id).await?;
-    txn.execute(Statement::from_sql_and_values(
+    txn.execute_raw(Statement::from_sql_and_values(
         DbBackend::MySql,
         r#"UPDATE Shipments
            SET logistics_status = 'cancel_pending_logistics',
@@ -1508,7 +1508,7 @@ async fn claim_eligible_cancel_window_order_ids(
                 FOR UPDATE SKIP LOCKED"#
     );
     let rows = txn
-        .query_all(Statement::from_sql_and_values(
+        .query_all_raw(Statement::from_sql_and_values(
             DbBackend::MySql,
             eligibility_sql,
             [i64::try_from(batch_limit).unwrap_or(i64::MAX).into()],
@@ -1590,7 +1590,7 @@ pub async fn process_booking_intents_batch(
     let due = retry_is_due(BOOKING_FAILED);
     let claim_txn = db.begin().await.map_err(map_db_error_to_status)?;
     let rows = claim_txn
-        .query_all(Statement::from_sql_and_values(
+        .query_all_raw(Statement::from_sql_and_values(
             DbBackend::MySql,
             format!(
                 r#"SELECT s.order_id,
@@ -1645,7 +1645,7 @@ pub async fn process_booking_intents_batch(
         }
 
         let claim = claim_txn
-            .execute(Statement::from_sql_and_values(
+            .execute_raw(Statement::from_sql_and_values(
                 DbBackend::MySql,
                 r#"UPDATE Shipments
                    SET logistics_status = 'booking_claimed'
@@ -1710,7 +1710,7 @@ async fn claim_cancel_pending_logistics_order_ids(
     // them cannot keep others out of the batch.
     let due = retry_is_due(CANCEL_FAILED);
     let rows = txn
-        .query_all(Statement::from_sql_and_values(
+        .query_all_raw(Statement::from_sql_and_values(
             DbBackend::MySql,
             format!(
                 r#"SELECT o.OrderID
@@ -1738,7 +1738,7 @@ async fn claim_cancel_pending_logistics_order_ids(
     for row in rows {
         let order_id: i64 = row.try_get("", "OrderID").map_err(map_db_error_to_status)?;
         let claim = txn
-            .execute(Statement::from_sql_and_values(
+            .execute_raw(Statement::from_sql_and_values(
                 DbBackend::MySql,
                 r#"UPDATE Shipments
                    SET logistics_status = 'cancel_claimed'
@@ -1822,7 +1822,7 @@ async fn shiprocket_order_to_cancel(
     };
     let txn = db.begin().await.map_err(map_db_error_to_status)?;
     if let Some(id) = found.as_deref() {
-        txn.execute(Statement::from_sql_and_values(
+        txn.execute_raw(Statement::from_sql_and_values(
             DbBackend::MySql,
             "UPDATE Shipments SET shiprocket_external_order_id = ? WHERE shipment_id = ?",
             [id.into(), shipment.shipment_id.into()],
@@ -1885,7 +1885,7 @@ pub async fn process_cancel_pending_logistics_order(
     if !external_cancel_already_succeeded && !already_requested {
         let prep_txn = db.begin().await.map_err(map_db_error_to_status)?;
         prep_txn
-            .execute(Statement::from_sql_and_values(
+            .execute_raw(Statement::from_sql_and_values(
                 DbBackend::MySql,
                 r#"UPDATE Shipments
                    SET logistics_status = 'cancel_in_progress',
@@ -1916,7 +1916,7 @@ pub async fn process_cancel_pending_logistics_order(
             let order_status = lock_order_status(&fail_txn, order_id).await?;
             // A courier update that arrived meanwhile wins.
             let waiting = fail_txn
-                .execute(Statement::from_sql_and_values(
+                .execute_raw(Statement::from_sql_and_values(
                     DbBackend::MySql,
                     r#"UPDATE Shipments
                        SET logistics_status = 'cancel_pending_logistics',
@@ -1937,7 +1937,7 @@ pub async fn process_cancel_pending_logistics_order(
             return Ok(false);
         }
         // From here on we only ask whether it is done. A courier update that arrived meanwhile wins.
-        db.execute(Statement::from_sql_and_values(
+        db.execute_raw(Statement::from_sql_and_values(
             DbBackend::MySql,
             r#"UPDATE Shipments
                SET logistics_status = ?
@@ -1979,7 +1979,7 @@ pub async fn process_cancel_pending_logistics_order(
             return Ok(());
         }
         persist_txn
-            .execute(Statement::from_sql_and_values(
+            .execute_raw(Statement::from_sql_and_values(
                 DbBackend::MySql,
                 r#"UPDATE Shipments
                    SET logistics_status = 'cancelled',
@@ -2017,7 +2017,7 @@ pub async fn process_cancel_pending_logistics_order(
             let fallback_txn = db.begin().await.map_err(map_db_error_to_status)?;
             let order_status = lock_order_status(&fallback_txn, order_id).await?;
             fallback_txn
-                .execute(Statement::from_sql_and_values(
+                .execute_raw(Statement::from_sql_and_values(
                     DbBackend::MySql,
                     r#"UPDATE Shipments
                        SET logistics_status = 'cancel_persist_pending',
@@ -2084,7 +2084,7 @@ async fn move_order_to_cancel_pending_logistics(
         .await?
         .ok_or_else(|| TonicStatus::internal("OrderStatus 'cancel_pending_logistics' not found"))?;
     let moved = txn
-        .execute(Statement::from_sql_and_values(
+        .execute_raw(Statement::from_sql_and_values(
             DbBackend::MySql,
             r#"UPDATE Orders
                SET StatusID = ?,

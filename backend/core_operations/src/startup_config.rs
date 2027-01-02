@@ -56,7 +56,7 @@ fn is_production_env() -> bool {
         .any(|value| value == "production")
 }
 
-/// docker-compose.yml turns off encryption to MySQL, which is only safe on the same machine.
+/// Turning off encryption to MySQL is only safe on the same machine.
 fn refuse_unencrypted_remote_database() -> Result<(), String> {
     let Some(url) = std::env::var("DATABASE_URL")
         .ok()

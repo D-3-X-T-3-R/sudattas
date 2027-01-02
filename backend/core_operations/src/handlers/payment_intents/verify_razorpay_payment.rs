@@ -127,7 +127,7 @@ pub async fn verify_razorpay_payment(
         active.razorpay_payment_id = ActiveValue::Set(Some(req.razorpay_payment_id));
         active.status = ActiveValue::Set(Status::NeedsReview);
         let updated = active.update(txn).await.map_err(map_db_error_to_status)?;
-        txn.execute(Statement::from_sql_and_values(
+        txn.execute_raw(Statement::from_sql_and_values(
             DbBackend::MySql,
             "UPDATE Orders SET payment_status='needs_review' WHERE OrderID=?",
             [req.order_id.into()],

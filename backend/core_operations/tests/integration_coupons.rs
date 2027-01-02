@@ -208,7 +208,7 @@ async fn cleanup_coupon_scenario_rows(
             ("OrderEvents", "OrderID"),
             ("Orders", "OrderID"),
         ] {
-            db.execute(Statement::from_sql_and_values(
+            db.execute_raw(Statement::from_sql_and_values(
                 DbBackend::MySql,
                 format!("DELETE FROM `{table}` WHERE `{column}` = ?"),
                 [order_id.into()],
@@ -217,14 +217,14 @@ async fn cleanup_coupon_scenario_rows(
             .map_err(|e| format!("cleanup {table} for order_id={order_id}: {e}"))?;
         }
     }
-    db.execute(Statement::from_sql_and_values(
+    db.execute_raw(Statement::from_sql_and_values(
         DbBackend::MySql,
         "DELETE FROM `Cart` WHERE `UserID` = ?",
         [fixtures.user_id.into()],
     ))
     .await
     .map_err(|e| format!("cleanup Cart for user_id={}: {e}", fixtures.user_id))?;
-    db.execute(Statement::from_sql_and_values(
+    db.execute_raw(Statement::from_sql_and_values(
         DbBackend::MySql,
         "DELETE FROM `Inventory` WHERE `VariantID` = ?",
         [fixtures.variant_id.into()],
@@ -236,7 +236,7 @@ async fn cleanup_coupon_scenario_rows(
             fixtures.variant_id
         )
     })?;
-    db.execute(Statement::from_sql_and_values(
+    db.execute_raw(Statement::from_sql_and_values(
         DbBackend::MySql,
         "DELETE FROM `ProductVariants` WHERE `VariantID` = ?",
         [fixtures.variant_id.into()],
@@ -248,7 +248,7 @@ async fn cleanup_coupon_scenario_rows(
             fixtures.variant_id
         )
     })?;
-    db.execute(Statement::from_sql_and_values(
+    db.execute_raw(Statement::from_sql_and_values(
         DbBackend::MySql,
         "DELETE FROM `Products` WHERE `CategoryID` = ?",
         [fixtures.category_id.into()],
@@ -260,7 +260,7 @@ async fn cleanup_coupon_scenario_rows(
             fixtures.category_id
         )
     })?;
-    db.execute(Statement::from_sql_and_values(
+    db.execute_raw(Statement::from_sql_and_values(
         DbBackend::MySql,
         "DELETE FROM `ProductCategories` WHERE `CategoryID` = ?",
         [fixtures.category_id.into()],
@@ -272,7 +272,7 @@ async fn cleanup_coupon_scenario_rows(
             fixtures.category_id
         )
     })?;
-    db.execute(Statement::from_sql_and_values(
+    db.execute_raw(Statement::from_sql_and_values(
         DbBackend::MySql,
         "DELETE FROM `ShippingAddresses` WHERE `ShippingAddressID` = ?",
         [fixtures.shipping_id.into()],
@@ -280,7 +280,7 @@ async fn cleanup_coupon_scenario_rows(
     .await
     .map_err(|e| format!("cleanup ShippingAddresses id={}: {e}", fixtures.shipping_id))?;
     if let Some(code) = coupon_code {
-        db.execute(Statement::from_sql_and_values(
+        db.execute_raw(Statement::from_sql_and_values(
             DbBackend::MySql,
             "DELETE FROM `Coupons` WHERE `code` = ?",
             [code.into()],
@@ -288,14 +288,14 @@ async fn cleanup_coupon_scenario_rows(
         .await
         .map_err(|e| format!("cleanup Coupons for code={code}: {e}"))?;
     }
-    db.execute(Statement::from_sql_and_values(
+    db.execute_raw(Statement::from_sql_and_values(
         DbBackend::MySql,
         "DELETE FROM `Users` WHERE `UserID` = ?",
         [fixtures.user_id.into()],
     ))
     .await
     .map_err(|e| format!("cleanup Users for user_id={}: {e}", fixtures.user_id))?;
-    db.execute(Statement::from_sql_and_values(
+    db.execute_raw(Statement::from_sql_and_values(
         DbBackend::MySql,
         "DELETE FROM `UserRoles` WHERE `RoleID` = ?",
         [fixtures.role_id.into()],

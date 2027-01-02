@@ -86,7 +86,7 @@ pub async fn create_shipment(
 
     match shipment.insert(txn).await {
         Ok(model) => {
-            txn.execute(Statement::from_sql_and_values(
+            txn.execute_raw(Statement::from_sql_and_values(
                 DbBackend::MySql,
                 "UPDATE Orders SET fulfillment_status = 'booked', updated_at = UTC_TIMESTAMP() WHERE OrderID = ?",
                 [req.order_id.into()],

@@ -65,7 +65,7 @@ async fn send_to_review(
         )
         .await;
     }
-    txn.execute(Statement::from_sql_and_values(
+    txn.execute_raw(Statement::from_sql_and_values(
         DbBackend::MySql,
         "UPDATE Orders SET payment_status='needs_review' WHERE OrderID=?",
         [order.order_id.into()],
@@ -155,7 +155,7 @@ pub async fn apply_captured_evidence(
         && order.payment_status != Some(PaymentStatus::Captured);
     if first_payment && status == "cancelled" {
         mark_intent_paid(txn, intent, payment).await?;
-        txn.execute(Statement::from_sql_and_values(
+        txn.execute_raw(Statement::from_sql_and_values(
             DbBackend::MySql,
             "UPDATE Orders SET payment_status='captured' WHERE OrderID=?",
             [order_id.into()],
@@ -201,10 +201,10 @@ pub async fn apply_captured_evidence(
         .await?;
         return run_order_settlement(txn, order_id).await;
     }
-    let restored = txn.query_one(Statement::from_sql_and_values(DbBackend::MySql,
+    let restored = txn.query_one_raw(Statement::from_sql_and_values(DbBackend::MySql,
         "SELECT order_id FROM OrderInventoryRestores WHERE order_id=? LIMIT 1 FOR UPDATE",
         [order_id.into()])).await.map_err(db_err)?.is_some()
-        || txn.query_one(Statement::from_sql_and_values(DbBackend::MySql,
+        || txn.query_one_raw(Statement::from_sql_and_values(DbBackend::MySql,
         "SELECT order_id FROM OrderInventoryRestoreItems WHERE order_id=? LIMIT 1 FOR UPDATE",
         [order_id.into()])).await.map_err(db_err)?.is_some();
     // The intent's own status does not matter here: our payment check may have given up on a good

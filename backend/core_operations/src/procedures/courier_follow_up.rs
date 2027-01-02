@@ -17,7 +17,7 @@ use core_db_entities::entity::sea_orm_active_enums::ShipmentStatus;
 use core_db_entities::entity::shipments;
 use sea_orm::{
     sea_query::LockType, ColumnTrait, ConnectionTrait, DatabaseConnection, DbBackend, EntityTrait,
-    QueryFilter, QueryOrder, QuerySelect, Statement, TransactionTrait,
+    ExprTrait, QueryFilter, QueryOrder, QuerySelect, Statement, TransactionTrait,
 };
 use tonic::Status;
 use tracing::warn;
@@ -80,7 +80,7 @@ pub async fn check_parcels(db: &DatabaseConnection, after: i64, batch: u64) -> R
 /// Returns how many alerts were written.
 pub async fn alert_about_stuck_parcels(db: &DatabaseConnection) -> Result<u64, Status> {
     let rows = db
-        .query_all(Statement::from_sql_and_values(
+        .query_all_raw(Statement::from_sql_and_values(
             DbBackend::MySql,
             r#"SELECT s.shipment_id, s.order_id, e.since IS NOT NULL AS noted
                FROM Shipments s

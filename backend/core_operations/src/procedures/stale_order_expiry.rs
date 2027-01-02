@@ -132,7 +132,7 @@ async fn fail_open_intents_for_order(
     txn: &sea_orm::DatabaseTransaction,
     order_id: i64,
 ) -> Result<(), Status> {
-    txn.execute(Statement::from_sql_and_values(
+    txn.execute_raw(Statement::from_sql_and_values(
         sea_orm::DbBackend::MySql,
         r#"UPDATE PaymentIntents
            SET status = 'failed'
@@ -162,7 +162,7 @@ async fn claim_expired_pending_intent_ids(
     batch_limit: u64,
 ) -> Result<Vec<i64>, Status> {
     let rows = db
-        .query_all(Statement::from_sql_and_values(
+        .query_all_raw(Statement::from_sql_and_values(
             sea_orm::DbBackend::MySql,
             r#"SELECT intent_id
                FROM PaymentIntents pi
@@ -254,7 +254,7 @@ async fn system_expire_stale_unpaid_order(
         unpaid_order_cart_return::return_active_items_to_cart(txn, &order).await?;
     }
 
-    txn.execute(Statement::from_sql_and_values(
+    txn.execute_raw(Statement::from_sql_and_values(
         sea_orm::DbBackend::MySql,
         r#"UPDATE OrderDetails
            SET item_status = 'cancelled',

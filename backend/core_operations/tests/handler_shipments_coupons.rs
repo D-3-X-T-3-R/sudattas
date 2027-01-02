@@ -803,7 +803,7 @@ async fn list_active_coupons_excludes_expired_and_exhausted_sorts_by_soonest_exp
 #[test]
 fn list_active_coupons_status_filter_excludes_inactive_at_the_sql_level() {
     use core_db_entities::entity::coupons;
-    use sea_orm::{ColumnTrait, DbBackend, EntityTrait, QueryFilter, QueryTrait};
+    use sea_orm::{ColumnTrait, DbBackend, EntityTrait, ExprTrait, QueryFilter, QueryTrait};
 
     let query = coupons::Entity::find().filter(
         coupons::Column::CouponStatus

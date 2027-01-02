@@ -122,7 +122,7 @@ async fn claim_key(
     key: &str,
 ) -> Result<Option<orders::Model>, Status> {
     let (hash, json) = fingerprint(req);
-    txn.execute(Statement::from_sql_and_values(
+    txn.execute_raw(Statement::from_sql_and_values(
         DbBackend::MySql,
         r#"INSERT INTO CheckoutAttemptsV2
                (customer_id, operation, request_key, fingerprint, request_json, token, state, receipt, expires_at)
@@ -141,7 +141,7 @@ async fn claim_key(
     .await
     .map_err(map_db_error_to_status)?;
     let row = txn
-        .query_one(Statement::from_sql_and_values(
+        .query_one_raw(Statement::from_sql_and_values(
             DbBackend::MySql,
             r#"SELECT fingerprint, order_id FROM CheckoutAttemptsV2
                WHERE customer_id = ? AND operation = ? AND request_key = ? FOR UPDATE"#,
@@ -207,7 +207,7 @@ pub async fn place_order_admin(
     checkout_address(&txn, req.shipping_address_id, user_id).await?;
     let response = place_order_admin_in(&txn, req).await?;
     if let (Some(key), Some(order)) = (&key, response.get_ref().items.first()) {
-        txn.execute(Statement::from_sql_and_values(
+        txn.execute_raw(Statement::from_sql_and_values(
             DbBackend::MySql,
             r#"UPDATE CheckoutAttemptsV2
                SET state = 'completed', order_id = ?, updated_at = UTC_TIMESTAMP(6)
@@ -328,7 +328,7 @@ pub async fn place_order_admin_in(
             )));
         }
         let result = txn
-            .execute(Statement::from_sql_and_values(
+            .execute_raw(Statement::from_sql_and_values(
                 DbBackend::MySql,
                 r#"UPDATE Inventory
                    SET QuantityAvailable = QuantityAvailable - ?

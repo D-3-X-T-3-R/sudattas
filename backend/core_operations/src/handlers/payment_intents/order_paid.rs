@@ -30,7 +30,7 @@ pub async fn finalize_order_paid(
     // Unique business-effect marker is committed with all financial effects. It
     // also guards different provider events describing the same capture.
     let effect = txn
-        .execute(Statement::from_sql_and_values(
+        .execute_raw(Statement::from_sql_and_values(
             sea_orm::DbBackend::MySql,
             "INSERT IGNORE INTO CommerceEffects(order_id,effect,provider_id) VALUES (?,'paid',?)",
             [order_id.into(), format!("order:{order_id}").into()],

@@ -8,8 +8,8 @@ $backend = $PSScriptRoot
 Set-Location $backend
 
 . "$backend\scripts\test-env.ps1"
-# Not encrypted, like the shop: see docker-compose.yml.
-$env:DATABASE_URL = ($env:TEST_DATABASE_URL -split '\?')[0] + "?ssl-mode=DISABLED"
+# Encrypted, like the shop: see docker-compose.yml.
+$env:DATABASE_URL = ($env:TEST_DATABASE_URL -split '\?')[0] + "?ssl-mode=REQUIRED"
 # Own ports: 8080 and 50051 belong to the running shop.
 $env:GRPC_SERVER = "127.0.0.1:15051"
 $env:GRPC_URL = "http://127.0.0.1:15051"

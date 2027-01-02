@@ -224,7 +224,7 @@ pub async fn request_exchange(
     }
 
     let open_return_count = txn
-        .query_one(Statement::from_sql_and_values(
+        .query_one_raw(Statement::from_sql_and_values(
             DbBackend::MySql,
             r#"SELECT COUNT(*) AS cnt
                FROM ReturnRequestItems rri
@@ -389,7 +389,7 @@ pub async fn admin_update_exchange_status(
         )));
     }
 
-    txn.execute(Statement::from_sql_and_values(
+    txn.execute_raw(Statement::from_sql_and_values(
         DbBackend::MySql,
         "UPDATE ExchangeRequests SET status = ? WHERE exchange_id = ?",
         [target_status.clone().into(), row.exchange_id.into()],
@@ -492,7 +492,7 @@ pub async fn admin_mark_exchange_received(
     if !already_received {
         // Restore the original variant's stock — the physical item is back in the store.
         let restore = prep_txn
-            .execute(Statement::from_sql_and_values(
+            .execute_raw(Statement::from_sql_and_values(
                 DbBackend::MySql,
                 r#"UPDATE Inventory SET QuantityAvailable = QuantityAvailable + ? WHERE VariantID = ?"#,
                 [row.quantity.into(), detail.variant_id.into()],
@@ -507,7 +507,7 @@ pub async fn admin_mark_exchange_received(
         }
 
         prep_txn
-            .execute(Statement::from_sql_and_values(
+            .execute_raw(Statement::from_sql_and_values(
                 DbBackend::MySql,
                 r#"UPDATE OrderDetails SET item_status = 'exchanged' WHERE OrderDetailID = ?"#,
                 [detail.order_detail_id.into()],
@@ -516,7 +516,7 @@ pub async fn admin_mark_exchange_received(
             .map_err(map_db_error_to_status)?;
 
         prep_txn
-            .execute(Statement::from_sql_and_values(
+            .execute_raw(Statement::from_sql_and_values(
                 DbBackend::MySql,
                 r#"UPDATE ExchangeRequests
                    SET status = 'received',
@@ -594,7 +594,7 @@ pub async fn admin_mark_exchange_received(
     .ok_or_else(|| Status::internal("place_order_admin returned no order"))?;
 
     finish_txn
-        .execute(Statement::from_sql_and_values(
+        .execute_raw(Statement::from_sql_and_values(
             DbBackend::MySql,
             r#"UPDATE ExchangeRequests SET status = 'completed', replacement_order_id = ? WHERE exchange_id = ?"#,
             [replacement.order_id.into(), row.exchange_id.into()],
@@ -692,7 +692,7 @@ pub async fn schedule_exchange_pickup(
         Ok(booking) => booking,
         Err(error) => {
             // Give the claim back, so the admin can try again straight away.
-            db.execute(Statement::from_sql_and_values(
+            db.execute_raw(Statement::from_sql_and_values(
                 DbBackend::MySql,
                 "UPDATE ExchangeRequests SET pickup_status = NULL, pickup_scheduled_at = NULL \
                  WHERE exchange_id = ? AND pickup_awb_code IS NULL AND pickup_status = ?",

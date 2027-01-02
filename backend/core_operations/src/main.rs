@@ -34,7 +34,7 @@ async fn query_count(
     sql: &str,
 ) -> Result<f64, sea_orm::DbErr> {
     let row = db
-        .query_one(Statement::from_string(DbBackend::MySql, sql.to_string()))
+        .query_one_raw(Statement::from_string(DbBackend::MySql, sql.to_string()))
         .await?;
     Ok(row
         .and_then(|r| r.try_get::<i64>("", "count").ok())

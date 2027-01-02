@@ -128,7 +128,7 @@ async fn the_test_copy_has_no_waiting_bookings_cancellations_or_refunds() {
     ] {
         let sql = format!("SELECT COUNT(*) AS n FROM {rows}");
         let row = txn
-            .query_one(Statement::from_string(DbBackend::MySql, sql))
+            .query_one_raw(Statement::from_string(DbBackend::MySql, sql))
             .await
             .expect(rows)
             .expect("count");
@@ -177,7 +177,7 @@ async fn the_test_copy_keeps_no_customers_and_no_unsent_messages() {
     ] {
         let sql = format!("SELECT COUNT(*) AS n FROM {leftover}");
         let row = txn
-            .query_one(Statement::from_string(DbBackend::MySql, sql))
+            .query_one_raw(Statement::from_string(DbBackend::MySql, sql))
             .await
             .expect(leftover)
             .expect("count");

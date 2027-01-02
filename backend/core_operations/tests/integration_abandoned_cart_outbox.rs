@@ -89,7 +89,7 @@ async fn integration_abandoned_cart_opt_in_enqueues_one_event() {
     let user_id = user_res.into_inner().items[0].user_id;
 
     let _ = txn
-        .execute(Statement::from_sql_and_values(
+        .execute_raw(Statement::from_sql_and_values(
             sea_orm::DatabaseBackend::MySql,
             "UPDATE Users SET marketing_opt_out = 0 WHERE UserID = ?",
             [user_id.into()],
@@ -155,7 +155,7 @@ async fn integration_abandoned_cart_opt_in_enqueues_one_event() {
 
     let stale_at = Utc::now() - Duration::hours(25);
     let _ = txn
-        .execute(Statement::from_sql_and_values(
+        .execute_raw(Statement::from_sql_and_values(
             sea_orm::DatabaseBackend::MySql,
             "UPDATE Cart SET updated_at = ? WHERE UserID = ?",
             [stale_at.into(), user_id.into()],
@@ -293,7 +293,7 @@ async fn integration_abandoned_cart_opt_out_no_events() {
 
     let stale_at = Utc::now() - Duration::hours(25);
     let _ = txn
-        .execute(Statement::from_sql_and_values(
+        .execute_raw(Statement::from_sql_and_values(
             sea_orm::DatabaseBackend::MySql,
             "UPDATE Cart SET updated_at = ? WHERE UserID = ?",
             [stale_at.into(), user_id.into()],
@@ -514,7 +514,7 @@ async fn cleanup_outbox_order_fixtures(
         ("OrderEvents", "OrderID"),
         ("Orders", "OrderID"),
     ] {
-        db.execute(Statement::from_sql_and_values(
+        db.execute_raw(Statement::from_sql_and_values(
             sea_orm::DatabaseBackend::MySql,
             format!("DELETE FROM `{table}` WHERE `{column}` = ?"),
             [fixtures.order_id.into()],
@@ -522,14 +522,14 @@ async fn cleanup_outbox_order_fixtures(
         .await
         .map_err(|e| format!("cleanup {table} for order_id={}: {e}", fixtures.order_id))?;
     }
-    db.execute(Statement::from_sql_and_values(
+    db.execute_raw(Statement::from_sql_and_values(
         sea_orm::DatabaseBackend::MySql,
         "DELETE FROM `Cart` WHERE `UserID` = ?",
         [fixtures.user_id.into()],
     ))
     .await
     .map_err(|e| format!("cleanup Cart for user_id={}: {e}", fixtures.user_id))?;
-    db.execute(Statement::from_sql_and_values(
+    db.execute_raw(Statement::from_sql_and_values(
         sea_orm::DatabaseBackend::MySql,
         "DELETE FROM `Inventory` WHERE `VariantID` = ?",
         [fixtures.variant_id.into()],
@@ -541,7 +541,7 @@ async fn cleanup_outbox_order_fixtures(
             fixtures.variant_id
         )
     })?;
-    db.execute(Statement::from_sql_and_values(
+    db.execute_raw(Statement::from_sql_and_values(
         sea_orm::DatabaseBackend::MySql,
         "DELETE FROM `ProductVariants` WHERE `VariantID` = ?",
         [fixtures.variant_id.into()],
@@ -553,7 +553,7 @@ async fn cleanup_outbox_order_fixtures(
             fixtures.variant_id
         )
     })?;
-    db.execute(Statement::from_sql_and_values(
+    db.execute_raw(Statement::from_sql_and_values(
         sea_orm::DatabaseBackend::MySql,
         "DELETE FROM `Products` WHERE `CategoryID` = ?",
         [fixtures.category_id.into()],
@@ -565,7 +565,7 @@ async fn cleanup_outbox_order_fixtures(
             fixtures.category_id
         )
     })?;
-    db.execute(Statement::from_sql_and_values(
+    db.execute_raw(Statement::from_sql_and_values(
         sea_orm::DatabaseBackend::MySql,
         "DELETE FROM `ProductCategories` WHERE `CategoryID` = ?",
         [fixtures.category_id.into()],
@@ -577,21 +577,21 @@ async fn cleanup_outbox_order_fixtures(
             fixtures.category_id
         )
     })?;
-    db.execute(Statement::from_sql_and_values(
+    db.execute_raw(Statement::from_sql_and_values(
         sea_orm::DatabaseBackend::MySql,
         "DELETE FROM `ShippingAddresses` WHERE `ShippingAddressID` = ?",
         [fixtures.shipping_id.into()],
     ))
     .await
     .map_err(|e| format!("cleanup ShippingAddresses id={}: {e}", fixtures.shipping_id))?;
-    db.execute(Statement::from_sql_and_values(
+    db.execute_raw(Statement::from_sql_and_values(
         sea_orm::DatabaseBackend::MySql,
         "DELETE FROM `Users` WHERE `UserID` = ?",
         [fixtures.user_id.into()],
     ))
     .await
     .map_err(|e| format!("cleanup Users for user_id={}: {e}", fixtures.user_id))?;
-    db.execute(Statement::from_sql_and_values(
+    db.execute_raw(Statement::from_sql_and_values(
         sea_orm::DatabaseBackend::MySql,
         "DELETE FROM `UserRoles` WHERE `RoleID` = ?",
         [fixtures.role_id.into()],
@@ -661,7 +661,7 @@ async fn integration_shipped_delivered_enqueue_outbox_events() {
     let processing_id = ensure_order_status(&txn, "processing").await;
 
     // Only a paid order can be confirmed from the status dropdown.
-    txn.execute(Statement::from_sql_and_values(
+    txn.execute_raw(Statement::from_sql_and_values(
         sea_orm::DatabaseBackend::MySql,
         "UPDATE Orders SET payment_status = 'captured' WHERE OrderID = ?",
         [order_id.into()],
@@ -697,7 +697,7 @@ async fn integration_shipped_delivered_enqueue_outbox_events() {
     // Shipping handlers now enforce shared booking eligibility:
     // booking window must be open and prepaid orders must be captured.
     let _ = txn
-        .execute(Statement::from_sql_and_values(
+        .execute_raw(Statement::from_sql_and_values(
             sea_orm::DatabaseBackend::MySql,
             r#"UPDATE Orders
                SET earliest_booking_at = DATE_SUB(UTC_TIMESTAMP(), INTERVAL 1 HOUR),

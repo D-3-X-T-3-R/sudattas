@@ -14,6 +14,8 @@ use warp::Filter;
 mod checkout_and_refunds;
 #[path = "critical_fixes.rs"]
 mod critical_fixes;
+#[path = "encrypted_database.rs"]
+mod encrypted_database;
 #[path = "jobs_and_alerts.rs"]
 mod jobs_and_alerts;
 #[path = "money_and_stock.rs"]
@@ -38,7 +40,7 @@ fn repo_setting(name: &str) -> Option<String> {
         .find_map(|(key, value)| (key == name).then_some(value))
 }
 
-async fn isolated_db() -> DatabaseConnection {
+fn isolated_db_url() -> String {
     super::integration_common::disable_real_messages();
     assert_eq!(
         std::env::var("COMMERCE_TEST_ISOLATED_STORAGE").as_deref(),
@@ -93,7 +95,11 @@ async fn isolated_db() -> DatabaseConnection {
         );
     }
     let address = url.split('?').next().unwrap_or("");
-    Database::connect(format!("{address}?ssl-mode=DISABLED"))
+    format!("{address}?ssl-mode=REQUIRED")
+}
+
+async fn isolated_db() -> DatabaseConnection {
+    Database::connect(isolated_db_url())
         .await
         .unwrap_or_else(|_| panic!("isolated MySQL connection failed"))
 }
@@ -413,7 +419,7 @@ async fn checkout(
 }
 
 async fn count(db: &DatabaseConnection, sql: &str, id: i64) -> i64 {
-    db.query_one(Statement::from_sql_and_values(
+    db.query_one_raw(Statement::from_sql_and_values(
         sea_orm::DbBackend::MySql,
         sql,
         [id.into()],
@@ -630,7 +636,7 @@ async fn payment_fixture(db: &DatabaseConnection) -> PaymentFixture {
     }
     let variant = seed_variant(&txn, &tag, 1000, 5).await;
     let (order, _) = seed_order_with_line(&txn, &tag, user, variant, 1, None).await;
-    txn.execute(Statement::from_sql_and_values(
+    txn.execute_raw(Statement::from_sql_and_values(
         sea_orm::DbBackend::MySql,
         "UPDATE Orders SET payment_method = 'prepaid' WHERE OrderID = ?",
         [order.into()],
@@ -935,7 +941,7 @@ async fn f3_halfway_failure_rolls_back_and_replay_converges() {
     // Session variables survive rollback. Read on the SAME connection to prove this
     // specific fault was reached, rather than accepting any earlier fixture error.
     let fault_seen: i64 = txn
-        .query_one(Statement::from_string(
+        .query_one_raw(Statement::from_string(
             sea_orm::DbBackend::MySql,
             "SELECT CAST(@regression_invoice_failed AS SIGNED) AS n".to_owned(),
         ))
@@ -1131,7 +1137,7 @@ async fn accepted_order_timeout_is_recovered_or_explicitly_unresolved() {
     } else {
         assert_eq!(order_count(&db, req.user_id).await, 0);
         assert_eq!(stock(&db, variant).await, 5);
-        let row = db.query_one(Statement::from_sql_and_values(sea_orm::DbBackend::MySql,
+        let row = db.query_one_raw(Statement::from_sql_and_values(sea_orm::DbBackend::MySql,
             "SELECT state,fingerprint FROM CheckoutAttemptsV2 WHERE customer_id=? AND operation='place_order' AND request_key=?",
             [req.user_id.into(),key.into()])).await.unwrap().unwrap();
         assert_eq!(
@@ -1428,7 +1434,7 @@ async fn held_order_for(db: &DatabaseConnection, payload: PlaceOrderRequest, var
 }
 
 async fn run_sql(db: &DatabaseConnection, sql: &str, values: Vec<sea_orm::Value>) {
-    db.execute(Statement::from_sql_and_values(
+    db.execute_raw(Statement::from_sql_and_values(
         sea_orm::DbBackend::MySql,
         sql,
         values,
@@ -1466,7 +1472,7 @@ async fn run_expiry(db: &DatabaseConnection) {
 }
 
 async fn bag_quantity(db: &DatabaseConnection, user: i64, variant: i64) -> i64 {
-    db.query_one(Statement::from_sql_and_values(
+    db.query_one_raw(Statement::from_sql_and_values(
         sea_orm::DbBackend::MySql,
         "SELECT CAST(COALESCE(SUM(Quantity), 0) AS SIGNED) AS n FROM Cart WHERE UserID = ? AND VariantID = ?",
         [user.into(), variant.into()],
@@ -1479,7 +1485,7 @@ async fn bag_quantity(db: &DatabaseConnection, user: i64, variant: i64) -> i64 {
 }
 
 async fn order_status(db: &DatabaseConnection, order: i64) -> String {
-    db.query_one(Statement::from_sql_and_values(
+    db.query_one_raw(Statement::from_sql_and_values(
         sea_orm::DbBackend::MySql,
         "SELECT s.StatusName AS name FROM Orders o JOIN OrderStatus s ON s.StatusID = o.StatusID WHERE o.OrderID = ?",
         [order.into()],

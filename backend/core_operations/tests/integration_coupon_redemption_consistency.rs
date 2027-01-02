@@ -269,7 +269,7 @@ async fn seed_coupon_checkout_order(db: &DatabaseConnection, now_tag: i64) -> Co
     // real state the calling test's own transaction (opened after this function returns) needs
     // to see.
     let txn2 = db.begin().await.expect("begin post-order transaction");
-    txn2.execute(Statement::from_sql_and_values(
+    txn2.execute_raw(Statement::from_sql_and_values(
         sea_orm::DbBackend::MySql,
         "UPDATE Orders SET payment_method = 'prepaid', applied_coupon_id = ?, applied_coupon_code = ? WHERE OrderID = ?",
         [
@@ -340,7 +340,7 @@ async fn cleanup_coupon_scenario_rows(db: &DatabaseConnection, setup: &CouponOrd
         ("Orders", "OrderID"),
     ] {
         if let Err(e) = db
-            .execute(Statement::from_sql_and_values(
+            .execute_raw(Statement::from_sql_and_values(
                 DatabaseBackend::MySql,
                 format!("DELETE FROM `{table}` WHERE `{column}` = ?"),
                 [setup.order_id.into()],
@@ -354,7 +354,7 @@ async fn cleanup_coupon_scenario_rows(db: &DatabaseConnection, setup: &CouponOrd
         }
     }
     if let Err(e) = db
-        .execute(Statement::from_sql_and_values(
+        .execute_raw(Statement::from_sql_and_values(
             DatabaseBackend::MySql,
             "DELETE FROM `Cart` WHERE `UserID` = ?",
             [setup.user_id.into()],
@@ -367,7 +367,7 @@ async fn cleanup_coupon_scenario_rows(db: &DatabaseConnection, setup: &CouponOrd
         );
     }
     if let Err(e) = db
-        .execute(Statement::from_sql_and_values(
+        .execute_raw(Statement::from_sql_and_values(
             DatabaseBackend::MySql,
             "DELETE FROM `Inventory` WHERE `VariantID` = ?",
             [setup.variant_id.into()],
@@ -380,7 +380,7 @@ async fn cleanup_coupon_scenario_rows(db: &DatabaseConnection, setup: &CouponOrd
         );
     }
     if let Err(e) = db
-        .execute(Statement::from_sql_and_values(
+        .execute_raw(Statement::from_sql_and_values(
             DatabaseBackend::MySql,
             "DELETE FROM `ProductVariants` WHERE `VariantID` = ?",
             [setup.variant_id.into()],
@@ -393,7 +393,7 @@ async fn cleanup_coupon_scenario_rows(db: &DatabaseConnection, setup: &CouponOrd
         );
     }
     if let Err(e) = db
-        .execute(Statement::from_sql_and_values(
+        .execute_raw(Statement::from_sql_and_values(
             DatabaseBackend::MySql,
             "DELETE FROM `Products` WHERE `CategoryID` = ?",
             [setup.category_id.into()],
@@ -406,7 +406,7 @@ async fn cleanup_coupon_scenario_rows(db: &DatabaseConnection, setup: &CouponOrd
         );
     }
     if let Err(e) = db
-        .execute(Statement::from_sql_and_values(
+        .execute_raw(Statement::from_sql_and_values(
             DatabaseBackend::MySql,
             "DELETE FROM `Coupons` WHERE `coupon_id` = ?",
             [setup.coupon_id.into()],
@@ -419,7 +419,7 @@ async fn cleanup_coupon_scenario_rows(db: &DatabaseConnection, setup: &CouponOrd
         );
     }
     if let Err(e) = db
-        .execute(Statement::from_sql_and_values(
+        .execute_raw(Statement::from_sql_and_values(
             DatabaseBackend::MySql,
             "DELETE FROM `ProductCategories` WHERE `CategoryID` = ?",
             [setup.category_id.into()],
@@ -432,7 +432,7 @@ async fn cleanup_coupon_scenario_rows(db: &DatabaseConnection, setup: &CouponOrd
         );
     }
     if let Err(e) = db
-        .execute(Statement::from_sql_and_values(
+        .execute_raw(Statement::from_sql_and_values(
             DatabaseBackend::MySql,
             "DELETE FROM `ShippingAddresses` WHERE `ShippingAddressID` = ?",
             [setup.shipping_address_id.into()],
@@ -445,7 +445,7 @@ async fn cleanup_coupon_scenario_rows(db: &DatabaseConnection, setup: &CouponOrd
         );
     }
     if let Err(e) = db
-        .execute(Statement::from_sql_and_values(
+        .execute_raw(Statement::from_sql_and_values(
             DatabaseBackend::MySql,
             "DELETE FROM `Users` WHERE `UserID` = ?",
             [setup.user_id.into()],
@@ -458,7 +458,7 @@ async fn cleanup_coupon_scenario_rows(db: &DatabaseConnection, setup: &CouponOrd
         );
     }
     if let Err(e) = db
-        .execute(Statement::from_sql_and_values(
+        .execute_raw(Statement::from_sql_and_values(
             DatabaseBackend::MySql,
             "DELETE FROM `UserRoles` WHERE `RoleID` = ?",
             [setup.role_id.into()],

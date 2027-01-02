@@ -25,11 +25,11 @@ async fn persist_verified_body(
         return Err(TonicStatus::already_exists("Webhook identity conflict"));
     }
     let hash = crate::handlers::idempotency::compute_request_hash(&req.payload_json);
-    txn.execute(Statement::from_sql_and_values(DbBackend::MySql,
+    txn.execute_raw(Statement::from_sql_and_values(DbBackend::MySql,
         "INSERT INTO WebhookVerificationV2(event_id,raw_body,body_sha256,verified_at) VALUES (?,?,?,UTC_TIMESTAMP(6)) ON DUPLICATE KEY UPDATE event_id=event_id",
         [event.event_id.into(),req.payload_json.clone().into(),hash.clone().into()])).await.map_err(map_db_error_to_status)?;
     let row = txn
-        .query_one(Statement::from_sql_and_values(
+        .query_one_raw(Statement::from_sql_and_values(
             DbBackend::MySql,
             "SELECT body_sha256 FROM WebhookVerificationV2 WHERE event_id=? FOR UPDATE",
             [event.event_id.into()],
@@ -99,7 +99,7 @@ async fn apply_atomic(
         return Err(TonicStatus::permission_denied("Unverified webhook"));
     }
     let row = txn
-        .query_one(Statement::from_sql_and_values(
+        .query_one_raw(Statement::from_sql_and_values(
             DbBackend::MySql,
             "SELECT attempts,exhausted FROM WebhookVerificationV2 WHERE event_id=? FOR UPDATE",
             [event_id.into()],
@@ -115,7 +115,7 @@ async fn apply_atomic(
         .map_err(|e| TonicStatus::internal(e.to_string()))?;
     let tries = attempts.saturating_add(1);
     let wait = webhook_retry_wait_minutes(tries);
-    txn.execute(Statement::from_sql_and_values(DbBackend::MySql,
+    txn.execute_raw(Statement::from_sql_and_values(DbBackend::MySql,
         "UPDATE WebhookVerificationV2 SET attempts=?,next_attempt_at=DATE_ADD(UTC_TIMESTAMP(6),INTERVAL ? MINUTE) WHERE event_id=?",
         [tries.into(), wait.unwrap_or(0).into(), event_id.into()])).await.map_err(map_db_error_to_status)?;
     // Inbox/provenance are outside this savepoint. A failed business operation
@@ -133,7 +133,7 @@ async fn apply_atomic(
         }
         return Ok(status);
     }
-    txn.execute(Statement::from_sql_and_values(DbBackend::MySql,
+    txn.execute_raw(Statement::from_sql_and_values(DbBackend::MySql,
         "UPDATE WebhookVerificationV2 SET exhausted=TRUE,last_error='retry budget exhausted; operator review required' WHERE event_id=?",
         [event_id.into()])).await.map_err(map_db_error_to_status)?;
     tracing::error!(
@@ -297,7 +297,7 @@ async fn claim_existing_webhook_for_replay(
     reclaim_timeout_minutes: i64,
 ) -> Result<bool, TonicStatus> {
     let claim = txn
-        .execute(Statement::from_sql_and_values(
+        .execute_raw(Statement::from_sql_and_values(
             DbBackend::MySql,
             r#"UPDATE WebhookEvents
                SET status = 'client_verified',
@@ -513,7 +513,7 @@ async fn replay_verified_row(
     existing: webhook_events::Model,
 ) -> Result<Response<WebhookEventsResponse>, TonicStatus> {
     let proof = txn
-        .query_one(Statement::from_sql_and_values(
+        .query_one_raw(Statement::from_sql_and_values(
             DbBackend::MySql,
             "SELECT raw_body,body_sha256 FROM WebhookVerificationV2 WHERE event_id=? FOR UPDATE",
             [existing.event_id.into()],

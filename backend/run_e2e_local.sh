@@ -10,8 +10,8 @@ backend="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd "${backend}"
 
 source scripts/test-env.sh
-# Not encrypted, like the shop: see docker-compose.yml.
-export DATABASE_URL="${TEST_DATABASE_URL%%\?*}?ssl-mode=DISABLED"
+# Encrypted, like the shop: see docker-compose.yml.
+export DATABASE_URL="${TEST_DATABASE_URL%%\?*}?ssl-mode=REQUIRED"
 # Own ports: 8080 and 50051 belong to the running shop.
 export GRPC_SERVER="127.0.0.1:15051"
 export GRPC_URL="http://127.0.0.1:15051"

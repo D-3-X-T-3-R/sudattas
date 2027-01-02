@@ -104,7 +104,7 @@ async fn set_order_refund_settlement_status(
     order_id: i64,
     status: &str,
 ) -> Result<(), TonicStatus> {
-    txn.execute(Statement::from_sql_and_values(
+    txn.execute_raw(Statement::from_sql_and_values(
         DbBackend::MySql,
         "UPDATE Orders SET refund_settlement_status = ?, updated_at = UTC_TIMESTAMP() WHERE OrderID = ?",
         [status.into(), order_id.into()],
@@ -119,7 +119,7 @@ async fn ensure_single_inventory_row_for_variant(
     variant_id: i64,
 ) -> Result<(), TonicStatus> {
     let row = txn
-        .query_one(Statement::from_sql_and_values(
+        .query_one_raw(Statement::from_sql_and_values(
             DbBackend::MySql,
             "SELECT COUNT(*) AS row_count FROM Inventory WHERE VariantID = ? FOR UPDATE",
             [variant_id.into()],
@@ -152,7 +152,7 @@ async fn insert_refund_attempt_no_intent(
     provider_error: &str,
     idempotency_key: &str,
 ) -> Result<(), TonicStatus> {
-    txn.execute(Statement::from_sql_and_values(
+    txn.execute_raw(Statement::from_sql_and_values(
         DbBackend::MySql,
         r#"INSERT INTO RefundAttempts (
             order_id, payment_intent_id, razorpay_payment_id,
@@ -182,7 +182,7 @@ async fn insert_refund_attempt_pending_external(
     idempotency_key: &str,
 ) -> Result<i64, TonicStatus> {
     let ins = txn
-        .execute(Statement::from_sql_and_values(
+        .execute_raw(Statement::from_sql_and_values(
             DbBackend::MySql,
             r#"INSERT INTO RefundAttempts (
             order_id, payment_intent_id, razorpay_payment_id,
@@ -209,7 +209,7 @@ async fn mark_refund_attempt_submitted_with_gateway(
     gateway_refund_id: &str,
     provider_error: Option<&str>,
 ) -> Result<(), TonicStatus> {
-    txn.execute(Statement::from_sql_and_values(
+    txn.execute_raw(Statement::from_sql_and_values(
         DbBackend::MySql,
         r#"UPDATE RefundAttempts
            SET status = 'submitted',
@@ -233,7 +233,7 @@ async fn mark_refund_attempt_failed(
     attempt_id: i64,
     provider_error: &str,
 ) -> Result<(), TonicStatus> {
-    txn.execute(Statement::from_sql_and_values(
+    txn.execute_raw(Statement::from_sql_and_values(
         DbBackend::MySql,
         r#"UPDATE RefundAttempts
            SET status = 'failed',
@@ -296,7 +296,7 @@ async fn mark_all_items_cancelled_for_full_order_if_needed(
         return Ok(());
     }
 
-    txn.execute(Statement::from_sql_and_values(
+    txn.execute_raw(Statement::from_sql_and_values(
         DbBackend::MySql,
         r#"UPDATE OrderDetails
            SET item_status = 'cancelled',
@@ -330,7 +330,7 @@ async fn restore_inventory_for_cancelled_items_impl(
     details.sort_by_key(|d| d.variant_id);
     for d in &details {
         let ins = txn
-            .execute(Statement::from_sql_and_values(
+            .execute_raw(Statement::from_sql_and_values(
                 DbBackend::MySql,
                 r#"INSERT IGNORE INTO OrderInventoryRestoreItems (order_id, order_detail_id, restored_quantity)
                    VALUES (?, ?, ?)"#,
@@ -343,7 +343,7 @@ async fn restore_inventory_for_cancelled_items_impl(
         }
         ensure_single_inventory_row_for_variant(txn, d.variant_id).await?;
         let restore = txn
-            .execute(Statement::from_sql_and_values(
+            .execute_raw(Statement::from_sql_and_values(
                 DbBackend::MySql,
                 r#"UPDATE Inventory
                    SET QuantityAvailable = QuantityAvailable + ?
@@ -506,7 +506,7 @@ pub async fn run_order_settlement(
             active_minor.saturating_add(preserved_shipping_minor)
         };
 
-        txn.execute(Statement::from_sql_and_values(
+        txn.execute_raw(Statement::from_sql_and_values(
             DbBackend::MySql,
             r#"UPDATE Orders
                SET items_total_minor_after_discount = ?,
@@ -705,7 +705,7 @@ pub async fn run_order_settlement(
     .await?;
     if let Some(reason) = refund_by_hand_reason(&order, &intent) {
         // We cannot know what to send, so the refund starts out waiting for an admin.
-        txn.execute(Statement::from_sql_and_values(
+        txn.execute_raw(Statement::from_sql_and_values(
             DbBackend::MySql,
             "UPDATE RefundAttempts SET status='needs_review',provider_error=? WHERE attempt_id=?",
             [reason.clone().into(), attempt_id.into()],
@@ -837,7 +837,7 @@ async fn claim_refund_attempt_ids(
     let reclaim_timeout_minutes = crate::order_policy::refund_reclaim_timeout_minutes();
     let stale_before = Utc::now() - Duration::minutes(reclaim_timeout_minutes);
     let rows = txn
-        .query_all(Statement::from_sql_and_values(
+        .query_all_raw(Statement::from_sql_and_values(
             DbBackend::MySql,
             format!(
                 r#"SELECT attempt_id
@@ -883,7 +883,7 @@ async fn claim_refund_attempt_ids(
         }
 
         let claim = txn
-            .execute(Statement::from_sql_and_values(
+            .execute_raw(Statement::from_sql_and_values(
                 DbBackend::MySql,
                 r#"UPDATE RefundAttempts
                    SET status = 'submitting',
@@ -959,7 +959,7 @@ async fn process_claimed_refund_attempt(
     let mut sent_before = false;
     if known.is_none() {
         let claim = txn
-            .execute(Statement::from_sql_and_values(
+            .execute_raw(Statement::from_sql_and_values(
                 DbBackend::MySql,
                 "INSERT IGNORE INTO RefundSubmissionsV2(attempt_id,state) VALUES (?,'submitting')",
                 [attempt_id.into()],
@@ -1020,14 +1020,14 @@ async fn process_claimed_refund_attempt(
         Ok(e) => e,
         Err(razorpay::RefundError::Refused(reason)) => {
             // Nothing was refunded, so an admin's Retry may send it again with the same key.
-            txn.execute(Statement::from_sql_and_values(
+            txn.execute_raw(Statement::from_sql_and_values(
                 DbBackend::MySql,
                 "DELETE FROM RefundSubmissionsV2 WHERE attempt_id=?",
                 [attempt_id.into()],
             ))
             .await
             .map_err(map_db_error_to_status)?;
-            txn.execute(Statement::from_sql_and_values(DbBackend::MySql,
+            txn.execute_raw(Statement::from_sql_and_values(DbBackend::MySql,
                 "UPDATE RefundAttempts SET status='needs_review',provider_error=?,updated_at=UTC_TIMESTAMP() WHERE attempt_id=?",
                 [format!("Razorpay refused the refund: {reason}").into(),attempt_id.into()])).await.map_err(map_db_error_to_status)?;
             txn.commit().await.map_err(map_db_error_to_status)?;
@@ -1042,7 +1042,7 @@ async fn process_claimed_refund_attempt(
             } else {
                 "needs_review"
             };
-            txn.execute(Statement::from_sql_and_values(DbBackend::MySql,
+            txn.execute_raw(Statement::from_sql_and_values(DbBackend::MySql,
                 "UPDATE RefundAttempts SET status=?,provider_error='Razorpay gave no clear answer, so this will not be sent again. Check the payment in the Razorpay dashboard: Retry looks the refund up; if it is not there, refund it by hand and use Mark settled',updated_at=UTC_TIMESTAMP() WHERE attempt_id=?",
                 [next.into(),attempt_id.into()])).await.map_err(map_db_error_to_status)?;
             txn.commit().await.map_err(map_db_error_to_status)?;
@@ -1055,7 +1055,7 @@ async fn process_claimed_refund_attempt(
         || evidence.currency != currency
         || known.as_deref().is_some_and(|id| id != evidence.id)
     {
-        txn.execute(Statement::from_sql_and_values(DbBackend::MySql,
+        txn.execute_raw(Statement::from_sql_and_values(DbBackend::MySql,
             "UPDATE RefundAttempts SET status='needs_review',provider_error='Provider refund association mismatch' WHERE attempt_id=?",[attempt_id.into()])).await.map_err(map_db_error_to_status)?;
         txn.commit().await.map_err(map_db_error_to_status)?;
         return Ok(false);
@@ -1063,7 +1063,7 @@ async fn process_claimed_refund_attempt(
     // Persist acceptance outside the business savepoint. Even a local accounting
     // failure must retain the provider ID and must never cause another POST.
     mark_refund_attempt_submitted_with_gateway(&txn, attempt_id, &evidence.id, None).await?;
-    txn.execute(Statement::from_sql_and_values(DbBackend::MySql,
+    txn.execute_raw(Statement::from_sql_and_values(DbBackend::MySql,
         "UPDATE RefundSubmissionsV2 SET state='accepted',updated_at=UTC_TIMESTAMP(6) WHERE attempt_id=?",
         [attempt_id.into()])).await.map_err(map_db_error_to_status)?;
     let business = txn.begin().await.map_err(map_db_error_to_status)?;
@@ -1081,7 +1081,7 @@ async fn process_claimed_refund_attempt(
         Ok(outcome) => {
             business.commit().await.map_err(map_db_error_to_status)?;
             // `attempt_count` counts failures in a row, and this check worked.
-            txn.execute(Statement::from_sql_and_values(
+            txn.execute_raw(Statement::from_sql_and_values(
                 DbBackend::MySql,
                 "UPDATE RefundAttempts SET attempt_count = 0, updated_at = updated_at WHERE attempt_id = ?",
                 [attempt_id.into()],
@@ -1093,7 +1093,7 @@ async fn process_claimed_refund_attempt(
         Err(e) => {
             business.rollback().await.map_err(map_db_error_to_status)?;
             if current.attempt_count >= crate::order_policy::refund_max_attempts() as i32 {
-                txn.execute(Statement::from_sql_and_values(DbBackend::MySql,
+                txn.execute_raw(Statement::from_sql_and_values(DbBackend::MySql,
                     "UPDATE RefundAttempts SET status='needs_review',provider_error='Local refund application exhausted retries' WHERE attempt_id=?",[attempt_id.into()])).await.map_err(map_db_error_to_status)?;
             }
             tracing::warn!(attempt_id,error=%e,"refund accepted; local application deferred");

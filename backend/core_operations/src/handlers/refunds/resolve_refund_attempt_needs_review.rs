@@ -59,7 +59,7 @@ async fn start_over_if_refund_failed(
             vec![attempt.order_id.into()],
         ),
     ] {
-        txn.execute(Statement::from_sql_and_values(DbBackend::MySql, sql, values))
+        txn.execute_raw(Statement::from_sql_and_values(DbBackend::MySql, sql, values))
             .await
             .map_err(map_db_error_to_status)?;
     }
@@ -132,7 +132,7 @@ async fn settle_manually(
         "UPDATE RefundAttempts SET status='resolved', updated_at=UTC_TIMESTAMP() WHERE attempt_id=?",
         "UPDATE Orders SET refund_settlement_status=IF(EXISTS(SELECT 1 FROM RefundAttempts a WHERE a.order_id=OrderID AND a.status IN ('pending_external','submitting','submitted','needs_review')),'refund_pending','refund_processed') WHERE OrderID=(SELECT order_id FROM RefundAttempts WHERE attempt_id=?)",
     ] {
-        txn.execute(Statement::from_sql_and_values(
+        txn.execute_raw(Statement::from_sql_and_values(
             DbBackend::MySql,
             sql,
             [attempt.attempt_id.into()],
@@ -205,7 +205,7 @@ pub async fn resolve_refund_attempt_needs_review(
 
     if resolution == "retry" {
         start_over_if_refund_failed(txn, &attempt).await?;
-        txn.execute(Statement::from_sql_and_values(
+        txn.execute_raw(Statement::from_sql_and_values(
             DbBackend::MySql,
             r#"UPDATE RefundAttempts
                SET status = ?,

@@ -107,7 +107,7 @@ pub async fn cancel_order_items(
 
     if !is_admin_override {
         let cancel_window_row = txn
-            .query_one(Statement::from_sql_and_values(
+            .query_one_raw(Statement::from_sql_and_values(
                 DbBackend::MySql,
                 r#"SELECT COALESCE(cancel_window_ends_at, DATE_ADD(created_at, INTERVAL ? HOUR)) AS cancel_window_ends_at
                    FROM Orders
@@ -206,7 +206,7 @@ pub async fn cancel_order_items(
     let mut changed = 0_u64;
     for row in &mut items {
         let result = txn
-            .execute(Statement::from_sql_and_values(
+            .execute_raw(Statement::from_sql_and_values(
                 DbBackend::MySql,
                 r#"UPDATE OrderDetails
                    SET item_status = 'cancelled',
@@ -253,7 +253,7 @@ pub async fn cancel_order_items(
         .ok_or_else(|| Status::internal("Target order status is not configured"))?
         .status_id;
 
-    txn.execute(Statement::from_sql_and_values(
+    txn.execute_raw(Statement::from_sql_and_values(
         DbBackend::MySql,
         r#"UPDATE Orders
            SET StatusID = ?,

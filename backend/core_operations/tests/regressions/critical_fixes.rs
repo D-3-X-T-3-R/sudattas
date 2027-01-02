@@ -260,7 +260,7 @@ pub(super) async fn split_into_two_lines(db: &DatabaseConnection, order: i64) ->
 
 pub(super) async fn cancel_line_and_settle(db: &DatabaseConnection, order: i64, line: i64) {
     let txn = db.begin().await.unwrap();
-    txn.execute(Statement::from_sql_and_values(
+    txn.execute_raw(Statement::from_sql_and_values(
         sea_orm::DbBackend::MySql,
         "UPDATE OrderDetails SET item_status='cancelled' WHERE OrderDetailID=?",
         [line.into()],

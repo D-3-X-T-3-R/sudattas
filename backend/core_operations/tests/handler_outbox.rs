@@ -150,7 +150,7 @@ async fn integration_outbox_two_workers_cannot_claim_same_row_concurrently() {
 
     let verify_txn = db.begin().await.expect("begin verify txn");
     let event_row = verify_txn
-        .query_one(Statement::from_sql_and_values(
+        .query_one_raw(Statement::from_sql_and_values(
             DbBackend::MySql,
             r#"SELECT event_id
                FROM OutboxEvents
@@ -205,7 +205,7 @@ END"#
 
     let assert_txn = db.begin().await.expect("begin assert txn");
     let claim_count_row = assert_txn
-        .query_one(Statement::from_sql_and_values(
+        .query_one_raw(Statement::from_sql_and_values(
             DbBackend::MySql,
             format!("SELECT COUNT(*) AS count FROM `{audit_table}` WHERE event_id = ?"),
             [event_id.into()],
@@ -220,7 +220,7 @@ END"#
     );
 
     let status_row = assert_txn
-        .query_one(Statement::from_sql_and_values(
+        .query_one_raw(Statement::from_sql_and_values(
             DbBackend::MySql,
             "SELECT status FROM OutboxEvents WHERE event_id = ?",
             [event_id.into()],

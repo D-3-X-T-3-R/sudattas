@@ -92,7 +92,7 @@ pub async fn process_pending_outbox_events(
         // Claim first in a short transaction.
         let claim_txn = db.begin().await.map_err(map_db_error_to_status)?;
         let claim = claim_txn
-            .execute(Statement::from_sql_and_values(
+            .execute_raw(Statement::from_sql_and_values(
                 DbBackend::MySql,
                 r#"UPDATE OutboxEvents
                    SET status = 'client_verified',
@@ -133,7 +133,7 @@ pub async fn process_pending_outbox_events(
             };
             let fail_txn = db.begin().await.map_err(map_db_error_to_status)?;
             fail_txn
-                .execute(Statement::from_sql_and_values(
+                .execute_raw(Statement::from_sql_and_values(
                     DbBackend::MySql,
                     sql,
                     [row.event_id.into()],
@@ -149,7 +149,7 @@ pub async fn process_pending_outbox_events(
 
         let success_txn = db.begin().await.map_err(map_db_error_to_status)?;
         let updated = success_txn
-            .execute(Statement::from_sql_and_values(
+            .execute_raw(Statement::from_sql_and_values(
                 DbBackend::MySql,
                 r#"UPDATE OutboxEvents
                    SET status = 'processed',
