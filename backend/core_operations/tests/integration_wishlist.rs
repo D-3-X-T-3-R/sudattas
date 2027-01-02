@@ -60,6 +60,7 @@ async fn wishlist_test_setup(txn: &sea_orm::DatabaseTransaction, now_tag: i64) -
         txn,
         Request::new(CreateProductRequest {
             product_code: Some(uuid::Uuid::new_v4().simple().to_string()),
+            max_per_order: None,
             cost_price_paise: Some(0),
             name: format!("Wishlist Product {}", now_tag),
             description: None,

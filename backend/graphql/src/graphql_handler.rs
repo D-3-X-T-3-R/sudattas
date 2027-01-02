@@ -108,6 +108,13 @@ pub async fn handle_graphql_request(
         }
     };
 
+    if metrics.has_mutation && ctx.account_unchecked() {
+        return Ok(depth_limit_error_response(
+            503,
+            "We could not check your account just now. Please try again in a moment",
+        ));
+    }
+
     let max_depth = max_query_depth();
     if metrics.depth > max_depth {
         return Ok(depth_limit_error_response(

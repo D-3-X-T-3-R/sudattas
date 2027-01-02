@@ -76,6 +76,7 @@ function mapToStorefrontProduct(
     occasion: row.occasion ?? "",
     occasions: row.occasions ?? undefined,
     hasBlousePiece: row.hasBlousePiece ?? null,
+    maxPerOrder: row.maxPerOrder ?? null,
     description: row.description ?? "",
     careInstructions: row.careInstructions ?? undefined,
     metaTitle: row.metaTitle ?? undefined,

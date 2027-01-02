@@ -1,4 +1,5 @@
 use crate::handlers::db_errors::map_db_error_to_status;
+use crate::order_limits::check_bag;
 use core_db_entities::entity::cart;
 use proto::proto::core::{CartItemResponse, CartItemsResponse, CreateCartItemRequest};
 use sea_orm::{
@@ -35,8 +36,11 @@ async fn increment_existing(
     existing: cart::Model,
     quantity_delta: i64,
 ) -> Result<Response<CartItemsResponse>, Status> {
-    let mut model: cart::ActiveModel = existing.clone().into();
-    model.quantity = ActiveValue::Set(existing.quantity + quantity_delta);
+    let quantity = existing.quantity + quantity_delta;
+    let owner = (existing.user_id, existing.session_id.as_deref());
+    check_bag(txn, owner, Some(&existing), existing.variant_id, quantity).await?;
+    let mut model: cart::ActiveModel = existing.into();
+    model.quantity = ActiveValue::Set(quantity);
     model
         .update(txn)
         .await
@@ -73,6 +77,8 @@ pub async fn create_cart_item(
     if let Some(existing) = existing {
         return increment_existing(txn, existing, req.quantity).await;
     }
+    let bag = (req.user_id, session_id.as_deref());
+    check_bag(txn, bag, None, req.variant_id, req.quantity).await?;
 
     let (user_id, session_id_value) = match (req.user_id, session_id.clone()) {
         (Some(uid), sid) => (ActiveValue::Set(Some(uid)), ActiveValue::Set(sid)),

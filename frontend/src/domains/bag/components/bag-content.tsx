@@ -4,6 +4,7 @@ import { BagSelectionHeader } from "@/domains/bag/components/bag-selection-heade
 import { BagLineCard } from "@/domains/bag/components/bag-line-card";
 import { Card } from "@/components/ui/card";
 import { flyToIcon, productPhoto } from "@/lib/fly-to-icon";
+import { quantityInBag } from "@/lib/order-limit";
 
 type CatalogSize = { sizeId: string; sizeName: string };
 
@@ -63,6 +64,7 @@ export function BagContent({
             <BagLineCard
               key={line.id}
               line={line}
+              inBag={quantityInBag(cartLines, line.product.id)}
               catalogSizes={catalogSizes}
               isSelected={selectedLineIds.has(line.id)}
               isSizeMenuOpen={openSizeForId === line.id}

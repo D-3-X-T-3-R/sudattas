@@ -335,6 +335,8 @@ pub struct PlaceOrderAdminInput {
     pub applied_coupon_id: Option<String>,
     pub applied_coupon_code: Option<String>,
     pub applied_discount_paise: Option<String>,
+    /// Send true only after the admin confirmed going over a product's limit per order.
+    pub allow_over_limit: Option<bool>,
 }
 
 #[derive(GraphQLInputObject, Default, Debug)]

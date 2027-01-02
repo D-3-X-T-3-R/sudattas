@@ -150,6 +150,7 @@ async fn seed_coupon_checkout_order(db: &DatabaseConnection, now_tag: i64) -> Co
 
     let product = products::ActiveModel {
         cost_price_paise: sea_orm::ActiveValue::Set(0),
+        max_per_order: sea_orm::ActiveValue::Set(None),
         product_id: ActiveValue::NotSet,
         sku: ActiveValue::Set(None),
         name: ActiveValue::Set("Coupon Consistency Saree".to_string()),

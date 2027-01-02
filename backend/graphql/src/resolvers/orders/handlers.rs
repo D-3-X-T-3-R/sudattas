@@ -324,6 +324,7 @@ pub(crate) async fn place_order_admin(
                     crate::resolvers::error::Code::InvalidArgument,
                 )
             })?,
+        allow_over_limit: input.allow_over_limit.unwrap_or(false),
     });
     if let Some(key) = idempotency_key {
         request.metadata_mut().insert("idempotency-key", key);

@@ -81,6 +81,8 @@ pub(crate) async fn update_product_variant(
                         crate::resolvers::error::Code::InvalidArgument,
                     )
                 })?,
+            clear_size: input.clear_size,
+            clear_color: input.clear_color,
         })
         .await?;
     Ok(variants_response_to_vec(response.into_inner()))

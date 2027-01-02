@@ -50,6 +50,10 @@ pub struct ProductVariantMutation {
     pub size_id: Option<String>,
     pub color_id: Option<String>,
     pub additional_price_paise: Option<String>,
+    /// Removes the size. Leaving `sizeId` out keeps it.
+    pub clear_size: Option<bool>,
+    /// Removes the colour. Leaving `colorId` out keeps it.
+    pub clear_color: Option<bool>,
 }
 
 #[derive(GraphQLInputObject, Default, Debug)]

@@ -40,6 +40,7 @@ pub struct Product {
     pub meta_title: Option<String>,
     /// SEO meta description; storefront falls back to a description-based default when unset.
     pub meta_description: Option<String>,
+    pub max_per_order: Option<i32>,
 }
 
 #[graphql_object]
@@ -133,6 +134,11 @@ impl Product {
         &self.meta_description
     }
 
+    /// Most pieces that one order may hold, all sizes and colours together. Empty = no limit.
+    async fn max_per_order(&self) -> Option<i32> {
+        self.max_per_order
+    }
+
     async fn category_details(&self) -> FieldResult<Vec<Category>> {
         crate::resolvers::category::handlers::search_category(SearchCategory {
             category_id: self.category_id.as_ref().map(|val| val.to_string()),
@@ -216,6 +222,8 @@ pub struct NewProduct {
     pub product_status_id: Option<String>,
     pub meta_title: Option<String>,
     pub meta_description: Option<String>,
+    /// Most pieces that one order may hold. Leave it out for no limit.
+    pub max_per_order: Option<i32>,
     pub details: Option<ProductCreationDetailsInput>,
 }
 
@@ -289,6 +297,8 @@ pub struct ProductMutation {
     pub product_status_id: Option<String>,
     pub meta_title: Option<String>,
     pub meta_description: Option<String>,
+    /// Most pieces that one order may hold. Leave it out to keep what is saved; 0 removes the limit.
+    pub max_per_order: Option<i32>,
 }
 
 #[derive(juniper::GraphQLObject)]

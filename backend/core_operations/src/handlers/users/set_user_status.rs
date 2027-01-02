@@ -5,8 +5,8 @@
 //! This is more than a database flag: the GraphQL layer's auth gate (`resolve_admin_from_db`
 //! in `graphql/src/query_handler/admin_roles.rs`) checks the resolved status on every
 //! JWT-authenticated request and rejects "inactive"/"suspended" accounts outright, so setting
-//! this actually blocks the account — login, checkout, everything — not just a cosmetic label
-//! (subject to that check's ~5 minute cache TTL).
+//! this actually blocks the account — login, checkout, everything — not just a cosmetic label.
+//! The gateway forgets its cached answers when it makes this change, so it applies at once.
 
 use super::user_status::{
     fetch_status_code_map, normalize_status_code, resolve_status_code, status_id_for_code,

@@ -65,8 +65,7 @@ pub async fn finalize_order_paid(
         record_coupon_use(txn, coupon_id, order.user_id, order_id).await?;
     }
 
-    let _ = crate::handlers::invoices::ensure_invoice_for_order(txn, order_id, "payment_captured")
-        .await?;
+    crate::handlers::invoices::request_invoice(txn, order_id, "payment_captured").await?;
 
     if !already_captured {
         let _ = create_transaction(

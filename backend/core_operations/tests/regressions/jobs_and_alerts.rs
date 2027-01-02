@@ -11,7 +11,7 @@ struct Sent {
 }
 
 /// A local stand-in for Resend. It refuses addresses that start with "bad".
-struct Mailbox {
+pub(super) struct Mailbox {
     sent: Arc<Mutex<Sent>>,
     task: tokio::task::JoinHandle<()>,
     _env: Env,
@@ -24,7 +24,7 @@ impl Drop for Mailbox {
 }
 
 impl Mailbox {
-    async fn start() -> Self {
+    pub(super) async fn start() -> Self {
         let sent = Arc::new(Mutex::new(Sent::default()));
         let shared = sent.clone();
         let route = warp::post()
@@ -70,7 +70,7 @@ impl Mailbox {
 }
 
 /// Messages left by other tests must not be sent, or counted, here.
-async fn empty_outbox(db: &DatabaseConnection) {
+pub(super) async fn empty_outbox(db: &DatabaseConnection) {
     run_sql(
         db,
         "UPDATE OutboxEvents SET status = 'processed', published_at = UTC_TIMESTAMP() \
@@ -117,7 +117,7 @@ async fn message_status(db: &DatabaseConnection, event: i64) -> String {
 }
 
 /// Moves the last try of a waiting message into the past.
-async fn last_tried(db: &DatabaseConnection, event: i64, minutes_ago: i64) {
+pub(super) async fn last_tried(db: &DatabaseConnection, event: i64, minutes_ago: i64) {
     run_sql(
         db,
         "UPDATE OutboxEvents SET published_at = DATE_SUB(UTC_TIMESTAMP(), INTERVAL ? MINUTE) \
@@ -128,7 +128,7 @@ async fn last_tried(db: &DatabaseConnection, event: i64, minutes_ago: i64) {
 }
 
 /// Admin messages waiting to be sent that are not about one order.
-async fn notices(db: &DatabaseConnection, channel: &str) -> Vec<Value> {
+pub(super) async fn notices(db: &DatabaseConnection, channel: &str) -> Vec<Value> {
     outbox_events::Entity::find()
         .filter(outbox_events::Column::EventType.eq(channel))
         .filter(outbox_events::Column::AggregateType.eq("system"))

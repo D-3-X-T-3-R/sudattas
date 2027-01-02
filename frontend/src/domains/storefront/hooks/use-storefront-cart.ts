@@ -1,6 +1,7 @@
 import { prefersReducedMotion } from "@/lib/reduced-motion";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Product } from "@/lib/schemas";
+import { orderLimitProblem } from "@/lib/order-limit";
 import { getGuestSessionId, ensureGuestSession } from "@/lib/session";
 import {
   fetchCartLines,
@@ -90,8 +91,18 @@ export function useStorefrontCart({ showToast, announce }: UseStorefrontCartProp
     void reloadCartFromBackend();
   }, [reloadCartFromBackend]);
 
+  /** Tells the customer and returns true when `extra` more would go over the shop's limit. */
+  const refusedByLimit = useCallback((product: Product, extra: number): boolean => {
+    const problem = orderLimitProblem(Object.values(cartRef.current), product, extra);
+    if (!problem) return false;
+    showToast({ group: "cart", title: "Bag", variant: "error", description: problem });
+    announce(problem, "assertive");
+    return true;
+  }, [announce, showToast]);
+
   const addToCart = useCallback(
     async (product: Product, qty = 1, sizeName?: string | null): Promise<boolean> => {
+      if (refusedByLimit(product, qty)) return false;
       const variantId = getVariantId(product, sizeName);
       const sessionId = (await ensureGuestSession()) ?? getGuestSessionId();
 
@@ -120,7 +131,7 @@ export function useStorefrontCart({ showToast, announce }: UseStorefrontCartProp
       announce("Could not update bag right now. Please retry.", "assertive");
       return false;
     },
-    [announce, mergeCartLines, showToast]
+    [announce, mergeCartLines, refusedByLimit, showToast]
   );
 
   const finalizeOp = (opKey: string) => {
@@ -197,7 +208,7 @@ export function useStorefrontCart({ showToast, announce }: UseStorefrontCartProp
       try {
         await enqueue(async () => {
           const line = cartRef.current[id];
-          if (!line) return;
+          if (!line || refusedByLimit(line.product, 1)) return;
           const sessionId = getGuestSessionId();
 
           if (isBackendCartId(id) && sessionId) {
@@ -219,7 +230,7 @@ export function useStorefrontCart({ showToast, announce }: UseStorefrontCartProp
         finalizeOp(opKey);
       }
     },
-    [enqueue, mergeCartLines, showToast]
+    [enqueue, mergeCartLines, refusedByLimit, showToast]
   );
 
   const removeCart = useCallback(

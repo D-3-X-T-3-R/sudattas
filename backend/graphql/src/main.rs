@@ -328,6 +328,8 @@ async fn main() {
                             }
                             Err(err) => {
                                 warn!(error = %err, "Admin role lookup failed");
+                                account_status =
+                                    Some(admin_roles::ACCOUNT_STATUS_UNKNOWN.to_string());
                                 graphql::metrics::record_admin_role_resolution_total("db", "failure");
                             }
                         }
@@ -367,17 +369,12 @@ async fn main() {
                                     // account_status directly by the already-trusted user_id so
                                     // this path enforces deactivation too, not just the JWT path.
                                     if let Ok(parsed_uid) = uid.parse::<i64>() {
-                                        match admin_roles::resolve_account_status_by_user_id(
-                                            parsed_uid,
-                                            request_id.as_deref(),
-                                        )
-                                        .await
-                                        {
-                                            Ok(status) => account_status = status,
-                                            Err(err) => {
-                                                warn!(error = %err, "Internal-customer account status lookup failed");
-                                            }
-                                        }
+                                        account_status =
+                                            admin_roles::resolve_account_status_by_user_id(
+                                                parsed_uid,
+                                                request_id.as_deref(),
+                                            )
+                                            .await;
                                     }
                                 } else {
                                     warn!("Internal auth rejected: non-numeric x-customer-user-id");

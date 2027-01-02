@@ -5,13 +5,18 @@
 //! total).
 
 use crate::handlers::db_errors::map_db_error_to_status;
-use core_db_entities::entity::product_variants;
-use sea_orm::{ColumnTrait, DatabaseTransaction, EntityTrait, QueryFilter};
+use core_db_entities::entity::{product_variants, products};
+use sea_orm::{
+    sea_query::LockType, ColumnTrait, DatabaseTransaction, EntityTrait, QueryFilter, QuerySelect,
+};
 use tonic::Status;
 
 /// Errors if `product_id` already has a variant matching `size_id`/`color_id` exactly (both
 /// treated null-safely — `None` matches an existing `NULL`, not "any value"). `exclude_variant_id`
 /// lets an update check against every *other* variant on the product without flagging itself.
+///
+/// The product stays locked until the caller's transaction ends, so two saves at once take turns.
+/// The unique key cannot stop them, because MySQL allows repeated NULLs in it.
 pub async fn ensure_no_duplicate_variant(
     txn: &DatabaseTransaction,
     product_id: i64,
@@ -19,8 +24,18 @@ pub async fn ensure_no_duplicate_variant(
     color_id: Option<i64>,
     exclude_variant_id: Option<i64>,
 ) -> Result<(), Status> {
-    let mut query =
-        product_variants::Entity::find().filter(product_variants::Column::ProductId.eq(product_id));
+    products::Entity::find_by_id(product_id)
+        .lock(LockType::Update)
+        .one(txn)
+        .await
+        .map_err(map_db_error_to_status)?
+        .ok_or_else(|| Status::not_found(format!("Product {product_id} not found")))?;
+
+    // Read with a lock as well: a plain read would show the rows as they were when this
+    // transaction began, without the one that the save before it has added.
+    let mut query = product_variants::Entity::find()
+        .filter(product_variants::Column::ProductId.eq(product_id))
+        .lock(LockType::Share);
 
     query = match size_id {
         Some(id) => query.filter(product_variants::Column::SizeId.eq(id)),

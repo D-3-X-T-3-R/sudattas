@@ -17,6 +17,7 @@ pub async fn update_product(
         .map_err(Status::invalid_argument)?;
     let cost_price_paise = super::product_costs::required_cost(req.cost_price_paise)
         .map_err(Status::invalid_argument)?;
+    let max_per_order = crate::order_limits::to_save(req.max_per_order)?;
     let sku = crate::product_sku::for_update(
         txn,
         req.product_id,
@@ -69,6 +70,9 @@ pub async fn update_product(
             .meta_description
             .map(|s| ActiveValue::Set(Some(s)))
             .unwrap_or(ActiveValue::NotSet),
+        max_per_order: max_per_order
+            .map(ActiveValue::Set)
+            .unwrap_or(ActiveValue::NotSet),
         created_at: ActiveValue::NotSet,
         updated_at: ActiveValue::NotSet,
     };
@@ -92,6 +96,7 @@ pub async fn update_product(
                     product_status_id: model.product_status_id,
                     meta_title: model.meta_title,
                     meta_description: model.meta_description,
+                    max_per_order: model.max_per_order.map(i64::from),
                 }],
             };
             Ok(Response::new(response))

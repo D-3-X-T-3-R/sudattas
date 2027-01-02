@@ -119,6 +119,7 @@ pub(crate) async fn create_product(product: NewProduct) -> Result<Vec<Product>, 
             meta_description: product.meta_description,
             details,
             cost_price_paise: Some(cost_price_paise),
+            max_per_order: product.max_per_order.map(i64::from),
         })
         .await?;
 
@@ -354,6 +355,7 @@ pub(crate) async fn update_product(product: ProductMutation) -> Result<Vec<Produ
             product_status_id,
             meta_title: product.meta_title,
             meta_description: product.meta_description,
+            max_per_order: product.max_per_order.map(i64::from),
         })
         .await?;
 

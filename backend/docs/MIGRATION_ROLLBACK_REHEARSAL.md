@@ -49,6 +49,21 @@ Optional schema file override:
 ./scripts/rehearse-migration-rollback.sh --apply-schema --schema-file ./database/migrations/next.sql
 ```
 
+## Undoing one migration
+
+Every migration from 2027-01-02 on has a file with the same name in `database/rollbacks/` that takes
+its table change back. Rows that the migration cleaned up, such as duplicates, only come back from a
+backup.
+
+1. Take a backup (`backup-db.*`).
+2. Go back to the program version from before the migration. The newer one refuses to start without it.
+3. Run the file from `database/rollbacks/`. With several, start with the newest.
+4. Remove its line from the list of finished migrations, so that it runs again with the next update:
+
+```sql
+DELETE FROM schema_migrations WHERE file_name = '2027-01-02_wishlist_unique.sql';
+```
+
 ## Preconditions
 
 - MySQL Docker container `sudattas-mysql` is running.

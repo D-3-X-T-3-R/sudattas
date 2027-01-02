@@ -30,6 +30,8 @@ export const productSchema = z.object({
   /** Inherited from the product's category; not a product-level override. */
   exchangeEligible: z.boolean().optional(),
   stockQuantity: z.string().nullable().optional(),
+  /** The most pieces one order may hold, all sizes and colours together. Empty = no limit. */
+  maxPerOrder: z.number().int().positive().nullable().optional(),
   description: z.string().max(10000, "Description must be at most 10000 characters"),
   careInstructions: z.string().optional(),
   /** Admin-set SEO overrides; storefront falls back to a name/description-based default when unset. */
@@ -118,6 +120,9 @@ export const adminProductFormSchema = z.object({
   careInstructions: z.string().trim().min(1, "Care instructions are required")
     .refine((value) => !value || value === "Dry Wash Only" || value === "Hand Wash", "Choose Dry Wash Only or Hand Wash"),
   productStatusId: z.string().optional(),
+  maxPerOrder: z.string().trim()
+    .regex(/^([1-9]\d{0,2})?$/, "Enter a whole number from 1 to 999, or leave it empty for no limit")
+    .optional(),
   metaTitle: z
     .string()
     .max(BACKEND_MAX_META_TITLE_LEN, `SEO title must not exceed ${BACKEND_MAX_META_TITLE_LEN} characters`)

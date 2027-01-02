@@ -49,7 +49,7 @@ pub struct Context {
     /// auth-gate DB/cache lookup as `admin_authorized` (see `admin_roles::resolve_admin_from_db`).
     /// `None` for non-JWT auth (guest session, internal service/customer) or when the user has
     /// never had a status explicitly set (treated as active). Used by `require_jwt` to reject
-    /// deactivated/suspended accounts.
+    /// deactivated/suspended accounts. `ACCOUNT_STATUS_UNKNOWN` when the lookup failed.
     pub account_status: Option<String>,
 }
 
@@ -132,6 +132,12 @@ impl Context {
             self.account_status.as_deref(),
             Some("inactive") | Some("suspended")
         )
+    }
+
+    /// True when the account of the person signed in could not be looked up, so it may be
+    /// suspended.
+    pub fn account_unchecked(&self) -> bool {
+        self.account_status.as_deref() == Some(admin_roles::ACCOUNT_STATUS_UNKNOWN)
     }
 
     pub fn auth_mode(&self) -> &'static str {

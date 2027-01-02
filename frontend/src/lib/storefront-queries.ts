@@ -25,7 +25,7 @@ const SHOP_HIGHLIGHT_MOODS_QUERY = `query ShopHighlightMoods($recentProductLimit
 const PRODUCTS_QUERY = `query SearchProductsList($search: SearchProduct!) {
   searchProduct(search: $search) {
     productId slug name description amountPaise formatted stockQuantity categoryId
-    fabric weave occasion occasions hasBlousePiece
+    fabric weave occasion occasions hasBlousePiece maxPerOrder
     images { thumbnailUrl url }
     variantStock { variantId sizeId sizeName colorId additionalPricePaise quantity }
   }
@@ -34,7 +34,7 @@ const PRODUCTS_QUERY = `query SearchProductsList($search: SearchProduct!) {
 const PRODUCT_BY_ID_QUERY = `query ProductById($search: SearchProduct!) {
   searchProduct(search: $search) {
     productId slug name description amountPaise formatted stockQuantity categoryId
-    fabric occasion occasions hasBlousePiece careInstructions metaTitle metaDescription
+    fabric occasion occasions hasBlousePiece maxPerOrder careInstructions metaTitle metaDescription
     images { thumbnailUrl url }
     variantStock { variantId sizeId sizeName colorId additionalPricePaise quantity }
   }

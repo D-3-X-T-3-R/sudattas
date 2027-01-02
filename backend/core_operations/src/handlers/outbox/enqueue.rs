@@ -17,6 +17,8 @@ pub const SHIPPED: &str = "Shipped";
 pub const DELIVERED: &str = "Delivered";
 pub const REFUNDED: &str = "Refunded";
 pub const INVOICE_GENERATED: &str = "InvoiceGenerated";
+/// Asks the worker to make an order's invoice (payload: order_id, trigger).
+pub const INVOICE_REQUESTED: &str = "InvoiceRequested";
 /// P2: Abandoned cart reminder (payload: cart_id, user_id?, session_id?, email?)
 pub const ABANDONED_CART: &str = "AbandonedCart";
 /// Admin alerts (payload: `AdminAlert::to_payload`), one event per channel so each retries independently.

@@ -755,6 +755,7 @@ async fn place_order_admin_invalid_payment_method_returns_invalid_argument() {
         applied_coupon_id: None,
         applied_coupon_code: None,
         applied_discount_paise: None,
+        allow_over_limit: false,
     });
 
     let result = place_order_admin(&db, req).await;
@@ -780,6 +781,7 @@ async fn place_order_admin_no_line_items_returns_invalid_argument() {
         applied_coupon_id: None,
         applied_coupon_code: None,
         applied_discount_paise: None,
+        allow_over_limit: false,
     });
 
     let result = place_order_admin(&db, req).await;

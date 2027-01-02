@@ -33,6 +33,7 @@ export interface CartProductDetail {
   fabric?: string | null;
   weave?: string | null;
   occasion?: string | null;
+  maxPerOrder?: number | null;
   images?: { url?: string | null; thumbnailUrl?: string | null }[] | null;
   variantStock?: ProductVariantStockRow[] | null;
 }
@@ -57,6 +58,7 @@ function mapCartProductToProduct(d: CartProductDetail, categoryName?: string): P
     weave: d.weave ?? undefined,
     occasion: d.occasion ?? "",
     description: d.description ?? "",
+    maxPerOrder: d.maxPerOrder ?? null,
     image: allUrls[0] ?? "",
     hoverImage: allUrls[1],
     images: allUrls.length > 0 ? allUrls : undefined,
@@ -99,6 +101,7 @@ const GET_CART_ITEMS = `query GetCartItems($userId: String, $sessionId: String) 
       fabric
       weave
       occasion
+      maxPerOrder
       images { url thumbnailUrl }
       variantStock { variantId sizeId sizeName colorId additionalPricePaise quantity }
     }
@@ -122,6 +125,7 @@ const ADD_CART_ITEM = `mutation AddCartItem($input: NewCart!) {
       fabric
       weave
       occasion
+      maxPerOrder
       images { url thumbnailUrl }
       variantStock { variantId sizeId sizeName colorId additionalPricePaise quantity }
     }
@@ -145,6 +149,7 @@ const UPDATE_CART_ITEM = `mutation UpdateCartItem($input: CartMutation!) {
       fabric
       weave
       occasion
+      maxPerOrder
       images { url thumbnailUrl }
       variantStock { variantId sizeId sizeName colorId additionalPricePaise quantity }
     }
@@ -168,6 +173,7 @@ const DELETE_CART_ITEM = `mutation DeleteCartItem($input: DeleteCartItem!) {
       fabric
       weave
       occasion
+      maxPerOrder
       images { url thumbnailUrl }
       variantStock { variantId sizeId sizeName colorId additionalPricePaise quantity }
     }

@@ -38,7 +38,7 @@ const CATEGORIES_QUERY = `query Categories { searchCategory(search: {}) { catego
 const PRODUCTS_QUERY = `query SearchProductsList($search: SearchProduct!) {
   searchProduct(search: $search) {
     productId name description amountPaise formatted stockQuantity categoryId
-    sku slug fabric weave occasion occasions hasBlousePiece careInstructions productStatusId metaTitle metaDescription
+    sku slug fabric weave occasion occasions hasBlousePiece careInstructions productStatusId maxPerOrder metaTitle metaDescription
     images { imageId thumbnailUrl url }
     variantStock { variantId sizeId sizeName colorId additionalPricePaise quantity }
   }
@@ -47,7 +47,7 @@ const PRODUCTS_QUERY = `query SearchProductsList($search: SearchProduct!) {
 const PRODUCT_BY_ID_QUERY = `query ProductById($search: SearchProduct!) {
   searchProduct(search: $search) {
     productId name description amountPaise formatted stockQuantity categoryId
-    sku slug fabric weave occasion occasions hasBlousePiece careInstructions productStatusId metaTitle metaDescription
+    sku slug fabric weave occasion occasions hasBlousePiece careInstructions productStatusId maxPerOrder metaTitle metaDescription
     images { imageId thumbnailUrl url }
     variantStock { variantId sizeId sizeName colorId additionalPricePaise quantity }
   }
@@ -562,12 +562,14 @@ export async function updateProductVariant(params: {
   productId?: string;
   sizeId?: string;
   colorId?: string;
+  clearColor?: boolean;
   additionalPricePaise?: string;
 }): Promise<void> {
-  const input: Record<string, string> = { variantId: params.variantId };
+  const input: Record<string, string | boolean> = { variantId: params.variantId };
   if (params.productId) input.productId = params.productId;
   if (params.sizeId !== undefined) input.sizeId = params.sizeId;
   if (params.colorId !== undefined) input.colorId = params.colorId;
+  if (params.clearColor) input.clearColor = true;
   if (params.additionalPricePaise !== undefined) {
     input.additionalPricePaise = params.additionalPricePaise;
   }

@@ -29,6 +29,7 @@ const CART_FIELDS = `
     fabric
     weave
     occasion
+    maxPerOrder
     images { url thumbnailUrl }
     variantStock { variantId sizeId sizeName colorId additionalPricePaise quantity }
   }

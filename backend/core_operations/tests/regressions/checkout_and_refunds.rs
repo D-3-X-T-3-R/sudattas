@@ -824,7 +824,10 @@ async fn l35_a_coupon_with_a_bad_date_or_value_is_refused() {
 
 // ---- M35: orders an admin places for a customer. ----
 
-fn admin_order(fixture: &PlaceOrderRequest, lines: &[(i64, i64, i64)]) -> PlaceOrderAdminRequest {
+pub(super) fn admin_order(
+    fixture: &PlaceOrderRequest,
+    lines: &[(i64, i64, i64)],
+) -> PlaceOrderAdminRequest {
     PlaceOrderAdminRequest {
         user_id: fixture.user_id,
         shipping_address_id: fixture.shipping_address_id,
@@ -843,10 +846,11 @@ fn admin_order(fixture: &PlaceOrderRequest, lines: &[(i64, i64, i64)]) -> PlaceO
         applied_coupon_id: None,
         applied_coupon_code: None,
         applied_discount_paise: None,
+        allow_over_limit: false,
     }
 }
 
-async fn place_admin(
+pub(super) async fn place_admin(
     db: &DatabaseConnection,
     order: PlaceOrderAdminRequest,
     key: Option<&str>,

@@ -141,6 +141,7 @@ async fn place_order_minimal(db: &sea_orm::DatabaseConnection, now_tag: i64) -> 
 
     let prod = products::ActiveModel {
         cost_price_paise: sea_orm::ActiveValue::Set(0),
+        max_per_order: sea_orm::ActiveValue::Set(None),
         product_id: ActiveValue::NotSet,
         sku: ActiveValue::Set(None),
         name: ActiveValue::Set("Order State Product".to_string()),

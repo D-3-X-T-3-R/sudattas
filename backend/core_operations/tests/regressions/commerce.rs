@@ -22,12 +22,18 @@ mod jobs_and_alerts;
 mod limits_and_privacy;
 #[path = "money_and_stock.rs"]
 mod money_and_stock;
+#[path = "order_limits.rs"]
+mod order_limits;
 #[path = "order_review.rs"]
 mod order_review;
+#[path = "payments_and_accounts.rs"]
+mod payments_and_accounts;
 #[path = "razorpay_sandbox.rs"]
 mod razorpay_sandbox;
 #[path = "shipping_status.rs"]
 mod shipping_status;
+#[path = "tables_and_options.rs"]
+mod tables_and_options;
 
 const SECRET: &str = "regression-only-checkout-secret";
 const WEBHOOK_SECRET: &str = "regression-only-webhook-secret";
@@ -746,8 +752,9 @@ async fn effects(db: &DatabaseConnection, f: &PaymentFixture) -> (u64, u64, u64)
     }
     (
         ledger.len() as u64,
-        invoices::Entity::find()
-            .filter(invoices::Column::OrderId.eq(f.order))
+        outbox_events::Entity::find()
+            .filter(outbox_events::Column::AggregateId.eq(f.order.to_string()))
+            .filter(outbox_events::Column::EventType.eq("InvoiceRequested"))
             .count(db)
             .await
             .unwrap(),
@@ -931,12 +938,12 @@ async fn f3_halfway_failure_rolls_back_and_replay_converges() {
     let db = isolated_db().await;
     let _provider = Provider::start().await;
     let f = payment_fixture(&db).await;
-    let trigger = format!("regression_invoice_{}", f.order);
-    // Invoice insertion follows payment-intent and order financial-state updates.
-    db.execute_unprepared(&format!("CREATE TRIGGER `{trigger}` BEFORE INSERT ON Invoices FOR EACH ROW BEGIN IF NEW.order_id = {} THEN SET @regression_invoice_failed = 1; SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'regression invoice failure'; END IF; END", f.order)).await.unwrap();
+    let trigger = format!("regression_ledger_{}", f.order);
+    // The ledger entry follows payment-intent and order financial-state updates.
+    db.execute_unprepared(&format!("CREATE TRIGGER `{trigger}` BEFORE INSERT ON Transactions FOR EACH ROW BEGIN IF NEW.UserID = {} THEN SET @regression_ledger_failed = 1; SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'regression ledger failure'; END IF; END", f.user)).await.unwrap();
     let key = format!("halfway_{}", f.order);
     let txn = db.begin().await.unwrap();
-    txn.execute_unprepared("SET @regression_invoice_failed = 0")
+    txn.execute_unprepared("SET @regression_ledger_failed = 0")
         .await
         .unwrap();
     let result = ingest_webhook(&txn, Request::new(webhook_request(capture_body(&f), &key))).await;
@@ -945,7 +952,7 @@ async fn f3_halfway_failure_rolls_back_and_replay_converges() {
     let fault_seen: i64 = txn
         .query_one_raw(Statement::from_string(
             sea_orm::DbBackend::MySql,
-            "SELECT CAST(@regression_invoice_failed AS SIGNED) AS n".to_owned(),
+            "SELECT CAST(@regression_ledger_failed AS SIGNED) AS n".to_owned(),
         ))
         .await
         .unwrap()

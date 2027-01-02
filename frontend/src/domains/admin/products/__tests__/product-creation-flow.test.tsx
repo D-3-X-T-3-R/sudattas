@@ -264,7 +264,7 @@ it("offers Add product only on the last step and ignores a double tap on Next", 
   expect(screen.getByRole("tab", { name: "Photos needs attention" })).toHaveAttribute("aria-selected", "true");
 });
 
-it("shows blouse-piece only for sarees and submits the generated code during creation", async () => {
+it("shows blouse-piece only for sarees and submits the generated code and the order limit during creation", async () => {
   const user = userEvent.setup();
   renderPage();
   await user.click(productAction());
@@ -286,13 +286,14 @@ it("shows blouse-piece only for sarees and submits the generated code during cre
   await waitFor(() => expect(sku).toHaveValue("TP_A1B2C3"));
   expect(screen.getByLabelText("Generated SKU")).toHaveValue("SDB_C001_0055_TP_A1B2C3");
   await user.selectOptions(screen.getByLabelText(/Care instructions/), "Hand Wash");
+  await user.type(screen.getByLabelText("Maximum per order"), "2");
   await user.click(screen.getByRole("tab", { name: "Size & stock", exact: true }));
   await user.click(screen.getByRole("button", { name: "+ Add variant" }));
   await user.selectOptions(screen.getByLabelText("Variant 1 size"), "free");
   await user.type(screen.getByLabelText("Variant 1 quantity"), "3");
   await user.click(screen.getByRole("tab", { name: "Moods" }));
   await user.click(productAction());
-  await waitFor(() => expect(gqlAdmin).toHaveBeenCalledWith(expect.stringContaining("mutation CreateProduct"), expect.objectContaining({ product: expect.objectContaining({ productCode: "TP_A1B2C3" }) })));
+  await waitFor(() => expect(gqlAdmin).toHaveBeenCalledWith(expect.stringContaining("mutation CreateProduct"), expect.objectContaining({ product: expect.objectContaining({ productCode: "TP_A1B2C3", maxPerOrder: 2 }) })));
 });
 
 it.each(["none", "code", "sku"])("updates cost and only replaces saved identifiers after explicit regeneration (%s)", async (regenerate) => {

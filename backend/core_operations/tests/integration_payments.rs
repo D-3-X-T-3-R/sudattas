@@ -176,6 +176,7 @@ async fn place_order_setup(
 
     let prod = products::ActiveModel {
         cost_price_paise: sea_orm::ActiveValue::Set(0),
+        max_per_order: sea_orm::ActiveValue::Set(None),
         product_id: ActiveValue::NotSet,
         sku: ActiveValue::Set(None),
         name: ActiveValue::Set("Payment Test Product".to_string()),
@@ -474,6 +475,7 @@ async fn integration_place_order_prepaid_rolls_back_fully_when_razorpay_fails() 
     .expect("insert ProductCategories");
     let prod = products::ActiveModel {
         cost_price_paise: sea_orm::ActiveValue::Set(0),
+        max_per_order: sea_orm::ActiveValue::Set(None),
         product_id: ActiveValue::NotSet,
         sku: ActiveValue::Set(None),
         name: ActiveValue::Set("Payment Failure Test Product".to_string()),

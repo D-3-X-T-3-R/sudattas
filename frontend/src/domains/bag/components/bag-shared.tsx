@@ -1,14 +1,24 @@
 import type { SVGProps } from "react";
+import { orderLimitNote } from "@/lib/order-limit";
 import type { CartLine, Product } from "@/lib/schemas";
 
 type CatalogSize = { sizeId: string; sizeName: string };
 type IconProps = SVGProps<SVGSVGElement>;
 
-/** Why this line can't be ordered right now, or null when it can. */
-export function stockProblem(line: CartLine): string | null {
+/**
+ * Why this line can't be ordered right now, or null when it can. `inBag` counts every size and
+ * colour of its product in the bag.
+ */
+export function stockProblem(line: CartLine, inBag = line.qty): string | null {
   if (line.unavailable) return "No longer available";
   const variant = (line.product.variantStock ?? []).find((row) => row.sizeName === line.sizeName);
-  if (!variant || variant.quantity >= line.qty) return null;
+  if (!variant || variant.quantity >= line.qty) {
+    const max = line.product.maxPerOrder;
+    if (!max || inBag <= max) return null;
+    return inBag > line.qty
+      ? `${orderLimitNote(max)}, counting every size and colour. You have ${inBag} in your bag.`
+      : `${orderLimitNote(max)}. Reduce the quantity to order.`;
+  }
   if (variant.quantity <= 0) {
     // A sold-out size is missing from the size box, so the message has to name it.
     return variant.sizeName.toLowerCase() === "free size" ? "Out of stock" : `Size ${variant.sizeName} is out of stock`;

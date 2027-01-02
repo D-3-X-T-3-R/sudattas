@@ -108,6 +108,7 @@ async fn integration_abandoned_cart_opt_in_enqueues_one_event() {
 
     let prod = products::ActiveModel {
         cost_price_paise: sea_orm::ActiveValue::Set(0),
+        max_per_order: sea_orm::ActiveValue::Set(None),
         product_id: ActiveValue::NotSet,
         sku: ActiveValue::Set(None),
         name: ActiveValue::Set("AC Product".to_string()),
@@ -246,6 +247,7 @@ async fn integration_abandoned_cart_opt_out_no_events() {
 
     let prod = products::ActiveModel {
         cost_price_paise: sea_orm::ActiveValue::Set(0),
+        max_per_order: sea_orm::ActiveValue::Set(None),
         product_id: ActiveValue::NotSet,
         sku: ActiveValue::Set(None),
         name: ActiveValue::Set("AC2 Product".to_string()),
@@ -406,6 +408,7 @@ async fn place_order_setup(db: &sea_orm::DatabaseConnection, now_tag: i64) -> Ou
 
     let prod = products::ActiveModel {
         cost_price_paise: sea_orm::ActiveValue::Set(0),
+        max_per_order: sea_orm::ActiveValue::Set(None),
         product_id: ActiveValue::NotSet,
         sku: ActiveValue::Set(None),
         name: ActiveValue::Set("Outbox Product".to_string()),

@@ -11,6 +11,7 @@ pub mod cancellation_saga;
 pub mod catalog_labels;
 pub mod money;
 pub mod observability;
+pub mod order_limits;
 pub mod order_policy;
 pub mod product_occasions;
 pub mod product_sku;

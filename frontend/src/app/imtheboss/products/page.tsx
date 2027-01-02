@@ -118,6 +118,7 @@ type ProductFormState = {
   hasBlousePiece: boolean;
   careInstructions: string;
   productStatusId: string;
+  maxPerOrder: string;
   metaTitle: string;
   metaDescription: string;
 };
@@ -358,6 +359,7 @@ export default function AdminProductsPage() {
     hasBlousePiece: true,
     careInstructions: "",
     productStatusId: "2",
+    maxPerOrder: "",
     metaTitle: "",
     metaDescription: "",
   });
@@ -528,6 +530,7 @@ export default function AdminProductsPage() {
       hasBlousePiece?: boolean;
       careInstructions?: string;
       productStatusId?: string;
+      maxPerOrder: number;
       metaTitle?: string;
       metaDescription?: string;
     }) => {
@@ -547,6 +550,7 @@ export default function AdminProductsPage() {
       if (payload.hasBlousePiece !== undefined) product.hasBlousePiece = payload.hasBlousePiece;
       if (payload.careInstructions?.trim()) product.careInstructions = payload.careInstructions.trim();
       if (payload.productStatusId?.trim()) product.productStatusId = payload.productStatusId.trim();
+      if (payload.maxPerOrder) product.maxPerOrder = payload.maxPerOrder;
       if (payload.metaTitle?.trim()) product.metaTitle = payload.metaTitle.trim();
       if (payload.metaDescription?.trim()) product.metaDescription = payload.metaDescription.trim();
       product.details = {
@@ -597,6 +601,7 @@ export default function AdminProductsPage() {
         hasBlousePiece: true,
         careInstructions: "",
         productStatusId: "2",
+        maxPerOrder: "",
         metaTitle: "",
         metaDescription: "",
       }));
@@ -624,6 +629,7 @@ export default function AdminProductsPage() {
       hasBlousePiece?: boolean;
       careInstructions?: string;
       productStatusId?: string;
+      maxPerOrder: number;
       metaTitle?: string;
       metaDescription?: string;
       selectedMoodIds?: string[];
@@ -641,6 +647,7 @@ export default function AdminProductsPage() {
         pricePaise: String(payload.pricePaise),
         costPricePaise: String(payload.costPricePaise),
         categoryId: payload.categoryId,
+        maxPerOrder: payload.maxPerOrder,
       };
       if (payload.productCode?.trim()) product.productCode = payload.productCode.trim().toUpperCase();
       if (payload.slug?.trim()) product.slug = payload.slug.trim();
@@ -729,6 +736,8 @@ export default function AdminProductsPage() {
                 productId: updated.productId,
                 sizeId,
                 colorId,
+                // A colour that is left out stays as it is, so choosing none has to be said.
+                clearColor: colorId ? undefined : true,
                 additionalPricePaise,
               });
             } catch (err) {
@@ -1074,6 +1083,7 @@ export default function AdminProductsPage() {
       hasBlousePiece,
       careInstructions,
       productStatusId,
+      maxPerOrder,
       metaTitle,
       metaDescription,
     } = adminProductFormSchema.parse(form);
@@ -1095,6 +1105,7 @@ export default function AdminProductsPage() {
         hasBlousePiece: isSareeCategory(categories.find((category) => category.categoryId === categoryId)?.name) ? hasBlousePiece : false,
         careInstructions: careInstructions || undefined,
         productStatusId: productStatusId || undefined,
+        maxPerOrder: Number(maxPerOrder || 0), // 0 means no limit.
         metaTitle: metaTitle || undefined,
         metaDescription: metaDescription || undefined,
         selectedMoodIds,
@@ -1119,6 +1130,7 @@ export default function AdminProductsPage() {
         hasBlousePiece: isSareeCategory(categories.find((category) => category.categoryId === categoryId)?.name) ? hasBlousePiece : false,
         careInstructions: careInstructions || undefined,
         productStatusId: productStatusId || undefined,
+        maxPerOrder: Number(maxPerOrder || 0), // 0 means no limit.
         metaTitle: metaTitle || undefined,
         metaDescription: metaDescription || undefined,
       });
@@ -1304,6 +1316,7 @@ export default function AdminProductsPage() {
       hasBlousePiece: product.hasBlousePiece ?? true,
       careInstructions: product.careInstructions ?? "",
       productStatusId: product.productStatusId ?? "",
+      maxPerOrder: product.maxPerOrder ? String(product.maxPerOrder) : "",
       metaTitle: defaultSeoTitle(product.name ?? ""),
       metaDescription: defaultSeoDescription(product.name ?? "", product.description ?? ""),
     }));
@@ -1369,6 +1382,7 @@ export default function AdminProductsPage() {
       hasBlousePiece: true,
       careInstructions: "",
       productStatusId: "2",
+      maxPerOrder: "",
       metaTitle: "",
       metaDescription: "",
     }));
@@ -1813,6 +1827,27 @@ export default function AdminProductsPage() {
                 </NativeSelect>
               </div>
               <div className="mt-4">
+                <label htmlFor="admin-product-max-per-order" className="mb-1.5 block text-sm font-medium text-[var(--color-ink)]">Maximum per order</label>
+                <Input
+                  id="admin-product-max-per-order"
+                  type="text"
+                  inputMode="numeric"
+                  name="maxPerOrder"
+                  value={form.maxPerOrder}
+                  onChange={handleChange}
+                  placeholder="No limit"
+                  maxLength={4}
+                  className={cn("max-w-xs", fieldErrors.maxPerOrder && "border-[var(--color-error)] focus:ring-[var(--color-error)]")}
+                  aria-invalid={Boolean(fieldErrors.maxPerOrder)}
+                  aria-describedby="admin-product-max-per-order-help"
+                />
+                {fieldErrors.maxPerOrder ? (
+                  <p data-error="true" id="admin-product-max-per-order-help" className="mt-1.5 text-sm text-[var(--color-error)]" role="alert">{fieldErrors.maxPerOrder}</p>
+                ) : (
+                  <p id="admin-product-max-per-order-help" className="mt-1.5 text-sm text-[var(--color-muted)]">The most one customer can buy in an order, counting every size and colour. Leave empty for no limit.</p>
+                )}
+              </div>
+              <div className="mt-4">
                 <label htmlFor="admin-product-meta-title" className="mb-1.5 block text-sm font-medium text-[var(--color-ink)]">SEO title</label>
                 <Input
                   id="admin-product-meta-title"
@@ -2003,6 +2038,7 @@ export default function AdminProductsPage() {
                         hasBlousePiece: true,
                         careInstructions: "",
                         productStatusId: "2",
+                        maxPerOrder: "",
                         metaTitle: "",
                         metaDescription: "",
                       }));

@@ -11,6 +11,7 @@ pub async fn create_inventory_item(
     request: Request<CreateInventoryItemRequest>,
 ) -> Result<Response<InventoryItemsResponse>, Status> {
     let req = request.into_inner();
+    super::check_not_negative([Some(req.quantity_available), Some(req.reorder_level)])?;
     let model = inventory::ActiveModel {
         inventory_id: ActiveValue::NotSet,
         variant_id: ActiveValue::Set(Some(req.variant_id)),

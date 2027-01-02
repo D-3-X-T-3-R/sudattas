@@ -5,6 +5,7 @@ import { Minus, Plus } from "lucide-react";
 import type { CartLine, Product } from "@/lib/schemas";
 import { cn } from "@/lib/utils";
 import { formatInrFromPaise } from "@/lib/money";
+import { orderLimitNote } from "@/lib/order-limit";
 import { BagSizeDropdown } from "@/domains/bag/components/bag-size-dropdown";
 import { CheckIcon, buildSizeOptions, fabricAndWeave, stockProblem } from "@/domains/bag/components/bag-shared";
 
@@ -12,6 +13,8 @@ type CatalogSize = { sizeId: string; sizeName: string };
 
 type BagLineCardProps = {
   line: CartLine;
+  /** How many of this product are in the bag, in every size and colour. */
+  inBag: number;
   catalogSizes: CatalogSize[];
   isSelected: boolean;
   isSizeMenuOpen: boolean;
@@ -27,6 +30,7 @@ type BagLineCardProps = {
 
 export function BagLineCard({
   line,
+  inBag,
   catalogSizes,
   isSelected,
   isSizeMenuOpen,
@@ -42,7 +46,10 @@ export function BagLineCard({
   const { id, product, qty, sizeName } = line;
   const options = buildSizeOptions(product as Product, catalogSizes);
   const hasCurrent = !!sizeName && options.some((option) => option.sizeName === sizeName);
-  const problem = stockProblem(line);
+  const problem = stockProblem(line, inBag);
+  const max = product.maxPerOrder ?? null;
+  const atLimit = max !== null && inBag >= max;
+  const overLimit = max !== null && inBag > max;
   const descriptor = fabricAndWeave(product);
 
   return (
@@ -109,7 +116,8 @@ export function BagLineCard({
 
         {line.unavailable ? null : (
           <div className="mt-3 flex flex-wrap items-end gap-2 lg:mt-4">
-            {options.length > 0 ? (
+            {/* Another size is added as a new item, which the limit would refuse. */}
+            {options.length > 0 && !overLimit ? (
               <BagSizeDropdown
                 options={options}
                 sizeName={sizeName}
@@ -133,13 +141,17 @@ export function BagLineCard({
                 <button
                   type="button"
                   onClick={() => onInc(id)}
+                  disabled={atLimit}
                   aria-label={`Increase quantity for ${product.name}`}
-                  className="flex h-11 w-11 items-center justify-center rounded-[var(--radius-sm)] hover:bg-[var(--color-surface-soft)]"
+                  className="flex h-11 w-11 items-center justify-center rounded-[var(--radius-sm)] hover:bg-[var(--color-surface-soft)] disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent"
                 >
                   <Plus className="h-4 w-4" aria-hidden="true" />
                 </button>
               </div>
             </div>
+            {max !== null && atLimit && !problem ? (
+              <p className="flex min-h-11 items-center text-xs text-[var(--color-muted)]">{orderLimitNote(max)}</p>
+            ) : null}
           </div>
         )}
 

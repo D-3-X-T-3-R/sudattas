@@ -1,7 +1,7 @@
 pub mod pdf;
 
 use crate::handlers::db_errors::map_db_error_to_status;
-use crate::handlers::outbox::{enqueue_outbox_event, INVOICE_GENERATED};
+use crate::handlers::outbox::{enqueue_outbox_event, INVOICE_GENERATED, INVOICE_REQUESTED};
 use base64::engine::general_purpose::STANDARD as BASE64_STANDARD;
 use base64::Engine;
 use chrono::Utc;
@@ -15,8 +15,8 @@ use proto::proto::core::{
 };
 use sea_orm::sea_query::LockType;
 use sea_orm::{
-    ActiveModelTrait, ActiveValue, ColumnTrait, DatabaseTransaction, DbErr, EntityTrait,
-    QueryFilter, QuerySelect,
+    ActiveModelTrait, ActiveValue, ColumnTrait, DatabaseConnection, DatabaseTransaction, DbErr,
+    EntityTrait, QueryFilter, QuerySelect, TransactionTrait,
 };
 use serde::{Deserialize, Serialize};
 use serde_json::json;
@@ -129,9 +129,30 @@ fn is_legacy_fallback_pdf_blob(encoded_pdf: &str) -> bool {
         .any(|window| window == LEGACY_FALLBACK_INVOICE_MARKER)
 }
 
+/// Points the order at its invoice, or at none. Customers and admins can only download an
+/// invoice that the order is linked to.
+async fn link_invoice(
+    txn: &DatabaseTransaction,
+    order_id: i64,
+    invoice: Option<&invoices::Model>,
+) -> Result<(), Status> {
+    orders::ActiveModel {
+        order_id: ActiveValue::Unchanged(order_id),
+        invoice_id: ActiveValue::Set(invoice.map(|i| i.invoice_id)),
+        invoice_number: ActiveValue::Set(invoice.map(|i| i.invoice_number.clone())),
+        invoice_generated_at: ActiveValue::Set(invoice.map(|i| i.generated_at)),
+        invoice_storage_path: ActiveValue::Set(invoice.map(|i| i.storage_path.clone())),
+        ..Default::default()
+    }
+    .update(txn)
+    .await
+    .map_err(map_db_error_to_status)?;
+    Ok(())
+}
+
 async fn delete_stale_invoice_and_unlink_order(
     txn: &DatabaseTransaction,
-    order: &mut orders::Model,
+    order_id: i64,
     stale_invoice: &invoices::Model,
 ) -> Result<(), Status> {
     invoices::Entity::delete_by_id(stale_invoice.invoice_id)
@@ -139,18 +160,10 @@ async fn delete_stale_invoice_and_unlink_order(
         .await
         .map_err(map_db_error_to_status)?;
 
-    order.invoice_id = None;
-    order.invoice_number = None;
-    order.invoice_generated_at = None;
-    order.invoice_storage_path = None;
-    let order_active: orders::ActiveModel = order.clone().into();
-    order_active
-        .update(txn)
-        .await
-        .map_err(map_db_error_to_status)?;
+    link_invoice(txn, order_id, None).await?;
 
     warn!(
-        order_id = order.order_id,
+        order_id,
         stale_invoice_id = stale_invoice.invoice_id,
         stale_invoice_number = %stale_invoice.invoice_number,
         "removed stale legacy fallback invoice and unlinked order"
@@ -273,12 +286,41 @@ async fn ensure_invoice_outbox_event(
     enqueue_outbox_event(txn, INVOICE_GENERATED, "order", &aggregate_id, payload).await
 }
 
+/// Asks for the order's invoice in the same transaction as the sale. The outbox worker makes it
+/// afterwards, so an invoice that cannot be made never undoes a payment or an order.
+pub async fn request_invoice(
+    txn: &DatabaseTransaction,
+    order_id: i64,
+    trigger: &str,
+) -> Result<(), Status> {
+    let payload = json!({ "order_id": order_id, "trigger": trigger });
+    enqueue_outbox_event(
+        txn,
+        INVOICE_REQUESTED,
+        "order",
+        &order_id.to_string(),
+        payload,
+    )
+    .await
+}
+
+/// Makes the order's invoice in a transaction of its own. Does nothing if it exists already.
+pub async fn make_invoice(
+    db: &DatabaseConnection,
+    order_id: i64,
+    trigger: &str,
+) -> Result<(), Status> {
+    let txn = db.begin().await.map_err(map_db_error_to_status)?;
+    ensure_invoice_for_order(&txn, order_id, trigger).await?;
+    txn.commit().await.map_err(map_db_error_to_status)
+}
+
 pub async fn ensure_invoice_for_order(
     txn: &DatabaseTransaction,
     order_id: i64,
     trigger: &str,
 ) -> Result<Option<invoices::Model>, Status> {
-    let mut order = load_locked_order(txn, order_id).await?;
+    let order = load_locked_order(txn, order_id).await?;
 
     if let Some(existing_invoice_id) = order.invoice_id {
         let existing = invoices::Entity::find_by_id(existing_invoice_id)
@@ -288,7 +330,7 @@ pub async fn ensure_invoice_for_order(
             .map_err(map_db_error_to_status)?;
         if let Some(ref invoice) = existing {
             if is_legacy_fallback_pdf_blob(&invoice.pdf_blob) {
-                delete_stale_invoice_and_unlink_order(txn, &mut order, invoice).await?;
+                delete_stale_invoice_and_unlink_order(txn, order_id, invoice).await?;
             } else {
                 ensure_invoice_outbox_event(
                     txn,
@@ -301,15 +343,7 @@ pub async fn ensure_invoice_for_order(
                 return Ok(existing);
             }
         } else {
-            order.invoice_id = None;
-            order.invoice_number = None;
-            order.invoice_generated_at = None;
-            order.invoice_storage_path = None;
-            let order_active: orders::ActiveModel = order.clone().into();
-            order_active
-                .update(txn)
-                .await
-                .map_err(map_db_error_to_status)?;
+            link_invoice(txn, order_id, None).await?;
             warn!(
                 order_id,
                 invoice_id = existing_invoice_id,
@@ -320,14 +354,9 @@ pub async fn ensure_invoice_for_order(
 
     if let Some(existing) = find_invoice_by_order_id(txn, order_id).await? {
         if is_legacy_fallback_pdf_blob(&existing.pdf_blob) {
-            delete_stale_invoice_and_unlink_order(txn, &mut order, &existing).await?;
+            delete_stale_invoice_and_unlink_order(txn, order_id, &existing).await?;
         } else {
-            let mut active: orders::ActiveModel = order.clone().into();
-            active.invoice_id = ActiveValue::Set(Some(existing.invoice_id));
-            active.invoice_number = ActiveValue::Set(Some(existing.invoice_number.clone()));
-            active.invoice_generated_at = ActiveValue::Set(Some(existing.generated_at));
-            active.invoice_storage_path = ActiveValue::Set(Some(existing.storage_path.clone()));
-            let _ = active.update(txn).await.map_err(map_db_error_to_status)?;
+            link_invoice(txn, order_id, Some(&existing)).await?;
             ensure_invoice_outbox_event(
                 txn,
                 order_id,
@@ -428,7 +457,13 @@ pub async fn ensure_invoice_for_order(
     };
     let snapshot_json =
         serde_json::to_value(&snapshot).map_err(|e| Status::internal(e.to_string()))?;
-    let pdf_bytes = pdf::render_invoice_pdf(&snapshot).map_err(|err| {
+    // On a thread of its own, so that a crash in the PDF library is an error like any other.
+    let pdf_bytes = tokio::task::spawn_blocking(move || {
+        pdf::render_invoice_pdf(&snapshot).map_err(|err| err.to_string())
+    })
+    .await
+    .unwrap_or_else(|crash| Err(crash.to_string()))
+    .map_err(|err| {
         error!(
             order_id,
             invoice_number = %invoice_number,
@@ -463,15 +498,7 @@ pub async fn ensure_invoice_for_order(
         Err(err) => return Err(map_db_error_to_status(err)),
     };
 
-    order.invoice_id = Some(inserted.invoice_id);
-    order.invoice_number = Some(inserted.invoice_number.clone());
-    order.invoice_generated_at = Some(inserted.generated_at);
-    order.invoice_storage_path = Some(inserted.storage_path.clone());
-    let order_active: orders::ActiveModel = order.into();
-    order_active
-        .update(txn)
-        .await
-        .map_err(map_db_error_to_status)?;
+    link_invoice(txn, order_id, Some(&inserted)).await?;
 
     ensure_invoice_outbox_event(
         txn,

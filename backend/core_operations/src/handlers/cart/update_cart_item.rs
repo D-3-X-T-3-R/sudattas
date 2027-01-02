@@ -35,6 +35,15 @@ pub async fn update_cart_item(
         )));
     };
 
+    crate::order_limits::check_bag(
+        txn,
+        (existing.user_id, existing.session_id.as_deref()),
+        Some(&existing),
+        req.variant_id,
+        req.quantity,
+    )
+    .await?;
+
     let mut model: cart::ActiveModel = existing.into();
     model.variant_id = ActiveValue::Set(req.variant_id);
     model.quantity = ActiveValue::Set(req.quantity);

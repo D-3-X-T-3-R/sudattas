@@ -493,6 +493,11 @@ async fn prepare_order(
             title: product.name.clone(),
         });
     }
+    let quantities: Vec<_> = cart_items
+        .iter()
+        .map(|item| (item.variant_id, item.quantity))
+        .collect();
+    crate::order_limits::check_order(txn, &quantities).await?;
 
     // Apply coupon if provided, deriving the discounted total in paise and coupon snapshot.
     // Do not increment coupon usage_count here; only on verified payment (Phase 4).
@@ -844,7 +849,7 @@ async fn place_order_write(
         )
         .await?;
 
-        let _ = crate::handlers::invoices::ensure_invoice_for_order(
+        crate::handlers::invoices::request_invoice(
             txn,
             create_order_result.order_id,
             "cod_confirmed",

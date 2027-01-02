@@ -52,6 +52,7 @@ export interface ProductListRow {
   productStatusId?: string | null;
   metaTitle?: string | null;
   metaDescription?: string | null;
+  maxPerOrder?: number | null;
   images?: ProductImageListItem[] | null;
 }
 

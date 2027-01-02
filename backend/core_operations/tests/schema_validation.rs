@@ -256,6 +256,20 @@ fn migrations_look_before_they_add_a_column() {
     }
 }
 
+/// Each undo file has the name of its migration. Older migrations have none.
+#[test]
+fn new_migrations_can_be_undone() {
+    let undo = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../database/rollbacks");
+    let mut checked = 0;
+    for (name, _) in migrations() {
+        if name.as_str() >= "2027-01-02" {
+            assert!(undo.join(&name).is_file(), "database/rollbacks/{name}");
+            checked += 1;
+        }
+    }
+    assert!(checked > 0);
+}
+
 #[tokio::test]
 #[ignore = "requires TEST_DATABASE_URL and migrated schema"]
 async fn migrations_can_be_run_again_after_a_failure() {
@@ -281,4 +295,96 @@ async fn migrations_can_be_run_again_after_a_failure() {
             .unwrap_or_else(|error| panic!("{name}: {error}"));
         txn.rollback().await.expect("rollback");
     }
+}
+
+/// Writes `to` wherever the SQL names the table `from`.
+fn with_table(sql: &str, from: &str, to: &str) -> String {
+    let in_name = |c: char| c.is_alphanumeric() || c == '_';
+    sql.split_inclusive(|c| !in_name(c))
+        .map(
+            |part| match part.trim_end_matches(|c| !in_name(c)) == from {
+                true => part.replacen(from, to, 1),
+                false => part.to_string(),
+            },
+        )
+        .collect()
+}
+
+/// The cleanup runs on copies of the tables, because the real ones no longer accept duplicates.
+#[tokio::test]
+#[ignore = "requires TEST_DATABASE_URL and migrated schema"]
+async fn the_cleanup_before_a_unique_rule_leaves_one_of_each() {
+    use sea_orm::{ConnectionTrait, DbBackend, Statement};
+
+    let db = Database::connect(&test_db_url()).await.expect("connect");
+    let (wishlist, roles, users) = (
+        "zz_cleanup_wishlist",
+        "zz_cleanup_roles",
+        "zz_cleanup_users",
+    );
+    let drop_copies = format!("DROP TABLE IF EXISTS {wishlist}, {roles}, {users}");
+    let run = |sql: String| {
+        let db = db.clone();
+        async move {
+            db.execute_unprepared(&sql)
+                .await
+                .unwrap_or_else(|error| panic!("{sql}: {error}"));
+        }
+    };
+    let cleanup = |file: &str| {
+        let (_, sql) = migrations()
+            .into_iter()
+            .find(|(name, _)| name == file)
+            .unwrap_or_else(|| panic!("{file} is missing"));
+        let sql = sql.split("SET @").next().unwrap_or_default().to_string();
+        let sql = with_table(&sql, "Wishlist", wishlist);
+        with_table(&with_table(&sql, "UserRoles", roles), "Users", users)
+    };
+
+    run(drop_copies.clone()).await;
+    for (copy, original) in [(wishlist, "Wishlist"), (roles, "UserRoles")] {
+        run(format!("CREATE TABLE {copy} LIKE {original}")).await;
+    }
+    run(format!(
+        "CREATE TABLE {users} (UserID BIGINT, role_id BIGINT)"
+    ))
+    .await;
+    run(format!(
+        "ALTER TABLE {wishlist} DROP INDEX uq_wishlist_user_product"
+    ))
+    .await;
+    run(format!("ALTER TABLE {roles} DROP INDEX uq_user_roles_name")).await;
+    run(format!(
+        "INSERT INTO {wishlist} (WishlistID, UserID, ProductID) \
+         VALUES (1, 7, 9), (2, 7, 9), (3, 7, 9), (4, 7, 9), (5, 7, 10), (6, 8, 9)"
+    ))
+    .await;
+    run(format!(
+        "INSERT INTO {roles} (RoleID, RoleName) \
+         VALUES (1, 'admin'), (2, 'admin'), (3, 'customer'), (4, 'admin'), (5, 'admin')"
+    ))
+    .await;
+    run(format!(
+        "INSERT INTO {users} VALUES (1, 1), (2, 2), (3, 3), (4, 5)"
+    ))
+    .await;
+
+    run(cleanup("2027-01-02_wishlist_unique.sql")).await;
+    run(cleanup("2027-01-02_user_roles_unique.sql")).await;
+
+    let mut left = Vec::new();
+    for sql in [
+        format!("SELECT CAST(GROUP_CONCAT(WishlistID ORDER BY WishlistID) AS CHAR) AS v FROM {wishlist}"),
+        format!("SELECT CAST(GROUP_CONCAT(RoleID ORDER BY RoleID) AS CHAR) AS v FROM {roles}"),
+        format!("SELECT CAST(GROUP_CONCAT(role_id ORDER BY UserID) AS CHAR) AS v FROM {users}"),
+    ] {
+        let row = db
+            .query_one_raw(Statement::from_string(DbBackend::MySql, sql))
+            .await
+            .expect("read the copy")
+            .expect("one row");
+        left.push(row.try_get::<String>("", "v").expect("list"));
+    }
+    run(drop_copies).await;
+    assert_eq!(left, ["1,5,6", "1,3", "1,1,3,1"]);
 }

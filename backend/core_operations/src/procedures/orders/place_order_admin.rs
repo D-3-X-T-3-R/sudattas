@@ -2,7 +2,7 @@
 //!
 //! Deliberately mirrors real checkout's COD path exactly — inventory is locked/checked/
 //! decremented the same way, order creation, immediate order_state_machine transition to
-//! `Paid` (status "confirmed", payment_status "captured"), invoice generation, and an
+//! `Paid` (status "confirmed", payment_status "captured"), invoice request, and an
 //! `order_placed` order_event — so an admin-placed order joins the same downstream lifecycle
 //! (cancel window, shipment-booking eligibility, inventory accounting) as a real order, with
 //! the admin acting in place of the customer. The only real differences from real checkout:
@@ -13,9 +13,9 @@
 use super::place_order::{
     allocate_discount_across_lines, lock_inventory_row_and_get_available_quantity,
 };
-use crate::handlers::db_errors::map_db_error_to_status;
+use crate::handlers::db_errors::{is_deadlock_status, map_db_error_to_status};
 use crate::handlers::idempotency::compute_request_hash;
-use crate::handlers::invoices::ensure_invoice_for_order;
+use crate::handlers::invoices::request_invoice;
 use crate::handlers::order_details::create_order_details;
 use crate::handlers::order_events::create_order_event;
 use crate::handlers::orders::{create_order, order_response};
@@ -191,22 +191,55 @@ pub async fn place_order_admin(
     };
     let req = request.into_inner();
     checked_totals(&req)?;
+    let mut attempt = 0;
+    loop {
+        let txn = db
+            .begin()
+            .await
+            .map_err(|e| Status::internal(format!("failed to begin place_order_admin txn: {e}")))?;
+        match place_order_admin_once(&txn, &req, key.as_deref()).await {
+            Ok(response) => {
+                txn.commit().await.map_err(|e| {
+                    Status::internal(format!("failed to commit place_order_admin txn: {e}"))
+                })?;
+                return Ok(response);
+            }
+            Err(e) => {
+                txn.rollback().await.ok();
+                if attempt < crate::DEADLOCK_MAX_RETRIES && is_deadlock_status(&e) {
+                    attempt += 1;
+                    continue;
+                }
+                return Err(e);
+            }
+        }
+    }
+}
+
+async fn place_order_admin_once(
+    txn: &DatabaseTransaction,
+    req: &PlaceOrderAdminRequest,
+    key: Option<&str>,
+) -> Result<Response<OrdersResponse>, Status> {
     let user_id = req.user_id;
-    let txn = db
-        .begin()
-        .await
-        .map_err(|e| Status::internal(format!("failed to begin place_order_admin txn: {e}")))?;
-    if let Some(key) = &key {
-        if let Some(order) = claim_key(&txn, &req, key).await? {
-            txn.commit().await.map_err(map_db_error_to_status)?;
+    if let Some(key) = key {
+        if let Some(order) = claim_key(txn, req, key).await? {
             return Ok(Response::new(OrdersResponse {
                 items: vec![order_response::from_model(&order)],
             }));
         }
     }
-    checkout_address(&txn, req.shipping_address_id, user_id).await?;
-    let response = place_order_admin_in(&txn, req).await?;
-    if let (Some(key), Some(order)) = (&key, response.get_ref().items.first()) {
+    checkout_address(txn, req.shipping_address_id, user_id).await?;
+    if !req.allow_over_limit {
+        let quantities: Vec<_> = req
+            .line_items
+            .iter()
+            .map(|line| (line.variant_id, line.quantity))
+            .collect();
+        crate::order_limits::check_order(txn, &quantities).await?;
+    }
+    let response = place_order_admin_in(txn, req.clone()).await?;
+    if let (Some(key), Some(order)) = (key, response.get_ref().items.first()) {
         txn.execute_raw(Statement::from_sql_and_values(
             DbBackend::MySql,
             r#"UPDATE CheckoutAttemptsV2
@@ -216,15 +249,12 @@ pub async fn place_order_admin(
                 order.order_id.into(),
                 user_id.into(),
                 OPERATION.into(),
-                key.clone().into(),
+                key.to_owned().into(),
             ],
         ))
         .await
         .map_err(map_db_error_to_status)?;
     }
-    txn.commit()
-        .await
-        .map_err(|e| Status::internal(format!("failed to commit place_order_admin txn: {e}")))?;
     Ok(response)
 }
 
@@ -366,7 +396,7 @@ pub async fn place_order_admin_in(
     )
     .await?;
 
-    let _ = ensure_invoice_for_order(txn, order_id, "admin_order_confirmed").await?;
+    request_invoice(txn, order_id, "admin_order_confirmed").await?;
 
     // Admin-placed orders are treated as already-settled immediately above (never go through
     // place_order's COD branch or the Razorpay finalize_order_paid path), so they need their

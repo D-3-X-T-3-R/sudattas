@@ -1,3 +1,4 @@
+use super::admin_roles;
 use super::query_root;
 use super::Context;
 use crate::resolvers::{
@@ -427,18 +428,20 @@ impl MutationRoot {
             input.password_plain = None;
             input.google_sub = None;
         }
-        users::handlers::update_user(input)
-            .await
-            .map_err(|e| e.into_field_error())
+        let updated = users::handlers::update_user(input).await;
+        if context.is_admin() {
+            admin_roles::forget_all();
+        }
+        updated.map_err(|e| e.into_field_error())
     }
 
     #[instrument(skip_all, err(Debug))]
     async fn delete_user(context: &Context, input: DeleteUserInput) -> FieldResult<Vec<User>> {
         // By design, customers cannot delete their own account.
         require_admin(context)?;
-        users::handlers::delete_user(input)
-            .await
-            .map_err(|e| e.into_field_error())
+        let deleted = users::handlers::delete_user(input).await;
+        admin_roles::forget_all();
+        deleted.map_err(|e| e.into_field_error())
     }
 
     /// Admin-only: activate/deactivate/suspend a user account. A deactivated/suspended
@@ -451,9 +454,9 @@ impl MutationRoot {
         input: SetUserStatusInput,
     ) -> FieldResult<Vec<User>> {
         require_admin(context)?;
-        users::handlers::set_user_status(input)
-            .await
-            .map_err(|e| e.into_field_error())
+        let changed = users::handlers::set_user_status(input).await;
+        admin_roles::forget_all();
+        changed.map_err(|e| e.into_field_error())
     }
 
     /// P2 security audit hook (e.g. secrets rotation).
@@ -1174,9 +1177,9 @@ impl MutationRoot {
         input: UserRoleMutation,
     ) -> FieldResult<Vec<UserRole>> {
         require_admin(context)?;
-        user_roles::handlers::update_user_role(input)
-            .await
-            .map_err(|e| e.into_field_error())
+        let updated = user_roles::handlers::update_user_role(input).await;
+        admin_roles::forget_all();
+        updated.map_err(|e| e.into_field_error())
     }
 
     #[instrument(skip_all, err(Debug))]
@@ -1185,9 +1188,9 @@ impl MutationRoot {
         input: DeleteUserRoleInput,
     ) -> FieldResult<Vec<UserRole>> {
         require_admin(context)?;
-        user_roles::handlers::delete_user_role(input)
-            .await
-            .map_err(|e| e.into_field_error())
+        let deleted = user_roles::handlers::delete_user_role(input).await;
+        admin_roles::forget_all();
+        deleted.map_err(|e| e.into_field_error())
     }
 
     // Transactions

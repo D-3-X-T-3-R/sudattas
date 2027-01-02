@@ -6,7 +6,7 @@ export const PRODUCT_FORM_SECTIONS: { id: ProductFormSection; label: string; fie
   { id: "photos", label: "Photos", fields: [] },
   { id: "basics", label: "Basic", fields: ["name", "description", "priceRupees", "costPriceRupees", "categoryId"] },
   { id: "stock", label: "Size & stock", fields: [] },
-  { id: "details", label: "Details", fields: ["productCode", "slug", "fabric", "weave", "occasion", "careInstructions", "productStatusId", "metaTitle", "metaDescription"] },
+  { id: "details", label: "Details", fields: ["productCode", "slug", "fabric", "weave", "occasion", "careInstructions", "productStatusId", "maxPerOrder", "metaTitle", "metaDescription"] },
   { id: "moods", label: "Moods", fields: [] },
 ];
 
@@ -69,6 +69,7 @@ const fieldAliases: Record<string, keyof AdminProductForm> = {
   cost_price_paise: "costPriceRupees", costPricePaise: "costPriceRupees", cost: "costPriceRupees",
   price: "priceRupees", price_paise: "priceRupees", pricePaise: "priceRupees", category_id: "categoryId",
   care_instructions: "careInstructions", meta_title: "metaTitle", meta_description: "metaDescription", product_status_id: "productStatusId",
+  max_per_order: "maxPerOrder",
 };
 
 export function productFieldTarget(field: string) {
@@ -92,6 +93,7 @@ export function productErrorTarget(error: Error & { fieldErrors?: Record<string,
   }
   const message = error.message;
   for (const [pattern, field] of [
+    [/maximum per order/i, "maxPerOrder"],
     [/cost[_ ]?price|cost_price_paise/i, "costPriceRupees"],
     [/\bsku\b|product[_ ]?code/i, "productCode"], [/\bslug\b/i, "slug"], [/meta[_ ]?title|seo title/i, "metaTitle"],
     [/meta[_ ]?description|seo description/i, "metaDescription"], [/care[_ ]?instructions/i, "careInstructions"],

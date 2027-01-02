@@ -188,6 +188,49 @@ describe("useStorefrontCart in-flight dedupe", () => {
       expect(quantities()).toEqual([["2", 1]]);
     });
 
+    describe("when the shop limits how many one order may hold", () => {
+      const limited = (id: string, qty: number, sizeName: string) => {
+        const base = line(id, qty);
+        const product = { ...base.product, id: "p1", name: "Ivory Saree", maxPerOrder: 2,
+          variantStock: [{ variantId: `v${id}`, sizeId: sizeName, sizeName, quantity: 9 }] };
+        return { ...base, sizeName, product };
+      };
+      const open = async (...lines: ReturnType<typeof limited>[]) => {
+        mocks.fetchCartLines.mockResolvedValue(lines as never);
+        const showToast = vi.fn();
+        const { result } = renderHook(() => useStorefrontCart({ showToast, announce: vi.fn() }));
+        await act(async () => {});
+        return { result, showToast };
+      };
+
+      it("counts every size and says why no more can be added", async () => {
+        const { result, showToast } = await open(limited("1", 1, "S"), limited("2", 1, "M"));
+        // The wishlist page doesn't know the limit, but the bag does.
+        const product = { ...limited("1", 1, "S").product, maxPerOrder: undefined };
+        await act(async () => { expect(await result.current.addToCart(product as never, 1, "S")).toBe(false); });
+        expect(mocks.addCartItem).not.toHaveBeenCalled();
+        expect(showToast).toHaveBeenCalledWith(expect.objectContaining({
+          variant: "error", description: "Ivory Saree is limited to 2 per order. You already have 2 in your bag.",
+        }));
+      });
+
+      it("doesn't raise a quantity above the limit, but lowers it", async () => {
+        const { result, showToast } = await open(limited("1", 3, "S"));
+        await act(async () => { await result.current.incCart("1"); });
+        expect(mocks.updateCartItem).not.toHaveBeenCalled();
+        expect(showToast).toHaveBeenCalledWith(expect.objectContaining({ description: expect.stringContaining("limited to 2 per order") }));
+        mocks.updateCartItem.mockResolvedValueOnce([limited("1", 2, "S")]);
+        await act(async () => { await result.current.decCart("1"); });
+        expect(result.current.cartLines[0]?.qty).toBe(2);
+      });
+
+      it("adds up to the limit", async () => {
+        const { result } = await open(limited("1", 1, "S"));
+        mocks.addCartItem.mockResolvedValueOnce([limited("2", 1, "M")]);
+        await act(async () => { expect(await result.current.addToCart(limited("2", 1, "M").product as never, 1, "M")).toBe(true); });
+      });
+    });
+
     it("drops an item lowered from one to zero", async () => {
       const { result, quantities } = await setup(line("1", 1), line("2", 1));
       mocks.deleteCartItem.mockResolvedValueOnce([line("2", 1)]);

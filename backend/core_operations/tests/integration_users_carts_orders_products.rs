@@ -262,6 +262,7 @@ async fn integration_place_order_happy_path_removes_only_selected_items_after_cr
 
     let product = products::ActiveModel {
         cost_price_paise: sea_orm::ActiveValue::Set(0),
+        max_per_order: sea_orm::ActiveValue::Set(None),
         product_id: ActiveValue::NotSet,
         sku: ActiveValue::Set(None),
         name: ActiveValue::Set("Integration Product".to_string()),
@@ -512,6 +513,7 @@ async fn integration_place_order_insufficient_inventory_fails_and_preserves_cart
 
     let product = products::ActiveModel {
         cost_price_paise: sea_orm::ActiveValue::Set(0),
+        max_per_order: sea_orm::ActiveValue::Set(None),
         product_id: ActiveValue::NotSet,
         sku: ActiveValue::Set(None),
         name: ActiveValue::Set("Integration Product Insufficient".to_string()),
@@ -831,6 +833,7 @@ async fn integration_cart_add_get_update_then_place_order() {
 
     let product = products::ActiveModel {
         cost_price_paise: sea_orm::ActiveValue::Set(0),
+        max_per_order: sea_orm::ActiveValue::Set(None),
         product_id: ActiveValue::NotSet,
         sku: ActiveValue::Set(None),
         name: ActiveValue::Set("Cart Update Product".to_string()),
@@ -1060,6 +1063,7 @@ async fn integration_place_order_multiple_items_two_variants() {
 
     let product_a = products::ActiveModel {
         cost_price_paise: sea_orm::ActiveValue::Set(0),
+        max_per_order: sea_orm::ActiveValue::Set(None),
         product_id: ActiveValue::NotSet,
         sku: ActiveValue::Set(None),
         name: ActiveValue::Set("Product A".to_string()),
@@ -1083,6 +1087,7 @@ async fn integration_place_order_multiple_items_two_variants() {
     .expect("insert Products");
     let product_b = products::ActiveModel {
         cost_price_paise: sea_orm::ActiveValue::Set(0),
+        max_per_order: sea_orm::ActiveValue::Set(None),
         product_id: ActiveValue::NotSet,
         sku: ActiveValue::Set(None),
         name: ActiveValue::Set("Product B".to_string()),
@@ -1324,6 +1329,7 @@ async fn integration_place_order_then_search_order() {
 
     let product = products::ActiveModel {
         cost_price_paise: sea_orm::ActiveValue::Set(0),
+        max_per_order: sea_orm::ActiveValue::Set(None),
         product_id: ActiveValue::NotSet,
         sku: ActiveValue::Set(None),
         name: ActiveValue::Set("Search Order Product".to_string()),

@@ -35,6 +35,7 @@ pub async fn create_product(
     if let Some(details) = &req.details {
         verify_uploaded_images(txn, details).await?;
     }
+    let max_per_order = crate::order_limits::to_save(req.max_per_order)?.flatten();
     let product = products::ActiveModel {
         product_id: ActiveValue::NotSet,
         name: ActiveValue::Set(req.name),
@@ -78,6 +79,7 @@ pub async fn create_product(
             .meta_description
             .map(|s| ActiveValue::Set(Some(s)))
             .unwrap_or(ActiveValue::NotSet),
+        max_per_order: ActiveValue::Set(max_per_order),
         created_at: ActiveValue::NotSet,
         updated_at: ActiveValue::NotSet,
     };
@@ -104,6 +106,7 @@ pub async fn create_product(
                     product_status_id: model.product_status_id,
                     meta_title: model.meta_title,
                     meta_description: model.meta_description,
+                    max_per_order: model.max_per_order.map(i64::from),
                 }],
             };
             Ok(Response::new(response))

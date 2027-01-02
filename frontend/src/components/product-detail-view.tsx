@@ -25,6 +25,7 @@ import type { Product } from "@/lib/schemas";
 import { cn } from "@/lib/utils";
 import { popWishlistHeart, WishlistHeart } from "@/components/ui/wishlist-heart";
 import { flyToIcon } from "@/lib/fly-to-icon";
+import { orderLimitNote } from "@/lib/order-limit";
 import { selectedVariantProduct } from "@/lib/variant-price";
 
 const FALLBACK_SIZE_NAMES = ["Free Size", "XS", "S", "M", "L", "XL", "XXL", "3XL"];
@@ -195,10 +196,11 @@ export function ProductDetailView({
   const [quantity, setQuantity] = useState(1);
   const pricedProduct = selectedVariantProduct(product, selectedSize);
 
-  const maxQuantity =
+  const inStock =
     selectedSize != null
       ? getStockForSize(variantStock, selectedSize)
       : variantStock[0]?.quantity ?? 999;
+  const maxQuantity = Math.min(inStock, product.maxPerOrder ?? inStock);
 
   const safeQuantity = maxQuantity < 1 ? 1 : Math.min(Math.max(1, quantity), maxQuantity);
 
@@ -299,6 +301,7 @@ export function ProductDetailView({
                 +
               </button>
             </div>
+            {product.maxPerOrder ? <p className="mt-2 text-sm text-[var(--color-muted)]">{orderLimitNote(product.maxPerOrder)}</p> : null}
           </div>
         </div>
 

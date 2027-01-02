@@ -50,6 +50,11 @@ pub const REQUIRED_MIGRATIONS: &[&str] = &[
     "2026-12-25_multiple_product_occasions.sql",
     "2026-12-31_coupon_max_discount.sql",
     "2026-12-31_coupon_who_can_use.sql",
+    "2027-01-02_lookup_indexes.sql",
+    "2027-01-02_product_max_per_order.sql",
+    "2027-01-02_stock_not_negative.sql",
+    "2027-01-02_user_roles_unique.sql",
+    "2027-01-02_wishlist_unique.sql",
 ];
 
 fn normalize_table_name(name: &str) -> String {

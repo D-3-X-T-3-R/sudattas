@@ -32,6 +32,7 @@ pub struct Model {
     pub updated_at: Option<DateTimeUtc>,
     pub meta_title: Option<String>,
     pub meta_description: Option<String>,
+    pub max_per_order: Option<i32>,
 }
 
 #[derive(Copy, Clone, Debug, EnumIter, DeriveRelation)]

@@ -73,6 +73,18 @@ describe("ProductDetailView", () => {
     expect(within(section).getByText(exchangeEligible === true ? "Eligible for size exchange" : exchangeEligible === false ? "Not eligible for exchange or return" : "Contact us to confirm exchange eligibility")).toBeVisible();
     expect(within(section).getByRole("link")).toHaveAttribute("href", exchangeEligible === undefined ? "/contact" : "/returns-exchanges");
   });
+  it("stops the quantity at the shop's limit for one order, and says so", async () => {
+    const stock = [{ sizeId: "s", sizeName: "S", quantity: 9 }];
+    const { rerender } = render(<ProductDetailView product={{ ...product, variantStock: stock, maxPerOrder: 2 }}
+      wished={false} onToggleWish={vi.fn()} onAddToCart={vi.fn()} />);
+    expect(screen.getByText("Limit 2 per order")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Increase quantity" }));
+    expect(screen.getByRole("button", { name: "Increase quantity" })).toBeDisabled();
+    rerender(<ProductDetailView product={{ ...product, variantStock: stock, maxPerOrder: null }}
+      wished={false} onToggleWish={vi.fn()} onAddToCart={vi.fn()} />);
+    expect(screen.queryByText(/per order/)).toBeNull();
+    expect(screen.getByRole("button", { name: "Increase quantity" })).toBeEnabled();
+  });
   it("renders the description once and supplies dimensions for every gallery image", () => {
     const { container } = render(<ProductDetailView product={product}
       wished={false} onToggleWish={vi.fn()} onAddToCart={vi.fn()} />);

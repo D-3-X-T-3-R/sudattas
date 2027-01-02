@@ -151,6 +151,8 @@ export interface PlaceOrderAdminInput {
   paymentMethod: "cod" | "prepaid";
   lineItems: PlaceOrderAdminLineItem[];
   shippingMinor?: string;
+  /** Places the order even if it has more of a product than its "Maximum per order". */
+  allowOverLimit?: boolean;
 }
 
 /**

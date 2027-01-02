@@ -46,6 +46,7 @@ async fn integration_multiple_occasions_save_filter_and_clear() {
             cost_price_paise: Some(0),
             price_paise: 100000,
             product_code: Some("OCCASIONS".into()),
+            max_per_order: None,
             occasion: Some(r#"["WEDDING","FESTIVE"]"#.into()),
             ..Default::default()
         }),
@@ -63,6 +64,7 @@ async fn integration_multiple_occasions_save_filter_and_clear() {
         name: ActiveValue::Set("Legacy occasion".into()),
         category_id: ActiveValue::Set(category.category_id),
         cost_price_paise: ActiveValue::Set(0),
+        max_per_order: ActiveValue::Set(None),
         price_paise: ActiveValue::Set(100000),
         occasion: ActiveValue::Set(Some("Wedding".into())),
         ..Default::default()
@@ -145,6 +147,7 @@ async fn integration_cost_price_persists_on_create_and_update() {
         &txn,
         Request::new(CreateProductRequest {
             product_code: Some(" a1042 ".into()),
+            max_per_order: None,
             sku: Some("FORGED_SKU".into()),
             name: "Cost test".into(),
             price_paise: 150000,
@@ -172,6 +175,7 @@ async fn integration_cost_price_persists_on_create_and_update() {
         &txn,
         Request::new(CreateProductRequest {
             product_code: Some("A1042".into()),
+            max_per_order: None,
             name: "Duplicate SKU test".into(),
             price_paise: 150000,
             cost_price_paise: Some(55000),
@@ -186,6 +190,7 @@ async fn integration_cost_price_persists_on_create_and_update() {
         &txn,
         Request::new(UpdateProductRequest {
             product_code: None,
+            max_per_order: None,
             product_id: created.product_id,
             name: "Cost test".into(),
             price_paise: 150000,
@@ -216,6 +221,7 @@ async fn integration_cost_price_persists_on_create_and_update() {
         &txn,
         Request::new(UpdateProductRequest {
             product_code: None,
+            max_per_order: None,
             product_id: created.product_id,
             name: "Cost test".into(),
             price_paise: 150000,
@@ -239,6 +245,7 @@ async fn integration_cost_price_persists_on_create_and_update() {
         name: ActiveValue::Set("Legacy SKU test".into()),
         price_paise: ActiveValue::Set(150000),
         cost_price_paise: ActiveValue::Set(0),
+        max_per_order: ActiveValue::Set(None),
         category_id: ActiveValue::Set(category.category_id),
         ..Default::default()
     }
@@ -250,6 +257,7 @@ async fn integration_cost_price_persists_on_create_and_update() {
         Request::new(UpdateProductRequest {
             product_id: legacy.product_id,
             product_code: Some("legacy1".into()),
+            max_per_order: None,
             name: "Legacy SKU test".into(),
             price_paise: 150000,
             cost_price_paise: Some(55123),
@@ -271,6 +279,7 @@ async fn integration_cost_price_persists_on_create_and_update() {
         Request::new(UpdateProductRequest {
             product_id: legacy.product_id,
             product_code: Some("CHANGED".into()),
+            max_per_order: None,
             name: "Legacy SKU test".into(),
             price_paise: 150000,
             cost_price_paise: Some(55123),
@@ -290,6 +299,7 @@ async fn integration_cost_price_persists_on_create_and_update() {
         Request::new(UpdateProductRequest {
             product_id: legacy.product_id,
             product_code: None,
+            max_per_order: None,
             name: "Legacy SKU test".into(),
             price_paise: 150000,
             cost_price_paise: Some(99000),
@@ -334,6 +344,7 @@ async fn integration_create_product_search_by_name_and_category_returns_product(
         &txn,
         Request::new(CreateProductRequest {
             product_code: Some(uuid::Uuid::new_v4().simple().to_string()),
+            max_per_order: None,
             cost_price_paise: Some(0),
             name: product_name.clone(),
             description: Some("Integration test product".to_string()),
@@ -420,6 +431,7 @@ async fn integration_create_product_and_variant_get_by_id_returns_product_and_va
         &txn,
         Request::new(CreateProductRequest {
             product_code: Some(uuid::Uuid::new_v4().simple().to_string()),
+            max_per_order: None,
             cost_price_paise: Some(0),
             name: format!("Product PR2 {}", now_tag),
             description: None,
@@ -503,6 +515,7 @@ async fn integration_update_product_price_get_by_id_reflects_new_price() {
         &txn,
         Request::new(CreateProductRequest {
             product_code: Some(uuid::Uuid::new_v4().simple().to_string()),
+            max_per_order: None,
             cost_price_paise: Some(0),
             name: format!("Product PR3 {}", now_tag),
             description: None,
@@ -530,6 +543,7 @@ async fn integration_update_product_price_get_by_id_reflects_new_price() {
         &txn,
         Request::new(UpdateProductRequest {
             product_code: None,
+            max_per_order: None,
             cost_price_paise: Some(0),
             product_id,
             name: format!("Product PR3 {}", now_tag),
@@ -592,6 +606,7 @@ async fn integration_delete_product_get_by_id_returns_empty() {
         &txn,
         Request::new(CreateProductRequest {
             product_code: Some(uuid::Uuid::new_v4().simple().to_string()),
+            max_per_order: None,
             cost_price_paise: Some(0),
             name: format!("Product PR4 {}", now_tag),
             description: None,

@@ -11,12 +11,15 @@ vi.mock("@/lib/server-session-auth", () => ({
 
 import { GET, PATCH } from "@/app/api/account/cart/route";
 
-it("asks which items can no longer be ordered", async () => {
+it("asks which items can no longer be ordered, and for the limit per order", async () => {
   await GET();
   await PATCH(new Request("http://localhost/api/account/cart", {
     method: "PATCH",
     body: JSON.stringify({ cartId: "1", variantId: "3", quantity: 2 }),
   }));
   expect(mocks.call).toHaveBeenCalledTimes(2);
-  for (const call of mocks.call.mock.calls) expect(call[1]).toMatch(/\bunavailable\b/);
+  for (const call of mocks.call.mock.calls) {
+    expect(call[1]).toMatch(/\bunavailable\b/);
+    expect(call[1]).toMatch(/\bmaxPerOrder\b/);
+  }
 });

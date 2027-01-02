@@ -29,6 +29,7 @@ import { BagSkeleton } from "@/components/page-skeletons";
 import { RowsSkeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
 import { CheckIcon, stockProblem } from "@/domains/bag/components/bag-shared";
+import { quantityInBag } from "@/lib/order-limit";
 import { checkoutResultHandlers } from "@/lib/checkout-result";
 
 type CatalogSize = { sizeId: string; sizeName: string };
@@ -102,8 +103,11 @@ export default function BagPage() {
     [cartLines]
   );
 
-  // Sold-out lines can't be ordered, so they never join the selection.
-  const availableLines = useMemo(() => cartLines.filter((line) => !stockProblem(line)), [cartLines]);
+  // Sold-out lines, and more than the limit per order, can't be ordered, so they never join the selection.
+  const availableLines = useMemo(
+    () => cartLines.filter((line) => !stockProblem(line, quantityInBag(cartLines, line.product.id))),
+    [cartLines]
+  );
   const previousLineIdsRef = useRef<Set<string>>(new Set());
 
   useEffect(() => {

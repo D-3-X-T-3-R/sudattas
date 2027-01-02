@@ -6,7 +6,9 @@
 //! `published_at` holds the time of the last try until the message is sent.
 
 use crate::handlers::db_errors::map_db_error_to_status;
-use crate::handlers::outbox::{enqueue_admin_notice, ADMIN_ORDER_EMAIL, ADMIN_ORDER_PUSH};
+use crate::handlers::outbox::{
+    enqueue_admin_notice, ADMIN_ORDER_EMAIL, ADMIN_ORDER_PUSH, INVOICE_REQUESTED,
+};
 use crate::notifications::delivery;
 use chrono::{DateTime, Duration, Utc};
 use core_db_entities::entity::outbox_events;
@@ -189,6 +191,19 @@ async fn tell_admin_it_was_given_up(
         return Ok(());
     }
     let reason: String = reason.chars().take(MAX_REASON_CHARS).collect();
+    if event.event_type == INVOICE_REQUESTED {
+        return enqueue_admin_notice(
+            txn,
+            "An invoice could not be made",
+            &format!(
+                "The invoice for order {} failed for a day, so we stopped trying. The order and \
+                 its payment are saved, but there is no invoice to download. The last error was: \
+                 {reason}",
+                event.aggregate_id
+            ),
+        )
+        .await;
+    }
     enqueue_admin_notice(
         txn,
         "An email could not be sent",

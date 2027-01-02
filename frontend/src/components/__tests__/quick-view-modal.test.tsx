@@ -55,6 +55,15 @@ describe("QuickViewModal", () => {
     );
   });
 
+  it("stops the quantity at the shop's limit for one order, and says so", () => {
+    render(
+      <QuickViewModal product={{ ...product, maxPerOrder: 1 }} open onClose={vi.fn()} wished={false}
+        onToggleWish={vi.fn()} onAddToCart={vi.fn()} />
+    );
+    expect(screen.getByText("Limit 1 per order")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Increase quantity" })).toBeDisabled();
+  });
+
   it("shows no size selector or fit guidance copy for free-size products", () => {
     render(
       <QuickViewModal

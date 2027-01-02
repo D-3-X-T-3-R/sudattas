@@ -17,7 +17,11 @@ import {
   OrderCreateLineItems,
   type OrderLineDraft,
 } from "@/domains/admin/orders/components/order-create-line-items";
+import { Dialog, DialogContent, DialogDescription } from "@/components/ui/dialog";
 import { NativeSelect } from "@/components/ui/native-select";
+
+/** Part of the backend's refusal when an order has more of a product than its limit. */
+const OVER_LIMIT = /is limited to \d+ per order/;
 
 export default function AdminCreateOrderPage() {
   const router = useRouter();
@@ -26,11 +30,12 @@ export default function AdminCreateOrderPage() {
   const [paymentMethod, setPaymentMethod] = useState<"cod" | "prepaid">("cod");
   const [lines, setLines] = useState<OrderLineDraft[]>([]);
   const [submitError, setSubmitError] = useState("");
+  const [limitWarning, setLimitWarning] = useState("");
   // Kept for the whole visit, so clicking again after a timeout cannot make a second order.
   const [orderKey] = useState(newAdminOrderKey);
 
   const createMutation = useMutation({
-    mutationFn: async () => {
+    mutationFn: async (allowOverLimit: boolean) => {
       if (!selectedCustomer) throw new Error("Select a customer.");
       if (!selectedAddressId) throw new Error("Select or add a shipping address.");
       if (lines.length === 0) throw new Error("Add at least one line item.");
@@ -44,12 +49,22 @@ export default function AdminCreateOrderPage() {
           quantity: l.quantity,
           pricePaise: String((Number(l.unitPricePaise) || 0) * (Number(l.quantity) || 0)),
         })),
+        ...(allowOverLimit ? { allowOverLimit } : {}),
       };
       return placeOrderAdmin(order, orderKey);
     },
     onSuccess: (orderId) => router.push(`/imtheboss/orders/${orderId}`),
-    onError: (err: Error) => setSubmitError(err.message || "Failed to create order."),
+    onError: (err: Error) => {
+      if (OVER_LIMIT.test(err.message)) setLimitWarning(err.message);
+      else setSubmitError(err.message || "Failed to create order.");
+    },
   });
+
+  const submit = (allowOverLimit: boolean) => {
+    setSubmitError("");
+    setLimitWarning("");
+    createMutation.mutate(allowOverLimit);
+  };
 
   return (
     <AdminPageShell
@@ -100,7 +115,7 @@ export default function AdminCreateOrderPage() {
           <Button
             type="button"
             disabled={createMutation.isPending}
-            onClick={() => createMutation.mutate()}
+            onClick={() => submit(false)}
           >
             {createMutation.isPending ? "Creating…" : "Create order"}
           </Button>
@@ -111,6 +126,23 @@ export default function AdminCreateOrderPage() {
           )}
         </div>
       </div>
+
+      <Dialog open={limitWarning !== ""} onOpenChange={(open) => !open && setLimitWarning("")}>
+        <DialogContent className="sm:max-w-md" title="Above the order limit" hasDescription>
+          <DialogDescription className="text-sm leading-relaxed text-[var(--color-ink)]">
+            {limitWarning}. Customers can&apos;t order more than this, but you can place this order
+            for them anyway.
+          </DialogDescription>
+          <div className="mt-5 flex flex-wrap justify-end gap-2">
+            <Button type="button" variant="outline" onClick={() => setLimitWarning("")}>
+              Go back
+            </Button>
+            <Button type="button" onClick={() => submit(true)}>
+              Place order anyway
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
     </AdminPageShell>
   );
 }

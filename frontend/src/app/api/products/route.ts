@@ -63,6 +63,7 @@ function mapToStorefrontProduct(
     occasion: row.occasion ?? "",
     occasions: row.occasions ?? undefined,
     hasBlousePiece: row.hasBlousePiece ?? null,
+    maxPerOrder: row.maxPerOrder ?? null,
     stockQuantity: row.stockQuantity ?? null,
     description: row.description ?? "",
     image: imageUrl,

@@ -15,10 +15,10 @@ const line = (quantity: number, qty = 1) =>
     },
   }) as unknown as CartLine;
 
-function show(value: CartLine) {
+function show(value: CartLine, inBag = value.qty) {
   render(
     <BagLineCard
-      line={value} catalogSizes={[]} isSelected={false} isSizeMenuOpen={false} reduceMotion
+      line={value} inBag={inBag} catalogSizes={[]} isSelected={false} isSizeMenuOpen={false} reduceMotion
       onOpenSizeChange={vi.fn()} onSelect={vi.fn()} onDec={vi.fn()} onInc={vi.fn()} onRemove={vi.fn()}
       onMoveToWishlist={vi.fn()} onReplaceSize={vi.fn()}
     />
@@ -47,6 +47,43 @@ describe("sold-out items in the bag", () => {
     show(line(1));
     expect(screen.queryByText(/out of stock/i)).toBeNull();
     expect(screen.getByRole("button", { name: "Select Ivory Kurti" })).toBeEnabled();
+  });
+});
+
+describe("items with a limit per order", () => {
+  const limited = (qty: number, maxPerOrder = 2) => {
+    const value = line(9, qty);
+    return { ...value, product: { ...value.product, maxPerOrder } } as CartLine;
+  };
+
+  it("can't be ordered above the limit, counting every size and colour", () => {
+    expect(stockProblem(limited(2), 2)).toBeNull();
+    expect(stockProblem(limited(3), 3)).toBe("Limit 2 per order. Reduce the quantity to order.");
+    expect(stockProblem(limited(1), 3)).toBe("Limit 2 per order, counting every size and colour. You have 3 in your bag.");
+    expect(stockProblem({ ...limited(3), sizeName: "Unknown" } as CartLine, 3)).toContain("Limit 2 per order");
+  });
+
+  it("say why no more can be added", () => {
+    show(limited(1), 2);
+    expect(screen.getByText("Limit 2 per order")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Increase quantity/ })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Select Ivory Kurti" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Size M" })).toBeInTheDocument();
+  });
+
+  it("can only be reduced or removed while above it", () => {
+    show(limited(3));
+    expect(screen.getByRole("button", { name: /can't be selected/ })).toBeDisabled();
+    expect(screen.getByRole("button", { name: /Increase quantity/ })).toBeDisabled();
+    expect(screen.getByRole("button", { name: /Decrease quantity/ })).toBeEnabled();
+    // Another size is added as a new item, which would be refused and lose this one.
+    expect(screen.queryByRole("button", { name: "Size M" })).toBeNull();
+  });
+
+  it("leave the rest alone", () => {
+    show(line(9, 5));
+    expect(screen.queryByText(/per order/)).toBeNull();
+    expect(screen.getByRole("button", { name: /Increase quantity/ })).toBeEnabled();
   });
 });
 

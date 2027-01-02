@@ -802,6 +802,37 @@ async fn h17_a_sold_out_replacement_can_be_retried_without_leftovers() {
     assert_eq!(stock(&db, exchange.returned).await, returned_before + 1);
 }
 
+/// R32: the customer bought the pieces before, so a limit set since then must not stop the swap.
+#[tokio::test]
+#[ignore = "isolated MySQL"]
+async fn r32_an_exchange_is_never_stopped_by_the_order_limit() {
+    let _guard = ENV_LOCK.lock().await;
+    let db = isolated_db().await;
+    let _provider = Provider::start().await;
+    let exchange = approved_exchange(&db, 5).await;
+    for (sql, id) in [
+        (
+            "UPDATE ExchangeRequests SET quantity = 2 WHERE exchange_id = ?",
+            exchange.id,
+        ),
+        (
+            "UPDATE OrderDetails SET Quantity = 2 WHERE OrderDetailID = \
+             (SELECT order_detail_id FROM ExchangeRequests WHERE exchange_id = ?)",
+            exchange.id,
+        ),
+        (
+            "UPDATE Products SET max_per_order = 1 WHERE ProductID = \
+             (SELECT ProductID FROM ProductVariants WHERE VariantID = ?)",
+            exchange.wanted,
+        ),
+    ] {
+        run_sql(&db, sql, vec![id.into()]).await;
+    }
+    let done = mark_received(&db, &exchange).await.unwrap();
+    assert_eq!(done.status, "completed");
+    assert_eq!(stock(&db, exchange.wanted).await, 3);
+}
+
 // ---- H10: saving a product must not undo a sale. ----
 
 /// The admin form saves every size with the number it showed when the page was opened.

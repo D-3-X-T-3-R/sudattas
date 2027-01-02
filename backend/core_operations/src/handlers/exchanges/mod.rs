@@ -584,6 +584,7 @@ pub async fn admin_mark_exchange_received(
             applied_coupon_id: None,
             applied_coupon_code: None,
             applied_discount_paise: None,
+            allow_over_limit: true,
         },
     )
     .await?

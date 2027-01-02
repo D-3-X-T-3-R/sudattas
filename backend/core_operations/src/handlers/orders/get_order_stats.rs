@@ -65,9 +65,19 @@ pub async fn get_order_stats(
         format!("WHERE {}", where_clauses.join(" AND "))
     };
 
+    // Money received and kept: paid online, or cash handed over at the door, without what was
+    // refunded. A cash order is `captured` from the start, so only its delivery proves payment.
     let revenue_sql = format!(
-        "SELECT CAST(COALESCE(SUM(Orders.grand_total_minor), 0) AS SIGNED) AS total_revenue_paise \
-         FROM Orders {where_sql}"
+        "SELECT CAST(COALESCE(SUM(Orders.grand_total_minor - COALESCE(( \
+             SELECT SUM(r.amount_paise) FROM Refunds r \
+             WHERE r.order_id = Orders.OrderID AND r.status = 'processed'), 0)), 0) AS SIGNED) \
+             AS total_revenue_paise \
+         FROM Orders JOIN OrderStatus ON Orders.StatusID = OrderStatus.StatusID \
+         {where_sql} {} Orders.payment_status = 'captured' \
+           AND (LOWER(COALESCE(Orders.payment_method, '')) <> 'cod' \
+                OR Orders.fulfillment_status = 'delivered' \
+                OR OrderStatus.StatusName = 'delivered')",
+        if where_sql.is_empty() { "WHERE" } else { "AND" }
     );
     let revenue_row = txn
         .query_one_raw(Statement::from_sql_and_values(
@@ -78,8 +88,9 @@ pub async fn get_order_stats(
         .await
         .map_err(map_db_error_to_status)?;
     let total_revenue_paise: i64 = revenue_row
-        .and_then(|r| r.try_get::<i64>("", "total_revenue_paise").ok())
-        .unwrap_or(0);
+        .ok_or_else(|| Status::internal("the revenue query returned no row"))?
+        .try_get("", "total_revenue_paise")
+        .map_err(map_db_error_to_status)?;
 
     let by_status_sql = format!(
         "SELECT Orders.StatusID AS status_id, OrderStatus.StatusName AS status_name, \

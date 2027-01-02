@@ -13,6 +13,7 @@ import { SwipePhotoGallery } from "@/components/swipe-photo-gallery";
 import { formatProductPrice } from "@/lib/money";
 import type { Product } from "@/lib/schemas";
 import { cn } from "@/lib/utils";
+import { orderLimitNote } from "@/lib/order-limit";
 
 type VariantStockRow = { sizeName: string; quantity: number };
 
@@ -78,9 +79,10 @@ function QuickViewActions({
 
   const descShort = product.description.slice(0, 160);
   const hasMoreDesc = product.description.length > 160;
-  const maxQuantity = selectedSize != null
+  const inStock = selectedSize != null
     ? getStockForSize(variantStock, selectedSize)
     : (variantStock[0]?.quantity ?? 999);
+  const maxQuantity = Math.min(inStock, product.maxPerOrder ?? inStock);
   const safeQuantity = maxQuantity < 1 ? 1 : Math.min(Math.max(1, quantity), maxQuantity);
 
   return (
@@ -135,6 +137,7 @@ function QuickViewActions({
           <span className="min-w-[2rem] text-center font-sans text-sm font-medium">{safeQuantity}</span>
           <Button type="button" onClick={() => setQuantity((q) => Math.min(maxQuantity, q + 1))} disabled={safeQuantity >= maxQuantity} aria-label="Increase quantity" variant="outline" size="icon">+</Button>
         </div>
+        {product.maxPerOrder ? <p className="mt-2 text-sm text-[var(--color-muted)]">{orderLimitNote(product.maxPerOrder)}</p> : null}
       </div>
 
       <div className="product-purchase-actions mt-6 grid gap-3">

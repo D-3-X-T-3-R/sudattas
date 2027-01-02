@@ -14,6 +14,7 @@ pub async fn update_inventory_item(
     request: Request<UpdateInventoryItemRequest>,
 ) -> Result<Response<InventoryItemsResponse>, Status> {
     let req = request.into_inner();
+    super::check_not_negative([req.quantity_available, req.reorder_level])?;
 
     // Lock the row for the duration of this transaction so a concurrent checkout decrement
     // (which also locks the row FOR UPDATE before writing) can't be read-modify-write clobbered

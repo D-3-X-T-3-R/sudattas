@@ -116,3 +116,32 @@ it("saves a new reorder level without touching the stock", async () => {
   await save();
   expect(server).toMatchObject({ stock: 4, reorder: 2 });
 });
+
+describe("the maximum per order", () => {
+  it("shows the saved limit and saves a new one as a number", async () => {
+    vi.mocked(fetchProductById).mockResolvedValue({ ...product, maxPerOrder: 2 });
+    const { type, save } = await openEditor();
+    await userEvent.click(screen.getByRole("tab", { name: /Details/ }));
+    expect(screen.getByLabelText("Maximum per order")).toHaveValue("2");
+    await type(/Details/, "Maximum per order", "1");
+    await save();
+    expect(savedProduct()).toMatchObject({ product: { maxPerOrder: 1 } });
+  });
+
+  it("removes the limit when the box is emptied", async () => {
+    vi.mocked(fetchProductById).mockResolvedValue({ ...product, maxPerOrder: 2 });
+    const { save } = await openEditor();
+    await userEvent.click(screen.getByRole("tab", { name: /Details/ }));
+    await userEvent.clear(screen.getByLabelText("Maximum per order"));
+    await save();
+    expect(savedProduct()).toMatchObject({ product: { maxPerOrder: 0 } });
+  });
+
+  it.each(["0", "1000", "1.5", "two"])("refuses %s and says what to enter", async (wrong) => {
+    const { type } = await openEditor();
+    await type(/Details/, "Maximum per order", wrong);
+    await userEvent.click(screen.getByRole("button", { name: "Update", exact: true }));
+    expect(await screen.findByText("Enter a whole number from 1 to 999, or leave it empty for no limit")).toBeVisible();
+    expect(savedProduct()).toBeUndefined();
+  });
+});

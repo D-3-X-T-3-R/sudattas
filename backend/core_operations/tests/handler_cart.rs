@@ -41,6 +41,7 @@ async fn create_cart_item_with_user_id_succeeds() {
             last_insert_id: 1,
             rows_affected: 1,
         }])
+        .append_query_results(vec![Vec::<cart::Model>::new()]) // the product has no order limit
         // The product is not a draft or archived.
         .append_query_results(vec![Vec::<cart::Model>::new()])
         .append_query_results(vec![vec![cart::Model {
@@ -88,6 +89,7 @@ async fn create_cart_item_with_session_only_succeeds_and_sets_user_id_zero() {
             last_insert_id: 2,
             rows_affected: 1,
         }])
+        .append_query_results(vec![Vec::<cart::Model>::new()]) // the product has no order limit
         // The product is not a draft or archived.
         .append_query_results(vec![Vec::<cart::Model>::new()])
         .append_query_results(vec![vec![cart::Model {
@@ -419,6 +421,7 @@ async fn update_cart_item_updates_variant_and_quantity_for_user() {
 
     let db = MockDatabase::new(DatabaseBackend::MySql)
         .append_query_results(vec![vec![existing]])
+        .append_query_results(vec![Vec::<cart::Model>::new()]) // the product has no order limit
         .append_exec_results(vec![MockExecResult {
             last_insert_id: 0,
             rows_affected: 1,
