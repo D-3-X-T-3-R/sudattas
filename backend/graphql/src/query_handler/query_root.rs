@@ -258,12 +258,7 @@ impl QueryRoot {
 
     #[instrument(skip_all, err(Debug))]
     async fn search_product(context: &Context, search: SearchProduct) -> FieldResult<Vec<Product>> {
-        let restrict_to_status_code = if context.is_admin() && !context.account_deactivated() {
-            None
-        } else {
-            Some("active")
-        };
-        product::handlers::search_product(search, restrict_to_status_code)
+        product::handlers::search_product(search, context.visible_product_status())
             .await
             .map_err(|e| e.into_field_error())
     }
@@ -297,7 +292,12 @@ impl QueryRoot {
 
     // ProductImages
     #[instrument(skip_all, err(Debug))]
-    async fn search_product_image(search: SearchProductImage) -> FieldResult<Vec<ProductImage>> {
+    async fn search_product_image(
+        context: &Context,
+        search: SearchProductImage,
+    ) -> FieldResult<Vec<ProductImage>> {
+        // Lists every product's pictures, including those not on sale yet.
+        require_admin(context)?;
         product_images::handlers::search_product_image(search)
             .await
             .map_err(|e| e.into_field_error())
@@ -523,10 +523,25 @@ impl QueryRoot {
 
     // Reviews
     #[instrument(skip_all, err(Debug))]
-    async fn search_review(input: SearchReview) -> FieldResult<Vec<Review>> {
-        reviews::handlers::search_review(input)
+    async fn search_review(context: &Context, mut input: SearchReview) -> FieldResult<Vec<Review>> {
+        let public = !context.is_admin() && input.user_id.is_none();
+        if public {
+            input.status_filter = Some("approved".to_string());
+        } else if !context.is_admin() && input.user_id.as_deref() != Some(require_jwt(context)?) {
+            return Err(juniper::FieldError::new(
+                "Customers can only query their own reviews",
+                juniper::Value::null(),
+            ));
+        }
+        let mut reviews = reviews::handlers::search_review(input)
             .await
-            .map_err(|e| e.into_field_error())
+            .map_err(|e| e.into_field_error())?;
+        if public {
+            for review in &mut reviews {
+                review.user_id.clear();
+            }
+        }
+        Ok(reviews)
     }
 
     /// Server-computed star rating aggregate for a product (ceil-rounded average + count).
@@ -578,9 +593,16 @@ impl QueryRoot {
     #[instrument(skip_all, err(Debug))]
     async fn get_order_events(context: &Context, order_id: String) -> FieldResult<Vec<OrderEvent>> {
         ensure_customer_can_access_order(context, order_id.as_str()).await?;
-        order_events::handlers::get_order_events(order_id)
+        let mut events = order_events::handlers::get_order_events(order_id)
             .await
-            .map_err(|e| e.into_field_error())
+            .map_err(|e| e.into_field_error())?;
+        // Messages are written for admins: courier errors, alerts and their own notes.
+        if !context.is_admin() {
+            for event in &mut events {
+                event.message.clear();
+            }
+        }
+        Ok(events)
     }
 
     // Refunds

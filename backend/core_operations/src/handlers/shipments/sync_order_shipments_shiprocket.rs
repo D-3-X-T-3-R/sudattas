@@ -11,7 +11,28 @@ use crate::integrations::shiprocket::{
 use core_db_entities::entity::shipments;
 use proto::proto::core::{ShipmentResponse, SyncOrderShipmentsFromShiprocketResponse};
 use sea_orm::{ColumnTrait, DatabaseConnection, EntityTrait, QueryFilter, TransactionTrait};
+use std::collections::HashMap;
+use std::sync::{Mutex, OnceLock, PoisonError};
+use std::time::{Duration, Instant};
 use tonic::{Response, Status};
+use tracing::warn;
+
+/// Webhooks bring news at once and every parcel is checked hourly, so a customer who keeps
+/// refreshing the order page gains nothing by asking Shiprocket more often.
+const ASK_AGAIN_AFTER: Duration = Duration::from_secs(5 * 60);
+
+/// Whether Shiprocket may be asked about this order now. If so, that counts as asking.
+fn may_ask_now(order_id: i64) -> bool {
+    static ASKED: OnceLock<Mutex<HashMap<i64, Instant>>> = OnceLock::new();
+    let asked = ASKED.get_or_init(Mutex::default).lock();
+    let mut asked = asked.unwrap_or_else(PoisonError::into_inner);
+    asked.retain(|_, at| at.elapsed() < ASK_AGAIN_AFTER);
+    if asked.contains_key(&order_id) {
+        return false;
+    }
+    asked.insert(order_id, Instant::now());
+    true
+}
 
 /// Records what a tracking lookup found, with the same effect as the webhook.
 pub(crate) async fn record_lookup(
@@ -31,6 +52,25 @@ pub(crate) async fn record_lookup(
     Ok(updated)
 }
 
+/// What the order page shows: fresh from Shiprocket, or as saved if it was asked just now.
+pub async fn refresh_order_shipments(
+    db: &DatabaseConnection,
+    order_id: i64,
+) -> Result<Response<SyncOrderShipmentsFromShiprocketResponse>, Status> {
+    if may_ask_now(order_id) {
+        return sync_order_shipments_from_shiprocket(db, order_id).await;
+    }
+    let saved = shipments::Entity::find()
+        .filter(shipments::Column::OrderId.eq(order_id))
+        .all(db)
+        .await
+        .map_err(map_db_error_to_status)?;
+    Ok(Response::new(SyncOrderShipmentsFromShiprocketResponse {
+        items: saved.into_iter().map(model_to_response).collect(),
+    }))
+}
+
+/// Asks Shiprocket about each parcel of the order. A parcel whose lookup fails stays as saved.
 pub async fn sync_order_shipments_from_shiprocket(
     db: &DatabaseConnection,
     order_id: i64,
@@ -61,11 +101,19 @@ pub async fn sync_order_shipments_from_shiprocket(
                 items.push(model_to_response(s));
                 continue;
             }
-            Err(e) => return Err(Status::failed_precondition(e.to_string())),
+            Err(error) => {
+                warn!(order_id, shipment_id = s.shipment_id, %error, "parcel lookup failed");
+                items.push(model_to_response(s));
+                continue;
+            }
         };
-        items.push(model_to_response(
-            record_lookup(db, s.shipment_id, snap).await?,
-        ));
+        match record_lookup(db, s.shipment_id, snap).await {
+            Ok(updated) => items.push(model_to_response(updated)),
+            Err(error) => {
+                warn!(order_id, shipment_id = s.shipment_id, %error, "could not record a parcel lookup");
+                items.push(model_to_response(s));
+            }
+        }
     }
 
     Ok(Response::new(SyncOrderShipmentsFromShiprocketResponse {

@@ -1,6 +1,6 @@
 use crate::handlers::db_errors::map_db_error_to_status;
 use core_db_entities::entity::cart;
-use proto::proto::core::{CartItemResponse, CartItemsResponse, MergeCartRequest};
+use proto::proto::core::{CartItemsResponse, MergeCartRequest};
 use sea_orm::{
     ActiveModelTrait, ActiveValue, ColumnTrait, DatabaseTransaction, EntityTrait, ModelTrait,
     QueryFilter,
@@ -66,14 +66,5 @@ pub async fn merge_cart(
         .await
         .map_err(map_db_error_to_status)?;
 
-    let items = merged
-        .into_iter()
-        .map(|model| CartItemResponse {
-            cart_id: model.cart_id,
-            user_id: model.user_id.unwrap_or(0),
-            variant_id: model.variant_id,
-            quantity: model.quantity,
-        })
-        .collect();
-    Ok(Response::new(CartItemsResponse { items }))
+    super::cart_items_response(txn, merged).await
 }

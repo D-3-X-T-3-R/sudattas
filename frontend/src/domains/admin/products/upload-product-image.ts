@@ -4,14 +4,14 @@ import { validateProductImages } from "@/lib/image-file-validation";
 export async function uploadProductImage(file: File, productId: string, displayOrder: number) {
   const error = validateProductImages([file]);
   if (error) throw new Error(error);
-  const contentType = file.type || "application/octet-stream";
+  const contentType = file.type;
   const data = await gqlAdmin<{
     getPresignedUploadUrl?: Array<{ uploadUrl: string; key: string }>;
   }>(
     `query GetPresignedUploadUrl($input: GetPresignedUploadUrl!) {
       getPresignedUploadUrl(input: $input) { uploadUrl key }
     }`,
-    { input: { productId, filename: file.name, contentType, displayOrder } }
+    { input: { productId, filename: file.name, contentType, contentLength: file.size, displayOrder } }
   );
   const upload = data.getPresignedUploadUrl?.[0];
   if (!upload?.uploadUrl || !upload.key) {

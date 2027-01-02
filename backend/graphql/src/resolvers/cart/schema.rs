@@ -8,6 +8,8 @@ pub struct Cart {
     pub user_id: String,
     pub variant_id: String,
     pub quantity: String,
+    #[serde(default)]
+    pub unavailable: bool,
 }
 
 #[graphql_object(context = crate::Context)]
@@ -27,6 +29,11 @@ impl Cart {
 
     async fn quantity(&self) -> &String {
         &self.quantity
+    }
+
+    /// The product was taken off sale, so this item cannot be ordered.
+    async fn unavailable(&self) -> bool {
+        self.unavailable
     }
 
     async fn product_details(&self) -> FieldResult<Vec<Product>> {

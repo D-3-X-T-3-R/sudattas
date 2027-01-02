@@ -41,6 +41,8 @@ async fn create_cart_item_with_user_id_succeeds() {
             last_insert_id: 1,
             rows_affected: 1,
         }])
+        // The product is not a draft or archived.
+        .append_query_results(vec![Vec::<cart::Model>::new()])
         .append_query_results(vec![vec![cart::Model {
             cart_id: 1,
             user_id: Some(42),
@@ -86,6 +88,8 @@ async fn create_cart_item_with_session_only_succeeds_and_sets_user_id_zero() {
             last_insert_id: 2,
             rows_affected: 1,
         }])
+        // The product is not a draft or archived.
+        .append_query_results(vec![Vec::<cart::Model>::new()])
         .append_query_results(vec![vec![cart::Model {
             cart_id: 2,
             user_id: None,
@@ -172,6 +176,7 @@ async fn delete_cart_item_with_user_and_cart_id_deletes_and_returns_remaining_it
 
     let db = MockDatabase::new(DatabaseBackend::MySql)
         .append_query_results(vec![before_models])
+        .append_query_results(vec![Vec::<cart::Model>::new()]) // every product is on sale
         .append_exec_results(vec![MockExecResult {
             last_insert_id: 0,
             rows_affected: 1,
@@ -274,6 +279,7 @@ async fn get_cart_items_filters_by_user_id() {
 
     let db = MockDatabase::new(DatabaseBackend::MySql)
         .append_query_results(vec![models])
+        .append_query_results(vec![Vec::<cart::Model>::new()]) // every product is on sale
         .into_connection();
     let txn = db.begin().await.expect("begin transaction");
 
@@ -319,6 +325,7 @@ async fn get_cart_items_filters_by_session_id_and_maps_guest_user_to_zero() {
 
     let db = MockDatabase::new(DatabaseBackend::MySql)
         .append_query_results(vec![models])
+        .append_query_results(vec![Vec::<cart::Model>::new()]) // every product is on sale
         .into_connection();
     let txn = db.begin().await.expect("begin transaction");
 
@@ -417,6 +424,7 @@ async fn update_cart_item_updates_variant_and_quantity_for_user() {
             rows_affected: 1,
         }])
         .append_query_results(vec![vec![updated]])
+        .append_query_results(vec![Vec::<cart::Model>::new()]) // every product is on sale
         .into_connection();
     let txn = db.begin().await.expect("begin transaction");
 

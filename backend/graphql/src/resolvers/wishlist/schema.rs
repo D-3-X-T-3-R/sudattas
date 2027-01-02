@@ -29,7 +29,7 @@ impl WishlistItem {
         &self.date_added
     }
 
-    async fn product_details(&self) -> FieldResult<Vec<Product>> {
+    async fn product_details(&self, context: &crate::Context) -> FieldResult<Vec<Product>> {
         crate::resolvers::product::handlers::search_product(
             SearchProduct {
                 url_key: None,
@@ -49,7 +49,7 @@ impl WishlistItem {
                 limit: None,
                 offset: None,
             },
-            None,
+            context.visible_product_status(),
         )
         .await
         .map_err(|e| e.into())

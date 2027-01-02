@@ -1,6 +1,6 @@
 use crate::handlers::db_errors::map_db_error_to_status;
 use core_db_entities::entity::cart;
-use proto::proto::core::{CartItemResponse, CartItemsResponse, GetCartItemsRequest};
+use proto::proto::core::{CartItemsResponse, GetCartItemsRequest};
 use sea_orm::{ColumnTrait, DatabaseTransaction, EntityTrait, QueryFilter};
 use tonic::{Request, Response, Status};
 
@@ -20,21 +20,10 @@ pub async fn get_cart_items(
         }
     };
 
-    match cart::Entity::find().filter(filter).all(txn).await {
-        Ok(cart_models) => {
-            let items = cart_models
-                .into_iter()
-                .map(|model| CartItemResponse {
-                    cart_id: model.cart_id,
-                    user_id: model.user_id.unwrap_or(0),
-                    variant_id: model.variant_id,
-                    quantity: model.quantity,
-                })
-                .collect();
-
-            let response = CartItemsResponse { items };
-            Ok(Response::new(response))
-        }
-        Err(e) => Err(map_db_error_to_status(e)),
-    }
+    let items = cart::Entity::find()
+        .filter(filter)
+        .all(txn)
+        .await
+        .map_err(map_db_error_to_status)?;
+    super::cart_items_response(txn, items).await
 }

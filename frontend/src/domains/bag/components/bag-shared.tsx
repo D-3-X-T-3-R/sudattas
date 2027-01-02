@@ -6,6 +6,7 @@ type IconProps = SVGProps<SVGSVGElement>;
 
 /** Why this line can't be ordered right now, or null when it can. */
 export function stockProblem(line: CartLine): string | null {
+  if (line.unavailable) return "No longer available";
   const variant = (line.product.variantStock ?? []).find((row) => row.sizeName === line.sizeName);
   if (!variant || variant.quantity >= line.qty) return null;
   if (variant.quantity <= 0) {

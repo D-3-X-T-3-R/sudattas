@@ -17,6 +17,8 @@ export interface CartItemGql {
   userId: string;
   variantId: string;
   quantity: string;
+  /** The product was taken off sale, so this item can't be ordered. */
+  unavailable?: boolean;
   productDetails: CartProductDetail[];
 }
 
@@ -86,6 +88,7 @@ const GET_CART_ITEMS = `query GetCartItems($userId: String, $sessionId: String) 
     userId
     variantId
     quantity
+    unavailable
     productDetails {
       productId slug
       name
@@ -108,6 +111,7 @@ const ADD_CART_ITEM = `mutation AddCartItem($input: NewCart!) {
     userId
     variantId
     quantity
+    unavailable
     productDetails {
       productId slug
       name
@@ -130,6 +134,7 @@ const UPDATE_CART_ITEM = `mutation UpdateCartItem($input: CartMutation!) {
     userId
     variantId
     quantity
+    unavailable
     productDetails {
       productId slug
       name
@@ -152,6 +157,7 @@ const DELETE_CART_ITEM = `mutation DeleteCartItem($input: DeleteCartItem!) {
     userId
     variantId
     quantity
+    unavailable
     productDetails {
       productId slug
       name
@@ -173,6 +179,7 @@ export type CartLineMapped = {
   product: Product;
   qty: number;
   sizeName: string | null;
+  unavailable: boolean;
 };
 
 type CartEnvelope = {
@@ -222,6 +229,7 @@ function mapCartItems(items: CartItemGql[]): CartLineMapped[] {
         product,
         qty: parseInt(item.quantity, 10) || 1,
         sizeName,
+        unavailable: item.unavailable === true,
       };
     })
     .filter((line): line is CartLineMapped => line != null);

@@ -3,7 +3,7 @@
 
 import { useState } from "react";
 import { AdminNumber } from "@/components/admin/admin-number";
-import { validateProductImages } from "@/lib/image-file-validation";
+import { PRODUCT_IMAGE_TYPES, validateProductImages } from "@/lib/image-file-validation";
 import { Button } from "@/components/ui/button";
 import type { ProductImageListItem } from "@/lib/admin-queries";
 import type { AdminReorderableImage } from "@/domains/admin/products/components/product-images-dialogs";
@@ -83,7 +83,7 @@ function ImagesToolbar({
       <input
         ref={fileInputRef}
         type="file"
-        accept="image/*"
+        accept={PRODUCT_IMAGE_TYPES.join(",")}
         multiple
         onChange={(e) => {
           applyFiles(e.target.files);

@@ -126,6 +126,7 @@ async fn search_inventory_item_filters_by_inventory_and_variant() {
     let req = Request::new(SearchInventoryItemRequest {
         inventory_id: Some(10),
         variant_id: Some(200),
+        variant_ids: vec![],
     });
     let result = search_inventory_item(&txn, req).await;
     assert!(result.is_ok());

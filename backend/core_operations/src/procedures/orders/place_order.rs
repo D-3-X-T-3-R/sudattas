@@ -467,6 +467,12 @@ async fn prepare_order(
                 variant.product_id, item.variant_id
             ))
         })?;
+        if item.unavailable {
+            return Err(Status::failed_precondition(format!(
+                "{} is no longer available. Remove it from your bag to continue",
+                product.name
+            )));
+        }
         let unit_paise = product.price_paise + i64::from(variant.additional_price.unwrap_or(0));
         let line_paise = paise_checked_mul(unit_paise, item.quantity).map_err(|e| {
             Status::internal(format!(

@@ -1,6 +1,4 @@
-use juniper::{graphql_object, FieldResult, GraphQLInputObject};
-
-use crate::resolvers::product::schema::{Product, SearchProduct};
+use juniper::{graphql_object, GraphQLInputObject};
 
 #[derive(Default, Debug, Clone)]
 pub struct ProductImage {
@@ -42,32 +40,6 @@ impl ProductImage {
 
     async fn thumbnail_url(&self) -> &Option<String> {
         &self.thumbnail_url
-    }
-
-    async fn product_details(&self) -> FieldResult<Vec<Product>> {
-        crate::resolvers::product::handlers::search_product(
-            SearchProduct {
-                url_key: None,
-                name_or_sku: None,
-                product_id: Some(self.product_id.to_string()),
-                name: None,
-                description: None,
-                starting_price_paise: None,
-                ending_price_paise: None,
-                stock_quantity: None,
-                category_id: None,
-                fabric: None,
-                weave: None,
-                occasion: None,
-                product_status_id: None,
-                mood_id: None,
-                limit: None,
-                offset: None,
-            },
-            None,
-        )
-        .await
-        .map_err(|e| e.into())
     }
 }
 
@@ -112,7 +84,10 @@ impl PresignedUploadUrl {
 pub struct GetPresignedUploadUrl {
     pub product_id: String,
     pub filename: String,
+    /// image/jpeg, image/png, image/webp or image/avif.
     pub content_type: String,
+    /// Size of the file in bytes. The upload URL accepts only a file of this size.
+    pub content_length: i32,
     /// Image index (0-based). When provided, used for R2 key to avoid race when uploading multiple images in parallel.
     pub display_order: Option<i32>,
 }

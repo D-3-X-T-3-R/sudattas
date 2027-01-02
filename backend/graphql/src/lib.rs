@@ -7,6 +7,7 @@ pub mod idempotency;
 pub mod metrics;
 pub mod newsletter_guard;
 pub mod query_handler;
+pub mod rate_limit;
 pub mod resolvers;
 pub mod security;
 pub mod seo;

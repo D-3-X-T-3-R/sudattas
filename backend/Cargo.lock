@@ -2243,6 +2243,7 @@ dependencies = [
  "maplit",
  "metrics",
  "metrics-exporter-prometheus",
+ "prost",
  "proto",
  "redis",
  "reqwest",

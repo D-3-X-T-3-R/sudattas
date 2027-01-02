@@ -107,49 +107,53 @@ export function BagLineCard({
 
         {problem ? <p className="mt-2 text-sm font-semibold text-[var(--color-error)]">{problem}</p> : null}
 
-        <div className="mt-3 flex flex-wrap items-end gap-2 lg:mt-4">
-          {options.length > 0 ? (
-            <BagSizeDropdown
-              options={options}
-              sizeName={sizeName}
-              hasCurrent={hasCurrent}
-              onOpenChange={onOpenSizeChange}
-              onSelectSize={(newSize) => onReplaceSize(line, newSize)}
-            />
-          ) : null}
-          <div role="group" aria-label={`Quantity for ${product.name}`}>
-            <span className="mb-1 block text-xs text-[var(--color-muted)]" aria-hidden="true">Qty</span>
-            <div className="inline-flex items-center rounded-[var(--radius-control)] border border-[var(--color-line)] text-[var(--color-ink)]">
-              <button
-                type="button"
-                onClick={() => onDec(id)}
-                aria-label={`Decrease quantity for ${product.name}`}
-                className="flex h-11 w-11 items-center justify-center rounded-[var(--radius-sm)] hover:bg-[var(--color-surface-soft)]"
-              >
-                <Minus className="h-4 w-4" aria-hidden="true" />
-              </button>
-              <span className="min-w-5 text-center text-sm font-semibold tabular-nums">{qty}</span>
-              <button
-                type="button"
-                onClick={() => onInc(id)}
-                aria-label={`Increase quantity for ${product.name}`}
-                className="flex h-11 w-11 items-center justify-center rounded-[var(--radius-sm)] hover:bg-[var(--color-surface-soft)]"
-              >
-                <Plus className="h-4 w-4" aria-hidden="true" />
-              </button>
+        {line.unavailable ? null : (
+          <div className="mt-3 flex flex-wrap items-end gap-2 lg:mt-4">
+            {options.length > 0 ? (
+              <BagSizeDropdown
+                options={options}
+                sizeName={sizeName}
+                hasCurrent={hasCurrent}
+                onOpenChange={onOpenSizeChange}
+                onSelectSize={(newSize) => onReplaceSize(line, newSize)}
+              />
+            ) : null}
+            <div role="group" aria-label={`Quantity for ${product.name}`}>
+              <span className="mb-1 block text-xs text-[var(--color-muted)]" aria-hidden="true">Qty</span>
+              <div className="inline-flex items-center rounded-[var(--radius-control)] border border-[var(--color-line)] text-[var(--color-ink)]">
+                <button
+                  type="button"
+                  onClick={() => onDec(id)}
+                  aria-label={`Decrease quantity for ${product.name}`}
+                  className="flex h-11 w-11 items-center justify-center rounded-[var(--radius-sm)] hover:bg-[var(--color-surface-soft)]"
+                >
+                  <Minus className="h-4 w-4" aria-hidden="true" />
+                </button>
+                <span className="min-w-5 text-center text-sm font-semibold tabular-nums">{qty}</span>
+                <button
+                  type="button"
+                  onClick={() => onInc(id)}
+                  aria-label={`Increase quantity for ${product.name}`}
+                  className="flex h-11 w-11 items-center justify-center rounded-[var(--radius-sm)] hover:bg-[var(--color-surface-soft)]"
+                >
+                  <Plus className="h-4 w-4" aria-hidden="true" />
+                </button>
+              </div>
             </div>
           </div>
-        </div>
+        )}
 
         <div className="-mb-2 mt-1 flex flex-wrap items-center gap-x-5 text-sm lg:mt-auto lg:pt-2">
-          <button
-            type="button"
-            onClick={() => onMoveToWishlist(line)}
-            aria-label={`Move to wishlist: ${product.name}`}
-            className="inline-flex min-h-11 items-center text-[var(--color-green)] hover:underline"
-          >
-            Move to wishlist
-          </button>
+          {line.unavailable ? null : (
+            <button
+              type="button"
+              onClick={() => onMoveToWishlist(line)}
+              aria-label={`Move to wishlist: ${product.name}`}
+              className="inline-flex min-h-11 items-center text-[var(--color-green)] hover:underline"
+            >
+              Move to wishlist
+            </button>
+          )}
           <button
             type="button"
             onClick={() => onRemove(id)}

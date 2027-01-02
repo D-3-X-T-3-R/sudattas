@@ -32,6 +32,7 @@ pub(crate) async fn search_inventory_item(
                 .as_deref()
                 .map(|s| parse_i64(s, "variant id"))
                 .transpose()?,
+            variant_ids: vec![],
         })
         .await?;
     Ok(response

@@ -1,9 +1,9 @@
 use dotenvy::dotenv;
-use governor::{Quota, RateLimiter};
 use graphql::graphql_handler;
 use graphql::health;
 use graphql::query_handler::admin_roles;
 use graphql::query_handler::{AuthSource, Context};
+use graphql::rate_limit::{limit_requests, per_minute, RateLimited};
 use graphql::resolvers::error::Code as GqlCode;
 use graphql::resolvers::invoices::handlers as invoice_handlers;
 use graphql::schema;
@@ -12,19 +12,14 @@ use graphql::security::guest_session;
 use graphql::security::jwks_loader::{load_jwks, load_jwks_with_retries, JWKSet};
 use graphql::security::jwt_validator::validate_token;
 use graphql::security::phone_otp;
+use graphql::security::session_store::SessionStore;
 use graphql::security::session_validator;
 use graphql::seo;
 mod startup_config;
 use graphql::webhooks;
 use metrics_exporter_prometheus::PrometheusBuilder;
 use serde::Deserialize;
-use std::net::{IpAddr, SocketAddr};
-use std::num::NonZeroU32;
 use std::sync::Arc;
-use std::{
-    collections::hash_map::DefaultHasher,
-    hash::{Hash, Hasher},
-};
 use subtle::ConstantTimeEq;
 use tracing::{debug, info, warn};
 use tracing_subscriber::{fmt::format::FmtSpan, EnvFilter};
@@ -48,82 +43,10 @@ struct PhoneOtpVerifyBody {
 struct Unauthorized {}
 impl warp::reject::Reject for Unauthorized {}
 
-#[derive(Debug)]
-struct RateLimited {}
-impl warp::reject::Reject for RateLimited {}
-
 /// P2 Security: CSRF — request with session auth from disallowed origin.
 #[derive(Debug)]
 struct CsrfRejected {}
 impl warp::reject::Reject for CsrfRejected {}
-
-fn parse_first_forwarded_ip(raw: &str) -> Option<IpAddr> {
-    for part in raw.split(',') {
-        let candidate = part.trim();
-        if candidate.is_empty() {
-            continue;
-        }
-        if let Ok(ip) = candidate.parse::<IpAddr>() {
-            return Some(ip);
-        }
-    }
-    None
-}
-
-fn resolve_client_ip_for_rate_limit(
-    remote: Option<SocketAddr>,
-    x_forwarded_for: Option<&str>,
-    x_real_ip: Option<&str>,
-    trust_proxy_headers: bool,
-) -> Option<IpAddr> {
-    if trust_proxy_headers {
-        if let Some(raw) = x_real_ip {
-            if let Ok(ip) = raw.trim().parse::<IpAddr>() {
-                return Some(ip);
-            }
-        }
-        if let Some(raw) = x_forwarded_for {
-            if let Some(ip) = parse_first_forwarded_ip(raw) {
-                return Some(ip);
-            }
-        }
-    }
-    remote.map(|addr| addr.ip())
-}
-
-fn hash_rate_limit_key(input: &str) -> String {
-    let mut hasher = DefaultHasher::new();
-    input.hash(&mut hasher);
-    format!("{:x}", hasher.finish())
-}
-
-fn resolve_graphql_rate_limit_key(
-    remote: Option<SocketAddr>,
-    x_forwarded_for: Option<&str>,
-    x_real_ip: Option<&str>,
-    session_id: Option<&str>,
-    authorization: Option<&str>,
-    trust_proxy_headers: bool,
-) -> Option<String> {
-    if let Some(ip) =
-        resolve_client_ip_for_rate_limit(remote, x_forwarded_for, x_real_ip, trust_proxy_headers)
-    {
-        return Some(format!("ip:{ip}"));
-    }
-    if let Some(sid) = session_id {
-        let trimmed = sid.trim();
-        if !trimmed.is_empty() {
-            return Some(format!("sid:{}", hash_rate_limit_key(trimmed)));
-        }
-    }
-    if let Some(auth) = authorization {
-        let trimmed = auth.trim();
-        if !trimmed.is_empty() {
-            return Some(format!("auth:{}", hash_rate_limit_key(trimmed)));
-        }
-    }
-    None
-}
 
 /// Resolves when the process receives SIGINT (Ctrl+C) or, on Unix, SIGTERM — the
 /// signal Docker/Kubernetes send on `docker stop`/pod termination. Without handling
@@ -161,6 +84,7 @@ fn status_from_gql_code(code: GqlCode) -> StatusCode {
 type ContextFilterState = (
     Arc<tokio::sync::RwLock<JWKSet>>,
     Option<String>,
+    Option<Arc<SessionStore>>,
     Option<Arc<Vec<String>>>,
 );
 
@@ -265,97 +189,16 @@ async fn main() {
     }
 
     let redis_url = startup.redis_url.clone();
+    let sessions = redis_url.as_deref().map(|url| {
+        Arc::new(SessionStore::new(url).unwrap_or_else(|e| panic!("invalid REDIS_URL: {e}")))
+    });
     let allowed_origins = startup.allowed_origins.clone().map(Arc::new);
     let rate_limit_per_minute = startup.rate_limit_per_minute;
     let trust_proxy_headers = startup.trust_proxy_headers;
-    let rate_limiter: Option<Arc<governor::DefaultKeyedRateLimiter<String>>> =
-        if rate_limit_per_minute == 0 {
-            None
-        } else {
-            let n = rate_limit_per_minute.max(1);
-            let quota = Quota::per_minute(NonZeroU32::new(n).unwrap_or(NonZeroU32::MIN));
-            Some(Arc::new(RateLimiter::keyed(quota)))
-        };
-    let rate_limit_filter = {
-        let limiter = rate_limiter.clone();
-        let trust_proxy = trust_proxy_headers;
-        warp::addr::remote()
-            .and(warp::header::optional::<String>("x-forwarded-for"))
-            .and(warp::header::optional::<String>("x-real-ip"))
-            .and(warp::header::optional::<String>("x-session-id"))
-            .and(warp::header::optional::<String>("authorization"))
-            .and(warp::any().map(move || limiter.clone()))
-            .and_then(
-                move |addr: Option<SocketAddr>,
-                      x_forwarded_for: Option<String>,
-                      x_real_ip: Option<String>,
-                      session_id: Option<String>,
-                      authorization: Option<String>,
-                      lim: Option<Arc<governor::DefaultKeyedRateLimiter<String>>>| async move {
-                    if let Some(ref l) = lim {
-                        let key = resolve_graphql_rate_limit_key(
-                            addr,
-                            x_forwarded_for.as_deref(),
-                            x_real_ip.as_deref(),
-                            session_id.as_deref(),
-                            authorization.as_deref(),
-                            trust_proxy,
-                        );
-                        if let Some(client_key) = key {
-                            if l.check_key(&client_key).is_err() {
-                                return Err(warp::reject::custom(RateLimited {}));
-                            }
-                        } else {
-                            return Err(warp::reject::custom(RateLimited {}));
-                        }
-                    }
-                    Ok::<(), Rejection>(())
-                },
-            )
-            .map(|_| ())
-    };
-
+    let rate_limit = limit_requests(per_minute(rate_limit_per_minute), trust_proxy_headers);
     let webhook_limit_per_minute = startup.webhook_rate_limit_per_minute;
-    let webhook_rate_limiter: Option<Arc<governor::DefaultKeyedRateLimiter<IpAddr>>> =
-        if webhook_limit_per_minute == 0 {
-            None
-        } else {
-            let n = webhook_limit_per_minute.max(1);
-            let quota = Quota::per_minute(NonZeroU32::new(n).unwrap_or(NonZeroU32::MIN));
-            Some(Arc::new(RateLimiter::keyed(quota)))
-        };
-    let webhook_rate_limit_filter = {
-        let limiter = webhook_rate_limiter.clone();
-        let trust_proxy = trust_proxy_headers;
-        warp::addr::remote()
-            .and(warp::header::optional::<String>("x-forwarded-for"))
-            .and(warp::header::optional::<String>("x-real-ip"))
-            .and(warp::any().map(move || limiter.clone()))
-            .and_then(
-                move |addr: Option<SocketAddr>,
-                      x_forwarded_for: Option<String>,
-                      x_real_ip: Option<String>,
-                      lim: Option<Arc<governor::DefaultKeyedRateLimiter<IpAddr>>>| async move {
-                    if let Some(ref l) = lim {
-                        let ip = resolve_client_ip_for_rate_limit(
-                            addr,
-                            x_forwarded_for.as_deref(),
-                            x_real_ip.as_deref(),
-                            trust_proxy,
-                        );
-                        if let Some(client_ip) = ip {
-                            if l.check_key(&client_ip).is_err() {
-                                return Err(warp::reject::custom(RateLimited {}));
-                            }
-                        } else {
-                            return Err(warp::reject::custom(RateLimited {}));
-                        }
-                    }
-                    Ok::<(), Rejection>(())
-                },
-            )
-            .map(|_| ())
-    };
+    let webhook_rate_limit =
+        limit_requests(per_minute(webhook_limit_per_minute), trust_proxy_headers);
     info!(
         rate_limit_per_minute,
         webhook_limit_per_minute,
@@ -409,6 +252,7 @@ async fn main() {
     // Route families are documented in docs/CROSS_LAYER_CONTRACT.md.
     let jwks_state_c = jwks_state.clone();
     let redis_url_c = redis_url.clone();
+    let sessions_c = sessions.clone();
     let allowed_origins_c = allowed_origins.clone();
     let context_filter = warp::header::optional::<String>("authorization")
         .and(warp::header::optional::<String>("x-session-id"))
@@ -420,7 +264,7 @@ async fn main() {
         .and(warp::header::optional::<String>("idempotency-key"))
         .and(warp::header::optional::<String>("x-client-action"))
         .and(warp::header::optional::<String>("x-guest-session-id"))
-        .and(warp::any().map(move || (jwks_state_c.clone(), redis_url_c.clone(), allowed_origins_c.clone())))
+        .and(warp::any().map(move || (jwks_state_c.clone(), redis_url_c.clone(), sessions_c.clone(), allowed_origins_c.clone())))
         .and_then(
             |token: Option<String>,
              session_id: Option<String>,
@@ -432,7 +276,7 @@ async fn main() {
              idempotency_key: Option<String>,
              x_client_action: Option<String>,
              x_guest_session_id: Option<String>,
-             (jwks_state, redis_url, allowed_origins): ContextFilterState| async move {
+             (jwks_state, redis_url, sessions, allowed_origins): ContextFilterState| async move {
                 // Snapshot the current key set for this request; the background
                 // refresh task may swap it concurrently.
                 let jwks = jwks_state.read().await.clone();
@@ -460,8 +304,8 @@ async fn main() {
                 // --- Session fallback (guest) ---
                 if auth.is_none() {
                     if let Some(ref sid) = session_id {
-                        if let Some(ref rurl) = redis_url {
-                            match session_validator::validate_session(sid, rurl).await {
+                        if let Some(ref store) = sessions {
+                            match session_validator::validate_session(sid, store).await {
                                 Ok(user_id) => {
                                     debug!(auth_method = "session", "Request authenticated via session");
                                     auth = Some(AuthSource::Session(user_id));
@@ -638,93 +482,7 @@ async fn main() {
             },
         );
 
-    let graphql_schema = Arc::new(schema());
-    // Generous for any legitimate GraphQL query/variables or provider webhook payload; rejected
-    // before the body is buffered, closing a memory-exhaustion DoS vector on unauthenticated
-    // routes (the webhook routes especially, since they accept traffic before signature checks).
-    const MAX_BODY_BYTES: u64 = 2 * 1024 * 1024;
-    let graphql_route = warp::post()
-        .and(warp::path("v2"))
-        .and(warp::path::end())
-        .and(context_filter.clone())
-        .and(warp::body::content_length_limit(MAX_BODY_BYTES))
-        .and(warp::body::bytes())
-        .and_then({
-            let schema = graphql_schema.clone();
-            move |ctx: Context, body: warp::hyper::body::Bytes| {
-                let schema = schema.clone();
-                async move { graphql_handler::handle_graphql_request(ctx, body, schema).await }
-            }
-        });
-    let graphql_copy = rate_limit_filter
-        .clone()
-        .and(graphql_route)
-        .map(|_, reply| reply);
-
-    let invoice_download_route = warp::get()
-        .and(warp::path("invoices"))
-        .and(warp::path::param::<String>())
-        .and(warp::path("download"))
-        .and(warp::path::end())
-        .and(context_filter.clone())
-        .and_then(|invoice_number: String, ctx: Context| async move {
-            match invoice_handlers::download_invoice_pdf(&ctx, invoice_number.as_str()).await {
-                Ok(payload) => {
-                    let reply = reply::with_header(
-                        reply::with_header(
-                            reply::with_header(
-                                reply::with_status(payload.pdf_bytes, StatusCode::OK),
-                                "Content-Type",
-                                payload.content_type,
-                            ),
-                            "Content-Disposition",
-                            format!("attachment; filename=\"{}\"", payload.file_name),
-                        ),
-                        "Cache-Control",
-                        "private, no-store",
-                    );
-                    Ok::<_, Rejection>(reply.into_response())
-                }
-                Err(err) => Ok::<_, Rejection>(
-                    reply::with_status(err.message, status_from_gql_code(err.code)).into_response(),
-                ),
-            }
-        });
-
     let options_routes = warp::options().map(warp::reply);
-
-    let shiprocket_webhook_route_inner = webhooks::shiprocket_webhook_route(MAX_BODY_BYTES);
-    let razorpay_webhook_route_inner = warp::post()
-        .and(warp::path("wheresthemoney"))
-        .and(warp::path("razorpay"))
-        .and(warp::path::end())
-        .and(warp::body::content_length_limit(MAX_BODY_BYTES))
-        .and(warp::header::optional::<String>("x-razorpay-signature"))
-        .and(warp::header::optional::<String>("x-razorpay-event-id"))
-        .and(warp::header::optional::<String>("x-shiprocket-token"))
-        .and(warp::body::bytes())
-        .and_then(
-            |sig: Option<String>,
-             event_id: Option<String>,
-             shiprocket_token: Option<String>,
-             body: warp::hyper::body::Bytes| async move {
-                webhooks::handle_webhook(
-                    "razorpay".to_string(),
-                    sig,
-                    event_id,
-                    shiprocket_token,
-                    body,
-                )
-                .await
-                .map_err(|e| {
-                    warn!("Webhook handler error: {:?}", e);
-                    warp::reject::reject()
-                })
-            },
-        );
-    let webhook_route = webhook_rate_limit_filter
-        .and(shiprocket_webhook_route_inner.or(razorpay_webhook_route_inner))
-        .map(|_, reply| reply);
 
     // Bind address is configurable via GRAPHQL_LISTEN_ADDR (default: 0.0.0.0:8080)
     let listen_addr = startup.listen_addr;
@@ -743,7 +501,6 @@ async fn main() {
 
     // Guest session: POST /session/guest — create session in Redis, return { session_id } (no auth; requires REDIS_URL)
     // Always responds with JSON: 200 { session_id }, 503 { error }, or 405 { error } for GET.
-    let redis_url_guest = redis_url.clone();
     let guest_session_get = warp::get()
         .and(warp::path("session"))
         .and(warp::path("guest"))
@@ -757,42 +514,6 @@ async fn main() {
                 "application/json",
             )
         });
-    let guest_session_route = warp::post()
-        .and(warp::path("session"))
-        .and(warp::path("guest"))
-        .and(warp::path::end())
-        .and(warp::any().map(move || redis_url_guest.clone()))
-        .and_then(|redis_url_opt: Option<String>| async move {
-            let (status, body) = match redis_url_opt {
-                Some(rurl) => match guest_session::create_guest_session(&rurl).await {
-                    Ok(session_id) => (
-                        StatusCode::OK,
-                        serde_json::json!({ "session_id": session_id }).to_string(),
-                    ),
-                    Err(e) => {
-                        warn!(error = %e, "Guest session create failed");
-                        (
-                            StatusCode::SERVICE_UNAVAILABLE,
-                            serde_json::json!({ "error": e }).to_string(),
-                        )
-                    }
-                },
-                None => (
-                    StatusCode::SERVICE_UNAVAILABLE,
-                    serde_json::json!({ "error": "Guest sessions disabled (REDIS_URL not set)" })
-                        .to_string(),
-                ),
-            };
-            Ok::<_, Rejection>(
-                warp::reply::with_header(
-                    warp::reply::with_status(body, status),
-                    "content-type",
-                    "application/json",
-                )
-                .into_response(),
-            )
-        });
-
     // P2 SEO: robots.txt and sitemap.xml (no auth)
     let robots_route = warp::get()
         .and(warp::path("robots.txt"))
@@ -819,14 +540,217 @@ async fn main() {
             Ok::<_, Rejection>(reply)
         });
 
-    // Public auth helper routes (no session/JWT required):
-    // POST /auth/phone-otp/request { phone }
-    // POST /auth/phone-otp/verify  { phone, otp }
-    let otp_request_inner = warp::post()
+    info!(listen_addr = %listen_addr, "GraphQL service starting");
+
+    // No catch-all route: unmatched paths reject. Top-level recover turns NotFound -> 404.
+    let routes = load_balancer_health_check
+        .or(readiness_check)
+        .or(metrics_route)
+        .or(guest_session_get)
+        .or(guest_session_route(rate_limit.clone(), sessions))
+        .or(phone_otp_routes(rate_limit.clone()))
+        .or(robots_route)
+        .or(sitemap_route)
+        .or(invoice_download_route(
+            rate_limit.clone(),
+            context_filter.clone(),
+        ))
+        .or(graphql_route(
+            rate_limit,
+            context_filter,
+            Arc::new(schema()),
+        ))
+        .or(webhook_routes(webhook_rate_limit))
+        .or(options_routes)
+        .recover(handle_auth_rejection)
+        .with(cors.clone());
+
+    let traced_routes = routes.with(warp::trace::trace(
+        |_| tracing::info_span!("request", request_id = %Uuid::new_v4()),
+    ));
+
+    // Graceful shutdown: drain in-flight requests instead of dropping connections
+    // immediately when the process receives SIGINT/SIGTERM (e.g. during a deploy).
+    warp::serve(traced_routes)
+        .bind(listen_addr)
+        .await
+        .graceful(async {
+            shutdown_signal().await;
+            info!("graphql shutdown signal received; draining in-flight requests");
+        })
+        .run()
+        .await
+}
+
+// Generous for any legitimate GraphQL query/variables or provider webhook payload; rejected
+// before the body is buffered, closing a memory-exhaustion DoS vector on unauthenticated
+// routes (the webhook routes especially, since they accept traffic before signature checks).
+const MAX_BODY_BYTES: u64 = 2 * 1024 * 1024;
+
+fn guest_session_route<L>(
+    rate_limit: L,
+    sessions: Option<Arc<SessionStore>>,
+) -> impl Filter<Extract = (impl Reply,), Error = Rejection> + Clone
+where
+    L: Filter<Extract = (), Error = Rejection> + Clone + Send + Sync + 'static,
+{
+    warp::post()
+        .and(warp::path("session"))
+        .and(warp::path("guest"))
+        .and(warp::path::end()).and(rate_limit)
+        .and(warp::any().map(move || sessions.clone()))
+        .and_then(|sessions: Option<Arc<SessionStore>>| async move {
+            let (status, body) = match sessions {
+                Some(store) => match guest_session::create_guest_session(&store).await {
+                    Ok(session_id) => (
+                        StatusCode::OK,
+                        serde_json::json!({ "session_id": session_id }).to_string(),
+                    ),
+                    Err(e) => {
+                        warn!(error = %e, "Guest session create failed");
+                        (
+                            StatusCode::SERVICE_UNAVAILABLE,
+                            serde_json::json!({ "error": "Guest sessions are unavailable. Please try again." }).to_string(),
+                        )
+                    }
+                },
+                None => (
+                    StatusCode::SERVICE_UNAVAILABLE,
+                    serde_json::json!({ "error": "Guest sessions disabled (REDIS_URL not set)" })
+                        .to_string(),
+                ),
+            };
+            Ok::<_, Rejection>(
+                warp::reply::with_header(
+                    warp::reply::with_status(body, status),
+                    "content-type",
+                    "application/json",
+                )
+                .into_response(),
+            )
+        })
+}
+
+fn graphql_route<L, C>(
+    rate_limit: L,
+    context_filter: C,
+    schema: Arc<graphql::Schema>,
+) -> impl Filter<Extract = (impl Reply,), Error = Rejection> + Clone
+where
+    L: Filter<Extract = (), Error = Rejection> + Clone + Send + Sync + 'static,
+    C: Filter<Extract = (Context,), Error = Rejection> + Clone + Send + Sync + 'static,
+{
+    warp::post()
+        .and(warp::path("v2"))
+        .and(warp::path::end())
+        .and(rate_limit)
+        .and(context_filter)
+        .and(warp::body::content_length_limit(
+            graphql_handler::MAX_ADMIN_REQUEST_BYTES as u64,
+        ))
+        .and(warp::body::bytes())
+        .and_then({
+            move |ctx: Context, body: warp::hyper::body::Bytes| {
+                let schema = schema.clone();
+                async move { graphql_handler::handle_graphql_request(ctx, body, schema).await }
+            }
+        })
+}
+
+fn invoice_download_route<L, C>(
+    rate_limit: L,
+    context_filter: C,
+) -> impl Filter<Extract = (impl Reply,), Error = Rejection> + Clone
+where
+    L: Filter<Extract = (), Error = Rejection> + Clone + Send + Sync + 'static,
+    C: Filter<Extract = (Context,), Error = Rejection> + Clone + Send + Sync + 'static,
+{
+    warp::get()
+        .and(warp::path("invoices"))
+        .and(warp::path::param::<String>())
+        .and(warp::path("download"))
+        .and(warp::path::end())
+        .and(rate_limit)
+        .and(context_filter)
+        .and_then(|invoice_number: String, ctx: Context| async move {
+            match invoice_handlers::download_invoice_pdf(&ctx, invoice_number.as_str()).await {
+                Ok(payload) => {
+                    let reply = reply::with_header(
+                        reply::with_header(
+                            reply::with_header(
+                                reply::with_status(payload.pdf_bytes, StatusCode::OK),
+                                "Content-Type",
+                                payload.content_type,
+                            ),
+                            "Content-Disposition",
+                            format!("attachment; filename=\"{}\"", payload.file_name),
+                        ),
+                        "Cache-Control",
+                        "private, no-store",
+                    );
+                    Ok::<_, Rejection>(reply.into_response())
+                }
+                Err(err) => Ok::<_, Rejection>(
+                    reply::with_status(err.message, status_from_gql_code(err.code)).into_response(),
+                ),
+            }
+        })
+}
+
+fn webhook_routes<L>(
+    rate_limit: L,
+) -> impl Filter<Extract = (impl Reply,), Error = Rejection> + Clone
+where
+    L: Filter<Extract = (), Error = Rejection> + Clone + Send + Sync + 'static,
+{
+    let shiprocket = webhooks::shiprocket_webhook_route(MAX_BODY_BYTES, rate_limit.clone());
+    let razorpay = warp::post()
+        .and(warp::path("wheresthemoney"))
+        .and(warp::path("razorpay"))
+        .and(warp::path::end())
+        .and(rate_limit)
+        .and(warp::body::content_length_limit(MAX_BODY_BYTES))
+        .and(warp::header::optional::<String>("x-razorpay-signature"))
+        .and(warp::header::optional::<String>("x-razorpay-event-id"))
+        .and(warp::header::optional::<String>("x-shiprocket-token"))
+        .and(warp::body::bytes())
+        .and_then(
+            |sig: Option<String>,
+             event_id: Option<String>,
+             shiprocket_token: Option<String>,
+             body: warp::hyper::body::Bytes| async move {
+                webhooks::handle_webhook(
+                    "razorpay".to_string(),
+                    sig,
+                    event_id,
+                    shiprocket_token,
+                    body,
+                )
+                .await
+                .map_err(|e| {
+                    warn!("Webhook handler error: {:?}", e);
+                    warp::reject::reject()
+                })
+            },
+        );
+    shiprocket.or(razorpay)
+}
+
+/// Public auth helper routes (no session/JWT required):
+/// POST /auth/phone-otp/request { phone }
+/// POST /auth/phone-otp/verify  { phone, otp }
+fn phone_otp_routes<L>(
+    rate_limit: L,
+) -> impl Filter<Extract = (impl Reply,), Error = Rejection> + Clone
+where
+    L: Filter<Extract = (), Error = Rejection> + Clone + Send + Sync + 'static,
+{
+    let request = warp::post()
         .and(warp::path("auth"))
         .and(warp::path("phone-otp"))
         .and(warp::path("request"))
         .and(warp::path::end())
+        .and(rate_limit.clone())
         .and(phone_otp::json_body::<PhoneOtpRequestBody>())
         .and_then(|body: PhoneOtpRequestBody| async move {
             let (status, payload) =
@@ -867,16 +791,12 @@ async fn main() {
                 .into_response(),
             )
         });
-    let otp_request_route = rate_limit_filter
-        .clone()
-        .and(otp_request_inner)
-        .map(|_, reply| reply);
-
-    let otp_verify_inner = warp::post()
+    let verify = warp::post()
         .and(warp::path("auth"))
         .and(warp::path("phone-otp"))
         .and(warp::path("verify"))
         .and(warp::path::end())
+        .and(rate_limit)
         .and(phone_otp::json_body::<PhoneOtpVerifyBody>())
         .and_then(|body: PhoneOtpVerifyBody| async move {
             let (status, payload) = match phone_otp::verify_sms_otp(&body.phone, &body.otp).await {
@@ -912,45 +832,7 @@ async fn main() {
                 .into_response(),
             )
         });
-    let otp_verify_route = rate_limit_filter
-        .clone()
-        .and(otp_verify_inner)
-        .map(|_, reply| reply);
-
-    info!(listen_addr = %listen_addr, "GraphQL service starting");
-
-    // No catch-all route: unmatched paths reject. Top-level recover turns NotFound -> 404.
-    let routes = load_balancer_health_check
-        .or(readiness_check)
-        .or(metrics_route)
-        .or(guest_session_get)
-        .or(guest_session_route)
-        .or(otp_request_route)
-        .or(otp_verify_route)
-        .or(robots_route)
-        .or(sitemap_route)
-        .or(invoice_download_route)
-        .or(graphql_copy)
-        .or(webhook_route)
-        .or(options_routes)
-        .recover(handle_auth_rejection)
-        .with(cors.clone());
-
-    let traced_routes = routes.with(warp::trace::trace(
-        |_| tracing::info_span!("request", request_id = %Uuid::new_v4()),
-    ));
-
-    // Graceful shutdown: drain in-flight requests instead of dropping connections
-    // immediately when the process receives SIGINT/SIGTERM (e.g. during a deploy).
-    warp::serve(traced_routes)
-        .bind(listen_addr)
-        .await
-        .graceful(async {
-            shutdown_signal().await;
-            info!("graphql shutdown signal received; draining in-flight requests");
-        })
-        .run()
-        .await
+    request.or(verify)
 }
 
 async fn handle_auth_rejection(
@@ -1097,6 +979,87 @@ mod cors_tests {
         assert_eq!(
             response.headers()["access-control-allow-credentials"],
             "true"
+        );
+    }
+}
+
+#[cfg(test)]
+mod rate_limit_tests {
+    use super::*;
+
+    const ALLOWED: u32 = 3;
+
+    /// The limited routes in the order the server tries them. Nobody is signed in.
+    async fn status(
+        routes: &warp::filters::BoxedFilter<(warp::reply::Response,)>,
+        method: &str,
+        path: &str,
+    ) -> StatusCode {
+        warp::test::request()
+            .method(method)
+            .path(path)
+            .header("x-real-ip", "203.0.113.7")
+            .body("{}")
+            .reply(routes)
+            .await
+            .status()
+    }
+
+    fn routes() -> warp::filters::BoxedFilter<(warp::reply::Response,)> {
+        let limit = limit_requests(per_minute(ALLOWED), true);
+        let signed_out = warp::any()
+            .and_then(|| async { Err::<Context, _>(warp::reject::custom(Unauthorized {})) });
+        phone_otp_routes(limit.clone())
+            .or(guest_session_route(limit.clone(), None))
+            .or(invoice_download_route(limit.clone(), signed_out))
+            .or(graphql_route(limit, signed_out, Arc::new(schema())))
+            .or(webhook_routes(limit_requests(per_minute(ALLOWED), true)))
+            .recover(handle_auth_rejection)
+            .map(Reply::into_response)
+            .boxed()
+    }
+
+    #[tokio::test]
+    async fn m2_each_request_counts_once() {
+        for (method, path) in [
+            ("POST", "/v2"),
+            ("POST", "/auth/phone-otp/verify"),
+            ("GET", "/invoices/INV-1/download"),
+            ("POST", "/session/guest"),
+        ] {
+            let routes = routes();
+            for request in 1..=ALLOWED {
+                assert_ne!(
+                    status(&routes, method, path).await,
+                    StatusCode::TOO_MANY_REQUESTS,
+                    "{method} {path}, request {request} of {ALLOWED}"
+                );
+            }
+            assert_eq!(
+                status(&routes, method, path).await,
+                StatusCode::TOO_MANY_REQUESTS,
+                "{method} {path} has no limit"
+            );
+        }
+    }
+
+    #[tokio::test]
+    async fn m2_other_requests_do_not_use_the_allowance() {
+        let routes = routes();
+        for _ in 0..ALLOWED * 2 {
+            assert_eq!(
+                status(&routes, "GET", "/nothing").await,
+                StatusCode::NOT_FOUND
+            );
+        }
+        assert_eq!(
+            status(&routes, "POST", "/v2").await,
+            StatusCode::UNAUTHORIZED
+        );
+        // Nor does shop traffic use up the allowance of the couriers and the payment provider.
+        assert_ne!(
+            status(&routes, "POST", "/wheresthemoney/razorpay").await,
+            StatusCode::TOO_MANY_REQUESTS
         );
     }
 }

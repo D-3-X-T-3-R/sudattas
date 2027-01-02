@@ -18,6 +18,8 @@ mod critical_fixes;
 mod encrypted_database;
 #[path = "jobs_and_alerts.rs"]
 mod jobs_and_alerts;
+#[path = "limits_and_privacy.rs"]
+mod limits_and_privacy;
 #[path = "money_and_stock.rs"]
 mod money_and_stock;
 #[path = "order_review.rs"]

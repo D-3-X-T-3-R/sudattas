@@ -65,6 +65,7 @@ pub fn cart_item_response_to_gql(c: CartItemResponse) -> Cart {
         user_id: c.user_id.to_string(),
         variant_id: c.variant_id.to_string(),
         quantity: c.quantity.to_string(),
+        unavailable: c.unavailable,
     }
 }
 

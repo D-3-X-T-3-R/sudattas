@@ -3,15 +3,15 @@
 use super::*;
 use core_db_entities::entity::shipments;
 
-struct Parcel {
-    order: i64,
+pub(super) struct Parcel {
+    pub(super) order: i64,
     user: i64,
     variant: i64,
-    awb: String,
+    pub(super) awb: String,
 }
 
 /// A paid order, already booked with the courier and waiting for pickup.
-async fn booked_parcel(db: &DatabaseConnection) -> Parcel {
+pub(super) async fn booked_parcel(db: &DatabaseConnection) -> Parcel {
     let hold = held_order(db).await;
     let txn = db.begin().await.unwrap();
     for name in [

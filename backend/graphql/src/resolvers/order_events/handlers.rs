@@ -69,7 +69,8 @@ pub(crate) async fn search_order_events(
     let response = client
         .search_order_events(SearchOrderEventsRequest {
             order_id,
-            limit: crate::graphql_limits::cap_page_size(to_option_i64(input.limit)),
+            limit: to_option_i64(input.limit)
+                .map(|limit| limit.clamp(1, crate::graphql_limits::MAX_PAGE_SIZE)),
             offset: to_option_i64(input.offset),
         })
         .await?;

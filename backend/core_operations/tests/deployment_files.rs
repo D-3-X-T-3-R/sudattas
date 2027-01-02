@@ -138,6 +138,82 @@ fn public_proxy_strips_internal_login_headers() {
     }
 }
 
+#[test]
+fn every_upstream_gets_the_visitors_real_address() {
+    let caddyfile = read("Caddyfile");
+    let upstreams: Vec<_> = caddyfile.split("\treverse_proxy ").skip(1).collect();
+    assert_eq!(upstreams.len(), 3);
+    for upstream in upstreams {
+        let block = upstream.split("\n\t\t}").next().unwrap();
+        assert!(
+            block.contains("header_up X-Real-IP {client_ip}"),
+            "a visitor can send their own X-Real-IP to: {upstream}"
+        );
+    }
+}
+
+/// https://www.cloudflare.com/ips/
+const CLOUDFLARE_RANGES: &[&str] = &[
+    "173.245.48.0/20",
+    "103.21.244.0/22",
+    "103.22.200.0/22",
+    "103.31.4.0/22",
+    "141.101.64.0/18",
+    "108.162.192.0/18",
+    "190.93.240.0/20",
+    "188.114.96.0/20",
+    "197.234.240.0/22",
+    "198.41.128.0/17",
+    "162.158.0.0/15",
+    "104.16.0.0/13",
+    "104.24.0.0/14",
+    "172.64.0.0/13",
+    "131.0.72.0/22",
+    "2400:cb00::/32",
+    "2606:4700::/32",
+    "2803:f800::/32",
+    "2405:b500::/32",
+    "2405:8100::/32",
+    "2a06:98c0::/29",
+    "2c0f:f248::/32",
+];
+
+#[test]
+fn caddy_sees_visitors_behind_cloudflare() {
+    let caddyfile = read("Caddyfile");
+    let servers = caddyfile
+        .split("servers {")
+        .nth(1)
+        .and_then(|rest| rest.split("\n\t}").next())
+        .expect("servers block");
+    let trusted: Vec<&str> = servers
+        .split("trusted_proxies static")
+        .nth(1)
+        .expect("trusted proxies")
+        .split_whitespace()
+        .collect();
+    assert!(
+        trusted.contains(&"private_ranges"),
+        "the dev tunnel needs it"
+    );
+    for range in CLOUDFLARE_RANGES {
+        assert!(trusted.contains(range), "{range} is not trusted");
+    }
+    // Without this Caddy believes the first address in X-Forwarded-For, which the visitor chooses.
+    assert!(trusted.contains(&"trusted_proxies_strict"));
+}
+
+#[test]
+fn guest_sessions_cannot_fill_the_servers_memory() {
+    let compose = read("docker-compose.yml").replace("\r\n", "\n");
+    let redis = compose.split("\n  redis:\n").nth(1).unwrap();
+    let redis = redis.split("\n\n").next().unwrap();
+    assert!(
+        redis.contains("--maxmemory 128mb --maxmemory-policy volatile-lru"),
+        "{redis}"
+    );
+}
+
 const LIVE_ENV: &str = "DATABASE_URL=mysql://root:pw@127.0.0.1:3306/SUDATTAS\n";
 const TODAY: &str =
     "today: \u{20b9}5,000 for \u{09aa}\u{09cd}\u{09b0}\u{09bf}\u{09af}\u{09bc}\u{09be}\n";

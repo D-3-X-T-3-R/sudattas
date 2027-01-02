@@ -1,4 +1,3 @@
-use std::path::Path;
 use std::time::Duration;
 
 use aws_sdk_s3::presigning::PresigningConfig;
@@ -8,7 +7,7 @@ use sea_orm::{ColumnTrait, DatabaseConnection, EntityTrait, QueryFilter};
 use tonic::{Request, Response, Status};
 use uuid::Uuid;
 
-use super::r2_client::build_r2_client;
+use super::{photo_rules, r2_client::build_r2_client};
 use crate::handlers::db_errors::map_db_error_to_status;
 
 pub(crate) const NEW_PRODUCT_IMAGE_PREFIX: &str = "product/new/";
@@ -22,25 +21,15 @@ pub async fn get_presigned_upload_url(
     request: Request<GetPresignedUploadUrlRequest>,
 ) -> Result<Response<PresignedUploadUrlResponse>, Status> {
     let req = request.into_inner();
+    let ending = photo_rules::check_announced(&req.content_type, req.content_length)?;
 
     // New products have no ID yet. Use a random object key so the browser can upload first.
     if req.product_id == 0 {
-        let extension = Path::new(&req.filename)
-            .extension()
-            .and_then(|value| value.to_str());
-        let suffix = match extension {
-            Some(value)
-                if value.len() <= 12 && value.chars().all(|ch| ch.is_ascii_alphanumeric()) =>
-            {
-                format!(".{value}")
-            }
-            _ => String::new(),
-        };
         let key = format!(
-            "{NEW_PRODUCT_IMAGE_PREFIX}{}{suffix}",
+            "{NEW_PRODUCT_IMAGE_PREFIX}{}.{ending}",
             Uuid::new_v4().simple()
         );
-        return presign_upload(key, &req.content_type).await;
+        return presign_upload(key, &req.content_type, req.content_length).await;
     }
 
     // Look up product metadata (category_id and sku) for folder/filename structure.
@@ -92,12 +81,6 @@ pub async fn get_presigned_upload_url(
         rows.into_iter().map(|m| m.display_order).max().unwrap_or(0) + 1
     };
 
-    // Preserve the original file extension, if present.
-    let ext = Path::new(&req.filename)
-        .extension()
-        .and_then(|os| os.to_str())
-        .unwrap_or("");
-
     // Unique suffix so two uploads never get the same key (avoids overwrite when index collides).
     let unique: String = Uuid::new_v4()
         .simple()
@@ -106,24 +89,18 @@ pub async fn get_presigned_upload_url(
         .take(8)
         .collect();
 
-    let key = if ext.is_empty() {
-        format!(
-            "product/{}/{}_{}_{}_{}",
-            safe_category, product.product_id, safe_sku, next_index, unique
-        )
-    } else {
-        format!(
-            "product/{}/{}_{}_{}_{}.{}",
-            safe_category, product.product_id, safe_sku, next_index, unique, ext
-        )
-    };
+    let key = format!(
+        "product/{}/{}_{}_{}_{}.{}",
+        safe_category, product.product_id, safe_sku, next_index, unique, ending
+    );
 
-    presign_upload(key, &req.content_type).await
+    presign_upload(key, &req.content_type, req.content_length).await
 }
 
 async fn presign_upload(
     key: String,
     content_type: &str,
+    content_length: i64,
 ) -> Result<Response<PresignedUploadUrlResponse>, Status> {
     let (client, bucket, public_url) = build_r2_client()
         .ok_or_else(|| Status::failed_precondition("R2 not configured; check R2_* env vars"))?;
@@ -138,6 +115,7 @@ async fn presign_upload(
         .bucket(&bucket)
         .key(&key)
         .content_type(content_type)
+        .content_length(content_length)
         .presigned(presigning_config)
         .await
         .map_err(|e| Status::internal(e.to_string()))?;

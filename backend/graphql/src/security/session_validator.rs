@@ -5,6 +5,7 @@
 //! in Redis.  It returns the stored `user_id` string so callers can build a
 //! minimal identity for logging / authorization purposes.
 
+use super::session_store::SessionStore;
 use redis::AsyncCommands;
 use tracing::{debug, warn};
 
@@ -13,19 +14,11 @@ use tracing::{debug, warn};
 /// Returns the `user_id` stored in the session on success, or an error string
 /// describing why validation failed (never includes the raw session ID to
 /// avoid leaking tokens in logs).
-pub async fn validate_session(session_id: &str, redis_url: &str) -> Result<String, String> {
-    let client = redis::Client::open(redis_url).map_err(|e| format!("Redis client error: {e}"))?;
-
-    let mut conn: redis::aio::MultiplexedConnection = client
-        .get_multiplexed_async_connection()
-        .await
-        .map_err(|e| format!("Redis connection error: {e}"))?;
-
+pub async fn validate_session(session_id: &str, store: &SessionStore) -> Result<String, String> {
     let key = format!("session:{session_id}");
-    let value: Option<String> = conn
-        .get(key)
-        .await
-        .map_err(|e| format!("Redis GET error: {e}"))?;
+    let value: Option<String> = store
+        .run(|mut conn| async move { conn.get(key).await })
+        .await?;
 
     match value {
         Some(ref user_id) if !user_id.is_empty() => {

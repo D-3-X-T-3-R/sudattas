@@ -18,6 +18,7 @@ const CART_FIELDS = `
   userId
   variantId
   quantity
+  unavailable
   productDetails {
     productId
     name

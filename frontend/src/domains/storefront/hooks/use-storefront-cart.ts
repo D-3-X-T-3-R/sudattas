@@ -14,7 +14,7 @@ type ToastArgs = { group?: string; title: string; description: string; variant?:
 
 type CartState = Record<
   string,
-  { id: string; product: Product; qty: number; sizeName?: string | null }
+  { id: string; product: Product; qty: number; sizeName?: string | null; unavailable?: boolean }
 >;
 
 function cartLinesToState(lines: CartLineMapped[]): CartState {
@@ -25,6 +25,7 @@ function cartLinesToState(lines: CartLineMapped[]): CartState {
       product: line.product,
       qty: line.qty,
       sizeName: line.sizeName ?? null,
+      unavailable: line.unavailable,
     };
   }
   return state;

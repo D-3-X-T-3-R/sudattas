@@ -90,6 +90,7 @@ pub(crate) async fn get_presigned_upload_url(
             filename: input.filename,
             content_type: input.content_type,
             display_order: input.display_order,
+            content_length: i64::from(input.content_length),
         })
         .await?;
     let r = response.into_inner();

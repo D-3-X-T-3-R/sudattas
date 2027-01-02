@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getToken } from "next-auth/jwt";
 import { documentCsp, NONCE_HEADER, PATH_HEADER } from "@/lib/document-security";
+import { forwardedIpHeadersFromRequest } from "@/lib/forwarded-ip";
 import {
   STOREFRONT_COMING_SOON_PATH,
   STOREFRONT_GATE_HEADER,
@@ -66,7 +67,10 @@ function graphqlBaseUrlForMiddleware(): string {
 /// Fails open (not deactivated) on any missing config, network error, or backend error — this
 /// only drives a UX redirect; real enforcement is the backend's own `jwt_user_id()` gate on every
 /// actual mutation/query, regardless of what this returns.
-async function isAccountDeactivatedLive(customerUserId: string): Promise<boolean> {
+async function isAccountDeactivatedLive(
+  request: NextRequest,
+  customerUserId: string
+): Promise<boolean> {
   const now = Date.now();
   const cached = accountStatusCache.get(customerUserId);
   if (cached && cached.expiresAt > now) {
@@ -87,6 +91,7 @@ async function isAccountDeactivatedLive(customerUserId: string): Promise<boolean
         "Content-Type": "application/json",
         "X-Internal-Auth": secret,
         "X-Customer-User-Id": customerUserId,
+        ...forwardedIpHeadersFromRequest(request),
       },
       body: JSON.stringify({
         query: "query MiddlewareAccountStatus { authInfo { accountDeactivated } }",
@@ -184,7 +189,7 @@ async function handleRequest(request: NextRequest) {
       secret: process.env.AUTH_SECRET ?? process.env.NEXTAUTH_SECRET,
     });
     const customerUserId = token && (token as { customerUserId?: string }).customerUserId;
-    if (customerUserId && (await isAccountDeactivatedLive(customerUserId))) {
+    if (customerUserId && (await isAccountDeactivatedLive(request, customerUserId))) {
       return NextResponse.redirect(new URL(ACCOUNT_DEACTIVATED_PATH, request.url));
     }
     return NextResponse.next();

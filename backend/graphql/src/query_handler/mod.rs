@@ -144,6 +144,11 @@ impl Context {
         }
     }
 
+    /// The only product status this caller may see; `None` means all of them.
+    pub fn visible_product_status(&self) -> Option<&'static str> {
+        (!self.is_admin()).then_some("active")
+    }
+
     /// Admin is resolved at request auth gate via DB role lookup.
     /// Temporary fallback: if request-gate did not compute admin, uses `ADMIN_ALLOWED_USER_IDS`.
     /// Never true for a deactivated or suspended account.

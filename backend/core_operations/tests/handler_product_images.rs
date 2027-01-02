@@ -16,7 +16,7 @@ async fn confirm_image_upload_inserts_row_with_url() {
         image_id: 10,
         product_id: 5,
         display_order: 1,
-        url: "https://cdn.example.com/products/5/uuid/file.png".to_string(),
+        url: "https://cdn.example.com/product/5/uuid/file.png".to_string(),
         created_at: None,
     };
 
@@ -33,7 +33,7 @@ async fn confirm_image_upload_inserts_row_with_url() {
 
     let req = Request::new(ConfirmImageUploadRequest {
         product_id: 5,
-        key: "products/5/uuid/file.png".into(),
+        key: "product/5/uuid/file.png".into(),
         display_order: Some(1),
         alt_text: Some("alt".into()),
         url: None,
@@ -51,7 +51,7 @@ async fn confirm_image_upload_inserts_row_with_url() {
     assert_eq!(items[0].product_id, 5);
     assert_eq!(
         items[0].url.as_deref(),
-        Some("https://cdn.example.com/products/5/uuid/file.png")
+        Some("https://cdn.example.com/product/5/uuid/file.png")
     );
 }
 

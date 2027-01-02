@@ -43,6 +43,14 @@ describe("useStorefrontCart in-flight dedupe", () => {
     mocks.fetchCartLines.mockResolvedValue([]);
   });
 
+  it("keeps the mark on items that can no longer be ordered", async () => {
+    const product = { id: "p1", name: "Saree" };
+    mocks.fetchCartLines.mockResolvedValue([{ id: "1", product, qty: 1, sizeName: null, unavailable: true }] as never);
+    const { result } = renderHook(() => useStorefrontCart({ showToast: vi.fn(), announce: vi.fn() }));
+    await act(async () => {});
+    expect(result.current.cartLines).toMatchObject([{ id: "1", unavailable: true }]);
+  });
+
   it("updates cart state when addToCart succeeds", async () => {
     const showToast = vi.fn();
     const announce = vi.fn();

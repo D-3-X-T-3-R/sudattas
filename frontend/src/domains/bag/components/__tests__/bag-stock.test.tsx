@@ -50,6 +50,25 @@ describe("sold-out items in the bag", () => {
   });
 });
 
+describe("items taken off sale while in the bag", () => {
+  const withdrawn = { ...line(5), unavailable: true } as CartLine;
+
+  it("say so, even when there is stock", () => {
+    expect(stockProblem(withdrawn)).toBe("No longer available");
+    expect(stockProblem({ ...line(5), unavailable: false } as CartLine)).toBeNull();
+  });
+
+  it("can only be removed", () => {
+    show(withdrawn);
+    expect(screen.getByText("No longer available")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /can't be selected/ })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Remove Ivory Kurti from bag" })).toBeEnabled();
+    expect(screen.queryByRole("group", { name: /Quantity/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Size M" })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Move to wishlist/ })).toBeNull();
+  });
+});
+
 describe("the line under the product name", () => {
   it("joins fabric and weave, and copes when either is missing", () => {
     expect(fabricAndWeave({ fabric: "Silk", weave: "Banarasi" })).toBe("Silk · Banarasi");

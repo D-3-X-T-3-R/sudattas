@@ -1,9 +1,9 @@
 use proto::proto::core::{
     ActivateProductRequest, ArchiveProductRequest, CreateProductRequest, DeleteProductRequest,
-    GetProductsByIdRequest, GetRelatedProductsRequest, PermanentlyDeleteProductRequest,
-    ProductCreationDetails, ProductCreationVariant, ProductVariantResponse, SearchColorRequest,
-    SearchInventoryItemRequest, SearchProductRequest, SearchProductVariantRequest,
-    SearchSizeRequest, UpdateProductRequest,
+    GetProductsByIdRequest, GetRelatedProductsRequest, InventoryItemResponse,
+    PermanentlyDeleteProductRequest, ProductCreationDetails, ProductCreationVariant,
+    ProductVariantResponse, SearchColorRequest, SearchInventoryItemRequest, SearchProductRequest,
+    SearchProductVariantRequest, SearchSizeRequest, UpdateProductRequest,
 };
 
 use tracing::instrument;
@@ -412,6 +412,25 @@ pub(crate) async fn get_related_products(
         .collect())
 }
 
+/// The stock rows of all these variants, in one call.
+async fn inventory_of_variants(
+    variant_ids: Vec<i64>,
+) -> Result<Vec<InventoryItemResponse>, GqlError> {
+    // Core reads an empty list as "no filter".
+    if variant_ids.is_empty() {
+        return Ok(vec![]);
+    }
+    let response = connect_grpc_client()
+        .await?
+        .search_inventory_item(SearchInventoryItemRequest {
+            inventory_id: None,
+            variant_id: None,
+            variant_ids,
+        })
+        .await?;
+    Ok(response.into_inner().items)
+}
+
 /// Compute total stock for a product as the sum of inventory quantities across all its variants.
 #[instrument(skip_all)]
 pub(crate) async fn get_stock_for_product(product_id: &str) -> Result<Option<String>, GqlError> {
@@ -431,18 +450,8 @@ pub(crate) async fn get_stock_for_product(product_id: &str) -> Result<Option<Str
         return Ok(None);
     }
 
-    let mut total: i64 = 0;
-    for variant_id in variant_ids {
-        let inventory_resp = client
-            .search_inventory_item(SearchInventoryItemRequest {
-                inventory_id: None,
-                variant_id: Some(variant_id),
-            })
-            .await?;
-        for item in inventory_resp.into_inner().items {
-            total += item.quantity_available;
-        }
-    }
+    let inventory = inventory_of_variants(variant_ids).await?;
+    let total: i64 = inventory.iter().map(|item| item.quantity_available).sum();
 
     if total == 0 {
         Ok(None)
@@ -504,6 +513,8 @@ pub(crate) async fn get_variant_stock_for_product(
         std::collections::HashMap::new()
     };
 
+    let inventory = inventory_of_variants(variants.iter().map(|v| v.variant_id).collect()).await?;
+
     for v in variants {
         let size_name = v
             .size_id
@@ -515,20 +526,12 @@ pub(crate) async fn get_variant_stock_for_product(
             })
             .unwrap_or_else(|| "Free Size".to_string());
 
-        let inv_resp = client
-            .search_inventory_item(SearchInventoryItemRequest {
-                inventory_id: None,
-                variant_id: Some(v.variant_id),
-            })
-            .await?;
-        let inventory = inv_resp.into_inner().items;
-        let quantity: i32 = inventory
-            .iter()
+        let in_stock = || inventory.iter().filter(|i| i.variant_id == v.variant_id);
+        let quantity: i32 = in_stock()
             .map(|i| i.quantity_available)
             .sum::<i64>()
             .clamp(0, i64::from(i32::MAX)) as i32;
-        let reorder_level = inventory
-            .iter()
+        let reorder_level = in_stock()
             .map(|i| i.reorder_level)
             .sum::<i64>()
             .clamp(0, i64::from(i32::MAX)) as i32;

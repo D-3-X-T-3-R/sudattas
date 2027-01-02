@@ -56,6 +56,9 @@ pub struct CartItemResponse {
     pub variant_id: i64,
     #[prost(int64, tag = "4")]
     pub quantity: i64,
+    /// The product is a draft or archived, so it cannot be ordered
+    #[prost(bool, tag = "5")]
+    pub unavailable: bool,
 }
 #[derive(serde::Serialize, serde::Deserialize)]
 #[derive(Clone, PartialEq, ::prost::Message)]
@@ -1561,6 +1564,9 @@ pub struct GetPresignedUploadUrlRequest {
     /// When set, used as image index for key (avoids race when uploading multiple in parallel)
     #[prost(int32, optional, tag = "4")]
     pub display_order: ::core::option::Option<i32>,
+    /// size of the file in bytes; the upload URL only accepts this size
+    #[prost(int64, tag = "5")]
+    pub content_length: i64,
 }
 #[derive(serde::Serialize, serde::Deserialize)]
 #[derive(Clone, PartialEq, ::prost::Message)]
@@ -1625,12 +1631,15 @@ pub struct CreateInventoryItemRequest {
     pub reorder_level: i64,
 }
 #[derive(serde::Serialize, serde::Deserialize)]
-#[derive(Clone, Copy, PartialEq, ::prost::Message)]
+#[derive(Clone, PartialEq, ::prost::Message)]
 pub struct SearchInventoryItemRequest {
     #[prost(int64, optional, tag = "1")]
     pub inventory_id: ::core::option::Option<i64>,
     #[prost(int64, optional, tag = "2")]
     pub variant_id: ::core::option::Option<i64>,
+    /// Any of these variants. Empty means no filter.
+    #[prost(int64, repeated, tag = "3")]
+    pub variant_ids: ::prost::alloc::vec::Vec<i64>,
 }
 #[derive(serde::Serialize, serde::Deserialize)]
 #[derive(Clone, Copy, PartialEq, ::prost::Message)]

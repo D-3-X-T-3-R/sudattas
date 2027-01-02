@@ -1,6 +1,6 @@
 use super::{created_at_to_string, is_verified_purchase_to_bool, review_status_to_string};
 use crate::handlers::db_errors::map_db_error_to_status;
-use core_db_entities::entity::reviews;
+use core_db_entities::entity::{reviews, sea_orm_active_enums::ReviewStatus};
 use proto::proto::core::{ReviewResponse, ReviewsResponse, UpdateReviewRequest};
 use sea_orm::{ActiveModelTrait, ActiveValue, DatabaseTransaction, EntityTrait};
 use tonic::{Request, Response, Status};
@@ -23,7 +23,8 @@ pub async fn update_review(
         user_id: ActiveValue::Set(req.user_id.or(existing.user_id)),
         rating: ActiveValue::Set(req.rating.unwrap_or(existing.rating as i32) as i8),
         comment: ActiveValue::Set(req.comment.or(existing.comment)),
-        review_status: ActiveValue::Set(existing.review_status),
+        // What was approved is no longer what it says.
+        review_status: ActiveValue::Set(Some(ReviewStatus::Pending)),
         is_verified_purchase: ActiveValue::Set(existing.is_verified_purchase),
         created_at: ActiveValue::Set(existing.created_at),
     };

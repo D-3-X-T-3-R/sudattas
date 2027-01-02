@@ -2,6 +2,7 @@ import type { NextAuthOptions } from "next-auth";
 import GoogleProvider from "next-auth/providers/google";
 // import CredentialsProvider from "next-auth/providers/credentials"; // phone-otp, disabled for now
 import { graphqlBaseUrl, serverEnv } from "@/lib/env/server";
+import { forwardedIpHeadersFromCurrentRequest } from "@/lib/forwarded-ip";
 import { appendTelemetryEvent } from "@/lib/telemetry-store";
 
 async function trackAuthEvent(input: {
@@ -146,6 +147,7 @@ async function createStorefrontUserInternal(input: {
     headers: {
       "Content-Type": "application/json",
       "X-Internal-Auth": internalSecret,
+      ...(await forwardedIpHeadersFromCurrentRequest()),
     },
     body: JSON.stringify({
       query: mutation,
@@ -220,6 +222,7 @@ async function probeAdminAccessByToken(token: string): Promise<boolean> {
       headers: {
         "Content-Type": "application/json",
         Authorization: token.startsWith("Bearer ") ? token : `Bearer ${token}`,
+        ...(await forwardedIpHeadersFromCurrentRequest()),
       },
       body: JSON.stringify({ query, variables: {} }),
       cache: "no-store",

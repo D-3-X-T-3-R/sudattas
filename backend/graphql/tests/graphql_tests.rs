@@ -1600,7 +1600,7 @@ async fn test_get_presigned_upload_url_requires_admin() {
     };
 
     let (_res, errors) = juniper::execute(
-        r#"{ getPresignedUploadUrl(input: { productId: "1", filename: "test.png", contentType: "image/png" }) { uploadUrl } }"#,
+        r#"{ getPresignedUploadUrl(input: { productId: "1", filename: "test.png", contentType: "image/png", contentLength: 1024 }) { uploadUrl } }"#,
         None,
         &schema(),
         &juniper::Variables::new(),

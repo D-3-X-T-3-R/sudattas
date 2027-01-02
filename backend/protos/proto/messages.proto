@@ -36,6 +36,7 @@ message CartItemResponse {
     int64 user_id = 2;
     int64 variant_id = 3;
     int64 quantity = 4;
+    bool unavailable = 5;     // The product is a draft or archived, so it cannot be ordered
 }
 
 message CartItemsResponse {
@@ -910,6 +911,7 @@ message GetPresignedUploadUrlRequest {
     string filename = 2;
     string content_type = 3;
     optional int32 display_order = 4;  // When set, used as image index for key (avoids race when uploading multiple in parallel)
+    int64 content_length = 5;  // size of the file in bytes; the upload URL only accepts this size
 }
 
 message PresignedUploadUrlResponse {
@@ -948,6 +950,8 @@ message CreateInventoryItemRequest {
 message SearchInventoryItemRequest {
     optional int64 inventory_id = 1;
     optional int64 variant_id = 2;
+    // Any of these variants. Empty means no filter.
+    repeated int64 variant_ids = 3;
 }
 
 message UpdateInventoryItemRequest {

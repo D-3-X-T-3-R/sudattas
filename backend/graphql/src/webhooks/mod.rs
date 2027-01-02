@@ -81,11 +81,13 @@ fn enforce_signature_when_secret_set(
 /// `POST /blastoff/parcelupdate`, with the secret in `x-api-key` (or `x-shiprocket-token`).
 pub fn shiprocket_webhook_route(
     max_body_bytes: u64,
+    rate_limit: impl Filter<Extract = (), Error = warp::Rejection> + Clone + Send + Sync + 'static,
 ) -> impl Filter<Extract = (impl Reply,), Error = warp::Rejection> + Clone {
     warp::post()
         .and(warp::path("blastoff"))
         .and(warp::path("parcelupdate"))
         .and(warp::path::end())
+        .and(rate_limit)
         .and(warp::body::content_length_limit(max_body_bytes))
         .and(warp::header::optional::<String>("x-shiprocket-token"))
         .and(warp::header::optional::<String>("x-api-key"))
@@ -366,7 +368,12 @@ mod tests {
             if let Some((name, value)) = header {
                 request = request.header(name, value);
             }
-            request.reply(&shiprocket_webhook_route(1024)).await
+            request
+                .reply(&shiprocket_webhook_route(
+                    1024,
+                    crate::rate_limit::limit_requests(None, false),
+                ))
+                .await
         };
         std::env::remove_var("SHIPROCKET_WEBHOOK_SECRET");
         assert_eq!(post(Some(("x-api-key", ""))).await.status(), 401);

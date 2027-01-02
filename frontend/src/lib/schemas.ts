@@ -65,6 +65,7 @@ export const cartLineSchema = z.object({
   product: productSchema,
   qty: z.number().int().min(1).max(BACKEND_MAX_QUANTITY_PER_ITEM),
   sizeName: z.string().optional().nullable(),
+  unavailable: z.boolean().optional(),
 });
 
 export const paymentIntentSchema = z.object({

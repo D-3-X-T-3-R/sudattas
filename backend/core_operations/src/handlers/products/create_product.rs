@@ -121,7 +121,7 @@ async fn verify_uploaded_images(
             "At least one uploaded product photo is required",
         ));
     }
-    let (client, bucket, public_url) = product_images::r2_client::build_r2_client()
+    let (_, _, public_url) = product_images::r2_client::build_r2_client()
         .ok_or_else(|| Status::failed_precondition("R2 is not configured"))?;
     let mut seen = std::collections::HashSet::new();
     for key in &details.image_keys {
@@ -149,13 +149,7 @@ async fn verify_uploaded_images(
         {
             return Err(Status::already_exists("A selected photo is already linked to a product. Check the product list before retrying."));
         }
-        client
-            .head_object()
-            .bucket(&bucket)
-            .key(key)
-            .send()
-            .await
-            .map_err(|_| Status::failed_precondition("Could not verify an uploaded photo in R2"))?;
+        product_images::photo_rules::check_stored_photo(key).await?;
     }
     Ok(())
 }

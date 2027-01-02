@@ -265,7 +265,7 @@ async fn e2e_query_search_product_image() {
 async fn e2e_query_get_presigned_upload_url() {
     let (status, body) = post_gql(
         &Client::new(),
-        "query { getPresignedUploadUrl(input: { productId: \"1\", filename: \"key.jpg\", contentType: \"image/jpeg\" }) { uploadUrl key } }",
+        "query { getPresignedUploadUrl(input: { productId: \"1\", filename: \"key.jpg\", contentType: \"image/jpeg\", contentLength: 1000 }) { uploadUrl key } }",
         None,
     ).await;
     assert_valid_gql_response(status, &body);

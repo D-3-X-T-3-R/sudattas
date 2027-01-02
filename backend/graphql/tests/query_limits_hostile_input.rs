@@ -1,6 +1,9 @@
 //! Small hostile queries must be refused quickly, not crash or stall the gateway.
 //! Kept in its own program: the crash these guard against aborts the whole process.
 
+mod core_stand_in;
+
+use core_stand_in::{admin, ask, guest};
 use graphql::graphql_limits::{
     analyze_query, check_query_complexity, check_query_depth, DEFAULT_MAX_QUERY_COMPLEXITY,
     DEFAULT_MAX_QUERY_DEPTH,
@@ -114,4 +117,55 @@ fn doubling_fragments_that_select_nothing_are_answered_quickly() {
             })
         });
     }
+}
+
+fn numbered(count: usize, write: impl Fn(usize) -> String) -> String {
+    (0..count).map(write).collect()
+}
+
+/// R15: a fragment that nothing uses was not counted, but each wrong field in it was reported.
+#[tokio::test]
+async fn r15_unused_fragments_count_towards_the_limit() {
+    let fields = numbered(500, |n| format!("x{n} "));
+    let query = format!("{{ apiVersion }} fragment F on QueryRoot {{ {fields} }}");
+    let refused = ask(guest(), &query).await.to_string();
+    assert!(refused.contains("complexity"), "{refused:.300}");
+}
+
+#[tokio::test]
+async fn r15_error_messages_stay_short() {
+    let arguments = numbered(3000, |n| format!("x{n}: 1, "));
+    let unknown_arguments = format!("{{ searchCategory({arguments}) {{ name }} }}");
+    let unreadable = format!("{{ apiVersion }} \"{}\"", "x".repeat(30_000));
+    for query in [unknown_arguments, unreadable] {
+        let refused = ask(guest(), &query).await;
+        assert!(
+            refused["errors"][0]["message"].is_string(),
+            "{refused:.300}"
+        );
+        let length = refused.to_string().len();
+        assert!(length < 3000, "{length} bytes");
+    }
+}
+
+#[tokio::test]
+async fn r15_the_number_of_variables_is_limited() {
+    let variables = numbered(2000, |n| format!("$x{n}: String "));
+    let query = format!("query({variables}) {{ apiVersion }}");
+    let refused = ask(guest(), &query).await.to_string();
+    assert!(refused.contains("too many variables"), "{refused:.300}");
+}
+
+/// The longest thing the shop sends is a newsletter: up to 50,000 characters, which take up to
+/// three bytes each in Bengali.
+#[tokio::test]
+async fn r15_large_requests_are_for_admins_only() {
+    let query = format!("{{ apiVersion }} # {}", "x".repeat(150_000));
+    let refused = ask(guest(), &query).await.to_string();
+    assert!(refused.contains("too large"), "{refused:.300}");
+    let answer = ask(admin(), &query).await;
+    assert!(answer["errors"].is_null(), "{answer:.300}");
+    let query = format!("{{ apiVersion }} # {}", "x".repeat(300_000));
+    let refused = ask(admin(), &query).await.to_string();
+    assert!(refused.contains("too large"), "{refused:.300}");
 }

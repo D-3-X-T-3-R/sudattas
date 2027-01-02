@@ -434,15 +434,8 @@ impl MutationRoot {
 
     #[instrument(skip_all, err(Debug))]
     async fn delete_user(context: &Context, input: DeleteUserInput) -> FieldResult<Vec<User>> {
-        if !context.is_admin() {
-            let uid = require_customer_actor(context)?;
-            if input.user_id != uid {
-                return Err(juniper::FieldError::new(
-                    "Customers can only delete their own profile",
-                    juniper::Value::null(),
-                ));
-            }
-        }
+        // By design, customers cannot delete their own account.
+        require_admin(context)?;
         users::handlers::delete_user(input)
             .await
             .map_err(|e| e.into_field_error())

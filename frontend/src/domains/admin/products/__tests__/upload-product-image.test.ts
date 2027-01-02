@@ -57,3 +57,20 @@ it("blocks product creation on a failed photo and reuses successful uploads on r
   expect(put).toHaveBeenCalledTimes(3);
   expect(put.mock.calls.map(([, options]) => options.body)).toEqual([file, second, second]);
 });
+
+it("tells the server the size of the file, which the upload link is then limited to", async () => {
+  vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(null, { status: 200 })));
+
+  await uploadProductImage(file, "303", 0);
+
+  const [, variables] = vi.mocked(gqlAdmin).mock.lastCall!;
+  expect(variables).toMatchObject({ input: { contentType: "image/jpeg", contentLength: file.size } });
+});
+
+it.each(["image/svg+xml", "image/gif", "image/heic", ""])("refuses a %s file before asking for a link", async (type) => {
+  vi.mocked(gqlAdmin).mockClear();
+
+  await expect(uploadProductImage(new File(["x"], "photo", { type }), "303", 0))
+    .rejects.toThrow("JPEG, PNG, WebP or AVIF");
+  expect(gqlAdmin).not.toHaveBeenCalled();
+});

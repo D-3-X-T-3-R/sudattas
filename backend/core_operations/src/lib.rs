@@ -2685,7 +2685,7 @@ impl GrpcServices for MyGRPCServices {
             .as_ref()
             .ok_or_else(|| Status::failed_precondition("database not initialized"))?;
         let order_id = request.into_inner().order_id;
-        handlers::shipments::sync_order_shipments_from_shiprocket(db, order_id).await
+        handlers::shipments::refresh_order_shipments(db, order_id).await
     }
 
     async fn validate_coupon(
@@ -3016,6 +3016,7 @@ impl GrpcServices for MyGRPCServices {
         &self,
         request: Request<ConfirmImageUploadRequest>,
     ) -> Result<Response<ProductImagesResponse>, Status> {
+        handlers::product_images::photo_rules::check_confirmed_photo(request.get_ref()).await?;
         let txn = self
             .db
             .as_ref()
@@ -3032,6 +3033,7 @@ impl GrpcServices for MyGRPCServices {
         &self,
         request: Request<SyncProductImagesRequest>,
     ) -> Result<Response<ProductImagesResponse>, Status> {
+        handlers::product_images::photo_rules::check_new_photos(request.get_ref()).await?;
         let txn = self
             .db
             .as_ref()

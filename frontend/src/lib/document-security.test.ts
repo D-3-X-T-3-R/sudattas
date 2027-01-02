@@ -1,8 +1,10 @@
 // @vitest-environment node
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 import { documentCsp, includesOrganizationSchema } from "./document-security";
 import { middleware } from "@/middleware";
+
+vi.mock("server-only", () => ({}));
 
 describe("document security", () => {
   it("requires nonces for inline scripts while retaining payment/sign-in hosts", () => {
