@@ -5,6 +5,8 @@
 name=sudattas-mysql
 data() { echo "$STATE/$(cat "$STATE/container")"; }
 all="$*"
+# Questions about what is running are not worth writing down.
+case "$1" in ps | inspect) ;; *) echo "$all" >> "$STATE/calls" ;; esac
 # The migration rehearsal's own container is a separate folder, so it cannot affect the shop's.
 export BOX="$STATE/box"
 case "$all" in
@@ -39,7 +41,9 @@ case "$1" in
       rm) [ ! -f "$STATE/container" ] && rm "$STATE/named" ;;
     esac ;;
   compose)
+    case "$all" in *" up "*) echo "${APP_ENV:-not set}" >> "$STATE/app_env"; env >> "$STATE/env" ;; esac
     case "$all" in
+      *" build graphql"*) [ -z "$FAIL_BUILD" ] || exit 1 ;;
       *" up "*mysql*)
         if [ ! -f "$STATE/container" ]; then
           kind=unnamed
@@ -48,7 +52,7 @@ case "$1" in
           [ -f "$STATE/$kind" ] || echo "empty schema" > "$STATE/$kind"
         fi
         touch "$STATE/running" ;;
-      *" up "*graphql*) touch "$STATE/site" ;;
+      *" up "*graphql*) [ -z "$FAIL_START" ] || exit 1; touch "$STATE/site" ;;
     esac ;;
   cp)
     case "$2" in
@@ -61,7 +65,12 @@ case "$1" in
       echo "ERROR 1045 (28000): Access denied for user 'root'@'127.0.0.1' (using password: YES)" >&2
       exit 1
     fi
+    # PowerShell copies its question into the container first.
+    case "$all" in *"< /tmp/schema-assert.sql"*) all="$all $(cat "$STATE/tmp-schema-assert.sql")" ;; esac
     case "$all" in
+      *"FROM information_schema.tables"*) cat "$STATE/tables" ;;
+      *"FROM schema_migrations"*) cat "$STATE/applied" ;;
+      *"CREATE USER"*) [ -z "$FAIL_ACCOUNT" ] ;;
       *anonymise_test_copy.sql*)
         [ -z "$FAIL_ANONYMISE" ] || exit 1
         grep -q "UPDATE Users" "$STATE/tmp-anonymise_test_copy.sql" && echo anonymised > "$STATE/clone" ;;

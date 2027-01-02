@@ -1,5 +1,5 @@
 # Run E2E tests locally. Requires:
-# - TEST_DATABASE_URL in the shell or backend/.env (start-services creates SUDATTAS_CLONED)
+# - TEST_DATABASE_URL in the shell or backend/.env (start-dev creates SUDATTAS_CLONED)
 # - Redis (optional; set REDIS_URL or leave unset for session-disabled)
 # Run from backend/: .\run_e2e_local.ps1
 

@@ -1,4 +1,4 @@
--- start-services runs this on SUDATTAS_CLONED, the copy of the shop that the tests use, so that
+-- start-dev runs this on SUDATTAS_CLONED, the copy of the shop that the tests use, so that
 -- no test can reach a real customer. Never run it on SUDATTAS.
 
 -- Unsent emails and push messages, and unprocessed provider messages.

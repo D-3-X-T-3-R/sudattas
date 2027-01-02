@@ -9,7 +9,7 @@ use graphql::resolvers::invoices::handlers as invoice_handlers;
 use graphql::schema;
 use graphql::security::csrf;
 use graphql::security::guest_session;
-use graphql::security::jwks_loader::{load_jwks, load_jwks_with_retries, JWKSet};
+use graphql::security::jwks_loader::{load_jwks_with_retries, JWKSet, LoginKeys};
 use graphql::security::jwt_validator::validate_token;
 use graphql::security::phone_otp;
 use graphql::security::session_store::SessionStore;
@@ -20,6 +20,7 @@ use graphql::webhooks;
 use metrics_exporter_prometheus::PrometheusBuilder;
 use serde::Deserialize;
 use std::sync::Arc;
+use std::time::Duration;
 use subtle::ConstantTimeEq;
 use tracing::{debug, info, warn};
 use tracing_subscriber::{fmt::format::FmtSpan, EnvFilter};
@@ -82,7 +83,7 @@ fn status_from_gql_code(code: GqlCode) -> StatusCode {
 
 /// Shared state threaded into the per-request context filter closure below.
 type ContextFilterState = (
-    Arc<tokio::sync::RwLock<JWKSet>>,
+    Arc<LoginKeys>,
     Option<String>,
     Option<Arc<SessionStore>>,
     Option<Arc<Vec<String>>>,
@@ -140,51 +141,27 @@ async fn main() {
     let startup = startup_config::StartupConfig::from_env()
         .unwrap_or_else(|e| panic!("invalid startup environment: {e}"));
 
-    // Load JWKS with a bounded retry; on total failure, start with an empty key set
-    // rather than crashing the whole process. A transient/unreachable IdP at boot
-    // should not take down catalog browsing, health checks, and other non-auth routes —
-    // only JWT-authenticated requests fail (with a normal 401) until the background
-    // refresh below succeeds.
-    let initial_jwks = match load_jwks_with_retries(3, std::time::Duration::from_secs(2)).await {
+    // Without Google's keys only signing in fails: browsing and health checks do not need them, so
+    // the program starts anyway and keeps asking in the background.
+    let initial_keys = match load_jwks_with_retries(3, Duration::from_secs(2)).await {
         Ok(jwks) => jwks,
         Err(e) => {
-            warn!(
-                error = %e,
-                "Failed to load JWKS after retries at startup; starting with an empty key set — \
-                 JWT-authenticated requests will be rejected until the next successful background refresh"
-            );
+            warn!(error = %e, "Starting without Google's sign-in keys; nobody can sign in until they arrive");
             JWKSet { keys: Vec::new() }
         }
     };
-    let jwks_state: Arc<tokio::sync::RwLock<JWKSet>> =
-        Arc::new(tokio::sync::RwLock::new(initial_jwks));
-
-    // Periodically refresh JWKS in the background so IdP key rotation/revocation takes
-    // effect without requiring a process restart (previously the key set was static for
-    // the lifetime of the process).
+    let login_keys = Arc::new(LoginKeys::new(initial_keys, Duration::from_secs(60)));
     {
-        let jwks_state = jwks_state.clone();
-        let refresh_interval_sec: u64 = std::env::var("JWKS_REFRESH_INTERVAL_SEC")
+        let login_keys = login_keys.clone();
+        let refresh_every: u64 = std::env::var("JWKS_REFRESH_INTERVAL_SEC")
             .ok()
             .and_then(|s| s.parse().ok())
             .filter(|&n| n > 0)
             .unwrap_or(1800);
         tokio::spawn(async move {
-            let mut interval =
-                tokio::time::interval(std::time::Duration::from_secs(refresh_interval_sec));
-            interval.tick().await; // first tick fires immediately; we already loaded once above
-            loop {
-                interval.tick().await;
-                match load_jwks().await {
-                    Ok(fresh) => {
-                        *jwks_state.write().await = fresh;
-                        info!("JWKS background refresh succeeded");
-                    }
-                    Err(e) => {
-                        warn!(error = %e, "JWKS background refresh failed; keeping previous key set");
-                    }
-                }
-            }
+            login_keys
+                .keep_fresh(Duration::from_secs(2), Duration::from_secs(refresh_every))
+                .await
         });
     }
 
@@ -250,7 +227,7 @@ async fn main() {
     //   - Public storefront reads must use guest sessions (`X-Session-Id`).
     //   - Authenticated customer/admin flows must use JWT (`Authorization`).
     // Route families are documented in docs/CROSS_LAYER_CONTRACT.md.
-    let jwks_state_c = jwks_state.clone();
+    let login_keys_c = login_keys.clone();
     let redis_url_c = redis_url.clone();
     let sessions_c = sessions.clone();
     let allowed_origins_c = allowed_origins.clone();
@@ -264,7 +241,7 @@ async fn main() {
         .and(warp::header::optional::<String>("idempotency-key"))
         .and(warp::header::optional::<String>("x-client-action"))
         .and(warp::header::optional::<String>("x-guest-session-id"))
-        .and(warp::any().map(move || (jwks_state_c.clone(), redis_url_c.clone(), sessions_c.clone(), allowed_origins_c.clone())))
+        .and(warp::any().map(move || (login_keys_c.clone(), redis_url_c.clone(), sessions_c.clone(), allowed_origins_c.clone())))
         .and_then(
             |token: Option<String>,
              session_id: Option<String>,
@@ -276,10 +253,11 @@ async fn main() {
              idempotency_key: Option<String>,
              x_client_action: Option<String>,
              x_guest_session_id: Option<String>,
-             (jwks_state, redis_url, sessions, allowed_origins): ContextFilterState| async move {
-                // Snapshot the current key set for this request; the background
-                // refresh task may swap it concurrently.
-                let jwks = jwks_state.read().await.clone();
+             (login_keys, redis_url, sessions, allowed_origins): ContextFilterState| async move {
+                let jwks = match token.as_deref() {
+                    Some(token) => login_keys.for_token(token).await,
+                    None => login_keys.current().await,
+                };
                 let mut auth: Option<AuthSource> = None;
                 let mut jwt_subject: Option<String> = None;
                 let mut admin_authorized: Option<bool> = None;

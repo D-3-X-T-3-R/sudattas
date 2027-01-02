@@ -70,10 +70,11 @@ $containerPath = "/tmp/db-backup.sql"
 Write-Host "Creating backup from container '$DbContainerName' into '$BackupFile'..." -ForegroundColor Cyan
 
 try {
+    # --single-transaction copies the data as it was at the start, so orders are not blocked.
     # --set-gtid-purged=OFF avoids GTID warning on single-DB dumps and keeps the backup portable.
     $mysqlHost = "127.0.0.1"
     $maxPacket = 1073741824
-    docker exec -e MYSQL_PWD=$DbPassword $DbContainerName mysqldump "--set-gtid-purged=OFF" "--max_allowed_packet=$maxPacket" "-h$mysqlHost" "-u$DbUser" "--result-file=$containerPath" $DbName
+    docker exec -e MYSQL_PWD=$DbPassword $DbContainerName mysqldump "--single-transaction" "--set-gtid-purged=OFF" "--max_allowed_packet=$maxPacket" "-h$mysqlHost" "-u$DbUser" "--result-file=$containerPath" $DbName
     if ($LASTEXITCODE -ne 0) { throw "mysqldump exited with $LASTEXITCODE" }
     docker cp "${DbContainerName}:$containerPath" $partialFile
     if ($LASTEXITCODE -ne 0) { throw "docker cp exited with $LASTEXITCODE" }

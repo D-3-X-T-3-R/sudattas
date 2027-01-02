@@ -21,6 +21,7 @@ if ($testSchema -notmatch 'TEST|CLONED') {
 }
 
 # .env selects the real providers; what is set here wins over it. Nothing listens on port 9.
+$env:APP_ENV = "test"
 $env:EMAIL_PROVIDER = "log"
 $env:NTFY_URL = "http://127.0.0.1:9"
 $env:SHIPROCKET_API_BASE = "http://127.0.0.1:9"

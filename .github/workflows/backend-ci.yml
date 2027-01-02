@@ -12,6 +12,8 @@ on:
       - 'backend/**'
 
 env:
+  # Without it the programs check their settings as on the live server and refuse to start.
+  APP_ENV: test
   CARGO_TERM_COLOR: always
   RUST_BACKTRACE: 1
   # Matches backend/rust-toolchain.toml — no nightly-only feature is used anywhere
@@ -95,7 +97,7 @@ jobs:
 
     services:
       mysql:
-        image: mysql:8.0
+        image: mysql:26.10.0
         env:
           MYSQL_ROOT_PASSWORD: test_password
           MYSQL_DATABASE: sudattas_test
@@ -211,7 +213,7 @@ jobs:
 
     services:
       mysql:
-        image: mysql:8.0
+        image: mysql:26.10.0
         env:
           MYSQL_ROOT_PASSWORD: test_password
           MYSQL_DATABASE: sudattas_test
@@ -297,7 +299,7 @@ jobs:
 
     services:
       mysql:
-        image: mysql:8.0
+        image: mysql:26.10.0
         env:
           MYSQL_ROOT_PASSWORD: test_password
           MYSQL_DATABASE: sudattas_test
@@ -309,7 +311,7 @@ jobs:
           --health-timeout 5s
           --health-retries 5
       redis:
-        image: redis:7-alpine
+        image: redis:7.4.12-alpine
         ports:
           - 6379:6379
         options: >-
@@ -371,7 +373,7 @@ jobs:
 
     services:
       mysql:
-        image: mysql:8.0
+        image: mysql:26.10.0
         env:
           MYSQL_ROOT_PASSWORD: test_password
           MYSQL_DATABASE: sudattas_test
@@ -383,7 +385,7 @@ jobs:
           --health-timeout 5s
           --health-retries 5
       redis:
-        image: redis:7-alpine
+        image: redis:7.4.12-alpine
         ports:
           - 6379:6379
         options: >-
@@ -441,7 +443,7 @@ jobs:
       working-directory: ./backend
       env:
         DATABASE_URL: mysql://root:test_password@127.0.0.1:3306/SUDATTAS
-        GRPC_SERVER: 0.0.0.0:50051
+        GRPC_SERVER: 127.0.0.1:50051
         GRPC_URL: http://127.0.0.1:50051
         REDIS_URL: redis://127.0.0.1:6379
         OAUTH_DOMAIN: https://accounts.google.com/

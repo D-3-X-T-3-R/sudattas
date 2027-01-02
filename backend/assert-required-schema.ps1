@@ -1,5 +1,5 @@
 <#
-  Validate that migration-created critical tables are present in the active DB.
+  Validate that the active DB has its critical tables and every migration in database/migrations.
 
   Usage:
     .\assert-required-schema.ps1
@@ -134,4 +134,11 @@ if ($missing.Count -gt 0) {
     throw "ERROR: Missing required migration table(s): $($missing -join ', '). Database is NOT ready."
 }
 
-Write-Host "Schema validation passed. Required migration tables are present." -ForegroundColor Green
+$applied = @(Invoke-MySqlQuery -Sql "SELECT file_name FROM schema_migrations;" | ForEach-Object { "$_".Trim() })
+$notApplied = @(Get-ChildItem -Path (Join-Path $BackendRoot "database\migrations") -Filter "*.sql" -File |
+    Where-Object { $applied -notcontains $_.Name } | ForEach-Object { $_.Name })
+if ($notApplied.Count -gt 0) {
+    throw "ERROR: Migration(s) not applied: $($notApplied -join ', '). Database is NOT ready."
+}
+
+Write-Host "Schema validation passed. Required tables and all migrations are present." -ForegroundColor Green

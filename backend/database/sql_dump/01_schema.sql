@@ -398,7 +398,7 @@ CREATE TABLE `OrderDetails` (
 
 -- Table structure for table `Reviews` (Enhanced with moderation)
 -- Column review_status (not status) so SeaORM codegen generates a distinct enum (pending/approved/rejected).
--- After changing this file: run backend/start-db.ps1 to reload schema and regenerate entities.
+-- After changing this file: add the same change as a migration, then run backend/start-dev.ps1 -Orm.
 CREATE TABLE `Reviews` (
     `ReviewID` bigint NOT NULL AUTO_INCREMENT,
     `ProductID` bigint DEFAULT NULL,

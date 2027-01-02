@@ -23,8 +23,15 @@ pub fn store_display_name() -> String {
     crate::business_settings::current().store_display_name
 }
 
+/// Required in production, so only a development PC gets the default (Caddy's local address).
 pub fn storefront_url() -> String {
-    std::env::var("STOREFRONT_URL").unwrap_or_else(|_| "https://sudattas.com".to_string())
+    storefront_url_from(std::env::var("STOREFRONT_URL").ok())
+}
+
+fn storefront_url_from(setting: Option<String>) -> String {
+    setting
+        .filter(|url| !url.trim().is_empty())
+        .unwrap_or_else(|| "http://localhost:8000".to_string())
 }
 
 /// Same env var and default the PDF invoice's "Support:" line already uses (see
@@ -128,6 +135,18 @@ pub fn render_branded_email(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn m11_links_never_point_to_a_site_nobody_chose() {
+        let links = |setting: Option<&str>| storefront_url_from(setting.map(str::to_owned));
+        assert_eq!(
+            links(Some("https://shop.example.com")),
+            "https://shop.example.com"
+        );
+        for missing in [None, Some(""), Some("  ")] {
+            assert_eq!(links(missing), "http://localhost:8000");
+        }
+    }
 
     #[test]
     fn escapes_special_characters() {

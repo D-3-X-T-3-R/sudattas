@@ -54,7 +54,7 @@ Optional schema file override:
 - MySQL Docker container `sudattas-mysql` is running.
 - `backend/.env` contains valid `DATABASE_URL`.
 - `backup-db.*` works locally.
-- The `sudattas-mysql:local` image exists (built by `start-services.*`).
+- The `sudattas-mysql:local` image exists (built by `start-dev.*`).
 
 ## Release Gate Expectation
 

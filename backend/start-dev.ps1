@@ -12,7 +12,7 @@ as it is; a backup is taken first, and nothing starts if that backup fails.
 4) Apply forward migrations, regenerate SeaORM entities
 5) Build and start Core Operations + GraphQL + Caddy reverse proxy (skipped with -Orm)
 
-Run from backend/: .\start-services.ps1 [-Fresh | -PreserveData | -RestoreLatest] [-Orm]
+Run from backend/: .\start-dev.ps1 [-Fresh | -PreserveData | -RestoreLatest] [-Orm]
 #>
 
 param(
@@ -46,6 +46,18 @@ function Invoke-Compose {
     )
 
     Push-Location $BackendRoot
+    # docker compose prefers a variable of this window to the one in .env, and run_e2e_local.ps1 leaves
+    # some behind. So hide every setting that docker-compose.yml reads, and put it back afterwards.
+    $window = @{}
+    $composeFile = Get-Content -LiteralPath (Join-Path $BackendRoot "docker-compose.yml") -Raw
+    foreach ($match in [regex]::Matches($composeFile, '(?m)^ +([A-Z][A-Z0-9_]*):[ \r]*$|\$\{([A-Z][A-Z0-9_]*)')) {
+        $name = $match.Groups[1].Value + $match.Groups[2].Value
+        if ($window.ContainsKey($name)) { continue }
+        $window[$name] = [Environment]::GetEnvironmentVariable($name)
+        [Environment]::SetEnvironmentVariable($name, $null)
+    }
+    # Without APP_ENV the services check their settings as on the live server.
+    if (-not (Select-String -LiteralPath $EnvFile -Pattern '^\s*APP_ENV=' -Quiet)) { $env:APP_ENV = "development" }
     try {
         & docker compose version *> $null
         if ($LASTEXITCODE -eq 0) {
@@ -55,6 +67,7 @@ function Invoke-Compose {
         & docker-compose @Args | Out-Host
         return [int]$LASTEXITCODE
     } finally {
+        foreach ($name in $window.Keys) { [Environment]::SetEnvironmentVariable($name, $window[$name]) }
         Pop-Location
     }
 }
@@ -168,8 +181,8 @@ if ((Test-DbContainer) -and (Test-DbVolume) -and -not (Test-DbContainerUsesVolum
     Write-Host "Docker volume '$DbVolumeName'. Nothing was changed. To keep both safe:" -ForegroundColor Red
     Write-Host "  1. docker start $DbContainerName, then .\backup-db.ps1 (saves the container's data)"
     Write-Host "  2. docker rm -f $DbContainerName"
-    Write-Host "  3. .\start-services.ps1 to use the volume's data, or"
-    Write-Host "     .\start-services.ps1 -RestoreLatest to use the container's data"
+    Write-Host "  3. .\start-dev.ps1 to use the volume's data, or"
+    Write-Host "     .\start-dev.ps1 -RestoreLatest to use the container's data"
     throw "ERROR: Two databases exist."
 }
 

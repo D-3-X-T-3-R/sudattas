@@ -32,6 +32,7 @@ case "$(printf '%s' "$test_schema" | tr '[:lower:]' '[:upper:]')" in
 esac
 
 # .env selects the real providers; what is set here wins over it. Nothing listens on port 9.
+export APP_ENV=test
 export EMAIL_PROVIDER=log
 export NTFY_URL="http://127.0.0.1:9"
 export SHIPROCKET_API_BASE="http://127.0.0.1:9"

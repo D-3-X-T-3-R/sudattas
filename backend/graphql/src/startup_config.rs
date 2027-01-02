@@ -14,8 +14,12 @@ pub struct StartupConfig {
 
 impl StartupConfig {
     pub fn from_env() -> Result<Self, String> {
+        Self::read().map_err(proto::environment::explain)
+    }
+
+    fn read() -> Result<Self, String> {
         let redis_url = std::env::var("REDIS_URL").ok();
-        let production_env = is_production_env();
+        let production_env = proto::environment::production()?;
         let allowed_origins = parse_allowed_origins(
             std::env::var("ALLOWED_ORIGINS")
                 .unwrap_or_default()
@@ -27,7 +31,7 @@ impl StartupConfig {
             parse_u32_or_default("RATE_LIMIT_WEBHOOK_PER_MINUTE", 120)?;
         let trust_proxy_headers = parse_bool_or_default("RATE_LIMIT_TRUST_PROXY_HEADERS", false)?;
         let enforce_webhook_secrets =
-            parse_bool_or_default("REQUIRE_WEBHOOK_SECRETS", production_env)?;
+            parse_bool_or_default("REQUIRE_WEBHOOK_SECRETS", false)? || production_env;
         let strict_startup_validation =
             parse_bool_or_default("STRICT_STARTUP_VALIDATION", production_env)?;
         let cors_allowlist_required = production_env || strict_startup_validation;
@@ -44,8 +48,6 @@ impl StartupConfig {
                 "INTERNAL_API_SECRET",
                 "OAUTH_DOMAIN",
                 "OAUTH_AUDIENCE",
-                "GOOGLE_CLIENT_ID",
-                "GOOGLE_CLIENT_SECRET",
             ] {
                 require_non_empty_env(key)?;
             }
@@ -69,38 +71,10 @@ impl StartupConfig {
     }
 }
 
-/// Names treated as safe-to-relax (permissive CORS/webhook-secret defaults). Anything
-/// else that APP_ENV/RUST_ENV/NODE_ENV is explicitly set to — including a typo like
-/// "prod" or "stage", or an unrecognized value — is treated as production so a
-/// misconfigured env var fails closed instead of silently disabling CORS allowlist
-/// enforcement, webhook secret enforcement, and strict startup validation. Only
-/// leaving these vars entirely unset (the local-dev convention in this repo's
-/// .env.example) is treated as safe-to-relax.
-const KNOWN_NON_PRODUCTION_ENV_VALUES: &[&str] = &["development", "dev", "local", "test"];
-
-fn is_production_env() -> bool {
-    let values: Vec<String> = ["APP_ENV", "RUST_ENV", "NODE_ENV"]
-        .into_iter()
-        .filter_map(|key| std::env::var(key).ok())
-        .map(|value| value.trim().to_ascii_lowercase())
-        .filter(|value| !value.is_empty())
-        .collect();
-
-    if values.is_empty() {
-        return false;
-    }
-
-    values
-        .iter()
-        .any(|value| !KNOWN_NON_PRODUCTION_ENV_VALUES.contains(&value.as_str()))
-}
-
 fn require_non_empty_env(key: &str) -> Result<(), String> {
     match std::env::var(key) {
         Ok(raw) if !raw.trim().is_empty() => Ok(()),
-        _ => Err(format!(
-            "{key} is required when webhook secret enforcement is enabled"
-        )),
+        _ => Err(format!("{key} is required but not set")),
     }
 }
 
@@ -276,43 +250,27 @@ mod tests {
         env.set("INTERNAL_API_SECRET", "test_internal_secret");
         env.set("OAUTH_DOMAIN", "https://accounts.google.com");
         env.set("OAUTH_AUDIENCE", "client-id.apps.googleusercontent.com");
-        env.set("GOOGLE_CLIENT_ID", "client-id.apps.googleusercontent.com");
-        env.set("GOOGLE_CLIENT_SECRET", "test-google-secret");
+        env.set("RAZORPAY_WEBHOOK_SECRET", "test-razorpay-secret");
+        env.set("SHIPROCKET_WEBHOOK_SECRET", "test-shiprocket-secret");
         env.set("REQUIRE_WEBHOOK_SECRETS", "false");
     }
 
     #[test]
-    fn is_production_env_treats_unrecognized_value_as_production() {
+    fn m10_every_check_runs_unless_app_env_says_development() {
         let env = EnvGuard::new();
-        env.remove("RUST_ENV");
-        env.remove("NODE_ENV");
-        for typo in ["staging", "prod", "Production", "garbage"] {
-            env.set("APP_ENV", typo);
-            assert!(
-                is_production_env(),
-                "APP_ENV={typo} should be treated as production-like (fail closed)"
-            );
+        for key in KEYS {
+            env.remove(key);
         }
-    }
+        let error = StartupConfig::from_env().expect_err("started without any settings");
+        assert!(error.contains("is required"), "{error}");
+        assert!(error.contains("set APP_ENV=development"), "{error}");
 
-    #[test]
-    fn is_production_env_allows_known_development_aliases_and_unset() {
-        let env = EnvGuard::new();
-        env.remove("APP_ENV");
-        env.remove("RUST_ENV");
-        env.remove("NODE_ENV");
-        assert!(
-            !is_production_env(),
-            "unset env vars should not be production"
-        );
+        env.set("APP_ENV", "prod");
+        let error = StartupConfig::from_env().expect_err("accepted an unknown name");
+        assert!(error.contains("APP_ENV must be"), "{error}");
 
-        for safe_value in ["development", "dev", "local", "test", "Development"] {
-            env.set("APP_ENV", safe_value);
-            assert!(
-                !is_production_env(),
-                "APP_ENV={safe_value} should be treated as non-production"
-            );
-        }
+        env.set("APP_ENV", "development");
+        StartupConfig::from_env().expect("a development PC needs no settings");
     }
 
     #[test]
@@ -330,6 +288,36 @@ mod tests {
         assert!(
             err.contains("RAZORPAY_WEBHOOK_SECRET") || err.contains("SHIPROCKET_WEBHOOK_SECRET")
         );
+    }
+
+    /// The example file says REQUIRE_WEBHOOK_SECRETS=false, and that used to win on the server.
+    #[test]
+    fn m11_production_always_needs_the_webhook_secrets() {
+        let env = EnvGuard::new();
+        for missing in ["RAZORPAY_WEBHOOK_SECRET", "SHIPROCKET_WEBHOOK_SECRET"] {
+            configure_required_strict_envs(&env);
+            env.set("APP_ENV", "production");
+            env.set("ALLOWED_ORIGINS", "https://app.example.com");
+            env.set("RAZORPAY_WEBHOOK_SECRET", "one");
+            env.set("SHIPROCKET_WEBHOOK_SECRET", "two");
+            StartupConfig::from_env().expect("everything is set");
+            env.remove(missing);
+            let error = StartupConfig::from_env().expect_err(missing);
+            assert!(error.contains(missing), "{error}");
+        }
+    }
+
+    /// Only the storefront uses these two.
+    #[test]
+    fn m11_the_gateway_does_not_ask_for_settings_it_never_reads() {
+        let env = EnvGuard::new();
+        configure_required_strict_envs(&env);
+        env.set("APP_ENV", "development");
+        env.set("STRICT_STARTUP_VALIDATION", "true");
+        env.set("ALLOWED_ORIGINS", "https://app.example.com");
+        env.remove("GOOGLE_CLIENT_ID");
+        env.remove("GOOGLE_CLIENT_SECRET");
+        StartupConfig::from_env().expect("nothing the gateway reads is missing");
     }
 
     #[test]

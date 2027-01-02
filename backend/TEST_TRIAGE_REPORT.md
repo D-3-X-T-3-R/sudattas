@@ -484,7 +484,7 @@ Razorpay and Shiprocket were replaced by local stand-ins throughout, and email a
 
 - **`run_tests` contacts real services.** It sets `RUN_LIVE_LOGISTICS_TESTS=1` and does not replace Razorpay or Shiprocket. Tests that place orders without their own stand-in will ask your real Shiprocket account for rates and create test-mode Razorpay orders. Booking real shipments needs a separate confirmation setting, which is off.
 - **Webhook test ids are always the same.** `SystemTime::now().elapsed()` measures the time since that same instant, so ids come out as `pay_0`. This is harmless while each test rolls back, but the ids should be unique.
-- **Failed tests leave rows behind** in `SUDATTAS_CLONED`. `start-services` rebuilds that copy.
+- **Failed tests leave rows behind** in `SUDATTAS_CLONED`. `start-dev` rebuilds that copy.
 
 ## Suggested order
 

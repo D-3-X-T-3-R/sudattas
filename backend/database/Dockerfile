@@ -1,8 +1,9 @@
-FROM mysql:latest
+# The version the shop's data was written by. MySQL cannot open data from a newer version, so
+# never go back. Before going up: take a backup, and change .github/workflows/backend-ci.yml too.
+FROM mysql:26.10.0
 
-# Environment variables
+# The root password comes from DB_ROOT_PASSWORD in backend/.env, through docker-compose.yml.
 ENV MYSQL_DATABASE=SUDATTAS
-ENV MYSQL_ROOT_PASSWORD=12345678
 
 ADD sql_dump/01_schema.sql /docker-entrypoint-initdb.d/
 # ADD sql_dump/backup.sql /docker-entrypoint-initdb.d/

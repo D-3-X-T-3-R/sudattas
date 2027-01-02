@@ -19,6 +19,10 @@ See [.env.example](.env.example) for the full list of required and optional vari
 - A payment that arrives after the stock was released is marked `needs_review` for a manual refund or fulfilment.
 - The worker is controlled by `STALE_ORDER_EXPIRY_DISABLE_WORKER`, `STALE_ORDER_EXPIRY_POLL_INTERVAL_SEC` (default `60`) and `STALE_ORDER_EXPIRY_BATCH_LIMIT` (default `25`).
 
+## Production server
+
+Install and update it with `start-server.sh`: see [docs/SERVER_SETUP.md](docs/SERVER_SETUP.md).
+
 ## Health endpoints (GraphQL service)
 
 For orchestrators (e.g. Kubernetes):
@@ -39,7 +43,7 @@ For orchestrators (e.g. Kubernetes):
 ## Bind addresses
 
 - **GraphQL:** `GRAPHQL_LISTEN_ADDR` (default `0.0.0.0:8080`).
-- **gRPC (core_operations):** `GRPC_SERVER` (default `0.0.0.0:50051`).
+- **gRPC (core_operations):** `GRPC_SERVER` (default `127.0.0.1:50051`; any other address needs `GRPC_AUTH_TOKEN`). Docker Compose sets `0.0.0.0` inside its own network.
 
 ## Metrics and resilience
 

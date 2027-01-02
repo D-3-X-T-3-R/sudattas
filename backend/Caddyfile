@@ -20,8 +20,30 @@
 	}
 }
 
+# The alert server for the phone app (ntfy), on the production server only. Without
+# NTFY_SITE_ADDRESS, as on a development PC, this is a name nobody can reach.
+{$NTFY_SITE_ADDRESS:http://ntfy.invalid} {
+	reverse_proxy ntfy:80 {
+		# ntfy limits each visitor by this address.
+		header_up X-Forwarded-For {client_ip}
+	}
+}
+
 {$SITE_ADDRESS::80} {
 	encode zstd gzip
+
+	# "?" keeps the value when the storefront already sent one. Four separate lines, because in one
+	# block a single header that is already there would leave out the others too. Browsers ignore the
+	# first one on a plain http:// address.
+	header ?Strict-Transport-Security "max-age=31536000"
+	header ?X-Content-Type-Options nosniff
+	header ?X-Frame-Options SAMEORIGIN
+	header ?Referrer-Policy strict-origin-when-cross-origin
+
+	# Product photos do not pass through here: the browser sends them straight to the photo storage.
+	request_body {
+		max_size 10MB
+	}
 
 	# Brief browser-only caching for anonymous public HTML. Never share HTML at a CDN,
 	# cache session-bearing requests, RSC payloads, errors or responses setting cookies.

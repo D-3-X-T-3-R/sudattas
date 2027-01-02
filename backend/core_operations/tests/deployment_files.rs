@@ -4,6 +4,13 @@
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
+#[path = "deployment/helpers.rs"]
+mod helpers;
+#[path = "deployment/server.rs"]
+mod server;
+#[path = "deployment/settings.rs"]
+mod settings;
+
 fn backend_file(name: &str) -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("..").join(name)
 }
@@ -142,11 +149,13 @@ fn public_proxy_strips_internal_login_headers() {
 fn every_upstream_gets_the_visitors_real_address() {
     let caddyfile = read("Caddyfile");
     let upstreams: Vec<_> = caddyfile.split("\treverse_proxy ").skip(1).collect();
-    assert_eq!(upstreams.len(), 3);
+    assert_eq!(upstreams.len(), 4);
     for upstream in upstreams {
         let block = upstream.split("\n\t\t}").next().unwrap();
         assert!(
-            block.contains("header_up X-Real-IP {client_ip}"),
+            block.contains("header_up X-Real-IP {client_ip}")
+                // The alert server reads this one instead.
+                || block.contains("header_up X-Forwarded-For {client_ip}"),
             "a visitor can send their own X-Real-IP to: {upstream}"
         );
     }
@@ -243,8 +252,10 @@ impl Shop {
         let sandbox = Sandbox::new(
             &[
                 "docker-compose.yml",
-                "start-services.sh",
-                "start-services.ps1",
+                "start-dev.sh",
+                "start-dev.ps1",
+                "start-server.sh",
+                "start-server.ps1",
                 "backup-db.sh",
                 "backup-db.ps1",
                 "restore-db.sh",
@@ -271,8 +282,24 @@ impl Shop {
             "assert-required-schema",
             "core_db_entities/src/entity/generate",
         ] {
-            std::fs::write(dir.join(format!("{step}.sh")), "exit 0\n").unwrap();
-            std::fs::write(dir.join(format!("{step}.ps1")), "exit 0\n").unwrap();
+            // Each writes down that it ran.
+            let name = match step {
+                "apply-db-migrations" => "migrate",
+                _ => step,
+            };
+            std::fs::write(
+                dir.join(format!("{step}.sh")),
+                format!("echo {name} >> \"$STATE/calls\"\n[ {name} != migrate ] || [ -z \"$FAIL_MIGRATION\" ]\n"),
+            )
+            .unwrap();
+            std::fs::write(
+                dir.join(format!("{step}.ps1")),
+                format!(
+                    "Add-Content \"$env:STATE/calls\" '{name}'\n\
+                     if ('{name}' -eq 'migrate' -and $env:FAIL_MIGRATION) {{ exit 1 }}\nexit 0\n"
+                ),
+            )
+            .unwrap();
         }
         std::fs::write(
             dir.join("bin/docker"),
@@ -315,6 +342,15 @@ impl Shop {
             .unwrap()
             .map(|entry| entry.unwrap().path())
             .filter(|path| path.extension().is_some_and(|e| e == "sql"))
+            .collect()
+    }
+
+    /// Everything asked of docker, and the steps that ran, in order.
+    fn calls(&self) -> Vec<String> {
+        std::fs::read_to_string(self.state("calls"))
+            .unwrap_or_default()
+            .lines()
+            .map(str::to_owned)
             .collect()
     }
 
@@ -361,6 +397,7 @@ impl Shop {
             // Even if the stand-in were bypassed, a real docker could not reach a server.
             .env("DOCKER_HOST", "tcp://127.0.0.1:1")
             .env("STATE", self.sandbox.0.join("state"))
+            .env_remove("APP_ENV")
             .env(failing, "1")
             .stdin(std::process::Stdio::null())
             .current_dir(&self.sandbox.0)
@@ -376,7 +413,7 @@ impl Shop {
     }
 
     fn start(&self, flag: &str) -> bool {
-        self.run("start-services", flag, "NOTHING_FAILS")
+        self.run("start-dev", flag, "NOTHING_FAILS")
     }
 
     fn flag(&self, bash: &'static str, powershell: &'static str) -> &'static str {
@@ -467,7 +504,7 @@ fn a_missing_database_is_reported_instead_of_silently_replaced_by_an_old_backup(
 fn a_failed_backup_stops_the_start_and_leaves_no_broken_dump() {
     for shell in shells() {
         let shop = Shop::with_unnamed_volume(shell);
-        assert!(!shop.run("start-services", "", "FAIL_DUMP"), "{shell:?}");
+        assert!(!shop.run("start-dev", "", "FAIL_DUMP"), "{shell:?}");
         assert!(shop.state("running").exists(), "{shell:?} removed MySQL");
         assert_eq!(shop.backups(), Vec::<PathBuf>::new(), "{shell:?}");
     }
@@ -478,7 +515,7 @@ fn a_failed_backup_stops_the_start_and_leaves_no_broken_dump() {
 fn a_changed_password_is_reported_as_such_and_changes_nothing() {
     for shell in shells() {
         let shop = Shop::with_unnamed_volume(shell);
-        let (started, text) = shop.run_and_read("start-services", "", "WRONG_PASSWORD");
+        let (started, text) = shop.run_and_read("start-dev", "", "WRONG_PASSWORD");
         assert!(!started, "{shell:?}");
         // PowerShell wraps long error lines.
         let text = text.split_whitespace().collect::<Vec<_>>().join(" ");
@@ -528,7 +565,7 @@ fn two_databases_are_reported_and_both_can_be_kept() {
 fn a_failed_restore_is_finished_by_the_next_start() {
     for shell in shells() {
         let shop = Shop::with_unnamed_volume(shell);
-        assert!(!shop.run("start-services", "", "FAIL_RESTORE"), "{shell:?}");
+        assert!(!shop.run("start-dev", "", "FAIL_RESTORE"), "{shell:?}");
         assert!(shop.start(""));
         assert_eq!(shop.database().as_deref(), Some(TODAY), "{shell:?}");
 
@@ -547,7 +584,7 @@ fn retrying_a_restore_uses_the_same_backup_again() {
         shop.add_old_backup();
         shop.set("named", TODAY);
         let flag = shop.flag("--restore-latest", "-RestoreLatest");
-        assert!(!shop.run("start-services", flag, "FAIL_RESTORE"));
+        assert!(!shop.run("start-dev", flag, "FAIL_RESTORE"));
         assert!(shop.start(flag));
         assert_eq!(
             shop.database().as_deref(),
@@ -588,6 +625,41 @@ fn a_new_installation_starts_with_the_schema() {
     }
 }
 
+/// M59: the scripts only looked for some older tables.
+#[test]
+fn the_schema_check_names_a_migration_that_was_not_applied() {
+    const TABLES: &str =
+        "RefundAttempts\nReturnRequests\nReturnRequestItems\nOrderInventoryRestores\n\
+        OrderInventoryRestoreItems\nInvoices\nschema_migrations\n";
+    for shell in shells() {
+        let shop = Shop::with_unnamed_volume(shell);
+        let dir = &shop.sandbox.0;
+        for extension in ["sh", "ps1"] {
+            let script = format!("assert-required-schema.{extension}");
+            copy_without_executable_bit(&backend_file(&script), &dir.join(&script));
+        }
+        std::fs::create_dir_all(dir.join("database/migrations")).unwrap();
+        for name in ["2026-01-01_first.sql", "2026-02-01_second.sql"] {
+            std::fs::write(dir.join("database/migrations").join(name), "").unwrap();
+        }
+        shop.set("tables", TABLES);
+        shop.set("applied", "2026-01-01_first.sql\n");
+        let (passed, text) = shop.run_and_read("assert-required-schema", "", "NOTHING_FAILS");
+        assert!(!passed, "{shell:?}");
+        // PowerShell wraps long error lines.
+        let text = text.split_whitespace().collect::<String>();
+        assert!(text.contains("2026-02-01_second.sql"), "{shell:?}: {text}");
+        assert!(!text.contains("2026-01-01_first.sql"), "{shell:?}: {text}");
+
+        // A migration from a newer version does no harm.
+        shop.set(
+            "applied",
+            "2026-01-01_first.sql\n2026-02-01_second.sql\n2026-03-01_newer.sql\n",
+        );
+        assert!(shop.run("assert-required-schema", "", "NOTHING_FAILS"));
+    }
+}
+
 /// C9: the PowerShell backup used to decode the dump with the wrong code page.
 #[test]
 fn backups_keep_non_english_text_byte_for_byte() {
@@ -600,6 +672,82 @@ fn backups_keep_non_english_text_byte_for_byte() {
             "{shell:?}"
         );
     }
+}
+
+/// M62: without this, MySQL refuses every change while the dump is made, including new orders.
+#[test]
+fn a_backup_does_not_block_orders() {
+    for shell in shells() {
+        let shop = Shop::with_unnamed_volume(shell);
+        assert!(shop.run("backup-db", "", "NOTHING_FAILS"));
+        let calls = shop.calls();
+        let dump = calls.iter().find(|call| call.contains("mysqldump"));
+        assert!(
+            dump.is_some_and(|call| call.contains("--single-transaction")),
+            "{shell:?}: {calls:?}"
+        );
+    }
+}
+
+/// M63: a build used to pick up whatever MySQL, Rust or library version was newest that day.
+#[test]
+fn builds_use_fixed_versions() {
+    let mut images: Vec<(String, String)> = Vec::new();
+    for file in [
+        "database/Dockerfile",
+        "Dockerfile.core_ops",
+        "Dockerfile.gq",
+    ] {
+        for line in read(file).lines() {
+            if let Some(image) = line.strip_prefix("FROM ") {
+                let image = image.split_whitespace().next().unwrap().to_owned();
+                images.push((file.to_owned(), image));
+            }
+        }
+    }
+    for file in ["docker-compose.yml", "../.github/workflows/backend-ci.yml"] {
+        for line in read(file).lines() {
+            if let Some(image) = line.trim().strip_prefix("image: ") {
+                if !image.starts_with("sudattas-") {
+                    images.push((file.to_owned(), image.to_owned()));
+                }
+            }
+        }
+    }
+    assert!(images.len() > 10, "{images:?}");
+    for (file, image) in &images {
+        let version = image.split_once(':').map_or("", |(_, tag)| tag);
+        let exact = version.matches('.').count() >= 2
+            || version
+                .split('-')
+                .any(|part| part.len() == 8 && part.parse::<u32>().is_ok());
+        assert!(exact, "{file} uses {image}, which changes by itself");
+    }
+    for name in ["mysql:", "redis:"] {
+        let mut used: Vec<_> = images
+            .iter()
+            .map(|(_, image)| image)
+            .filter(|image| image.starts_with(name))
+            .collect();
+        assert!(used.len() > 1, "{name}");
+        used.dedup();
+        assert_eq!(used.len(), 1, "CI must test with the version the shop runs");
+    }
+
+    for file in ["Dockerfile.core_ops", "Dockerfile.gq"] {
+        let docker = read(file);
+        assert!(docker.contains("Cargo.lock"), "{file} ignores Cargo.lock");
+        for line in docker.lines().filter(|l| l.starts_with("RUN cargo build")) {
+            assert!(line.contains(" --locked"), "{file}: {line}");
+        }
+    }
+    let toolchain = read("rust-toolchain.toml");
+    let rust = images.iter().find(|(_, image)| image.starts_with("rust:"));
+    let rust = rust.unwrap().1["rust:".len()..].split('-').next().unwrap();
+    assert!(
+        toolchain.contains(&format!("channel = \"{rust}\"")),
+        "Docker builds with Rust {rust}"
+    );
 }
 
 /// A shop holding every real table, with the rehearsal scripts next to it.
@@ -1081,7 +1229,7 @@ fn the_test_copy_of_the_database_is_anonymised() {
 fn a_test_copy_that_could_not_be_anonymised_is_removed() {
     for shell in shells() {
         let shop = Shop::with_unnamed_volume(shell);
-        shop.run("start-services", "", "FAIL_ANONYMISE");
+        shop.run("start-dev", "", "FAIL_ANONYMISE");
         assert!(!shop.state("clone").exists(), "{shell:?}");
         assert_eq!(shop.database().as_deref(), Some(TODAY), "{shell:?}");
     }
@@ -1092,7 +1240,7 @@ fn a_test_copy_that_could_not_be_anonymised_is_removed() {
 fn a_failed_test_copy_is_removed_and_does_not_stop_the_shop() {
     for shell in shells() {
         let shop = Shop::with_unnamed_volume(shell);
-        assert!(shop.run("start-services", "", "FAIL_COPY"), "{shell:?}");
+        assert!(shop.run("start-dev", "", "FAIL_COPY"), "{shell:?}");
         assert!(shop.state("site").exists(), "{shell:?} site not started");
         assert!(
             !shop.state("clone").exists(),

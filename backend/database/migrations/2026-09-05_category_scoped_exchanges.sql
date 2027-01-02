@@ -3,8 +3,17 @@
 -- exchange_eligible; a new ExchangeRequests table tracks the request through to the replacement
 -- order (created via the existing place_order_admin path once the original item is received).
 
-ALTER TABLE ProductCategories
-    ADD COLUMN exchange_eligible TINYINT(1) NOT NULL DEFAULT 0;
+SET @exchange_eligible_exists = (
+    SELECT COUNT(*) FROM information_schema.COLUMNS
+    WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'ProductCategories' AND COLUMN_NAME = 'exchange_eligible'
+);
+SET @exchange_eligible_sql = IF(@exchange_eligible_exists = 0,
+    'ALTER TABLE ProductCategories
+    ADD COLUMN exchange_eligible TINYINT(1) NOT NULL DEFAULT 0',
+    'SELECT 1');
+PREPARE exchange_eligible_statement FROM @exchange_eligible_sql;
+EXECUTE exchange_eligible_statement;
+DEALLOCATE PREPARE exchange_eligible_statement;
 
 CREATE TABLE IF NOT EXISTS ExchangeRequests (
     exchange_id BIGINT NOT NULL AUTO_INCREMENT,

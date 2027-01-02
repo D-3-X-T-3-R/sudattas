@@ -18,6 +18,37 @@ async fn fresh_bootstrap_validation_passes_with_required_tables() {
         .expect("required migration tables must exist after bootstrap");
 }
 
+/// M59: without its newest tables the service started, and then checkout and refunds failed.
+#[tokio::test]
+#[ignore = "requires TEST_DATABASE_URL and migrated schema"]
+async fn a_database_without_the_newest_migration_is_refused() {
+    use sea_orm::{ConnectionTrait, TransactionTrait};
+
+    let db = Database::connect(&test_db_url()).await.expect("connect");
+    let txn = db.begin().await.expect("begin");
+    let (newest, _) = migrations().pop().unwrap();
+    txn.execute_unprepared(&format!(
+        "DELETE FROM schema_migrations WHERE file_name = '{newest}'"
+    ))
+    .await
+    .expect("delete");
+    let error = validate_required_schema(&txn)
+        .await
+        .expect_err("a migration is missing");
+    assert!(error.contains(&newest), "{error}");
+    txn.rollback().await.expect("rollback");
+}
+
+#[test]
+fn the_program_knows_every_migration() {
+    let files: Vec<String> = migrations().into_iter().map(|(name, _)| name).collect();
+    assert_eq!(
+        core_operations::schema_guard::REQUIRED_MIGRATIONS,
+        files,
+        "list every file in database/migrations in schema_guard.rs"
+    );
+}
+
 #[test]
 fn missing_required_table_is_a_hard_failure() {
     let found = REQUIRED_TABLES
@@ -30,7 +61,7 @@ fn missing_required_table_is_a_hard_failure() {
     assert!(err.contains("ReturnRequestItems"));
 }
 
-/// The SQL that start-services applies to the test copy.
+/// The SQL that start-dev applies to the test copy.
 async fn anonymise(txn: &sea_orm::DatabaseTransaction) {
     use sea_orm::ConnectionTrait;
     let sql = include_str!("../../database/anonymise_test_copy.sql")
@@ -137,7 +168,7 @@ async fn the_test_copy_has_no_waiting_bookings_cancellations_or_refunds() {
     txn.rollback().await.expect("rollback");
 }
 
-/// H29: runs the SQL that start-services applies to the test copy, then rolls it back.
+/// H29: runs the SQL that start-dev applies to the test copy, then rolls it back.
 #[tokio::test]
 #[ignore = "requires TEST_DATABASE_URL and migrated schema"]
 async fn the_test_copy_keeps_no_customers_and_no_unsent_messages() {
@@ -184,4 +215,70 @@ async fn the_test_copy_keeps_no_customers_and_no_unsent_messages() {
         assert_eq!(row.try_get::<i64>("", "n").unwrap(), 0, "{leftover}");
     }
     txn.rollback().await.expect("rollback");
+}
+
+/// Every migration, oldest first.
+fn migrations() -> Vec<(String, String)> {
+    let folder = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../database/migrations");
+    let mut files: Vec<_> = std::fs::read_dir(folder)
+        .unwrap()
+        .map(|entry| entry.unwrap().path())
+        .filter(|path| path.extension().is_some_and(|e| e == "sql"))
+        .map(|path| {
+            (
+                path.file_name().unwrap().to_string_lossy().into_owned(),
+                std::fs::read_to_string(&path).unwrap(),
+            )
+        })
+        .collect();
+    files.sort();
+    files
+}
+
+/// M57: a migration that stops before it is recorded is run again from the start, and adding a
+/// column that is already there fails. Inside a quoted string, it has been checked first.
+#[test]
+fn migrations_look_before_they_add_a_column() {
+    for (name, sql) in migrations() {
+        let code: String = sql
+            .lines()
+            .filter(|line| !line.trim_start().starts_with("--"))
+            .collect::<Vec<_>>()
+            .join("\n");
+        let unquoted: String = code.split('\'').step_by(2).collect();
+        for statement in unquoted.to_uppercase().split(';') {
+            assert!(
+                !(statement.contains("ALTER TABLE") && statement.contains("ADD ")),
+                "{name} cannot be run twice: {}",
+                statement.trim()
+            );
+        }
+    }
+}
+
+#[tokio::test]
+#[ignore = "requires TEST_DATABASE_URL and migrated schema"]
+async fn migrations_can_be_run_again_after_a_failure() {
+    use sea_orm::{ConnectionTrait, TransactionTrait};
+
+    let db = Database::connect(&test_db_url()).await.expect("connect");
+    for (name, sql) in migrations() {
+        // The ones that had no check. They only change tables when something is missing.
+        if ![
+            "2026-09-05_category_scoped_exchanges.sql",
+            "2026-09-06_product_seo_fields.sql",
+            "2026-09-12_exchange_reverse_pickup.sql",
+            "2026-09-12_shipping_address_soft_delete.sql",
+            "2026-12-20_category_sizes.sql",
+        ]
+        .contains(&name.as_str())
+        {
+            continue;
+        }
+        let txn = db.begin().await.expect("begin");
+        txn.execute_unprepared(&sql)
+            .await
+            .unwrap_or_else(|error| panic!("{name}: {error}"));
+        txn.rollback().await.expect("rollback");
+    }
 }

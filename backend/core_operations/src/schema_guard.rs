@@ -1,5 +1,5 @@
-use core_db_entities::CoreDatabaseConnection;
-use sea_orm::{ConnectionTrait, DbBackend, Statement};
+use core_db_entities::entity::schema_migrations;
+use sea_orm::{ConnectionTrait, DbBackend, EntityTrait, QuerySelect, Statement};
 use std::collections::BTreeSet;
 
 pub const REQUIRED_TABLES: &[&str] = &[
@@ -11,6 +11,45 @@ pub const REQUIRED_TABLES: &[&str] = &[
     "Invoices",
     "ExchangeRequests",
     "SchemaMigrations",
+];
+
+/// Every file in `database/migrations`, oldest first. Add a new one here in the same change.
+pub const REQUIRED_MIGRATIONS: &[&str] = &[
+    "2026-04-04_add_shippingaddresses_isdefault.sql",
+    "2026-04-05_seed_admin_roles.sql",
+    "2026-04-08_shipments_granular_shiprocket_status.sql",
+    "2026-04-09_add_shippingaddresses_recipient_name.sql",
+    "2026-04-10_add_shippingaddresses_phone_number.sql",
+    "2026-04-12_shipments_rename_status_to_shipment_status.sql",
+    "2026-04-13_coupon_redemption_and_payment_intent_invariants.sql",
+    "2026-04-13_shiprocket_fulfillment_workflow.sql",
+    "2026-04-16_orders_public_order_ref.sql",
+    "2026-04-18_cancellation_refund_saga.sql",
+    "2026-04-19_orderdetails_item_status.sql",
+    "2026-04-19_partial_order_cancellation.sql",
+    "2026-04-19_phase1_pricing_snapshots.sql",
+    "2026-04-21_order_fulfillment_timestamps.sql",
+    "2026-04-21_orderdetails_remove_stale_status.sql",
+    "2026-04-25_inventory_variant_unique.sql",
+    "2026-04-26_order_invoices.sql",
+    "2026-04-26_prepaid_post_delivery_returns.sql",
+    "2026-07-05_user_profile_fields.sql",
+    "2026-07-13_invoices_fk_restrict_not_cascade.sql",
+    "2026-07-13_refund_attempts_max_retries.sql",
+    "2026-08-30_newsletter_campaigns.sql",
+    "2026-09-05_category_scoped_exchanges.sql",
+    "2026-09-06_product_seo_fields.sql",
+    "2026-09-12_app_settings.sql",
+    "2026-09-12_exchange_reverse_pickup.sql",
+    "2026-09-12_shipping_address_soft_delete.sql",
+    "2026-11-06_commerce_transaction_guards.sql",
+    "2026-12-20_business_settings.sql",
+    "2026-12-20_catalog_names.sql",
+    "2026-12-20_category_sizes.sql",
+    "2026-12-24_product_cost_price.sql",
+    "2026-12-25_multiple_product_occasions.sql",
+    "2026-12-31_coupon_max_discount.sql",
+    "2026-12-31_coupon_who_can_use.sql",
 ];
 
 fn normalize_table_name(name: &str) -> String {
@@ -84,7 +123,7 @@ fn is_missing_table_error(error_message: &str) -> bool {
         || lower.contains("does not exist")
 }
 
-async fn table_exists(db: &CoreDatabaseConnection, table_name: &str) -> Result<bool, String> {
+async fn table_exists<C: ConnectionTrait>(db: &C, table_name: &str) -> Result<bool, String> {
     let sql = format!("SELECT 1 FROM `{}` LIMIT 1", table_name.replace('`', "``"));
     match db
         .query_all_raw(Statement::from_string(DbBackend::MySql, sql))
@@ -104,7 +143,7 @@ async fn table_exists(db: &CoreDatabaseConnection, table_name: &str) -> Result<b
     }
 }
 
-pub async fn validate_required_schema(db: &CoreDatabaseConnection) -> Result<(), String> {
+pub async fn validate_required_schema<C: ConnectionTrait>(db: &C) -> Result<(), String> {
     let mut missing = Vec::new();
     for required in REQUIRED_TABLES.iter().copied() {
         let mut found = false;
@@ -119,14 +158,39 @@ pub async fn validate_required_schema(db: &CoreDatabaseConnection) -> Result<(),
         }
     }
 
-    if missing.is_empty() {
-        Ok(())
-    } else {
-        Err(format!(
+    if !missing.is_empty() {
+        return Err(format!(
             "Missing required database table(s): {}. Run migrations before startup.",
             missing.join(", ")
-        ))
+        ));
     }
+    validate_migrations(db).await
+}
+
+/// Refuses a database that is older than this program. A newer one is fine, so that going back
+/// one version still starts.
+async fn validate_migrations<C: ConnectionTrait>(db: &C) -> Result<(), String> {
+    let applied: BTreeSet<String> = schema_migrations::Entity::find()
+        .select_only()
+        .column(schema_migrations::Column::FileName)
+        .into_tuple()
+        .all(db)
+        .await
+        .map_err(|err| format!("Could not read which migrations were applied: {err}"))?
+        .into_iter()
+        .collect();
+    let missing: Vec<&str> = REQUIRED_MIGRATIONS
+        .iter()
+        .copied()
+        .filter(|name| !applied.contains(*name))
+        .collect();
+    if missing.is_empty() {
+        return Ok(());
+    }
+    Err(format!(
+        "The database is older than this version. Missing migration(s): {}. Run migrations before startup.",
+        missing.join(", ")
+    ))
 }
 
 #[cfg(test)]

@@ -1,6 +1,7 @@
 # Local development and VPS: MySQL, Redis, ntfy (admin push), Core Operations (gRPC), GraphQL, Caddy (reverse proxy)
-# Run from backend/: docker-compose up -d --build
-# Or use: .\start-services.ps1 / ./start-services.sh
+# Development PC: .\start-dev.ps1 or ./start-dev.sh
+# Production server: ./start-server.sh or .\start-server.ps1 (see docs/SERVER_SETUP.md)
+# A plain `docker compose up` does not apply the migrations, so core_operations refuses to start.
 
 services:
   mysql:
@@ -25,7 +26,7 @@ services:
       retries: 10
 
   redis:
-    image: redis:7-alpine
+    image: redis:7.4.12-alpine
     container_name: sudattas-redis
     restart: unless-stopped
     # Holds guest sessions only. When it is full, the sessions unused for longest are dropped.
@@ -45,10 +46,12 @@ services:
     container_name: sudattas-ntfy
     restart: unless-stopped
     command: serve
+    # On the server (NTFY_SITE_ADDRESS is set) the phone app connects through Caddy, over HTTPS.
     ports:
-      - "8090:80"
+      - "${NTFY_SITE_ADDRESS:+127.0.0.1:}8090:80"
     environment:
-      NTFY_BASE_URL: "${NTFY_BASE_URL:-http://localhost:8090}"
+      NTFY_BASE_URL: "${NTFY_SITE_ADDRESS:-${NTFY_BASE_URL:-http://localhost:8090}}"
+      NTFY_BEHIND_PROXY: "${NTFY_SITE_ADDRESS:+true}"
       NTFY_CACHE_FILE: /var/lib/ntfy/cache.db
       NTFY_AUTH_FILE: /var/lib/ntfy/user.db
       NTFY_AUTH_DEFAULT_ACCESS: deny-all
@@ -73,9 +76,15 @@ services:
       - "127.0.0.1:50051:50051"
     env_file: .env
     environment:
+      APP_ENV: "${APP_ENV:-production}"
       # Keep ssl-mode=REQUIRED: without it, the service connects unencrypted when MySQL offers no
       # encryption. Needs sqlx 0.9 or later; older versions can hang on a large value (sqlx issue 4248).
-      DATABASE_URL: "mysql://root:${DB_ROOT_PASSWORD:?Set DB_ROOT_PASSWORD in .env}@mysql:3306/SUDATTAS?ssl-mode=REQUIRED"
+      # On the server this is the limited account that start-server makes; on a development PC, root.
+      DATABASE_URL: "mysql://${DB_APP_USER:-root}:${DB_APP_PASSWORD:-${DB_ROOT_PASSWORD}}@mysql:3306/SUDATTAS?ssl-mode=REQUIRED"
+      # In .env, but not for this program.
+      DB_ROOT_PASSWORD: ""
+      TEST_DATABASE_URL: ""
+      TWILIO_AUTH_TOKEN: ""
       REDIS_URL: redis://redis:6379
       GRPC_SERVER: "0.0.0.0:50051"
       # Publish to the bundled ntfy container unless .env points elsewhere (e.g. https://ntfy.sh).
@@ -109,11 +118,48 @@ services:
     # X-Real-IP / X-Forwarded-For below safe — nobody outside can call :8080 with forged headers.
     ports:
       - "127.0.0.1:8080:8080"
-    env_file: .env
+    # Visitors reach this program, so it gets only the settings it reads and not all of .env. A name
+    # without a value takes it from .env.
     environment:
+      APP_ENV: "${APP_ENV:-production}"
       GRPC_URL: http://core_operations:50051
       REDIS_URL: redis://redis:6379
       RATE_LIMIT_TRUST_PROXY_HEADERS: "true"
+      ADMIN_ALLOWED_USER_IDS:
+      ADMIN_ROLE_CACHE_TTL_SEC:
+      ALLOWED_ORIGINS:
+      GRAPHQL_LISTEN_ADDR:
+      GRAPHQL_MAX_QUERY_COMPLEXITY:
+      GRAPHQL_MAX_QUERY_DEPTH:
+      GRAPHQL_PUBLIC_BASE_URL:
+      GRAPHQL_QUERY_TIMEOUT_SEC:
+      GRAPHQL_URL:
+      GRPC_AUTH_TOKEN:
+      GRPC_CIRCUIT_BREAKER_COOLDOWN_SEC:
+      GRPC_CIRCUIT_BREAKER_FAILURES:
+      GRPC_CONNECT_RETRIES:
+      GRPC_CONNECT_TIMEOUT_SEC:
+      GRPC_REQUEST_TIMEOUT_SEC:
+      INTERNAL_API_SECRET:
+      INVOICE_DOWNLOAD_BASE_URL:
+      JWKS_REFRESH_INTERVAL_SEC:
+      OAUTH_AUDIANCE:
+      OAUTH_AUDIENCE:
+      OAUTH_DOMAIN:
+      OTP_SEND_MAX_PER_HOUR:
+      OTP_VERIFY_MAX_PER_15_MIN:
+      PHONE_OTP_LOGIN_ENABLED:
+      RATE_LIMIT_PER_MINUTE:
+      RATE_LIMIT_WEBHOOK_PER_MINUTE:
+      RAZORPAY_WEBHOOK_SECRET:
+      REQUIRE_WEBHOOK_SECRETS:
+      RUST_LOG:
+      SHIPROCKET_WEBHOOK_SECRET:
+      SITEMAP_BASE_URL:
+      STRICT_STARTUP_VALIDATION:
+      TWILIO_ACCOUNT_SID:
+      TWILIO_AUTH_TOKEN:
+      TWILIO_VERIFY_SERVICE_SID:
     depends_on:
       core_operations:
         condition: service_healthy
@@ -145,6 +191,7 @@ services:
       - "${CADDY_HTTPS_PUBLISH:-127.0.0.1:8443:443}"
     environment:
       SITE_ADDRESS: "${SITE_ADDRESS:-:80}"
+      NTFY_SITE_ADDRESS: "${NTFY_SITE_ADDRESS:-http://ntfy.invalid}"
       FRONTEND_UPSTREAM: "${FRONTEND_UPSTREAM:-host.docker.internal:3000}"
     depends_on:
       graphql:
@@ -165,7 +212,7 @@ services:
 
 volumes:
   mysql-data:
-    # Fixed name: start-services.* looks for it.
+    # Fixed name: the start scripts look for it.
     name: sudattas-mysql-data
   ntfy-data:
   caddy-data:

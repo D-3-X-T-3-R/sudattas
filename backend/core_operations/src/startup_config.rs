@@ -13,6 +13,9 @@ const STRICT_REQUIRED_ENV_KEYS: &[&str] = &[
     "R2_ENDPOINT",
     "R2_BUCKET_NAME",
     "R2_PUBLIC_URL",
+    "STOREFRONT_URL",
+    "RAZORPAY_WEBHOOK_SECRET",
+    "SHIPROCKET_WEBHOOK_SECRET",
 ];
 
 #[derive(Debug, Clone)]
@@ -23,9 +26,14 @@ pub struct StartupConfig {
 
 impl StartupConfig {
     pub fn from_env() -> Result<Self, String> {
-        let grpc_server_addr = parse_socket_addr_or_default("GRPC_SERVER", "0.0.0.0:50051")?;
-        let grpc_metrics_addr = parse_socket_addr_or_default("GRPC_METRICS_ADDR", "0.0.0.0:9090")?;
-        let production_env = is_production_env();
+        Self::read().map_err(proto::environment::explain)
+    }
+
+    fn read() -> Result<Self, String> {
+        let grpc_server_addr = parse_socket_addr_or_default("GRPC_SERVER", "127.0.0.1:50051")?;
+        let grpc_metrics_addr =
+            parse_socket_addr_or_default("GRPC_METRICS_ADDR", "127.0.0.1:9090")?;
+        let production_env = proto::environment::production()?;
         let strict_startup_validation =
             parse_bool_or_default("STRICT_STARTUP_VALIDATION", production_env)?;
         refuse_unencrypted_remote_database()?;
@@ -36,9 +44,17 @@ impl StartupConfig {
                 require_non_empty_env(key)?;
             }
             require_real_email_provider()?;
+            if std::env::var_os("OUTBOX_DELIVER_FAIL").is_some() {
+                return Err("OUTBOX_DELIVER_FAIL stops every email; it is for tests only".into());
+            }
         }
         if grpc_auth_required {
             require_grpc_auth_token()?;
+        } else if !grpc_server_addr.ip().is_loopback() && require_grpc_auth_token().is_err() {
+            return Err(format!(
+                "GRPC_AUTH_TOKEN is required because GRPC_SERVER ({grpc_server_addr}) can be reached \
+                 from other machines"
+            ));
         }
 
         Ok(Self {
@@ -46,14 +62,6 @@ impl StartupConfig {
             grpc_metrics_addr,
         })
     }
-}
-
-fn is_production_env() -> bool {
-    ["APP_ENV", "RUST_ENV", "NODE_ENV"]
-        .into_iter()
-        .filter_map(|key| std::env::var(key).ok())
-        .map(|value| value.trim().to_ascii_lowercase())
-        .any(|value| value == "production")
 }
 
 /// Turning off encryption to MySQL is only safe on the same machine.
@@ -168,6 +176,8 @@ mod tests {
             "PICKUP_DELAY_HOURS",
             "FREE_SHIPPING_THRESHOLD_MINOR",
             "SHIPROCKET_PICKUP_LOCATION",
+            "OUTBOX_DELIVER_FAIL",
+            "GRPC_AUTH_TOKEN",
         ];
         keys.extend(STRICT_REQUIRED_ENV_KEYS.iter().copied());
         keys
@@ -225,14 +235,10 @@ mod tests {
     #[test]
     fn an_unencrypted_database_connection_must_stay_on_this_machine() {
         let env = StartupEnvGuard::new();
-        for key in [
-            "APP_ENV",
-            "RUST_ENV",
-            "NODE_ENV",
-            "STRICT_STARTUP_VALIDATION",
-        ] {
+        for key in ["RUST_ENV", "NODE_ENV", "STRICT_STARTUP_VALIDATION"] {
             env.remove(key);
         }
+        env.set("APP_ENV", "development");
         for (url, allowed) in [
             ("mysql://u:p@mysql:3306/SHOP?ssl-mode=DISABLED", true),
             ("mysql://u:p@127.0.0.1:3306/SHOP?ssl-mode=DISABLED", true),
@@ -266,6 +272,89 @@ mod tests {
                 }
             }
         }
+    }
+
+    #[test]
+    fn m10_every_check_runs_unless_app_env_says_development() {
+        let env = StartupEnvGuard::new();
+        for key in tracked_env_keys() {
+            env.remove(key);
+        }
+        let error = StartupConfig::from_env().expect_err("started without any settings");
+        assert!(error.contains("DATABASE_URL is required"), "{error}");
+        assert!(error.contains("set APP_ENV=development"), "{error}");
+
+        env.set("APP_ENV", "prod");
+        let error = StartupConfig::from_env().expect_err("accepted an unknown name");
+        assert!(error.contains("APP_ENV must be"), "{error}");
+
+        env.set("APP_ENV", "development");
+        let config = StartupConfig::from_env().expect("a development PC needs no settings");
+        assert!(config.grpc_server_addr.ip().is_loopback());
+        assert!(config.grpc_metrics_addr.ip().is_loopback());
+    }
+
+    /// Without a token, anyone who reaches the port can do everything an admin can.
+    #[test]
+    fn l3_without_a_token_only_this_machine_can_connect() {
+        let env = StartupEnvGuard::new();
+        for key in tracked_env_keys() {
+            env.remove(key);
+        }
+        env.set("APP_ENV", "development");
+        for (address, needs_token) in [
+            ("127.0.0.1:50051", false),
+            ("[::1]:50051", false),
+            ("0.0.0.0:50051", true),
+            ("192.168.1.20:50051", true),
+        ] {
+            env.set("GRPC_SERVER", address);
+            env.set("GRPC_AUTH_TOKEN", " ");
+            match StartupConfig::from_env() {
+                Ok(_) => assert!(!needs_token, "{address} is open to the network"),
+                Err(error) => {
+                    assert!(needs_token, "{address}: {error}");
+                    assert!(error.contains("GRPC_AUTH_TOKEN"), "{error}");
+                }
+            }
+            env.set("GRPC_AUTH_TOKEN", "token");
+            StartupConfig::from_env().expect(address);
+        }
+    }
+
+    #[test]
+    fn m11_production_names_the_setting_that_is_missing() {
+        let env = StartupEnvGuard::new();
+        let settings = [
+            "STOREFRONT_URL",
+            "RAZORPAY_WEBHOOK_SECRET",
+            "SHIPROCKET_WEBHOOK_SECRET",
+        ];
+        for missing in settings {
+            set_all_strict_required_envs(&env);
+            env.set("APP_ENV", "production");
+            env.set("GRPC_AUTH_TOKEN", "token");
+            for key in settings {
+                env.set(key, "set");
+            }
+            StartupConfig::from_env().expect("everything is set");
+            env.remove(missing);
+            let error = StartupConfig::from_env().expect_err(missing);
+            assert!(error.contains(missing), "{error}");
+        }
+    }
+
+    #[test]
+    fn m11_production_refuses_the_test_switch_that_stops_emails() {
+        let env = StartupEnvGuard::new();
+        set_all_strict_required_envs(&env);
+        env.set("GRPC_AUTH_TOKEN", "token");
+        env.set("OUTBOX_DELIVER_FAIL", "1");
+        env.set("APP_ENV", "production");
+        let error = StartupConfig::from_env().expect_err("started without emails");
+        assert!(error.contains("OUTBOX_DELIVER_FAIL"), "{error}");
+        env.set("APP_ENV", "test");
+        StartupConfig::from_env().expect("the tests use it");
     }
 
     #[test]
@@ -339,11 +428,11 @@ mod tests {
             .expect("startup should pass in production when GRPC_AUTH_TOKEN is configured");
         assert_eq!(
             config.grpc_server_addr,
-            "0.0.0.0:50051".parse().expect("valid grpc addr")
+            "127.0.0.1:50051".parse().expect("valid grpc addr")
         );
         assert_eq!(
             config.grpc_metrics_addr,
-            "0.0.0.0:9090".parse().expect("valid metrics addr")
+            "127.0.0.1:9090".parse().expect("valid metrics addr")
         );
     }
 
@@ -417,7 +506,7 @@ mod tests {
         );
         assert_eq!(
             config.grpc_server_addr,
-            "0.0.0.0:50051".parse().expect("valid grpc addr")
+            "127.0.0.1:50051".parse().expect("valid grpc addr")
         );
     }
 }

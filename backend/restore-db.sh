@@ -69,7 +69,7 @@ DB_NAME="${BASH_REMATCH[3]}"
 
 # Container must be running
 if ! docker ps --format '{{.Names}}' 2>/dev/null | grep -qx "$DB_CONTAINER_NAME"; then
-  echo "ERROR: DB container '$DB_CONTAINER_NAME' is not running. Run start-services.sh first." >&2
+  echo "ERROR: DB container '$DB_CONTAINER_NAME' is not running. Run start-dev.sh first." >&2
   exit 1
 fi
 
@@ -101,7 +101,7 @@ fi
 echo "Restoring into database '$DB_NAME'..."
 if docker exec -e MYSQL_PWD="$DB_PASSWORD" "$DB_CONTAINER_NAME" \
   sh -c "mysql -h$MYSQL_HOST -u$DB_USER --max_allowed_packet=$MAX_ALLOWED_PACKET $DB_NAME < $CONTAINER_PATH" 2>/dev/null; then
-  # Tells start-services.* that no restore is left to finish.
+  # Tells start-dev.* that no restore is left to finish.
   rm -f "$BACKUP_DIR/.restore-pending"
   echo "Restore completed successfully."
   exit 0

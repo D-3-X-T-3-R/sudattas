@@ -70,7 +70,7 @@ $DbName     = $matches[3]
 # Container must be running
 $running = docker ps --format "{{.Names}}" 2>$null | Where-Object { $_ -eq $DbContainerName }
 if (-not $running) {
-    Write-Host "ERROR: DB container '$DbContainerName' is not running. Run start-services.ps1 first." -ForegroundColor Red
+    Write-Host "ERROR: DB container '$DbContainerName' is not running. Run start-dev.ps1 first." -ForegroundColor Red
     exit 1
 }
 
@@ -116,7 +116,7 @@ $restoreCmd = "mysql -h$mysqlHost -u$DbUser --max_allowed_packet=$maxPacket $DbN
 docker exec -e MYSQL_PWD=$DbPassword $DbContainerName sh -c $restoreCmd
 
 if ($LASTEXITCODE -eq 0) {
-    # Tells start-services.* that no restore is left to finish.
+    # Tells start-dev.* that no restore is left to finish.
     Remove-Item -LiteralPath (Join-Path $BackupDir ".restore-pending") -Force -ErrorAction SilentlyContinue
     Write-Host "Restore completed successfully." -ForegroundColor Green
     exit 0

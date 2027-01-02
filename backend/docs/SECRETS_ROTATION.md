@@ -7,6 +7,7 @@ This document describes how to rotate secrets used by the backend and how to rec
 | Secret | Where used | Rotation steps |
 |--------|------------|----------------|
 | **DATABASE_URL** | core_operations, graphql (gRPC client) | Change it inside MySQL first, then in `.env`: see [Database password](#database-password). |
+| **DB_APP_PASSWORD** (production server) | core_operations | Change it in `.env` and run `start-server`, which changes it inside MySQL as well. |
 | **REDIS_URL** | graphql (sessions, idempotency), core_operations (session manager) | Update env; restart. Optionally drain sessions before switch. |
 | **JWT / JWKS** | graphql (auth) | Update JWKS URL or keys in IdP; set `GRAPHQL_JWKS_URL` if needed; restart graphql. |
 | **R2_*** (S3-compat)** | core_operations (image upload) | Rotate R2 API token in Cloudflare; set `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`; restart. |
@@ -34,7 +35,8 @@ Never use `docker compose down -v` to get past a refused password: it deletes th
 
 3. Put the new password in `DB_ROOT_PASSWORD`, `DATABASE_URL` and `TEST_DATABASE_URL` in
    `backend/.env`.
-4. Run `./start-services.sh` or `.\start-services.ps1`.
+4. On the server, run `bash ./start-server.sh`. On a development PC, run `./start-dev.sh` or
+   `.\start-dev.ps1`.
 
 ## Audit after rotation
 

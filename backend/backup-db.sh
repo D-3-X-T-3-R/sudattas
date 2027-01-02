@@ -6,6 +6,7 @@
 #   ./backup-db.sh              # timestamped file in database/db-backups/
 #   ./backup-db.sh path/to.sql  # specific file
 #
+# --single-transaction copies the data as it was at the start, so orders are not blocked meanwhile.
 # Reads DATABASE_URL from .env. A dump gets its .sql name only once it is complete.
 
 set -e
@@ -53,7 +54,7 @@ PARTIAL_FILE="$BACKUP_FILE.partial"
 
 echo "Creating backup from container '$DB_CONTAINER_NAME' into '$BACKUP_FILE'..."
 if docker exec -e MYSQL_PWD="$DB_PASSWORD" "$DB_CONTAINER_NAME" \
-  mysqldump --set-gtid-purged=OFF --max_allowed_packet=1073741824 -h"$MYSQL_HOST" -u"$DB_USER" "$DB_NAME" > "$PARTIAL_FILE"; then
+  mysqldump --single-transaction --set-gtid-purged=OFF --max_allowed_packet=1073741824 -h"$MYSQL_HOST" -u"$DB_USER" "$DB_NAME" > "$PARTIAL_FILE"; then
   if tail -n 5 "$PARTIAL_FILE" | grep -q -- '-- Dump completed'; then
     mv "$PARTIAL_FILE" "$BACKUP_FILE"
     echo "Backup created successfully: '$BACKUP_FILE'."

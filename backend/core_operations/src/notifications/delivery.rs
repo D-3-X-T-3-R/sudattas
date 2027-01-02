@@ -26,12 +26,13 @@ use tonic::Status;
 use tracing::{info, warn};
 
 /// Deliver one outbox event. Uses `db` for read-only enrichment (no long-held txn during HTTP).
-/// Set env `OUTBOX_DELIVER_FAIL=1` to simulate delivery failure (for retry-path tests).
+/// Set env `OUTBOX_DELIVER_FAIL=1` to simulate delivery failure (for retry-path tests). Release builds
+/// ignore it.
 pub async fn deliver_event(
     db: &DatabaseConnection,
     event: &outbox_events::Model,
 ) -> Result<(), Status> {
-    if std::env::var("OUTBOX_DELIVER_FAIL").as_deref() == Ok("1") {
+    if cfg!(debug_assertions) && std::env::var("OUTBOX_DELIVER_FAIL").as_deref() == Ok("1") {
         return Err(Status::internal("simulated delivery failure for test"));
     }
 

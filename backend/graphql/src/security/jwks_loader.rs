@@ -1,5 +1,6 @@
 use serde::{Deserialize, Serialize};
-use std::time::Duration;
+use std::time::{Duration, Instant};
+use tokio::sync::{Mutex, RwLock};
 use tracing::info;
 use tracing::instrument;
 use tracing::warn;
@@ -130,4 +131,84 @@ pub async fn load_jwks_with_retries(
         }
     }
     Err(last_err.unwrap_or_else(|| JWKSLoaderError::Fetch("no attempts made".to_string())))
+}
+
+/// The provider's sign-in keys, shared by every request.
+pub struct LoginKeys {
+    keys: RwLock<JWKSet>,
+    /// When the provider was last asked. Held while asking, so that requests which need the same
+    /// new key wait for one answer.
+    asked_at: Mutex<Option<Instant>>,
+    /// Anyone can send a token with a made-up key id, so those only ask again after this long.
+    min_gap: Duration,
+}
+
+impl LoginKeys {
+    pub fn new(keys: JWKSet, min_gap: Duration) -> Self {
+        Self {
+            keys: RwLock::new(keys),
+            asked_at: Mutex::new(None),
+            min_gap,
+        }
+    }
+
+    pub async fn current(&self) -> JWKSet {
+        self.keys.read().await.clone()
+    }
+
+    /// The keys to check this `Authorization` header with. A key id that is not known is asked for.
+    pub async fn for_token(&self, authorization: &str) -> JWKSet {
+        let keys = self.current().await;
+        let token = authorization
+            .strip_prefix("Bearer ")
+            .unwrap_or(authorization);
+        let Some(id) = jsonwebtoken::decode_header(token)
+            .ok()
+            .and_then(|header| header.kid)
+        else {
+            return keys;
+        };
+        let has_key = |keys: &JWKSet| keys.keys.iter().any(|key| key.kid == id);
+        if has_key(&keys) {
+            return keys;
+        }
+        let mut asked_at = self.asked_at.lock().await;
+        let keys = self.current().await;
+        if has_key(&keys) || asked_at.is_some_and(|at| at.elapsed() < self.min_gap) {
+            return keys;
+        }
+        self.ask(&mut asked_at).await;
+        self.current().await
+    }
+
+    /// Runs for ever: asks again every `refresh_every`, and after a failed start much sooner,
+    /// waiting twice as long each time up to a minute.
+    pub async fn keep_fresh(&self, first_retry: Duration, refresh_every: Duration) {
+        let mut retry = first_retry;
+        loop {
+            let waiting_for_keys = self.keys.read().await.keys.is_empty();
+            tokio::time::sleep(if waiting_for_keys {
+                retry
+            } else {
+                refresh_every
+            })
+            .await;
+            if waiting_for_keys {
+                retry = (retry * 2).min(Duration::from_secs(60));
+            }
+            let mut asked_at = self.asked_at.lock().await;
+            self.ask(&mut asked_at).await;
+        }
+    }
+
+    async fn ask(&self, asked_at: &mut Option<Instant>) {
+        match load_jwks().await {
+            Ok(fresh) if !fresh.keys.is_empty() => *self.keys.write().await = fresh,
+            Ok(_) => warn!("The sign-in provider sent no keys; keeping the previous ones"),
+            Err(e) => {
+                warn!(error = %e, "Could not fetch the sign-in keys; keeping the previous ones")
+            }
+        }
+        *asked_at = Some(Instant::now());
+    }
 }

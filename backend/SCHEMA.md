@@ -8,17 +8,19 @@ Entities are generated via `sea-orm-cli generate entity` and live in `core_db_en
 **CI verifies** that committed entities match the schema. If you change the schema, regenerate entities before pushing:
 
 ```powershell
-# From backend/: start MySQL (docker-compose up -d), then regenerate
-cd backend/core_db_entities
-.\regenerate_entities.ps1
+# From backend/: start MySQL, apply the migrations and regenerate
+.\start-dev.ps1 -Orm
+
+# Or, when MySQL is already running and up to date:
+.\core_db_entities\regenerate_entities.ps1
 ```
 
 Or manually:
 ```bash
-# 1. Start MySQL (cd backend && docker-compose up -d)
+# 1. Start MySQL (cd backend && docker compose up -d mysql)
 # 2. Wait for MySQL to be ready
 cargo install sea-orm-cli --locked --force
-sea-orm-cli generate entity -u "mysql://root:12345678@localhost:3306/SUDATTAS" \
+sea-orm-cli generate entity -u "<DATABASE_URL from backend/.env>" \
   -o backend/core_db_entities/src/entity --with-serde both --date-time-crate chrono
 ```
 
@@ -313,9 +315,9 @@ The database schema is maintained only in SQL files (no Rust migrations):
 - **CI:** Backend CI loads `01_schema.sql` on an empty MySQL and runs entity generation + tests; this validates that the schema loads and matches committed entities.
 - After changing 01_schema, regenerate entities and commit: `cd backend/core_db_entities && ./regenerate_entities.ps1` (or the shell equivalent).
 - Local bootstrap modes:
-  - Preserve data (default): `./start-services.sh --preserve-data` or `.\start-services.ps1 -PreserveData`
-  - Replace the data with the newest backup: `./start-services.sh --restore-latest` or `.\start-services.ps1 -RestoreLatest`
-  - Fresh DB reset: `./start-services.sh --fresh` or `.\start-services.ps1 -Fresh`
+  - Preserve data (default): `./start-dev.sh --preserve-data` or `.\start-dev.ps1 -PreserveData`
+  - Replace the data with the newest backup: `./start-dev.sh --restore-latest` or `.\start-dev.ps1 -RestoreLatest`
+  - Fresh DB reset: `./start-dev.sh --fresh` or `.\start-dev.ps1 -Fresh`
 
 ### Loading the schema
 

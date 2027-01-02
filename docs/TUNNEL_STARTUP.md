@@ -18,7 +18,7 @@ tunnel URL ──> Caddy :8000 ──┬─ /v2, /session, /auth/phone-otp, /inv
 
 ## 1. Save the latest database first
 
-The MySQL container has no data volume: `start-services.ps1` backs it up, recreates it and restores the
+The MySQL container has no data volume: `start-dev.ps1` backs it up, recreates it and restores the
 backup. The backup can only run while MySQL is **running**. After a reboot the container is stopped,
 the backup is skipped, and the script restores an **older** backup, so you'd lose the last session's data.
 
@@ -78,7 +78,7 @@ setting (`http://<IP>:8090`). A DHCP reservation on the router keeps it fixed.
 
 ```powershell
 cd D:\personal\sudattas\backend
-.\start-services.ps1
+.\start-dev.ps1
 ```
 
 This backs up and restores the DB, applies migrations, rebuilds and starts everything: MySQL, Redis,

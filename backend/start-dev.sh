@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 #
-# Start backend services. The database lives in the Docker volume "sudattas-mysql-data" and is
+# Start the backend on a development PC. On the production server use start-server.sh, which never
+# rebuilds source code and never makes a test copy. The database lives in the Docker volume "sudattas-mysql-data" and is
 # left as it is; a backup is taken first, and nothing starts if that backup fails.
 # 1) Back up the current DB
 # 2) Remove existing sudattas* containers (not the data volume) and start MySQL, Redis, ntfy
@@ -14,12 +15,12 @@
 # 5) Start Core Operations + GraphQL (skipped with --orm)
 #
 # Usage (from backend/):
-#   ./start-services.sh
-#   ./start-services.sh --preserve-data
-#   ./start-services.sh --restore-latest
-#   ./start-services.sh --fresh
-#   ./start-services.sh --orm
-#   ./start-services.sh --fresh --orm
+#   ./start-dev.sh
+#   ./start-dev.sh --preserve-data
+#   ./start-dev.sh --restore-latest
+#   ./start-dev.sh --fresh
+#   ./start-dev.sh --orm
+#   ./start-dev.sh --fresh --orm
 
 set -e
 BACKEND_ROOT="$(cd "$(dirname "$0")" && pwd)"
@@ -32,6 +33,13 @@ BACKUP_DIR="$BACKEND_ROOT/database/db-backups"
 PENDING_FILE="$BACKUP_DIR/.restore-pending"
 DB_MODE="preserve-data"
 ORM_ONLY=false
+
+# docker compose prefers a variable of this shell to the one in .env, and a test script or another
+# project may have left some. So forget every setting that docker-compose.yml reads.
+for name in $(grep -oE '^ +[A-Z][A-Z0-9_]*:[[:space:]]*$|\$\{[A-Z][A-Z0-9_]*' "$BACKEND_ROOT/docker-compose.yml" |
+  tr -cd 'A-Z0-9_\n'); do
+  unset "$name"
+done
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
@@ -53,7 +61,7 @@ while [[ $# -gt 0 ]]; do
       ;;
     *)
       echo "Unknown option: $1" >&2
-      echo "Usage: ./start-services.sh [--fresh|--preserve-data|--restore-latest] [--orm]" >&2
+      echo "Usage: ./start-dev.sh [--fresh|--preserve-data|--restore-latest] [--orm]" >&2
       exit 1
       ;;
   esac
@@ -125,6 +133,10 @@ make_test_copy() {
 }
 
 compose() {
+  # Without APP_ENV the services check their settings as on the live server.
+  if ! grep -qE '^[[:space:]]*APP_ENV=' "$ENV_FILE"; then
+    local -x APP_ENV=development
+  fi
   if docker compose version &>/dev/null; then
     (cd "$BACKEND_ROOT" && docker compose "$@")
   else
@@ -160,8 +172,8 @@ if db_container_exists && db_volume_exists && ! container_uses_volume; then
   echo "Docker volume '$DB_VOLUME_NAME'. Nothing was changed. To keep both safe:" >&2
   echo "  1. docker start $DB_CONTAINER_NAME, then ./backup-db.sh (saves the container's data)" >&2
   echo "  2. docker rm -f $DB_CONTAINER_NAME" >&2
-  echo "  3. ./start-services.sh to use the volume's data, or" >&2
-  echo "     ./start-services.sh --restore-latest to use the container's data" >&2
+  echo "  3. ./start-dev.sh to use the volume's data, or" >&2
+  echo "     ./start-dev.sh --restore-latest to use the container's data" >&2
   exit 1
 fi
 

@@ -21,7 +21,7 @@ Report failures and skipped checks as they are.
 ## Guardrails
 
 - **Git:** never run `git commit`, `git push` or `git reset`. Leave changes unstaged in the working tree for the user to review. When asked for a commit message, give only the text.
-- **Servers and containers:** never start dev or production servers in the background, or Docker containers. That includes `start-services.*` and `run_e2e_local.*`; ask the user to run them.
+- **Servers and containers:** never start dev or production servers in the background, or Docker containers. That includes `start-dev.*`, `start-server.*` and `run_e2e_local.*`; ask the user to run them.
 - **Database:** never connect to `DATABASE_URL`, staging or production. Use `TEST_DATABASE_URL`, from the shell or `backend/.env`; its database name must contain `TEST` or `CLONED`. If it is missing or unreachable, mock the database. Never fall back to `DATABASE_URL`.
 - **Third-party services:** mock every external API, including Razorpay, Shiprocket, email, push messages, Google and Twilio. `core_operations/tests/local_providers/` has local stand-ins for Razorpay and Shiprocket. Leave `RUN_LIVE_LOGISTICS_TESTS` and `RUN_RAZORPAY_SANDBOX` off.
 - **Secrets:** never print or copy values from `.env`.
